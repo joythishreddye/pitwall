@@ -451,12 +451,12 @@ def assemble(rows: Rows, now: datetime) -> Moment:
         )
         for cid, points, _ in teams
     )
+    # A race taken as cancelled stays here: the view moves on from it, but a
+    # late result looks the same, so the title maths still counts it
     remaining = tuple(
         _race_info(rows, r, sprint_run=sprint_in and r.row["round"] == after_round + 1)
         for r in season.races
-        if r.row["round"] > after_round
-        and not _result_in(r, now)
-        and not _cancelled(r, now)
+        if r.row["round"] > after_round and not _result_in(r, now)
     )
 
     ahead = sorted(

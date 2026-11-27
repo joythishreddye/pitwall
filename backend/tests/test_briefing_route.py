@@ -1,14 +1,23 @@
 """GET /api/v1/briefing on the nine examples of brief 001, through the app."""
 
 from collections.abc import Iterator
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from httpx import ASGITransport, AsyncClient, Response
 
 from app.api.routes import briefing
+from app.briefing.clock import View
+from app.briefing.snapshot import assemble, load_rows
 from app.main import app
-from tests.briefing_data import BY_SLUG, EXAMPLES, ZONE, fixture_paths, fixture_text
+from tests.briefing_data import (
+    BY_SLUG,
+    EXAMPLES,
+    ZONE,
+    Example,
+    fixture_paths,
+    fixture_text,
+)
 from tests.briefing_data import tables as example_tables
 from tests.fake_supabase import FakeSupabase
 
@@ -239,3 +248,14 @@ def test_the_e2e_fixtures_match_the_examples(slug: str) -> None:
         assert path.read_text(encoding="utf-8") == expected, (
             f"{path.name} is stale: run scripts/write_briefing_fixtures.py"
         )
+
+
+def test_a_race_whose_results_are_late_still_counts_for_the_title() -> None:
+    # Abu Dhabi without results 3 days after its start: the view moves on to the
+    # off-season, but the race is still left to run for the title maths
+    late = Example("late-abu-dhabi", datetime(2026, 12, 9, 13, tzinfo=UTC), 22)
+    db = FakeSupabase(example_tables(late))
+    moment = assemble(load_rows(db), late.now)
+    assert moment.choice.view is View.OFF_SEASON
+    assert moment.snapshot.after_round == 22
+    assert [r.round for r in moment.snapshot.remaining] == [23]
