@@ -123,3 +123,40 @@ def test_a_season_with_no_session_times_file_counts_every_weekend_as_a_sprint() 
     rows = replace(ROWS, scheduled_seasons=frozenset())
     with pytest.raises(ValueError, match="before round 2's sprint"):
         assemble(rows, NOW)
+
+
+def test_an_earlier_race_without_a_result_still_counts_as_left_to_run() -> None:
+    # Round 3's results are in, round 2's aren't: its points are still to win
+    rows = replace(ROWS, results=tuple(x for x in _RESULTS if x["race_id"] != 2))
+    moment = assemble(rows, NOW)
+    assert moment.snapshot.after_round == 3
+    assert [r.round for r in moment.snapshot.remaining] == [2, 4, 5]
+    # Round 2 isn't the next race: it's behind the view
+    assert moment.snapshot.next_race is not None
+    assert moment.snapshot.next_race.round == 5
+
+
+def test_a_race_without_a_start_time_counts_once_it_has_results() -> None:
+    # Round 4 (a date, no start time) has a result and the standings after it
+    results = (
+        *_RESULTS,
+        _result(4, _A, 1, 25),
+        _result(4, _B, 2, 18),
+        _result(4, _C, 3, 15),
+    )
+    standings = tuple(
+        {**s, "id": s["id"] + 1000, "round": 4, "points": p, "wins": w}
+        for s, p, w in zip(
+            ROWS.standings, (50, 43, 30, 123), (2, 2, 0, 4), strict=True
+        )
+    )
+    rows = replace(ROWS, results=results, standings=(*ROWS.standings, *standings))
+    moment = assemble(rows, datetime(2026, 3, 23, 14, tzinfo=UTC))
+    assert moment.snapshot.after_round == 4
+    assert [r.round for r in moment.snapshot.remaining] == [5]
+    order = [(d.code, d.points, d.wins) for d in moment.snapshot.standings]
+    assert order == [("AAA", 50, 2), ("BBB", 43, 2), ("CCC", 30, 0)]
+    # It's still never a view's race
+    assert moment.choice.view is View.RACE_WEEK
+    assert moment.snapshot.next_race is not None
+    assert moment.snapshot.next_race.round == 5

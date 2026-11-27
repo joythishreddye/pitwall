@@ -242,7 +242,7 @@ def race_start(row: Mapping, schedule: RoundSchedule | None) -> datetime | None:
 
 def _midday(day: object) -> datetime:
     """A race with a date but no start time: midday UTC stands in, so its day
-    reads right in any zone within 12 hours of UTC. Only the points left and
+    reads right in any zone within 12 hours of UTC. Only the title maths and
     the list of races still to come use it, never a view."""
     return datetime.combine(date.fromisoformat(str(day)), time(12, tzinfo=UTC))
 
@@ -455,7 +455,7 @@ def assemble(rows: Rows, now: datetime) -> Moment:
         if start is None:
             logger.warning(
                 "%s round %s has no start time; the briefing counts it only in "
-                "the points left",
+                "the title maths",
                 row["season"],
                 row["round"],
             )
@@ -484,7 +484,9 @@ def assemble(rows: Rows, now: datetime) -> Moment:
         season_no = max(done, key=lambda r: r.start).row["season"]
     else:
         season_no = max((r.row["season"] for r in races), default=now.year)
-    season = _Season(rows, races, season_no)
+    # Races without a start time count for the title maths (their results and
+    # the points still to win) but never for a view
+    season = _Season(rows, [*races, *untimed], season_no)
     after_round = max(
         (r.row["round"] for r in season.races if _result_in(r, now)), default=0
     )
@@ -510,19 +512,10 @@ def assemble(rows: Rows, now: datetime) -> Moment:
         )
         for cid, points, _ in teams
     )
-    # A race taken as cancelled stays here: the view moves on from it, but a
+    # Every race without a result stays here, even one behind a race that has
+    # its result, or one taken as cancelled: the view moves on from it, but a
     # late result looks the same, so the title maths still counts it
-    unrun = [
-        r
-        for r in season.races
-        if r.row["round"] > after_round and not _result_in(r, now)
-    ] + [
-        r
-        for r in untimed
-        if r.row["season"] == season_no
-        and r.row["round"] > after_round
-        and not r.has_results
-    ]
+    unrun = [r for r in season.races if not _result_in(r, now)]
     remaining = tuple(
         _race_info(rows, r, sprint_run=sprint_in and r.row["round"] == after_round + 1)
         for r in sorted(unrun, key=lambda r: r.row["round"])
