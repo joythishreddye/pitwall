@@ -304,25 +304,30 @@ def _wins(rows: Iterable[dict]) -> int:
     return sum(r.get("wins") or 0 for r in rows)
 
 
+def _rounds_run(season: _Season, upto: int) -> list[int]:
+    """The rounds up to ``upto`` with Grand Prix results, in order."""
+    return sorted(
+        {
+            season.round_of[x["race_id"]]
+            for x in season.results
+            if season.round_of[x["race_id"]] <= upto
+        }
+    )
+
+
 def _covered(season: _Season, base_round: int, by_round: dict[int, list[dict]]) -> int:
     """The last round whose Grand Prix the standings stored after
     ``base_round`` hold: the round of their wins-th Grand Prix with results.
 
     Their wins count Grands Prix, not rounds, so a round in the calendar
-    with no result (a Grand Prix cancelled, or not yet stored) doesn't shift
-    it. Wins past the stored results mean every result up to ``base_round``
-    is in them.
+    with no result (a Grand Prix cancelled after its sprint, or not yet
+    stored) doesn't shift it. Wins past the stored results mean every result
+    up to ``base_round`` is in them.
     """
     wins = _wins(by_round[base_round])
     if wins == 0:
         return 0
-    run = sorted(
-        {
-            season.round_of[x["race_id"]]
-            for x in season.results
-            if season.round_of[x["race_id"]] <= base_round
-        }
-    )
+    run = _rounds_run(season, base_round)
     return run[wins - 1] if wins <= len(run) else base_round
 
 
@@ -333,12 +338,16 @@ def _table(
     and whether the next round's sprint is already in it.
 
     Standings ahead of the results by a sprint only are used (their wins stop
-    at ``after_round``); otherwise the latest stored round up to
-    ``after_round``, plus the results of any Grand Prix its wins show it lacks.
+    at the Grands Prix run up to ``after_round``, which a Grand Prix cancelled
+    after its sprint leaves short of ``after_round``); otherwise the latest
+    stored round up to ``after_round``, plus the results of any Grand Prix its
+    wins show it lacks.
     """
     by_round = season.standings(kind)
     nxt = after_round + 1
-    sprint_in = nxt in by_round and _wins(by_round[nxt]) <= after_round
+    sprint_in = nxt in by_round and _wins(by_round[nxt]) <= len(
+        _rounds_run(season, after_round)
+    )
     if sprint_in:
         base_round: int | None = nxt
         covered = after_round
