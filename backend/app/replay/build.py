@@ -387,18 +387,33 @@ def outline(points: list[dict[str, Any]]) -> list[list[float]]:
     ]
 
 
-def _one_lap(pts: list[tuple[float, float]]) -> list[tuple[float, float]]:
-    """The samples up to the car's return to the first one: the lap's window runs a
-    second past the line, so cut at the closest approach to the start in the lap's
-    last fifth, when it comes within 5% of the circuit's size.
+def _return_to_line(pts: list[tuple[float, float]]) -> int | None:
+    """Where the car comes back to its first sample: the closest approach to it in the
+    lap's last fifth, when that comes within 5% of the circuit's size. None when the
+    samples never come back (a lap cut short).
     """
-    tail = range(len(pts) * 4 // 5, len(pts))
-    end = min(tail, key=lambda i: math.dist(pts[i], pts[0]))
+    if len(pts) < 5:
+        return None
+    end = min(
+        range(len(pts) * 4 // 5, len(pts)), key=lambda i: math.dist(pts[i], pts[0])
+    )
     xs, ys = [x for x, _ in pts], [y for _, y in pts]
     span = max(max(xs) - min(xs), max(ys) - min(ys))
-    if end > 2 and math.dist(pts[end], pts[0]) <= 0.05 * span:
-        return pts[:end]
-    return pts
+    return end if math.dist(pts[end], pts[0]) <= 0.05 * span else None
+
+
+def _one_lap(pts: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """The samples up to the car's return to the first one (the lap's window runs a
+    second past the line).
+    """
+    end = _return_to_line(pts)
+    return pts[:end] if end else pts
+
+
+def lap_closes(points: list[dict[str, Any]]) -> bool:
+    """True when the samples cover a whole lap: they come back to where they started."""
+    pts = [(p["x"], p["y"]) for p in points if p.get("x") or p.get("y")]
+    return _return_to_line(pts) is not None
 
 
 def feed_frozen(points: list[dict[str, Any]]) -> bool:

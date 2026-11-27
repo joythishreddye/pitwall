@@ -20,6 +20,7 @@ from app.replay.build import (
     build_replay,
     classify,
     feed_frozen,
+    lap_closes,
     lights_out,
     line_order,
     order_at_lap,
@@ -767,6 +768,31 @@ def test_a_cached_outline_must_say_its_season(
     p.write_text(json.dumps(body))
     assert _script().main(cache, out) == 1
     assert not out.exists()
+
+
+def test_part_of_a_lap_writes_nothing(tmp_path: Path) -> None:
+    # the first 200 of Las Vegas's samples: distinct, enough of them and the right way
+    # round, but they stop part way round, so closing them would cut across the circuit
+    cache, out = _cache(tmp_path), tmp_path / "out"
+    p = cache / "outlines" / "vegas.json"
+    body = json.loads(p.read_text())
+    assert not lap_closes(body["points"][:200]) and lap_closes(body["points"])
+    p.write_text(json.dumps(dict(body, points=body["points"][:200])))
+    assert _script().main(cache, out) == 1
+    assert not out.exists()
+
+
+def test_a_round_with_part_of_a_lap_draws_from_the_cached_lap(tmp_path: Path) -> None:
+    cache, out = _cache(tmp_path), tmp_path / "out"
+    live = _load("openf1-location-lap")
+    part = dict(live, points=live["points"][:200])
+    (cache / "20" / "openf1-location-lap.json").write_text(json.dumps(part))
+    other = {"season": 2025, "lap_number": 40, "points": live["points"]}
+    (cache / "outlines" / "interlagos.json").write_text(json.dumps(other))
+    assert _script().main(cache, out) == 0
+    replay = json.loads((out / "20.json").read_text())
+    assert replay["track"] == outline(live["points"])
+    assert replay["trackFrom"]["season"] == 2025
 
 
 def test_a_cached_outline_with_too_few_samples_writes_nothing(tmp_path: Path) -> None:

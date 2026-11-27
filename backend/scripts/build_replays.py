@@ -31,6 +31,7 @@ from app.replay.build import (
     ReplayDataError,
     build_replay,
     feed_frozen,
+    lap_closes,
     outline,
     race_session,
     track_direction,
@@ -73,9 +74,12 @@ _MIN_SAMPLES = 200
 
 
 def _draws(points: list[dict[str, Any]]) -> bool:
-    """A lap that draws an outline: a live feed and enough samples."""
+    """A lap that draws an outline: enough samples, a live feed, and a whole lap (it
+    comes back to where it started).
+    """
     return (
         len(points) >= _MIN_SAMPLES
+        and lap_closes(points)
         and bool(outline(points))
         and not feed_frozen(points)
     )
@@ -107,8 +111,9 @@ def _race(
             loc, source = other, _outline_from(other, None)
         elif loc.get("points"):
             raise ReplayDataError(
-                f"the outline lap can't draw the circuit (a frozen feed or too few "
-                f"samples), and the cache has no other lap for {circuit_id}"
+                f"the outline lap can't draw the circuit (a frozen feed, too few "
+                f"samples or part of a lap), and the cache has no other lap for "
+                f"{circuit_id}"
             )
     return build_replay(
         RaceInput(
@@ -179,7 +184,8 @@ def main(cache: Path, out: Path) -> int:
         try:
             if not _draws(loc.get("points", [])):
                 raise ReplayDataError(
-                    "its lap can't draw the circuit (a frozen feed or too few samples)"
+                    "its lap can't draw the circuit (a frozen feed, too few samples "
+                    "or part of a lap)"
                 )
             source = _outline_from(loc, None)
         except ReplayDataError as e:
