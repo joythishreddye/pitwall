@@ -100,6 +100,102 @@ def test_a_tie_on_reconstructed_points_goes_on_countback() -> None:
     assert order == [("BBB", 25, 2), ("AAA", 25, 1), ("CCC", 15, 0)]
 
 
+def _stored(kind: str, rnd: int, entity: int, pos: int, pts: float, wins: int) -> dict:
+    row = _standing(kind, entity, pos, pts, wins)
+    kind_id = 50 if kind == "constructor" else 0
+    return {**row, "id": rnd * 100 + kind_id + pos, "round": rnd}
+
+
+def test_a_void_round_doesnt_make_a_whole_rounds_standings_count_twice() -> None:
+    # Round 1 is in the calendar with no result; round 2's standings hold
+    # round 2 whole (its one win), so nothing from the results is added
+    rows = replace(
+        ROWS,
+        results=(_result(2, _A, 1, 25), _result(2, _B, 2, 18), _result(2, _C, 3, 15)),
+        standings=(
+            _stored("driver", 2, _A, 1, 25, 1),
+            _stored("driver", 2, _B, 2, 18, 0),
+            _stored("driver", 2, _C, 3, 15, 0),
+            _stored("constructor", 2, 1, 1, 58, 1),
+        ),
+    )
+    moment = assemble(rows, datetime(2026, 3, 9, 14, tzinfo=UTC))
+    assert moment.snapshot.after_round == 2
+    order = [(d.code, d.points, d.wins) for d in moment.snapshot.standings]
+    assert order == [("AAA", 25, 1), ("BBB", 18, 0), ("CCC", 15, 0)]
+
+
+def test_countback_counts_the_stored_wins_when_older_results_are_missing() -> None:
+    # Only round 3's results are stored; round 2's standings give A two wins.
+    # Round 3 levels A and B on 68: A's two wins beat B's one
+    rows = replace(
+        ROWS,
+        results=(_result(3, _B, 1, 25), _result(3, _A, 2, 18), _result(3, _C, 3, 15)),
+        standings=(
+            _stored("driver", 2, _A, 1, 50, 2),
+            _stored("driver", 2, _B, 2, 43, 0),
+            _stored("driver", 2, _C, 3, 10, 0),
+            _stored("constructor", 2, 1, 1, 103, 2),
+        ),
+    )
+    moment = assemble(rows, NOW)
+    assert moment.snapshot.after_round == 3
+    order = [(d.code, d.points, d.wins) for d in moment.snapshot.standings]
+    assert order == [("AAA", 68, 2), ("BBB", 68, 1), ("CCC", 25, 0)]
+
+
+def _cancelled_after_sprint(*later: dict) -> Rows:
+    """Round 2 a sprint weekend whose Grand Prix was cancelled: its sprint is
+    in the standings stored after it, and it has no results (nor a win)."""
+    sprint = RoundSchedule(2026, 2, "Round 2 Grand Prix", "two", True, ())
+    standings = (
+        *ROWS.standings,
+        _stored("driver", 2, _A, 1, 33, 1),
+        _stored("driver", 2, _B, 2, 25, 0),
+        _stored("driver", 2, _C, 3, 21, 0),
+        _stored("constructor", 2, 1, 1, 79, 1),
+        _stored("driver", 3, _A, 1, 33, 1),
+        _stored("driver", 3, _B, 2, 27, 1),
+        _stored("driver", 3, _C, 3, 21, 0),
+        _stored("constructor", 3, 1, 1, 81, 2),
+        *later,
+    )
+    return replace(
+        ROWS,
+        results=tuple(x for x in _RESULTS if x["race_id"] != 2),
+        standings=standings,
+        schedules={(2026, 2): sprint},
+    )
+
+
+def test_a_grand_prix_cancelled_after_its_sprint_doesnt_count_a_round_twice() -> None:
+    # Round 3's standings hold 2 wins for 3 rounds: they include round 3 whole
+    moment = assemble(_cancelled_after_sprint(), NOW)
+    assert moment.snapshot.after_round == 3
+    order = [(d.code, d.points, d.wins) for d in moment.snapshot.standings]
+    assert order == [("AAA", 33, 1), ("BBB", 27, 1), ("CCC", 21, 0)]
+
+
+def test_standings_after_a_grand_prix_without_results_arent_taken_for_a_sprint() -> (
+    None
+):
+    # Round 4's standings were stored after its Grand Prix, before its
+    # results: 3 wins, as many as the rounds so far, but only 2 rounds ran a
+    # Grand Prix. They hold round 4's Grand Prix, so they're not used
+    rows = _cancelled_after_sprint(
+        _stored("driver", 4, _A, 1, 58, 2),
+        _stored("driver", 4, _B, 2, 45, 1),
+        _stored("driver", 4, _C, 3, 36, 0),
+        _stored("constructor", 4, 1, 1, 139, 3),
+    )
+    moment = assemble(rows, NOW)
+    assert moment.snapshot.after_round == 3
+    order = [(d.code, d.points, d.wins) for d in moment.snapshot.standings]
+    assert order == [("AAA", 33, 1), ("BBB", 27, 1), ("CCC", 21, 0)]
+    round_4 = next(r for r in moment.snapshot.remaining if r.round == 4)
+    assert round_4.sprint_run is False
+
+
 def test_a_race_without_a_start_time_still_counts_as_left_to_run() -> None:
     moment = assemble(ROWS, NOW)
     assert [r.round for r in moment.snapshot.remaining] == [4, 5]
