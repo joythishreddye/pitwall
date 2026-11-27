@@ -13,7 +13,13 @@ up to fewer than their round were stored before a Grand Prix:
   ``sprint_run`` so its sprint points no longer count as still to win;
 - standings that lag behind the results get the missing Grands Prix' points
   and wins added from the results, so no title reads as decided on stale
-  totals.
+  totals. A tie on the new totals goes on countback (most wins, then most
+  second places and so on). The results hold Grands Prix only, so a sprint
+  weekend the stored standings don't reach yet can't be added: the snapshot
+  refuses (the route answers 503) until its standings are stored.
+
+A race with no start time can't be a view's race, but it still counts in the
+points left to win.
 
 A season with no session times file (app.schedule) counts every race still to
 run as a sprint weekend: points left then come out at their most, so a title is
@@ -234,6 +240,13 @@ def race_start(row: Mapping, schedule: RoundSchedule | None) -> datetime | None:
     return None
 
 
+def _midday(day: object) -> datetime:
+    """A race with a date but no start time: midday UTC stands in, so its day
+    reads right in any zone within 12 hours of UTC. Only the points left and
+    the list of races still to come use it, never a view."""
+    return datetime.combine(date.fromisoformat(str(day)), time(12, tzinfo=UTC))
+
+
 def _code(driver: Mapping) -> str:
     return driver.get("code") or str(driver.get("surname", ""))[:3].upper()
 
@@ -265,6 +278,14 @@ class _Season:
             if s["season"] == self.season and s["type"] == kind:
                 by_round[s["round"]].append(s)
         return by_round
+
+    def sprint_weekend(self, rnd: int) -> bool:
+        """Whether round ``rnd`` has a sprint; yes when the season has no
+        session times file, as in _race_info."""
+        if self.season not in self.rows.scheduled_seasons:
+            return True
+        sched = self.rows.schedules.get((self.season, rnd))
+        return bool(sched and sched.sprint)
 
     def latest_team(self) -> dict[int, int]:
         """Each driver's constructor in his latest race of the season."""
@@ -310,6 +331,20 @@ def _table(
     wins = {s["entity_id"]: int(s.get("wins") or 0) for s in stored_order}
 
     key = "driver_id" if kind == "driver" else "constructor_id"
+    after_base = base_round or 0
+    unstored = sorted(
+        {
+            season.round_of[x["race_id"]]
+            for x in season.results
+            if after_base < season.round_of[x["race_id"]] <= after_round
+        }
+    )
+    for rnd in unstored:
+        if season.sprint_weekend(rnd):
+            raise ValueError(
+                f"{season.season} {kind} standings stop at round {after_base}, "
+                f"before round {rnd}'s sprint: the results hold no sprint points"
+            )
     added = False
     for x in season.results:
         rnd = season.round_of[x["race_id"]]
@@ -323,9 +358,27 @@ def _table(
             wins[entity] += 1
     order = list(points)
     if added:
-        # Re-rank on the new totals; a tie keeps the stored order
+        # Re-rank on the new totals; a tie goes on countback over the season's
+        # Grands Prix so far (most wins, then most seconds and so on), then
+        # the stored order
+        places: dict[int, dict[int, int]] = defaultdict(lambda: defaultdict(int))
+        for x in season.results:
+            pos = x.get("position")
+            if (
+                x[key] is not None
+                and pos
+                and season.round_of[x["race_id"]] <= after_round
+            ):
+                places[x[key]][int(pos)] += 1
+        deepest = max((p for c in places.values() for p in c), default=0)
         rank = {e: i for i, e in enumerate(order)}
-        order.sort(key=lambda e: (-points[e], rank[e]))
+        order.sort(
+            key=lambda e: (
+                -points[e],
+                tuple(-places[e][p] for p in range(1, deepest + 1)),
+                rank[e],
+            )
+        )
     return [(e, points[e], wins[e]) for e in order], sprint_in
 
 
@@ -396,14 +449,20 @@ def assemble(rows: Rows, now: datetime) -> Moment:
 
     with_results = {x["race_id"] for x in rows.results}
     races: list[_Race] = []
+    untimed: list[_Race] = []
     for row in rows.races:
         start = race_start(row, rows.schedules.get((row["season"], row["round"])))
         if start is None:
             logger.warning(
-                "%s round %s has no start time; the briefing leaves it out",
+                "%s round %s has no start time; the briefing counts it only in "
+                "the points left",
                 row["season"],
                 row["round"],
             )
+            if row.get("date"):
+                untimed.append(
+                    _Race(row, _midday(row["date"]), row["id"] in with_results)
+                )
             continue
         races.append(_Race(row, start, row["id"] in with_results))
 
@@ -453,10 +512,20 @@ def assemble(rows: Rows, now: datetime) -> Moment:
     )
     # A race taken as cancelled stays here: the view moves on from it, but a
     # late result looks the same, so the title maths still counts it
-    remaining = tuple(
-        _race_info(rows, r, sprint_run=sprint_in and r.row["round"] == after_round + 1)
+    unrun = [
+        r
         for r in season.races
         if r.row["round"] > after_round and not _result_in(r, now)
+    ] + [
+        r
+        for r in untimed
+        if r.row["season"] == season_no
+        and r.row["round"] > after_round
+        and not r.has_results
+    ]
+    remaining = tuple(
+        _race_info(rows, r, sprint_run=sprint_in and r.row["round"] == after_round + 1)
+        for r in sorted(unrun, key=lambda r: r.row["round"])
     )
 
     ahead = sorted(

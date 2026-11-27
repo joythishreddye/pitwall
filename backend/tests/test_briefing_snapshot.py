@@ -1,0 +1,125 @@
+"""The briefing snapshot's title maths on hand-built rows: standings that lag
+behind the results, and races without a start time."""
+
+from dataclasses import replace
+from datetime import UTC, datetime
+
+import pytest
+
+from app.briefing.clock import View
+from app.briefing.snapshot import Rows, assemble
+from app.schedule import RoundSchedule
+
+# Five 2026 rounds: three run, a fourth with a date but no start time, a fifth
+_RACES = tuple(
+    {
+        "id": rnd,
+        "season": 2026,
+        "round": rnd,
+        "name": f"Round {rnd} Grand Prix",
+        "circuit_id": None,
+        "date": f"2026-03-{rnd * 7 - 6:02d}",
+        "time": None if rnd == 4 else "14:00:00",
+    }
+    for rnd in range(1, 6)
+)
+_A, _B, _C = 1, 2, 3
+
+
+def _result(race: int, driver: int, position: int, points: float) -> dict:
+    return {
+        "id": race * 10 + driver,
+        "race_id": race,
+        "driver_id": driver,
+        "constructor_id": 1,
+        "position": position,
+        "grid": position,
+        "points": points,
+    }
+
+
+# A wins round 1, B rounds 2 and 3 for few points (made-up totals): after
+# round 3, A and B are level on 25, A with one win and two seconds, B with two
+# wins and one second
+_RESULTS = (
+    _result(1, _A, 1, 25),
+    _result(1, _B, 2, 18),
+    _result(1, _C, 3, 15),
+    _result(2, _B, 1, 5),
+    _result(2, _A, 2, 0),
+    _result(2, _C, 3, 0),
+    _result(3, _B, 1, 2),
+    _result(3, _A, 2, 0),
+    _result(3, _C, 3, 0),
+)
+
+
+def _standing(kind: str, entity: int, position: int, points: float, wins: int) -> dict:
+    return {
+        "id": position if kind == "driver" else 100 + position,
+        "season": 2026,
+        "round": 1,
+        "type": kind,
+        "entity_id": entity,
+        "position": position,
+        "points": points,
+        "wins": wins,
+    }
+
+
+# Standings stored after round 1 only: rounds 2 and 3 come from the results
+ROWS = Rows(
+    races=_RACES,
+    results=_RESULTS,
+    standings=(
+        _standing("driver", _A, 1, 25, 1),
+        _standing("driver", _B, 2, 18, 0),
+        _standing("driver", _C, 3, 15, 0),
+        _standing("constructor", 1, 1, 58, 1),
+    ),
+    drivers={
+        _A: {"code": "AAA", "surname": "Aalto", "forename": "Ari", "ref": "aalto"},
+        _B: {"code": "BBB", "surname": "Berg", "forename": "Bo", "ref": "berg"},
+        _C: {"code": "CCC", "surname": "Cruz", "forename": "Cy", "ref": "cruz"},
+    },
+    constructors={1: {"name": "Team One", "ref": "one"}},
+    # A session times file with no sprint weekend in it
+    scheduled_seasons=frozenset({2026}),
+)
+# A day after round 3's start: the after-race view
+NOW = datetime(2026, 3, 16, 14, tzinfo=UTC)
+
+
+def test_a_tie_on_reconstructed_points_goes_on_countback() -> None:
+    moment = assemble(ROWS, NOW)
+    assert moment.choice.view is View.AFTER_RACE
+    assert moment.snapshot.after_round == 3
+    order = [(d.code, d.points, d.wins) for d in moment.snapshot.standings]
+    # Level on 25: B's two wins beat A's one, though A has more second places
+    # and was ahead in the stored round-1 order
+    assert order == [("BBB", 25, 2), ("AAA", 25, 1), ("CCC", 15, 0)]
+
+
+def test_a_race_without_a_start_time_still_counts_as_left_to_run() -> None:
+    moment = assemble(ROWS, NOW)
+    assert [r.round for r in moment.snapshot.remaining] == [4, 5]
+    untimed = moment.snapshot.remaining[0]
+    # Its day stands in at midday UTC, so the date reads right
+    assert untimed.start == datetime(2026, 3, 22, 12, tzinfo=UTC)
+    # It's never a view's race: the next race is round 5
+    assert moment.snapshot.next_race is not None
+    assert moment.snapshot.next_race.round == 5
+
+
+def test_standings_that_stop_before_a_sprint_weekend_refuse_rather_than_guess() -> None:
+    # The results hold Grands Prix only, so round 2's sprint points would be missing
+    sprint = RoundSchedule(2026, 2, "Round 2 Grand Prix", "two", True, ())
+    rows = replace(ROWS, schedules={(2026, 2): sprint})
+    with pytest.raises(ValueError, match="before round 2's sprint"):
+        assemble(rows, NOW)
+
+
+def test_a_season_with_no_session_times_file_counts_every_weekend_as_a_sprint() -> None:
+    rows = replace(ROWS, scheduled_seasons=frozenset())
+    with pytest.raises(ValueError, match="before round 2's sprint"):
+        assemble(rows, NOW)
