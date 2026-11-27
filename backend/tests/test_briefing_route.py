@@ -1,0 +1,241 @@
+"""GET /api/v1/briefing on the nine examples of brief 001, through the app."""
+
+from collections.abc import Iterator
+from datetime import datetime, timedelta
+
+import pytest
+from httpx import ASGITransport, AsyncClient, Response
+
+from app.api.routes import briefing
+from app.main import app
+from tests.briefing_data import BY_SLUG, EXAMPLES, ZONE, fixture_paths, fixture_text
+from tests.briefing_data import tables as example_tables
+from tests.fake_supabase import FakeSupabase
+
+
+@pytest.fixture(autouse=True)
+def _fresh_caches() -> Iterator[None]:
+    briefing.clear_caches()
+    yield
+    briefing.clear_caches()
+    app.dependency_overrides.pop(briefing.get_db, None)
+
+
+async def _get(
+    monkeypatch: pytest.MonkeyPatch,
+    db: FakeSupabase,
+    now: datetime,
+    tz: str | None = ZONE,
+) -> Response:
+    app.dependency_overrides[briefing.get_db] = lambda: db
+    monkeypatch.setattr(briefing, "_now", lambda: now)
+    params = {} if tz is None else {"tz": tz}
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        return await client.get("/api/v1/briefing", params=params)
+
+
+# Each example's view, phase, header and picture (brief 001's table)
+EXPECTED = {
+    "after-race-las-vegas": (
+        "after_race",
+        None,
+        "AFTER THE RACE · ROUND 21 OF 23",
+        "Verstappen wins in Las Vegas",
+        "podium",
+    ),
+    "race-week-qatar": (
+        "race_week",
+        "countdown",
+        "RACE WEEK · ROUND 22 OF 23",
+        "Qatar Grand Prix",
+        "sessions",
+    ),
+    "results-soon-las-vegas": (
+        "race_week",
+        "results_soon",
+        "RACE WEEK · ROUND 21 OF 23",
+        "Las Vegas Grand Prix",
+        "sessions",
+    ),
+    "after-race-qatar": (
+        "after_race",
+        None,
+        "AFTER THE RACE · ROUND 22 OF 23",
+        "Antonelli wins in Lusail",
+        "podium",
+    ),
+    "race-week-abu-dhabi": (
+        "race_week",
+        "countdown",
+        "RACE WEEK · ROUND 23 OF 23",
+        "Abu Dhabi Grand Prix",
+        "sessions",
+    ),
+    "after-race-abu-dhabi": (
+        "after_race",
+        None,
+        "AFTER THE RACE · ROUND 23 OF 23",
+        "Verstappen wins in Abu Dhabi",
+        "podium",
+    ),
+    "off-season-2026": (
+        "off_season",
+        None,
+        "OFF-SEASON",
+        "The 2026 season",
+        "title_fight",
+    ),
+    "off-season-2027-calendar-in": (
+        "off_season",
+        None,
+        "OFF-SEASON",
+        "The 2026 season",
+        "title_fight",
+    ),
+    "race-week-australia-2027": (
+        "race_week",
+        "countdown",
+        "RACE WEEK · ROUND 1 OF 23",
+        "Australian Grand Prix",
+        "sessions",
+    ),
+}
+
+
+@pytest.mark.parametrize("slug", [e.slug for e in EXAMPLES])
+async def test_each_example_answers_its_view(
+    monkeypatch: pytest.MonkeyPatch, slug: str
+) -> None:
+    example = BY_SLUG[slug]
+    response = await _get(
+        monkeypatch, FakeSupabase(example_tables(example)), example.now
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    view, phase, eyebrow, title, picture = EXPECTED[slug]
+    assert (body["view"], body["phase"], body["eyebrow"], body["title"]) == (
+        view,
+        phase,
+        eyebrow,
+        title,
+    )
+    assert body["picture"]["kind"] == picture
+    assert body["zone"] == ZONE
+    assert body["generatedAt"] == example.now.isoformat().replace("+00:00", "Z")
+    assert body["lines"] and body["chips"]
+    assert all(len(line["call"]) <= 52 for line in body["lines"])
+
+
+async def test_after_the_race_the_podium_carries_grid_slots_and_photo_links(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    example = BY_SLUG["after-race-las-vegas"]
+    response = await _get(
+        monkeypatch, FakeSupabase(example_tables(example)), example.now
+    )
+
+    podium = response.json()["picture"]["podium"]
+    assert [(p["code"], p["grid"]) for p in podium] == [
+        ("VER", 1),
+        ("NOR", 3),
+        ("PIA", 17),
+    ]
+    # The shipped 2026 photo links file has every podium driver
+    assert all(p["headshotUrl"] for p in podium)
+
+
+async def test_race_week_lists_the_sessions_and_refetches_at_the_next_change(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    example = BY_SLUG["race-week-qatar"]
+    response = await _get(
+        monkeypatch, FakeSupabase(example_tables(example)), example.now
+    )
+
+    picture = response.json()["picture"]
+    assert picture["raceStart"] == "2026-11-29T16:00:00Z"
+    assert picture["sessions"][0]["state"] == "next"
+    assert picture["sessions"][-1]["name"] == "race"
+    # Practice 1's start, before the race week's own end
+    assert response.json()["validUntil"] == picture["sessions"][0]["start"]
+
+
+async def test_the_off_season_picture_is_the_title_fight(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    example = BY_SLUG["off-season-2026"]
+    response = await _get(
+        monkeypatch, FakeSupabase(example_tables(example)), example.now
+    )
+
+    body = response.json()
+    assert body["validUntil"] is None
+    drivers = body["picture"]["drivers"]
+    assert len(drivers) == 5
+    assert drivers[0]["driverRef"] == "antonelli"
+    assert drivers[0]["rounds"] == list(range(1, 24))
+
+
+@pytest.mark.parametrize("tz", [None, "", "Not/AZone", "../../etc/passwd", "x" * 500])
+async def test_a_missing_or_unknown_zone_gives_utc_not_an_error(
+    monkeypatch: pytest.MonkeyPatch, tz: str | None
+) -> None:
+    example = BY_SLUG["race-week-qatar"]
+    response = await _get(
+        monkeypatch, FakeSupabase(example_tables(example)), example.now, tz=tz
+    )
+
+    assert response.status_code == 200
+    assert response.json()["zone"] == "UTC"
+    assert "UTC" in response.json()["meta"]
+
+
+async def test_the_rows_are_read_once_a_minute_and_the_view_every_request(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = [1000.0]
+    monkeypatch.setattr(briefing.rows_cache, "clock", lambda: clock[0])
+    example = BY_SLUG["after-race-las-vegas"]
+    db = FakeSupabase(example_tables(example))
+
+    first = await _get(monkeypatch, db, example.now)
+    reads = len(db.queries)
+    clock[0] += 59
+    # A day later on the race clock: the cached rows give the new view
+    later = await _get(monkeypatch, db, example.now + timedelta(days=1))
+
+    assert len(db.queries) == reads
+    assert first.json()["view"] == "after_race"
+    assert later.json()["view"] == "race_week"
+
+    clock[0] += 2
+    await _get(monkeypatch, db, example.now)
+    assert len(db.queries) == 2 * reads
+
+
+async def test_a_podium_without_its_grid_slots_is_a_503_not_a_wrong_page(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    example = BY_SLUG["after-race-las-vegas"]
+    rows = example_tables(example)
+    for result in rows["race_results"]:
+        if result["race_id"] == 194 and result["position"] == 1:
+            result["grid"] = None
+
+    response = await _get(monkeypatch, FakeSupabase(rows), example.now)
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "The briefing isn't available right now"}
+
+
+@pytest.mark.parametrize("slug", [e.slug for e in EXAMPLES])
+def test_the_e2e_fixtures_match_the_examples(slug: str) -> None:
+    example = BY_SLUG[slug]
+    expected = fixture_text(example)
+    for path in fixture_paths(example):
+        assert path.is_file(), f"run scripts/write_briefing_fixtures.py ({path.name})"
+        assert path.read_text(encoding="utf-8") == expected, (
+            f"{path.name} is stale: run scripts/write_briefing_fixtures.py"
+        )

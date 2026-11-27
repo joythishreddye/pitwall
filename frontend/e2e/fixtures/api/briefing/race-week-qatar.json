@@ -1,0 +1,126 @@
+{
+  "view": "race_week",
+  "phase": "countdown",
+  "zone": "America/Los_Angeles",
+  "eyebrow": "RACE WEEK · ROUND 22 OF 23",
+  "title": "Qatar Grand Prix",
+  "meta": "Lusail International Circuit · Lights out Sun 29 Nov, 8:00 am PST",
+  "intro": "Radio check. I'm your AI race engineer: here's where Formula 1 stands right now. Tap a line for details, or ask me anything.",
+  "lines": [
+    {
+      "tag": "RACE WEEK",
+      "call": "Race week: Lusail, round 22 of 23.",
+      "detail": "The Lusail International Circuit. Practice 1 is Fri 27 Nov, 5:30 am PST; qualifying Sat 28 Nov, 10:00 am PST; lights out Sun 29 Nov, 8:00 am PST.",
+      "drivers": [],
+      "icon": "flag",
+      "teamId": null
+    },
+    {
+      "tag": "TITLE",
+      "call": "Antonelli is champion: 98 points clear.",
+      "detail": "Two races are left, worth 50 points at most with no sprints, so the lead can't be caught. Antonelli has 9 wins this year.",
+      "drivers": [
+        {
+          "code": "ANT",
+          "headshotUrl": null
+        }
+      ],
+      "icon": null,
+      "teamId": null
+    },
+    {
+      "tag": "SECOND PLACE",
+      "call": "Second is open: Verstappen 304, Hamilton 267.",
+      "detail": "Russell has 264 and Norris 264. With 50 points left, all four can still finish second.",
+      "drivers": [
+        {
+          "code": "VER",
+          "headshotUrl": null
+        },
+        {
+          "code": "HAM",
+          "headshotUrl": null
+        }
+      ],
+      "icon": null,
+      "teamId": null
+    },
+    {
+      "tag": "TEAMS",
+      "call": "Mercedes have the teams' title: 149 clear.",
+      "detail": "Constructors' points: Mercedes 666, Ferrari 517, Red Bull 440 and McLaren 431. With 86 left at most, Mercedes can't be caught; Ferrari, Red Bull and McLaren can all still finish second.",
+      "drivers": [],
+      "icon": "shield",
+      "teamId": "mercedes"
+    },
+    {
+      "tag": "LAST YEAR",
+      "call": "Last year here: Verstappen won from 3rd on the grid.",
+      "detail": "Lusail 2025, round 23: Verstappen won from 3rd on the grid, with Piastri second and Sainz third. Piastri started on pole.",
+      "drivers": [
+        {
+          "code": "VER",
+          "headshotUrl": null
+        }
+      ],
+      "icon": "history",
+      "teamId": null
+    }
+  ],
+  "chips": [
+    "When does the race start?",
+    "Can anyone catch Antonelli?",
+    "Who's fighting for second?",
+    "Who won here last year?"
+  ],
+  "picture": {
+    "kind": "sessions",
+    "title": "NEXT RACE · ROUND 22 OF 23",
+    "raceStart": "2026-11-29T16:00:00Z",
+    "raceStartText": "Sun 29 Nov, 8:00 am PST",
+    "sessions": [
+      {
+        "name": "practice_1",
+        "label": "Practice 1",
+        "date": "2026-11-27",
+        "start": "2026-11-27T13:30:00Z",
+        "startText": "Fri 27 Nov, 5:30 am PST",
+        "state": "next"
+      },
+      {
+        "name": "practice_2",
+        "label": "Practice 2",
+        "date": "2026-11-27",
+        "start": "2026-11-27T17:00:00Z",
+        "startText": "Fri 27 Nov, 9:00 am PST",
+        "state": "later"
+      },
+      {
+        "name": "practice_3",
+        "label": "Practice 3",
+        "date": "2026-11-28",
+        "start": "2026-11-28T14:30:00Z",
+        "startText": "Sat 28 Nov, 6:30 am PST",
+        "state": "later"
+      },
+      {
+        "name": "qualifying",
+        "label": "Qualifying",
+        "date": "2026-11-28",
+        "start": "2026-11-28T18:00:00Z",
+        "startText": "Sat 28 Nov, 10:00 am PST",
+        "state": "later"
+      },
+      {
+        "name": "race",
+        "label": "Race",
+        "date": "2026-11-29",
+        "start": "2026-11-29T16:00:00Z",
+        "startText": "Sun 29 Nov, 8:00 am PST",
+        "state": "later"
+      }
+    ]
+  },
+  "validUntil": "2026-11-27T13:30:00Z",
+  "generatedAt": "2026-11-25T19:00:00Z"
+}

@@ -1,0 +1,598 @@
+"""The briefing's data (plan U4): the database rows it reads, and the snapshot
+part 2's rules take, assembled for one view at one instant.
+
+``load_rows`` is the only part that reads the database; the route caches its
+rows for a minute. Everything after it is pure, so cached rows give the right
+view at any clock: the view and its snapshot are worked out per request.
+
+Standings: the snapshot reads the stored standings after the latest round with
+results. Jolpica's wins count Grand Prix wins only, so standings whose wins add
+up to fewer than their round were stored before a Grand Prix:
+- after round N's sprint but before its Grand Prix (a sprint Saturday), round
+  N's standings hold N - 1 wins: they're used, and round N's race is marked
+  ``sprint_run`` so its sprint points no longer count as still to win;
+- standings that lag behind the results get the missing Grands Prix' points
+  and wins added from the results, so no title reads as decided on stale
+  totals.
+
+A season with no session times file (app.schedule) counts every race still to
+run as a sprint weekend: points left then come out at their most, so a title is
+never called decided too early.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections import defaultdict
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, time
+from typing import Any
+
+from supabase import Client
+
+from app.briefing.clock import (
+    CANCELLED_AFTER,
+    Race,
+    Session,
+    View,
+    ViewChoice,
+    pick_view,
+)
+from app.briefing.lines import (
+    Driver,
+    LastYear,
+    LatestRace,
+    Placed,
+    RaceInfo,
+    Reigning,
+    Snapshot,
+    Team,
+)
+from app.db.supabase import fetch_all
+from app.schedule import RoundSchedule, load_schedule
+
+logger = logging.getLogger(__name__)
+
+# The newest season in the data and the two before it: while next season's
+# calendar is already in, last year's race at a circuit is two seasons back
+SEASONS = 3
+
+_RACE_COLUMNS = "id, season, round, name, circuit_id, date, time"
+_RESULT_COLUMNS = "id, race_id, driver_id, constructor_id, position, grid, points"
+_STANDING_COLUMNS = "id, season, round, type, entity_id, position, points, wins"
+
+
+@dataclass(frozen=True)
+class Rows:
+    """Everything the briefing reads, loaded together."""
+
+    races: tuple[dict, ...] = ()
+    circuits: Mapping[int, dict] = field(default_factory=dict)  # name, location
+    # Every result of the two newest seasons; podiums and pole sitters before
+    results: tuple[dict, ...] = ()
+    # Every standings row of the two newest seasons; P1 rows before
+    standings: tuple[dict, ...] = ()
+    drivers: Mapping[int, dict] = field(default_factory=dict)
+    constructors: Mapping[int, dict] = field(default_factory=dict)
+    # (season, round): that round in the session times file
+    schedules: Mapping[tuple[int, int], RoundSchedule] = field(default_factory=dict)
+    # Seasons with a session times file, so their sprint weekends are known
+    scheduled_seasons: frozenset[int] = frozenset()
+
+
+def _in_chunks(
+    build: Callable[[list[int]], Any], ids: Sequence[int], size: int = 100
+) -> list[dict]:
+    """``fetch_all`` over ``ids`` a hundred at a time, so no URL gets too long."""
+    rows: list[dict] = []
+    for i in range(0, len(ids), size):
+        chunk = list(ids[i : i + size])
+        rows.extend(fetch_all(lambda chunk=chunk: build(chunk)))
+    return rows
+
+
+def load_rows(
+    db: Client, schedule: Callable[[int], list[RoundSchedule]] = load_schedule
+) -> Rows:
+    """Read everything the briefing needs: about ten queries, each narrowed by
+    season or by id, none of them a whole table."""
+    newest = (
+        db.table("races").select("season").order("season", desc=True).limit(1).execute()
+    ).data or []
+    if not newest:
+        return Rows()
+    top = int(newest[0]["season"])
+    first = top - SEASONS + 1
+
+    races = fetch_all(
+        lambda: db.table("races").select(_RACE_COLUMNS).gte("season", first).order("id")
+    )
+    recent = [r["id"] for r in races if r["season"] >= top - 1]
+    older = [r["id"] for r in races if r["season"] < top - 1]
+
+    def results(ids: list[int], narrow: Callable[[Any], Any]) -> list[dict]:
+        return _in_chunks(
+            lambda chunk: narrow(
+                db.table("race_results")
+                .select(_RESULT_COLUMNS)
+                .in_("race_id", chunk)
+                .order("id")
+            ),
+            ids,
+        )
+
+    result_rows = results(recent, lambda q: q)
+    # Further back, only last year's podium and who started from pole
+    result_rows += results(older, lambda q: q.lte("position", 3))
+    result_rows += results(older, lambda q: q.eq("grid", 1))
+    unique_results = {r["id"]: r for r in result_rows}
+
+    standing_rows = fetch_all(
+        lambda: db.table("standings")
+        .select(_STANDING_COLUMNS)
+        .gte("season", top - 1)
+        .order("id")
+    )
+    standing_rows += fetch_all(
+        lambda: db.table("standings")
+        .select(_STANDING_COLUMNS)
+        .gte("season", first)
+        .lte("season", top - 2)
+        .eq("position", 1)
+        .order("id")
+    )
+
+    circuit_ids = sorted({r["circuit_id"] for r in races if r.get("circuit_id")})
+    driver_ids = sorted(
+        {r["driver_id"] for r in unique_results.values()}
+        | {s["entity_id"] for s in standing_rows if s["type"] == "driver"}
+    )
+    constructor_ids = sorted(
+        {r["constructor_id"] for r in unique_results.values() if r["constructor_id"]}
+        | {s["entity_id"] for s in standing_rows if s["type"] == "constructor"}
+    )
+
+    def by_id(table: str, columns: str, ids: list[int]) -> dict[int, dict]:
+        rows = _in_chunks(
+            lambda chunk: db.table(table).select(columns).in_("id", chunk).order("id"),
+            ids,
+        )
+        return {int(r["id"]): r for r in rows}
+
+    schedules: dict[tuple[int, int], RoundSchedule] = {}
+    scheduled: set[int] = set()
+    for season in range(first, top + 1):
+        rounds = schedule(season)
+        if rounds:
+            scheduled.add(season)
+        for rnd in rounds:
+            schedules[(rnd.season, rnd.round)] = rnd
+
+    return Rows(
+        races=tuple(races),
+        circuits=by_id("circuits", "id, name, location", circuit_ids),
+        results=tuple(unique_results.values()),
+        standings=tuple(standing_rows),
+        drivers=by_id("drivers", "id, ref, code, forename, surname", driver_ids),
+        constructors=by_id("constructors", "id, ref, name", constructor_ids),
+        schedules=schedules,
+        scheduled_seasons=frozenset(scheduled),
+    )
+
+
+# ── Assembly: pure, from the rows and the clock ──
+
+
+@dataclass(frozen=True)
+class PodiumPlace:
+    position: int
+    code: str
+    driver_ref: str
+    last: str
+    name: str  # "Andrea Kimi Antonelli"
+    team: str
+    team_id: str
+    grid: int
+
+
+@dataclass(frozen=True)
+class Moment:
+    """The view at one instant and everything the page shows with it."""
+
+    choice: ViewChoice
+    snapshot: Snapshot
+    race_id: int | None  # the view's race: race week's next, or the last race
+    schedule: RoundSchedule | None  # the view's race in the session times file
+    podium: tuple[PodiumPlace, ...]  # after a race
+    photo_round: int  # the round whose photo links the faces take
+
+
+@dataclass(frozen=True)
+class _Race:
+    row: dict
+    start: datetime
+    has_results: bool
+
+    @property
+    def key(self) -> tuple[int, int]:
+        return (self.row["season"], self.row["round"])
+
+
+def race_start(row: Mapping, schedule: RoundSchedule | None) -> datetime | None:
+    """A race's start in UTC: its date and time, else the session times file's
+    race start, else None (the race is left out, since part 1 refuses a start
+    with no zone and midnight would be a made-up time)."""
+    if row.get("time"):
+        clock = time.fromisoformat(str(row["time"]))
+        day = date.fromisoformat(str(row["date"]))
+        return datetime.combine(
+            day, clock.replace(tzinfo=clock.tzinfo or UTC)
+        ).astimezone(UTC)
+    if schedule is not None and schedule.race.start is not None:
+        return schedule.race.start
+    return None
+
+
+def _code(driver: Mapping) -> str:
+    return driver.get("code") or str(driver.get("surname", ""))[:3].upper()
+
+
+def _result_in(race: _Race, now: datetime) -> bool:
+    return race.has_results and race.start <= now
+
+
+def _cancelled(race: _Race, now: datetime) -> bool:
+    return not _result_in(race, now) and now >= race.start + CANCELLED_AFTER
+
+
+class _Season:
+    """One season's rows, indexed."""
+
+    def __init__(self, rows: Rows, races: Sequence[_Race], season: int) -> None:
+        self.rows = rows
+        self.season = season
+        self.races = sorted(
+            (r for r in races if r.row["season"] == season),
+            key=lambda r: r.row["round"],
+        )
+        self.round_of = {r.row["id"]: r.row["round"] for r in self.races}
+        self.results = [x for x in rows.results if x["race_id"] in self.round_of]
+
+    def standings(self, kind: str) -> dict[int, list[dict]]:
+        by_round: dict[int, list[dict]] = defaultdict(list)
+        for s in self.rows.standings:
+            if s["season"] == self.season and s["type"] == kind:
+                by_round[s["round"]].append(s)
+        return by_round
+
+    def latest_team(self) -> dict[int, int]:
+        """Each driver's constructor in his latest race of the season."""
+        latest: dict[int, tuple[int, int]] = {}
+        for x in self.results:
+            rnd = self.round_of[x["race_id"]]
+            if x["constructor_id"] and rnd >= latest.get(x["driver_id"], (0, 0))[0]:
+                latest[x["driver_id"]] = (rnd, x["constructor_id"])
+        return {did: cid for did, (_, cid) in latest.items()}
+
+
+def _wins(rows: Iterable[dict]) -> int:
+    return sum(r.get("wins") or 0 for r in rows)
+
+
+def _table(
+    season: _Season, kind: str, after_round: int
+) -> tuple[list[tuple[int, float, int]], bool]:
+    """The championship order after ``after_round`` as (entity, points, wins),
+    and whether the next round's sprint is already in it.
+
+    Standings ahead of the results by a sprint only are used (their wins stop
+    at ``after_round``); otherwise the latest stored round up to
+    ``after_round``, plus the results of any Grand Prix its wins show it lacks.
+    """
+    by_round = season.standings(kind)
+    nxt = after_round + 1
+    sprint_in = nxt in by_round and _wins(by_round[nxt]) <= after_round
+    if sprint_in:
+        base_round: int | None = nxt
+        covered = after_round
+    else:
+        base_round = max((r for r in by_round if r <= after_round), default=None)
+        covered = (
+            0 if base_round is None else min(base_round, _wins(by_round[base_round]))
+        )
+
+    base = by_round.get(base_round, []) if base_round is not None else []
+    stored_order = sorted(
+        base, key=lambda s: (s["position"] is None, s["position"] or 0)
+    )
+    points = {s["entity_id"]: float(s["points"] or 0) for s in stored_order}
+    wins = {s["entity_id"]: int(s.get("wins") or 0) for s in stored_order}
+
+    key = "driver_id" if kind == "driver" else "constructor_id"
+    added = False
+    for x in season.results:
+        rnd = season.round_of[x["race_id"]]
+        entity = x[key]
+        if entity is None or not covered < rnd <= after_round:
+            continue
+        added = True
+        points[entity] = points.get(entity, 0.0) + float(x.get("points") or 0)
+        wins.setdefault(entity, 0)
+        if x.get("position") == 1:
+            wins[entity] += 1
+    order = list(points)
+    if added:
+        # Re-rank on the new totals; a tie keeps the stored order
+        rank = {e: i for i, e in enumerate(order)}
+        order.sort(key=lambda e: (-points[e], rank[e]))
+    return [(e, points[e], wins[e]) for e in order], sprint_in
+
+
+def _race_info(rows: Rows, race: _Race, sprint_run: bool = False) -> RaceInfo:
+    sched = rows.schedules.get(race.key)
+    circuit = rows.circuits.get(race.row.get("circuit_id") or -1, {})
+    if race.row["season"] in rows.scheduled_seasons:
+        sprint = bool(sched and sched.sprint)
+    else:
+        sprint = True  # not known: count its sprint as still to win
+    return RaceInfo(
+        season=race.row["season"],
+        round=race.row["round"],
+        name=race.row["name"],
+        start=race.start,
+        sprint=sprint,
+        circuit=circuit.get("name") or "",
+        locality=circuit.get("location") or "",
+        sessions=tuple(Session(s.name, s.start) for s in sched.sessions)
+        if sched
+        else (),
+        sprint_run=sprint_run,
+    )
+
+
+def _podium(rows: Rows, results: Iterable[dict]) -> tuple[PodiumPlace, ...]:
+    top = sorted(
+        (x for x in results if x.get("position") in (1, 2, 3)),
+        key=lambda x: x["position"],
+    )
+    places = []
+    for x in top:
+        driver = rows.drivers.get(x["driver_id"], {})
+        team = rows.constructors.get(x["constructor_id"], {})
+        if x.get("grid") is None:
+            raise ValueError(f"race {x['race_id']}'s podium has no grid slot")
+        places.append(
+            PodiumPlace(
+                position=x["position"],
+                code=_code(driver),
+                driver_ref=driver.get("ref") or "",
+                last=driver.get("surname") or "",
+                name=" ".join(
+                    n for n in (driver.get("forename"), driver.get("surname")) if n
+                ),
+                team=team.get("name") or "",
+                team_id=team.get("ref") or "",
+                grid=int(x["grid"]),
+            )
+        )
+    return tuple(places)
+
+
+def _placed(podium: Sequence[PodiumPlace]) -> tuple[Placed, Placed, Placed]:
+    first, second, third = (Placed(p.code, p.last, p.team, p.grid) for p in podium)
+    return (first, second, third)
+
+
+def assemble(rows: Rows, now: datetime) -> Moment:
+    """The view at ``now`` and its snapshot, from ``rows``.
+
+    Raises ValueError when the data can't make the view (a podium without its
+    grid slots, say); the route answers 503 rather than a wrong page.
+    """
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("now must be timezone-aware")
+    now = now.astimezone(UTC)
+
+    with_results = {x["race_id"] for x in rows.results}
+    races: list[_Race] = []
+    for row in rows.races:
+        start = race_start(row, rows.schedules.get((row["season"], row["round"])))
+        if start is None:
+            logger.warning(
+                "%s round %s has no start time; the briefing leaves it out",
+                row["season"],
+                row["round"],
+            )
+            continue
+        races.append(_Race(row, start, row["id"] in with_results))
+
+    choice = pick_view(
+        now,
+        [Race(r.row["season"], r.row["round"], r.start, r.has_results) for r in races],
+    )
+    by_key = {r.key: r for r in races}
+    view_race = (
+        by_key.get((choice.race.season, choice.race.round)) if choice.race else None
+    )
+
+    done = [r for r in races if _result_in(r, now)]
+    if view_race is not None:
+        season_no = view_race.row["season"]
+    elif done:
+        # The off-season stays on the finished season until the next one has
+        # a result
+        season_no = max(done, key=lambda r: r.start).row["season"]
+    else:
+        season_no = max((r.row["season"] for r in races), default=now.year)
+    season = _Season(rows, races, season_no)
+    after_round = max(
+        (r.row["round"] for r in season.races if _result_in(r, now)), default=0
+    )
+
+    drivers, sprint_in = _table(season, "driver", after_round)
+    teams, _ = _table(season, "constructor", after_round)
+    team_of = season.latest_team()
+    standings = tuple(
+        Driver(
+            code=_code(rows.drivers.get(did, {})),
+            last=rows.drivers.get(did, {}).get("surname") or "",
+            team=rows.constructors.get(team_of.get(did, -1), {}).get("name") or "",
+            points=points,
+            wins=wins,
+        )
+        for did, points, wins in drivers
+    )
+    constructors = tuple(
+        Team(
+            name=rows.constructors.get(cid, {}).get("name") or "",
+            team_id=rows.constructors.get(cid, {}).get("ref") or "",
+            points=points,
+        )
+        for cid, points, _ in teams
+    )
+    remaining = tuple(
+        _race_info(rows, r, sprint_run=sprint_in and r.row["round"] == after_round + 1)
+        for r in season.races
+        if r.row["round"] > after_round
+        and not _result_in(r, now)
+        and not _cancelled(r, now)
+    )
+
+    ahead = sorted(
+        (r for r in races if not _result_in(r, now) and not _cancelled(r, now)),
+        key=lambda r: (r.start, r.row["season"], r.row["round"]),
+    )
+    if choice.view is View.RACE_WEEK and view_race is not None:
+        next_race = next(
+            (x for x in remaining if x.round == view_race.row["round"]), None
+        )
+        if next_race is None:
+            next_race = _race_info(rows, view_race)
+    elif choice.view is View.AFTER_RACE and view_race is not None:
+        later = next((r for r in ahead if r.start > view_race.start), None)
+        next_race = _race_info(rows, later) if later else None
+        if later is not None and later.row["season"] == season_no:
+            next_race = next(
+                (x for x in remaining if x.round == later.row["round"]), next_race
+            )
+    else:
+        next_race = _race_info(rows, ahead[0]) if ahead else None
+
+    last_year = None
+    latest = None
+    reigning = None
+    podium: tuple[PodiumPlace, ...] = ()
+    if choice.view is View.RACE_WEEK and view_race is not None:
+        last_year = _last_year(rows, races, view_race)
+        if not standings:
+            reigning = _reigning(rows, season_no - 1)
+    elif choice.view is View.AFTER_RACE and view_race is not None:
+        race_results = [x for x in rows.results if x["race_id"] == view_race.row["id"]]
+        podium = _podium(rows, race_results)
+        if len(podium) < 3:
+            raise ValueError(
+                f"{view_race.key} has results but no full podium; the after-race "
+                "view needs one"
+            )
+        scored: dict[str, float] = defaultdict(float)
+        for x in race_results:
+            scored[_code(rows.drivers.get(x["driver_id"], {}))] += float(
+                x.get("points") or 0
+            )
+        latest = LatestRace(
+            race=_race_info(rows, view_race),
+            podium=_placed(podium),
+            points_this_round=dict(scored),
+        )
+
+    snapshot = Snapshot(
+        season=season_no,
+        after_round=after_round,
+        rounds=sum(1 for r in rows.races if r["season"] == season_no),
+        standings=standings,
+        constructors=constructors,
+        remaining=remaining,
+        next_race=next_race,
+        last_year=last_year,
+        latest=latest,
+        reigning=reigning,
+    )
+    return Moment(
+        choice=choice,
+        snapshot=snapshot,
+        race_id=view_race.row["id"] if view_race else None,
+        schedule=rows.schedules.get(view_race.key) if view_race else None,
+        podium=podium,
+        photo_round=view_race.row["round"] if view_race else after_round,
+    )
+
+
+def _last_year(rows: Rows, races: Sequence[_Race], race: _Race) -> LastYear | None:
+    """Last season's race at this weekend's circuit: its podium and who started
+    from pole (grid 1), or None when the data hasn't all of it."""
+    circuit = race.row.get("circuit_id")
+    before = next(
+        (
+            r
+            for r in races
+            if r.row["season"] == race.row["season"] - 1
+            and circuit is not None
+            and r.row.get("circuit_id") == circuit
+            and r.has_results
+        ),
+        None,
+    )
+    if before is None:
+        return None
+    results = [x for x in rows.results if x["race_id"] == before.row["id"]]
+    try:
+        podium = _podium(rows, results)
+    except ValueError:
+        return None
+    if len(podium) < 3:
+        return None
+    pole = next((x for x in results if x.get("grid") == 1), None)
+    pole_name = rows.drivers.get(pole["driver_id"], {}).get("surname") if pole else None
+    return LastYear(
+        year=before.row["season"],
+        round=before.row["round"],
+        podium=_placed(podium),
+        pole=pole_name or None,
+    )
+
+
+def _reigning(rows: Rows, season: int) -> Reigning | None:
+    """Last season's champions: P1 of each table after its last stored round."""
+
+    def champion(kind: str) -> dict | None:
+        rows_ = [
+            s for s in rows.standings if s["season"] == season and s["type"] == kind
+        ]
+        if not rows_:
+            return None
+        last = max(s["round"] for s in rows_)
+        return next(
+            (s for s in rows_ if s["round"] == last and s["position"] == 1), None
+        )
+
+    driver_row, team_row = champion("driver"), champion("constructor")
+    if driver_row is None or team_row is None:
+        return None
+    driver = rows.drivers.get(driver_row["entity_id"], {})
+    team = rows.constructors.get(team_row["entity_id"], {})
+    return Reigning(
+        season=season,
+        champion=Driver(
+            code=_code(driver),
+            last=driver.get("surname") or "",
+            team="",
+            points=float(driver_row["points"] or 0),
+            wins=int(driver_row.get("wins") or 0),
+        ),
+        team=Team(
+            name=team.get("name") or "",
+            team_id=team.get("ref") or "",
+            points=float(team_row["points"] or 0),
+        ),
+    )

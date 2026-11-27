@@ -14,6 +14,8 @@ const ROUTES = new Map([
   ["/api/v1/standings/2026", "api/standings-2026.json"],
   ["/api/v1/standings/2026/progression", "api/standings-2026-progression.json"],
   ["/api/v1/seasons/2026/races", "api/seasons-2026-races.json"],
+  // The off-season example (written by backend/scripts/write_briefing_fixtures.py); the reader's ?tz= is ignored.
+  ["/api/v1/briefing", "api/briefing.json"],
   // An empty driver list: the leader tile shows its no-photo state, as it does when OpenF1 refuses.
   ["/openf1/v1/drivers", "openf1/drivers.json"],
 ]);
