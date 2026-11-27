@@ -1,195 +1,53 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { CURRENT_SEASON } from "@/lib/constants/season";
-import { useStandings, useStandingsProgression } from "@/lib/hooks/use-standings";
-import { useRaceCalendar } from "@/lib/hooks/use-races";
-import { raceStart } from "@/lib/hooks/use-countdown";
+import { useBriefing } from "@/lib/hooks/use-briefing";
 import { DataLinkDown } from "@/components/data-link-down";
 import { ScannerLine } from "@/components/ui/scanner-line";
-import { gsap, useGSAP } from "@/lib/gsap";
-import {
-  ChampionshipLeaderTile,
-  ConstructorLeaderTile,
-  NextRaceTile,
-  Top5Strip,
-  RecentResultsTimeline,
-  ChartPreview,
-} from "@/components/home";
+import { BriefingPanel } from "@/components/briefing/briefing-panel";
+import { PicturePanel } from "@/components/briefing/picture-panel";
+import { AskPanel } from "@/components/briefing/ask-panel";
 
-type TileId = "leader" | "constructor" | "next-race" | "top5" | "recent" | "chart";
-
+/**
+ * The briefing homepage (docs/briefs/001-briefing-homepage.md): one request picks the view (race week,
+ * after a race or the off-season) and brings its lines, chips and picture. The page calls the chat only
+ * when someone asks.
+ */
 export default function HomePage() {
-  const {
-    data: standings,
-    isLoading: standingsLoading,
-    error: standingsError,
-    isFetching: standingsFetching,
-    refetch: refetchStandings,
-  } = useStandings(CURRENT_SEASON);
-  const {
-    data: races,
-    isLoading: racesLoading,
-    error: racesError,
-    isFetching: racesFetching,
-    refetch: refetchRaces,
-  } = useRaceCalendar(CURRENT_SEASON);
-  const { data: progression, refetch: refetchProgression } =
-    useStandingsProgression(CURRENT_SEASON);
+  const { data, isLoading, error, isFetching, refetch } = useBriefing();
 
-  const allLoaded = !standingsLoading && !racesLoading;
-  const hasData = Boolean(standings || races);
-  const linkDown = allLoaded && Boolean(standingsError || racesError);
+  if (error && !data) {
+    return (
+      <div className="px-4 py-6 md:p-8">
+        <DataLinkDown onRetry={() => void refetch()} isRetrying={isFetching} />
+      </div>
+    );
+  }
 
-  const retryDataLink = useCallback(() => {
-    void refetchStandings();
-    void refetchRaces();
-    void refetchProgression();
-  }, [refetchStandings, refetchRaces, refetchProgression]);
-
-  const leader = standings?.driver_standings?.[0];
-  const constructorLeader = standings?.constructor_standings?.[0];
-  const now = new Date();
-  // A race moves from next to recent when its lights go out (its UTC start time), not at midnight
-  // of its day in the reader's zone: east of UTC that midnight comes a day early
-  const pastRaces = races?.filter((r) => r.date && raceStart(r.date, r.time) < now.getTime()) ?? [];
-  const nextRace = races?.find((r) => r.date && raceStart(r.date, r.time) >= now.getTime());
-
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  // `revealedTiles` drives each tile's own entrance (state, read in render).
-  // `scheduledRef` records tiles the cascade has already queued, so a later
-  // data arrival never tweens them twice. It's only touched inside the GSAP
-  // effect, never during render.
-  const [revealedTiles, setRevealedTiles] = useState<Set<TileId>>(new Set());
-  const scheduledRef = useRef<Set<TileId>>(new Set());
-
-  // useGSAP reverts its tweens on unmount, putting tiles back to opacity 0.
-  // Forget what was scheduled too, or a remount (Strict Mode, Fast Refresh)
-  // would skip every tile and leave the page blank.
-  useEffect(() => {
-    const scheduled = scheduledRef.current;
-    return () => scheduled.clear();
-  }, []);
-
-  // True once real data has arrived. Query data stays cached after its first
-  // success, so this never flips back. (It keys on data, not on loading
-  // finishing: a failed load must not start the reveal, or tiles that arrive
-  // on a retry would stay hidden.)
-  const shouldAnimate = hasData;
-
-  // Phase 2 — tile cascade. Re-runs whenever data arrives, because queries can
-  // land at different times (progression, or a recovered data link); only
-  // tiles that haven't revealed yet animate.
-  useGSAP(
-    () => {
-      if (!shouldAnimate) return;
-
-      const scheduled = scheduledRef.current;
-      const tiles = gsap.utils
-        .toArray<HTMLElement>("[data-tile-id]")
-        .filter((el) => !scheduled.has(el.dataset.tileId as TileId));
-      if (tiles.length === 0) return;
-      const firstReveal = scheduled.size === 0;
-      const ids = tiles.map((el) => el.dataset.tileId as TileId);
-      ids.forEach((id) => scheduled.add(id));
-
-      // Tiles show at once: the old cascade ran past a second, and text must be
-      // settled when it appears (DESIGN.md, Motion). Only the tiles on screen
-      // now; tiles that mount later get their turn.
-      gsap.set(tiles, { opacity: 1, y: 0, scale: 1 });
-      if (firstReveal) gsap.set(".home-subtext", { opacity: 1 });
-      setRevealedTiles((prev) => new Set([...prev, ...ids]));
-    },
-    { scope: containerRef, dependencies: [shouldAnimate, standings, races, progression] }
-  );
+  if (isLoading || !data) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-3 px-4 py-32">
+        <ScannerLine className="w-full max-w-md" />
+        <p className="font-data text-xs uppercase tracking-widest text-f1-muted">Loading the briefing</p>
+      </div>
+    );
+  }
 
   return (
-    <div ref={containerRef} className="relative min-h-screen">
-      <div className="absolute inset-0 bg-grid-lines opacity-40 pointer-events-none" />
-
-      <div className="relative p-6 md:p-8 space-y-3">
-        {/* Page header: the subtext shows once data has arrived */}
-        <div className="mb-6">
-          <h1 className="font-heading text-2xl font-bold text-f1-text tracking-tight">Race Control</h1>
-          <p className="home-subtext text-f1-muted text-sm mt-0.5 font-data" style={{ opacity: 0 }}>
-            {CURRENT_SEASON} Season
-            {standings ? ` — After Round ${standings.round}` : ""}
-          </p>
+    <div className="mx-auto w-full max-w-[1400px] px-4 py-6 md:p-8">
+      <div className="mb-5 flex flex-col gap-1">
+        <p className="font-data text-[11px] uppercase tracking-widest text-f1-muted">{data.eyebrow}</p>
+        <h1 className="font-heading text-2xl font-semibold tracking-tight text-f1-text">{data.title}</h1>
+        <p className="text-sm text-f1-muted">{data.meta}</p>
+      </div>
+      <div className="grid grid-cols-1 gap-4 min-[1360px]:grid-cols-[520px_minmax(0,1fr)] min-[1360px]:grid-rows-[auto_1fr] min-[1360px]:[grid-template-areas:'brief_pic'_'ask_pic']">
+        <div className="min-w-0 min-[1360px]:[grid-area:brief]">
+          <BriefingPanel intro={data.intro} lines={data.lines} />
         </div>
-
-        {/* Loading indicator */}
-        {!allLoaded && (
-          <div className="flex flex-col items-center justify-center py-32 gap-3">
-            <ScannerLine className="w-full max-w-md" />
-            <p className="font-data text-[11px] text-f1-muted tracking-widest uppercase">
-              Loading Race Data...
-            </p>
-          </div>
-        )}
-
-        {/* Data link down: the API couldn't be reached */}
-        {linkDown && !hasData && (
-          <div className="py-16">
-            <DataLinkDown
-              onRetry={retryDataLink}
-              isRetrying={standingsFetching || racesFetching}
-            />
-          </div>
-        )}
-
-        {/* Grid — always mounted so GSAP can measure tiles on cached return visits */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-
-          {leader && (
-            <div data-tile-id="leader" className="md:col-span-2 md:row-span-2" style={{ opacity: 0 }}>
-              <ChampionshipLeaderTile
-                leader={leader}
-                revealed={revealedTiles.has("leader")}
-              />
-            </div>
-          )}
-
-          {constructorLeader && (
-            <div data-tile-id="constructor" className="md:col-span-2" style={{ opacity: 0 }}>
-              <ConstructorLeaderTile
-                leader={constructorLeader}
-                revealed={revealedTiles.has("constructor")}
-              />
-            </div>
-          )}
-
-          {nextRace && (
-            <div data-tile-id="next-race" className="md:col-span-2" style={{ opacity: 0 }}>
-              <NextRaceTile
-                race={nextRace}
-                revealed={revealedTiles.has("next-race")}
-              />
-            </div>
-          )}
-
-          {standings?.driver_standings && (
-            <div data-tile-id="top5" className="md:col-span-4" style={{ opacity: 0 }}>
-              <Top5Strip standings={standings.driver_standings} />
-            </div>
-          )}
-
-          {pastRaces.length > 0 && (
-            <div data-tile-id="recent" className="md:col-span-4" style={{ opacity: 0 }}>
-              <RecentResultsTimeline races={pastRaces} />
-            </div>
-          )}
-
-          {progression && progression.length > 0 && (
-            <div data-tile-id="chart" className="md:col-span-4" style={{ opacity: 0 }}>
-              <ChartPreview
-                progressions={progression}
-                roundLabels={Object.fromEntries(
-                  (races ?? []).map((r) => [r.round, r.circuit.country ?? `R${r.round}`])
-                )}
-              />
-            </div>
-          )}
+        <div className="min-w-0 min-[1360px]:[grid-area:pic]">
+          <PicturePanel picture={data.picture} phase={data.phase} />
+        </div>
+        <div className="min-w-0 min-[1360px]:[grid-area:ask]">
+          <AskPanel chips={data.chips} />
         </div>
       </div>
     </div>

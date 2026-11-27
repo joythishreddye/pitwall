@@ -1,0 +1,128 @@
+"use client";
+
+import { useId, useRef, useState } from "react";
+import { Calendar, Flag, History, Minus, Plus, Shield, type LucideIcon } from "lucide-react";
+import { gsap, useGSAP, respectsReducedMotion } from "@/lib/gsap";
+import { getTeamHexColor } from "@/lib/constants/teams";
+import type { BriefingLine } from "@/lib/schemas/briefing";
+import { FaceTile } from "./face-tile";
+
+const ICONS: Record<string, LucideIcon> = {
+  calendar: Calendar,
+  flag: Flag,
+  history: History,
+  shield: Shield,
+};
+
+interface BriefingPanelProps {
+  intro: string;
+  lines: BriefingLine[];
+}
+
+/**
+ * The engineer's briefing: the intro, then one line per call. The calls type in (within 300 ms, stagger
+ * included); each opens its detail. With reduced motion nothing types.
+ */
+export function BriefingPanel({ intro, lines }: BriefingPanelProps) {
+  const scope = useRef<HTMLElement>(null);
+  // Read once on the client: the panel renders only after the briefing loads, never on the server
+  const [typed, setTyped] = useState(() => respectsReducedMotion());
+
+  useGSAP(
+    () => {
+      if (typed) return;
+      gsap.fromTo(
+        "[data-call]",
+        { clipPath: "inset(0 100% 0 0)" },
+        {
+          clipPath: "inset(0 0% 0 0)",
+          duration: 0.2,
+          ease: "steps(24)",
+          stagger: 0.025,
+          onComplete: () => setTyped(true),
+        },
+      );
+    },
+    { scope },
+  );
+
+  return (
+    <section
+      ref={scope}
+      aria-labelledby="briefing-heading"
+      className="flex flex-col border border-f1-grid bg-f1-dark-2"
+    >
+      <div className="flex items-center justify-between gap-3 border-b border-f1-grid px-4 py-3">
+        <h2 id="briefing-heading" className="font-data text-[11px] uppercase tracking-widest text-f1-text">
+          Engineer&apos;s briefing
+        </h2>
+        <p aria-live="polite" className="font-data text-[11px] uppercase tracking-widest text-f1-muted">
+          {typed ? "Tap a line for details" : "Transmitting"}
+        </p>
+      </div>
+      <p className="px-4 pt-3 text-sm leading-relaxed text-f1-muted">{intro}</p>
+      <ul className="flex flex-col py-2">
+        {lines.map((line, i) => (
+          <Line key={`${line.tag}-${i}`} line={line} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Line({ line }: { line: BriefingLine }) {
+  const [open, setOpen] = useState(false);
+  const detailId = useId();
+  const Icon = line.icon ? ICONS[line.icon] : undefined;
+
+  return (
+    <li className="border-t border-f1-grid first:border-t-0">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={detailId}
+        onClick={() => setOpen((o) => !o)}
+        className="flex min-h-11 w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left transition-colors duration-100 hover:bg-f1-dark-3"
+      >
+        <Lead line={line} Icon={Icon} />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="font-data text-[11px] uppercase tracking-widest text-f1-muted">{line.tag}</span>
+          <span data-call className="text-sm font-medium leading-snug text-f1-text">
+            {line.call}
+          </span>
+        </span>
+        {open ? (
+          <Minus aria-hidden="true" className="h-4 w-4 shrink-0 text-f1-muted" />
+        ) : (
+          <Plus aria-hidden="true" className="h-4 w-4 shrink-0 text-f1-muted" />
+        )}
+      </button>
+      <div id={detailId} hidden={!open} className="px-4 pb-3 pl-[4.25rem]">
+        <p className="text-sm leading-relaxed text-f1-muted">{line.detail}</p>
+      </div>
+    </li>
+  );
+}
+
+/** Up to two driver faces, else the line's icon (on its team's colour when it has one). */
+function Lead({ line, Icon }: { line: BriefingLine; Icon: LucideIcon | undefined }) {
+  if (line.drivers.length > 0) {
+    return (
+      <span aria-hidden="true" className="flex min-w-10 shrink-0 -space-x-3">
+        {line.drivers.slice(0, 2).map((face) => (
+          <FaceTile key={face.code} face={face} size={line.drivers.length > 1 ? 32 : 40} />
+        ))}
+      </span>
+    );
+  }
+  const team = line.teamId ? getTeamHexColor(line.teamId) : null;
+  return (
+    <span
+      aria-hidden="true"
+      className="flex h-10 w-10 shrink-0 items-center justify-center border border-f1-grid bg-f1-dark-3 text-f1-muted"
+      style={team ? { backgroundImage: `linear-gradient(160deg, ${team} 0%, transparent 80%)` } : undefined}
+    >
+      {Icon ? <Icon className="h-4 w-4" /> : null}
+    </span>
+  );
+}

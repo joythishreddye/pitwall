@@ -46,10 +46,10 @@ interface SSEEvent {
 
 const SESSION_KEY = "pitwall_chat_history";
 
-function loadSession(): ChatMessage[] {
-  if (typeof window === "undefined") return [];
+function loadSession(key: string | null): ChatMessage[] {
+  if (typeof window === "undefined" || key === null) return [];
   try {
-    const raw = sessionStorage.getItem(SESSION_KEY);
+    const raw = sessionStorage.getItem(key);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as ChatMessage[];
     // Drop any message that was still streaming when the tab navigated away
@@ -59,12 +59,12 @@ function loadSession(): ChatMessage[] {
   }
 }
 
-function saveSession(messages: ChatMessage[]) {
-  if (typeof window === "undefined") return;
+function saveSession(key: string | null, messages: ChatMessage[]) {
+  if (typeof window === "undefined" || key === null) return;
   try {
     // Only persist completed messages
     const completed = messages.filter((m) => !m.isStreaming);
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(completed));
+    sessionStorage.setItem(key, JSON.stringify(completed));
   } catch {
     // sessionStorage can throw if storage is full — fail silently
   }
@@ -73,7 +73,20 @@ function saveSession(messages: ChatMessage[]) {
 // sessionStorage never notifies this hook, so the subscription does nothing.
 const subscribeNever = () => () => {};
 
-export function useChat() {
+export interface UseChatOptions {
+  /** Where the tab keeps its thread (sessionStorage), or null to keep none. Defaults to the chat page's. */
+  storageKey?: string | null;
+}
+
+export interface SendOptions {
+  /**
+   * A TRY ASKING chip: sent alone, with no history, and flagged so the API can reuse the answer a
+   * first tap got.
+   */
+  chip?: boolean;
+}
+
+export function useChat({ storageKey = SESSION_KEY }: UseChatOptions = {}) {
   // Start with [] on both server and client so hydration always matches.
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -90,18 +103,18 @@ export function useChat() {
   // A guarded state update during render runs once and needs no effect.
   if (hydrated && !restored) {
     setRestored(true);
-    const stored = loadSession();
+    const stored = loadSession(storageKey);
     if (stored.length > 0) setMessages(stored);
   }
 
   // Persist completed messages whenever they change, but only after the
   // restore, so the empty first render can't overwrite the stored session.
   useEffect(() => {
-    if (restored) saveSession(messages);
-  }, [messages, restored]);
+    if (restored) saveSession(storageKey, messages);
+  }, [messages, restored, storageKey]);
 
   const sendMessage = useCallback(
-    async (content: string) => {
+    async (content: string, { chip = false }: SendOptions = {}) => {
       if (!content.trim() || isLoading) return;
 
       setError(null);
@@ -125,11 +138,13 @@ export function useChat() {
       setMessages((prev) => [...prev, userMessage, assistantMessage]);
       setIsLoading(true);
 
-      // Build history from existing messages (last 3 exchanges = 6 messages)
-      const history = messages
-        .filter((m) => !m.isStreaming)
-        .slice(-6)
-        .map((m) => ({ role: m.role, content: m.content }));
+      // Build history from existing messages (last 3 exchanges = 6 messages); a chip goes alone
+      const history = chip
+        ? []
+        : messages
+            .filter((m) => !m.isStreaming)
+            .slice(-6)
+            .map((m) => ({ role: m.role, content: m.content }));
 
       const controller = new AbortController();
       abortRef.current = controller;
@@ -138,7 +153,7 @@ export function useChat() {
         const response = await fetch(`${API_BASE}/api/v1/chat`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: content.trim(), history }),
+          body: JSON.stringify(chip ? { message: content.trim(), history, chip } : { message: content.trim(), history }),
           signal: controller.signal,
         });
 
