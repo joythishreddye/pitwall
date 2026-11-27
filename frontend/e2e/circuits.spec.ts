@@ -1,3 +1,4 @@
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 // Circuit drawings and facts are matched on the API's circuit name (lib/constants/circuits.ts). Qatar's circuit
@@ -12,14 +13,16 @@ test.beforeEach(async ({ context, baseURL }) => {
   );
 });
 
-test("the Next Race tile draws Qatar's circuit", async ({ page }) => {
-  // Wed 25 Nov: Qatar (round 22, Sun 29 Nov) is the next race
-  await page.clock.setFixedTime(new Date("2026-11-25T18:00:00Z"));
+test("the race week picture draws Qatar's circuit", async ({ page }) => {
+  // Wed 25 Nov: Qatar (round 22, Sun 29 Nov) is the next race. The briefing picks the view, so the page
+  // gets the saved Qatar race-week example
+  const file = path.join(test.info().project.testDir, "fixtures/api/briefing/race-week-qatar.json");
+  await page.route("**/api/v1/briefing**", (route) => route.fulfill({ path: file }));
+  await page.clock.setFixedTime(new Date("2026-11-25T19:00:00Z"));
   await page.goto("/");
-  const tile = page
-    .getByText("Next Race", { exact: true })
-    .locator("xpath=ancestor::div[contains(@class, 'overflow-hidden')][1]");
-  await expect(tile).toContainText("Lusail International Circuit");
-  // The outline sits in its own aria-hidden layer, apart from the calendar icon
-  await expect(tile.locator(':scope > div[aria-hidden="true"] svg')).toHaveCount(1);
+  const picture = page.locator('section[aria-labelledby="picture-heading"]');
+  await expect(picture).toContainText("Lusail International Circuit");
+  // The outline and its start marker sit in their own aria-hidden frame
+  await expect(picture.locator('div[aria-hidden="true"] svg').first()).toBeVisible();
+  await expect(picture.getByText("Start / finish", { exact: true })).toBeVisible();
 });

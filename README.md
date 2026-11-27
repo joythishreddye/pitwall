@@ -47,7 +47,7 @@ A held-out question set is next.
 Standings, results, qualifying and driver profiles for 2018–2026, with lap times, tyre stints and pit stops from 2022. Ingested from Jolpica and FastF1 into Supabase Postgres and served by FastAPI.
 
 ### Pit-wall interface
-Next.js 16 and GSAP: circuit outlines that draw themselves, chat shown as radio transmissions, a race-control home dashboard, team-color accents throughout.
+Next.js 16 and GSAP: circuit outlines that draw themselves, chat shown as radio transmissions, a homepage that briefs you like a race engineer (race week, after a race or the off-season, with questions to tap), team-color accents throughout.
 
 ## Engineering notes
 

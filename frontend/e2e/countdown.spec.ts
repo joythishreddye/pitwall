@@ -1,3 +1,4 @@
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 // The Next Race tile counts to the race's start: Jolpica's UTC start time, which the API sends without a
@@ -16,38 +17,15 @@ for (const timezoneId of ["America/Los_Angeles", "Asia/Tokyo"]) {
   test.describe(`the next race countdown in ${timezoneId}`, () => {
     test.use({ timezoneId });
 
-    test("counts to the race's start, not to midnight of its day", async ({ page }) => {
-      await page.clock.setFixedTime(new Date("2026-11-25T18:00:00Z"));
-      await page.goto("/");
-      const timer = page.getByRole("timer", { name: "Time to the race" });
-      await expect(timer).toHaveText("03D:22H:00M:00S");
-    });
-
-    test("on race day before the start, it still counts to that race", async ({ page }) => {
-      // Sun 29 Nov 01:00 in Tokyo and Sat 28 Nov 08:00 in Los Angeles
-      await page.clock.setFixedTime(new Date("2026-11-28T16:00:00Z"));
-      await page.goto("/");
-      const timer = page.getByRole("timer", { name: "Time to the race" });
-      await expect(timer).toHaveText("01D:00H:00M:00S");
-      // And it isn't in Recent Results yet: that's for races already started (Las Vegas, id 194)
-      await expect(page.locator('a[href="/races/194"]')).toBeVisible();
-      await expect(page.locator('a[href="/races/195"]')).toHaveCount(0);
-    });
-
-    test("RACE DAY shows on the day the race starts in the reader's zone", async ({ page }) => {
-      // Sun 29 Nov 07:30 in Los Angeles and Mon 30 Nov 00:30 in Tokyo: half an hour before the start in both
-      await page.clock.setFixedTime(new Date("2026-11-29T15:30:00Z"));
-      await page.goto("/");
-      await expect(page.getByRole("timer", { name: "Time to the race" })).toHaveText("00D:00H:30M:00S");
-      await expect(page.getByText("RACE DAY", { exact: true })).toBeVisible();
-    });
-
-    test("RACE DAY doesn't show the day before the race starts in the reader's zone", async ({ page }) => {
-      // Sat 28 Nov 08:00 in Los Angeles and Sun 29 Nov 01:00 in Tokyo: Qatar's date, but the start is Monday there
+    // The homepage's countdown is the briefing's now (home.spec.ts): it counts to the instant the briefing
+    // sends, so the zone can't move it. RACE DAY isn't on the briefing page, so its two tests went with the
+    // old Next Race tile.
+    test("the homepage counts to the race's start, not to midnight of its day", async ({ page }) => {
+      const file = path.join(test.info().project.testDir, "fixtures/api/briefing/race-week-qatar.json");
+      await page.route("**/api/v1/briefing**", (route) => route.fulfill({ path: file }));
       await page.clock.setFixedTime(new Date("2026-11-28T16:00:00Z"));
       await page.goto("/");
       await expect(page.getByRole("timer", { name: "Time to the race" })).toHaveText("01D:00H:00M:00S");
-      await expect(page.getByText("RACE DAY", { exact: true })).toHaveCount(0);
     });
 
     test("the races page agrees: on race day before the start, that race is upcoming", async ({ page }) => {
