@@ -62,6 +62,8 @@ class Driver:
     team: str
     points: float
     wins: int
+    ref: str = ""  # "antonelli": the title fight's key
+    team_id: str = ""  # "mercedes": his face tile's colour
 
 
 @dataclass(frozen=True)

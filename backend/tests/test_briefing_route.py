@@ -345,3 +345,63 @@ async def test_the_race_under_way_is_its_own_phase(
     body = response.json()
     assert (body["view"], body["phase"]) == ("race_week", "under_way")
     assert body["picture"]["sessions"][-1]["state"] == "live"
+
+
+# ── What the page needs beyond the lines ──
+
+
+async def test_race_week_names_the_circuit_for_its_drawing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    example = BY_SLUG["race-week-qatar"]
+    response = await _get(
+        monkeypatch, FakeSupabase(example_tables(example)), example.now
+    )
+
+    assert response.json()["picture"]["circuit"] == "Lusail International Circuit"
+
+
+async def test_each_face_carries_its_drivers_team_for_the_tile_colour(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    example = BY_SLUG["race-week-qatar"]
+    rows = example_tables(example)
+    response = await _get(monkeypatch, FakeSupabase(rows), example.now)
+
+    faces = {
+        f["code"]: f["teamId"]
+        for line in response.json()["lines"]
+        for f in line["drivers"]
+    }
+    assert faces["ANT"] == "mercedes"
+    assert faces["VER"] == "red_bull"
+    assert all(faces.values())
+
+
+async def test_after_a_race_the_faces_take_the_podiums_teams(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    example = BY_SLUG["after-race-las-vegas"]
+    response = await _get(
+        monkeypatch, FakeSupabase(example_tables(example)), example.now
+    )
+
+    body = response.json()
+    team_of = {p["code"]: p["teamId"] for p in body["picture"]["podium"]}
+    faces = [f for line in body["lines"] for f in line["drivers"]]
+    assert faces
+    assert all(f["teamId"] == team_of.get(f["code"], f["teamId"]) for f in faces)
+    assert all(f["teamId"] for f in faces)
+
+
+async def test_the_title_fight_gives_each_drivers_code_for_its_end_label(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    example = BY_SLUG["off-season-2026"]
+    response = await _get(
+        monkeypatch, FakeSupabase(example_tables(example)), example.now
+    )
+
+    drivers = response.json()["picture"]["drivers"]
+    assert drivers[0]["code"] == "ANT"
+    assert all(d["code"] for d in drivers)

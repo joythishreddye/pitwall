@@ -42,6 +42,7 @@ class _Out(BaseModel):
 class Face(_Out):
     code: str
     headshot_url: str | None  # None: the page shows the code
+    team_id: str | None  # the tile's team colour; None: a plain tile
 
 
 class BriefingLine(_Out):
@@ -65,6 +66,7 @@ class SessionSlot(_Out):
 class SessionsPicture(_Out):
     kind: Literal["sessions"] = "sessions"
     title: str
+    circuit: str  # "Lusail International Circuit": the page draws its outline
     race_start: str
     race_start_text: str
     sessions: list[SessionSlot]
@@ -90,6 +92,7 @@ class PodiumPicture(_Out):
 
 class TitleFightDriver(_Out):
     driver_ref: str
+    code: str | None = None  # "ANT", for the end label; None: not in the standings
     surname: str
     constructor_ref: str | None
     rounds: list[int]
@@ -196,6 +199,7 @@ def briefing_page(
         )
         picture: SessionsPicture | PodiumPicture | TitleFightPicture = SessionsPicture(
             title=f"NEXT RACE · {rounds.format(race.round)}",
+            circuit=race.circuit,
             race_start=iso(race.start),
             race_start_text=when(race.start, tz),
             sessions=slots,
@@ -238,7 +242,11 @@ def briefing_page(
             meta = f"Standings after round {snap.after_round} of {snap.rounds}"
         else:
             meta = f"Final standings after round {snap.after_round} of {snap.rounds}"
-        fight = list(title_fight(snap.season))
+        code_of = {d.ref: d.code for d in snap.standings if d.ref}
+        fight = [
+            d.model_copy(update={"code": code_of.get(d.driver_ref)})
+            for d in title_fight(snap.season)
+        ]
         if not _ends_on_standings(fight, moment.points_by_ref):
             # A chart that contradicts the lines is worse than none
             logger.warning(
@@ -254,6 +262,9 @@ def briefing_page(
             drivers=fight,
         )
 
+    # A face takes its driver's team now, or on the podium he's in
+    team_of = {d.code: d.team_id for d in snap.standings if d.team_id}
+    team_of.update({p.code: p.team_id for p in moment.podium if p.team_id})
     return BriefingPage(
         view=choice.view.value,
         phase=choice.phase.value if choice.phase else None,
@@ -267,7 +278,10 @@ def briefing_page(
                 tag=line.tag,
                 call=line.call,
                 detail=line.detail,
-                drivers=[Face(code=c, headshot_url=headshot(c)) for c in line.drivers],
+                drivers=[
+                    Face(code=c, headshot_url=headshot(c), team_id=team_of.get(c))
+                    for c in line.drivers
+                ],
                 icon=line.icon,
                 team_id=line.team_id,
             )
