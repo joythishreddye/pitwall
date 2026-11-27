@@ -150,6 +150,8 @@ def main(cache: Path, out: Path) -> int:
     extras = _extras(cache, failed)
     for folder in sorted(p for p in cache.iterdir() if p.is_dir() and p.name.isdigit()):
         results = _read(folder, "jolpica-results", [])
+        if isinstance(results, dict):  # one race on its own, as the fixtures hold it
+            results = [results]
         if not results or not results[0].get("Results"):
             continue
         try:
@@ -161,6 +163,14 @@ def main(cache: Path, out: Path) -> int:
         c = replay["checks"]
         if c["trackDirection"] == "mirrored":
             failed.append(f"round {folder.name}: {replay['circuitId']} is mirrored")
+        if c["trackDirection"] == "none":
+            failed.append(f"round {folder.name}: no outline for {replay['circuitId']}")
+        if c["lightsOutFrom"] != "timing":
+            # the race control and weather clock would sit minutes off the lap clock
+            failed.append(
+                f"round {folder.name}: lights out from {c['lightsOutFrom']}, "
+                f"not the cars' timing"
+            )
         files[f"{replay['round']:02d}.json"] = replay
         if replay["track"]:
             files[f"outlines/{replay['circuitId']}.json"] = {

@@ -439,11 +439,13 @@ def screen_area(points: list[list[float]]) -> float:
 
 def track_direction(circuit_id: str, points: list[list[float]]) -> str:
     """'ok' when the outline runs the circuit's real way round on screen, 'mirrored'
-    when it runs the other way, 'unchecked' for no outline, a figure of eight or an
-    unlisted circuit.
+    when it runs the other way, 'none' when there's no outline, and 'unchecked' for a
+    figure of eight or an unlisted circuit.
     """
+    if not points:
+        return "none"
     real = DIRECTION.get(circuit_id)
-    if not points or real not in ("clockwise", "anticlockwise"):
+    if real not in ("clockwise", "anticlockwise"):
         return "unchecked"
     drawn = "clockwise" if screen_area(points) > 0 else "anticlockwise"
     return "ok" if drawn == real else "mirrored"
@@ -472,10 +474,11 @@ def line_order(drivers: list[dict[str, Any]]) -> list[str]:
     """The order cars crossed the line: more laps first, then the lower summed time.
 
     Only cars with a time for every lap they completed take part; the rest can't be
-    placed.
+    placed. A car with more lap times than credited laps (checks.extraLaps) is placed
+    on its credited laps.
     """
-    timed = [d for d in drivers if d["laps"] > 0 and len(d["laptimes"]) == d["laps"]]
-    timed.sort(key=lambda d: (-d["laps"], sum(d["laptimes"])))
+    timed = [d for d in drivers if d["laps"] > 0 and len(d["laptimes"]) >= d["laps"]]
+    timed.sort(key=lambda d: (-d["laps"], sum(d["laptimes"][: d["laps"]])))
     return [d["code"] for d in timed]
 
 
@@ -500,7 +503,7 @@ def result_changes(drivers: list[dict[str, Any]]) -> list[dict[str, Any]]:
         d = timed[code]
         added = None
         if d["raceTime"] is not None:
-            added = round(d["raceTime"] - sum(d["laptimes"]), 1)
+            added = round(d["raceTime"] - sum(d["laptimes"][: d["laps"]]), 1)
         changes.append(
             {"code": code, "crossed": crossed, "official": d["pos"], "addedSecs": added}
         )

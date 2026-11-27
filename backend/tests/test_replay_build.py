@@ -230,6 +230,17 @@ def test_lap_times_beyond_the_credited_laps_are_kept_and_listed() -> None:
     assert replay["checks"]["extraLaps"] == [{"code": "HAM", "laps": 70, "timed": 71}]
 
 
+def test_a_car_with_an_extra_lap_time_is_placed_on_its_credited_laps() -> None:
+    # Silverstone 2026's SAI: timed on one lap more than the result credits him with.
+    # He still takes part in the line order, on his credited laps only.
+    laps = copy.deepcopy(_load("jolpica-laps"))
+    last = next(lap for lap in laps[0]["Laps"] if lap["number"] == "71")
+    extra = {"driverId": "hamilton", "position": "9", "time": "1:30.000"}
+    last["Timings"].append(extra)
+    replay = build_replay(_brazil(laps=laps))
+    assert line_order(replay["drivers"]) == ["NOR", "VER", "LEC", "LAW", "HAM", "STR"]
+
+
 # ── The official result ──────────────────────────────────────────────────────
 
 
@@ -558,7 +569,7 @@ def test_a_figure_of_eight_or_an_unknown_circuit_isnt_checked() -> None:
     track = outline(_outline_fixture("monaco"))
     assert track_direction("suzuka", track) == "unchecked"
     assert track_direction("nowhere", track) == "unchecked"
-    assert track_direction("monaco", []) == "unchecked"
+    assert track_direction("monaco", []) == "none"
 
 
 def _frozen(points: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -832,3 +843,34 @@ def test_a_race_without_its_jolpica_laps_writes_nothing(tmp_path: Path) -> None:
     (cache / "20" / "jolpica-laps.json").rename(tmp_path / "laps-moved.json")
     assert _script().main(cache, out) == 1
     assert not out.exists()
+
+
+def test_a_round_with_no_outline_at_all_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # no lap of its own and no cached lap for the circuit: the race would have no map
+    cache, out = _cache(tmp_path), tmp_path / "out"
+    (cache / "20" / "openf1-location-lap.json").rename(tmp_path / "moved.json")
+    assert _script().main(cache, out) == 1
+    assert not out.exists()
+    assert "round 20: no outline for interlagos" in capsys.readouterr().out
+
+
+def test_a_round_timed_from_the_scheduled_start_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # without OpenF1's lap starts, lights out falls back to the schedule, which would
+    # put race control and the weather minutes off the lap clock
+    cache, out = _cache(tmp_path), tmp_path / "out"
+    (cache / "20" / "openf1-laps.json").write_text("[]")
+    assert _script().main(cache, out) == 1
+    assert not out.exists()
+    assert "round 20: lights out from scheduled" in capsys.readouterr().out
+
+
+def test_a_results_file_holding_one_race_on_its_own_builds(tmp_path: Path) -> None:
+    cache, out = _cache(tmp_path), tmp_path / "out"
+    race = _load("jolpica-results")
+    (cache / "20" / "jolpica-results.json").write_text(json.dumps(race))
+    assert _script().main(cache, out) == 0
+    assert json.loads((out / "20.json").read_text())["round"] == 20
