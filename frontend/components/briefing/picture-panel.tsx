@@ -28,7 +28,7 @@ export function PicturePanel({ picture, phase }: PicturePanelProps) {
   return (
     <section
       aria-labelledby="picture-heading"
-      className="flex h-full flex-col border border-f1-grid bg-f1-dark-2"
+      className="flex flex-col border border-f1-grid bg-f1-dark-2"
     >
       <div className="border-b border-f1-grid px-4 py-3">
         <h2 id="picture-heading" className="font-data text-[11px] uppercase tracking-widest text-f1-text">
@@ -65,7 +65,7 @@ function RaceWeek({ picture, phase }: { picture: SessionsPicture; phase: Briefin
           <DrawPath
             d={path.d}
             viewBox={path.viewBox}
-            color="var(--color-f1-cyan)"
+            color="var(--color-f1-muted)"
             strokeWidth={4}
             outlined
             duration={2.4}

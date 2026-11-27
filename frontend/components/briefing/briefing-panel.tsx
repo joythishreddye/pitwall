@@ -38,7 +38,8 @@ export function BriefingPanel({ intro, lines }: BriefingPanelProps) {
           clipPath: "inset(0 0% 0 0)",
           duration: 0.2,
           ease: "steps(24)",
-          stagger: 0.025,
+          // 25 ms apart, closer when there are more than 5 lines, so the last one still lands by 300 ms
+          stagger: lines.length > 1 ? Math.min(0.025, 0.1 / (lines.length - 1)) : 0,
           onComplete: () => setTyped(true),
         },
       );
@@ -84,7 +85,10 @@ function Line({ line }: { line: BriefingLine }) {
         onClick={() => setOpen((o) => !o)}
         className="flex min-h-11 w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left transition-colors duration-100 hover:bg-f1-dark-3"
       >
-        <Lead line={line} Icon={Icon} />
+        {/* One lead width on every line, so the calls line up */}
+        <span className="flex w-[60px] shrink-0">
+          <Lead line={line} Icon={Icon} />
+        </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="font-data text-[11px] uppercase tracking-widest text-f1-muted">{line.tag}</span>
           <span data-call className="text-sm font-medium leading-snug text-f1-text">
@@ -97,7 +101,7 @@ function Line({ line }: { line: BriefingLine }) {
           <Plus aria-hidden="true" className="h-4 w-4 shrink-0 text-f1-muted" />
         )}
       </button>
-      <div id={detailId} hidden={!open} className="px-4 pb-3 pl-[4.25rem]">
+      <div id={detailId} hidden={!open} className="px-4 pb-3 pl-[5.5rem]">
         <p className="text-sm leading-relaxed text-f1-muted">{line.detail}</p>
       </div>
     </li>
@@ -108,7 +112,8 @@ function Line({ line }: { line: BriefingLine }) {
 function Lead({ line, Icon }: { line: BriefingLine; Icon: LucideIcon | undefined }) {
   if (line.drivers.length > 0) {
     return (
-      <span aria-hidden="true" className="flex min-w-10 shrink-0 -space-x-3">
+      // Two 32 px tiles overlap by 4 px: a tile showing a code (no photo) keeps all three letters
+      <span aria-hidden="true" className="flex shrink-0 -space-x-1">
         {line.drivers.slice(0, 2).map((face) => (
           <FaceTile key={face.code} face={face} size={line.drivers.length > 1 ? 32 : 40} />
         ))}
