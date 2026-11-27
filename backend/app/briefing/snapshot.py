@@ -304,6 +304,28 @@ def _wins(rows: Iterable[dict]) -> int:
     return sum(r.get("wins") or 0 for r in rows)
 
 
+def _covered(season: _Season, base_round: int, by_round: dict[int, list[dict]]) -> int:
+    """The last round whose Grand Prix the standings stored after
+    ``base_round`` hold: the round of their wins-th Grand Prix with results.
+
+    Their wins count Grands Prix, not rounds, so a round in the calendar
+    with no result (a Grand Prix cancelled, or not yet stored) doesn't shift
+    it. Wins past the stored results mean every result up to ``base_round``
+    is in them.
+    """
+    wins = _wins(by_round[base_round])
+    if wins == 0:
+        return 0
+    run = sorted(
+        {
+            season.round_of[x["race_id"]]
+            for x in season.results
+            if season.round_of[x["race_id"]] <= base_round
+        }
+    )
+    return run[wins - 1] if wins <= len(run) else base_round
+
+
 def _table(
     season: _Season, kind: str, after_round: int
 ) -> tuple[list[tuple[int, float, int]], bool]:
@@ -322,9 +344,7 @@ def _table(
         covered = after_round
     else:
         base_round = max((r for r in by_round if r <= after_round), default=None)
-        covered = (
-            0 if base_round is None else min(base_round, _wins(by_round[base_round]))
-        )
+        covered = 0 if base_round is None else _covered(season, base_round, by_round)
 
     base = by_round.get(base_round, []) if base_round is not None else []
     stored_order = sorted(
@@ -375,10 +395,13 @@ def _table(
                 places[x[key]][int(pos)] += 1
         deepest = max((p for c in places.values() for p in c), default=0)
         rank = {e: i for i, e in enumerate(order)}
+        # Wins come from the totals, which count the stored standings' wins
+        # too: older results can be missing, and their wins still count
         order.sort(
             key=lambda e: (
                 -points[e],
-                tuple(-places[e][p] for p in range(1, deepest + 1)),
+                -wins[e],
+                tuple(-places[e][p] for p in range(2, deepest + 1)),
                 rank[e],
             )
         )

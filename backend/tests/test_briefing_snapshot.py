@@ -100,6 +100,49 @@ def test_a_tie_on_reconstructed_points_goes_on_countback() -> None:
     assert order == [("BBB", 25, 2), ("AAA", 25, 1), ("CCC", 15, 0)]
 
 
+def _stored(kind: str, rnd: int, entity: int, pos: int, pts: float, wins: int) -> dict:
+    row = _standing(kind, entity, pos, pts, wins)
+    return {**row, "id": rnd * 100 + pos, "round": rnd}
+
+
+def test_a_void_round_doesnt_make_a_whole_rounds_standings_count_twice() -> None:
+    # Round 1 is in the calendar with no result; round 2's standings hold
+    # round 2 whole (its one win), so nothing from the results is added
+    rows = replace(
+        ROWS,
+        results=(_result(2, _A, 1, 25), _result(2, _B, 2, 18), _result(2, _C, 3, 15)),
+        standings=(
+            _stored("driver", 2, _A, 1, 25, 1),
+            _stored("driver", 2, _B, 2, 18, 0),
+            _stored("driver", 2, _C, 3, 15, 0),
+            _stored("constructor", 2, 1, 1, 58, 1),
+        ),
+    )
+    moment = assemble(rows, datetime(2026, 3, 9, 14, tzinfo=UTC))
+    assert moment.snapshot.after_round == 2
+    order = [(d.code, d.points, d.wins) for d in moment.snapshot.standings]
+    assert order == [("AAA", 25, 1), ("BBB", 18, 0), ("CCC", 15, 0)]
+
+
+def test_countback_counts_the_stored_wins_when_older_results_are_missing() -> None:
+    # Only round 3's results are stored; round 2's standings give A two wins.
+    # Round 3 levels A and B on 68: A's two wins beat B's one
+    rows = replace(
+        ROWS,
+        results=(_result(3, _B, 1, 25), _result(3, _A, 2, 18), _result(3, _C, 3, 15)),
+        standings=(
+            _stored("driver", 2, _A, 1, 50, 2),
+            _stored("driver", 2, _B, 2, 43, 0),
+            _stored("driver", 2, _C, 3, 10, 0),
+            _stored("constructor", 2, 1, 1, 103, 2),
+        ),
+    )
+    moment = assemble(rows, NOW)
+    assert moment.snapshot.after_round == 3
+    order = [(d.code, d.points, d.wins) for d in moment.snapshot.standings]
+    assert order == [("AAA", 68, 2), ("BBB", 68, 1), ("CCC", 25, 0)]
+
+
 def test_a_race_without_a_start_time_still_counts_as_left_to_run() -> None:
     moment = assemble(ROWS, NOW)
     assert [r.round for r in moment.snapshot.remaining] == [4, 5]
