@@ -1,0 +1,222 @@
+[
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "stint_number": 1,
+  "driver_number": 77,
+  "lap_start": 1,
+  "lap_end": 1,
+  "compound": "INTERMEDIATE",
+  "tyre_age_at_start": 0
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "stint_number": 1,
+  "driver_number": 18,
+  "lap_start": 1,
+  "lap_end": 9,
+  "compound": "INTERMEDIATE",
+  "tyre_age_at_start": 0
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "stint_number": 1,
+  "driver_number": 44,
+  "lap_start": 1,
+  "lap_end": 14,
+  "compound": "INTERMEDIATE",
+  "tyre_age_at_start": 0
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "stint_number": 1,
+  "driver_number": 1,
+  "lap_start": 1,
+  "lap_end": 16,
+  "compound": "INTERMEDIATE",
+  "tyre_age_at_start": 0
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "stint_number": 1,
+  "driver_number": 30,
+  "lap_start": 1,
+  "lap_end": 16,
+  "compound": "INTERMEDIATE",
+  "tyre_age_at_start": 0
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "stint_number": 1,
+  "driver_number": 16,
+  "lap_start": 1,
+  "lap_end": 16,
+  "compound": "INTERMEDIATE",
+  "tyre_age_at_start": 0
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "stint_number": 1,
+  "driver_number": 3,
+  "lap_start": 1,
+  "lap_end": 17,
+  "compound": "INTERMEDIATE",
+  "tyre_age_at_start": 0
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "stint_number": 2,
+  "driver_number": 18,
+  "lap_start": 10,
+  "lap_end": 30,
+  "compound": "SOFT",
+  "tyre_age_at_start": 0
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "stint_number": 2,
+  "driver_number": 44,
+  "lap_start": 15,
+  "lap_end": 38,
+  "compound": "SOFT",
+  "tyre_age_at_start": 0
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "stint_number": 2,
+  "driver_number": 3,
+  "lap_start": 18,
+  "lap_end": 45,
+  "compound": "SOFT",
+  "tyre_age_at_start": 0
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "stint_number": 2,
+  "driver_number": 30,
+  "lap_start": 17,
+  "lap_end": 48,
+  "compound": "SOFT",
+  "tyre_age_at_start": 0
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "stint_number": 2,
+  "driver_number": 1,
+  "lap_start": 17,
+  "lap_end": 49,
+  "compound": "SOFT",
+  "tyre_age_at_start": 0
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "stint_number": 3,
+  "driver_number": 30,
+  "lap_start": 49,
+  "lap_end": 61,
+  "compound": "SOFT",
+  "tyre_age_at_start": 0
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "stint_number": 2,
+  "driver_number": 16,
+  "lap_start": 17,
+  "lap_end": 61,
+  "compound": "SOFT",
+  "tyre_age_at_start": 0
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "stint_number": 3,
+  "driver_number": 1,
+  "lap_start": 50,
+  "lap_end": 62,
+  "compound": "SOFT",
+  "tyre_age_at_start": 0
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "stint_number": 3,
+  "driver_number": 3,
+  "lap_start": 46,
+  "lap_end": 62,
+  "compound": "SOFT",
+  "tyre_age_at_start": 0
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "stint_number": 3,
+  "driver_number": 44,
+  "lap_start": 39,
+  "lap_end": 62,
+  "compound": "SOFT",
+  "tyre_age_at_start": 0
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "stint_number": 4,
+  "driver_number": 1,
+  "lap_start": 63,
+  "lap_end": 71,
+  "compound": "INTERMEDIATE",
+  "tyre_age_at_start": 0
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "stint_number": 4,
+  "driver_number": 44,
+  "lap_start": 63,
+  "lap_end": 70,
+  "compound": "INTERMEDIATE",
+  "tyre_age_at_start": 0
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "stint_number": 4,
+  "driver_number": 3,
+  "lap_start": 63,
+  "lap_end": 71,
+  "compound": "INTERMEDIATE",
+  "tyre_age_at_start": 0
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "stint_number": 3,
+  "driver_number": 16,
+  "lap_start": 62,
+  "lap_end": 71,
+  "compound": "INTERMEDIATE",
+  "tyre_age_at_start": 0
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "stint_number": 4,
+  "driver_number": 30,
+  "lap_start": 62,
+  "lap_end": 71,
+  "compound": "INTERMEDIATE",
+  "tyre_age_at_start": 0
+ }
+]
