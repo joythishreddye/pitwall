@@ -26,7 +26,8 @@ interface BriefingPanelProps {
 export function BriefingPanel({ intro, lines }: BriefingPanelProps) {
   const scope = useRef<HTMLElement>(null);
   // Read once on the client: the panel renders only after the briefing loads, never on the server
-  const [typed, setTyped] = useState(() => respectsReducedMotion());
+  // Nothing to type with no lines (GSAP would have no targets to finish)
+  const [typed, setTyped] = useState(() => respectsReducedMotion() || lines.length === 0);
 
   useGSAP(
     () => {

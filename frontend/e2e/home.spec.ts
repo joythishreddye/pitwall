@@ -101,3 +101,19 @@ test("the page asks the chat nothing until someone does, and a chip sends one qu
   await expect(page.getByRole("log", { name: "Answers" })).toContainText("Lights out is at 8:00 am on Sunday.");
   expect(asked).toEqual([{ message: "When does the race start?", history: [], chip: true }]);
 });
+
+test("an open page waiting on a result asks again within 5 minutes and shows the podium", async ({ page }) => {
+  const dir = path.join(test.info().project.testDir, "fixtures/api/briefing");
+  let asks = 0;
+  await page.route("**/api/v1/briefing**", (route) => {
+    asks += 1;
+    const example = asks === 1 ? "results-soon-las-vegas" : "after-race-las-vegas";
+    return route.fulfill({ path: path.join(dir, `${example}.json`) });
+  });
+  await page.clock.install({ time: new Date("2026-11-22T07:00:00Z") });
+  await page.goto("/");
+  await expect(page.getByText("Results soon", { exact: true })).toBeVisible();
+  await page.clock.fastForward("05:01");
+  await expect(page.getByRole("link", { name: "See the full result" })).toBeVisible();
+  expect(asks).toBe(2);
+});

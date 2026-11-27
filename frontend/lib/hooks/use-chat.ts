@@ -80,8 +80,8 @@ export interface UseChatOptions {
 
 export interface SendOptions {
   /**
-   * A TRY ASKING chip: sent alone, with no history, and flagged so the API can reuse the answer a
-   * first tap got.
+   * A TRY ASKING chip: sent alone, with no history, and flagged as a chip. An API that reuses chip
+   * answers gives later taps the first tap's answer; one that doesn't ignores the flag.
    */
   chip?: boolean;
 }

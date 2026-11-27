@@ -207,7 +207,9 @@ function Podium({ picture }: { picture: PodiumPicture }) {
               <span className="truncate text-sm font-medium text-f1-text">{p.name}</span>
               <span className="truncate text-xs text-f1-muted">{p.team}</span>
             </span>
-            <span className="font-data text-xs text-f1-muted">From P{p.grid}</span>
+            <span className="font-data text-xs text-f1-muted">
+              {p.grid === 0 ? "From the pit lane" : `From P${p.grid}`}
+            </span>
           </li>
         ))}
       </ol>
