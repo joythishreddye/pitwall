@@ -494,8 +494,12 @@ def assemble(rows: Rows, now: datetime) -> Moment:
         (r.row["round"] for r in season.races if _result_in(r, now)), default=0
     )
 
-    drivers, sprint_in = _table(season, "driver", after_round)
-    teams, _ = _table(season, "constructor", after_round)
+    drivers, drivers_sprint_in = _table(season, "driver", after_round)
+    teams, teams_sprint_in = _table(season, "constructor", after_round)
+    # The refresh stores each kind on its own, so one can hold the next
+    # round's sprint while the other doesn't. Its points count as still to win
+    # for both until both hold it: one kind's points left run high, never low
+    sprint_in = drivers_sprint_in and teams_sprint_in
     team_of = season.latest_team()
     standings = tuple(
         Driver(

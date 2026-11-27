@@ -2,13 +2,13 @@
 behind the results, and races without a start time."""
 
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 
 from app.briefing.clock import View
 from app.briefing.snapshot import Rows, assemble
-from app.schedule import RoundSchedule
+from app.schedule import RoundSchedule, Session
 
 # Five 2026 rounds: three run, a fourth with a date but no start time, a fifth
 _RACES = tuple(
@@ -158,3 +158,38 @@ def test_a_race_without_a_start_time_counts_once_it_has_results() -> None:
     assert moment.choice.view is View.RACE_WEEK
     assert moment.snapshot.next_race is not None
     assert moment.snapshot.next_race.round == 5
+
+
+def _after_round_4_sprint(kinds: set[str]) -> Rows:
+    """Round 4 a sprint weekend, its sprint stored for ``kinds`` only (the
+    refresh stores each kind on its own, so one can fail)."""
+    race = Session("race", date(2026, 3, 22), None)
+    sprint = RoundSchedule(2026, 4, "Round 4 Grand Prix", "four", True, (race,))
+    stored = []
+    if "driver" in kinds:
+        stored += [
+            {**_standing("driver", _B, 1, 33, 2), "id": 41, "round": 4},
+            {**_standing("driver", _A, 2, 30, 1), "id": 42, "round": 4},
+            {**_standing("driver", _C, 3, 21, 0), "id": 43, "round": 4},
+        ]
+    if "constructor" in kinds:
+        stored.append({**_standing("constructor", 1, 1, 84, 3), "id": 44, "round": 4})
+    return replace(
+        ROWS, schedules={(2026, 4): sprint}, standings=(*ROWS.standings, *stored)
+    )
+
+
+def test_a_sprint_stored_for_both_kinds_is_no_longer_left_to_win() -> None:
+    moment = assemble(_after_round_4_sprint({"driver", "constructor"}), NOW)
+    assert moment.snapshot.after_round == 3
+    assert moment.snapshot.standings[0].points == 33
+    assert moment.snapshot.remaining[0].sprint_run is True
+
+
+@pytest.mark.parametrize("kind", ["driver", "constructor"])
+def test_a_sprint_stored_for_one_kind_still_counts_as_left_to_win(kind: str) -> None:
+    # Taking it as run would leave the other kind's sprint points out of the
+    # points still to win, and a title could read as decided too early
+    moment = assemble(_after_round_4_sprint({kind}), NOW)
+    assert moment.snapshot.remaining[0].round == 4
+    assert moment.snapshot.remaining[0].sprint_run is False
