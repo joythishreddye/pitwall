@@ -8,6 +8,7 @@ from httpx import ASGITransport, AsyncClient, Response
 
 from app.api.routes import briefing
 from app.briefing.clock import View
+from app.briefing.page import TitleFightPicture, briefing_page
 from app.briefing.snapshot import assemble, load_rows
 from app.main import app
 from tests.briefing_data import (
@@ -185,6 +186,52 @@ async def test_the_off_season_picture_is_the_title_fight(
     assert len(drivers) == 5
     assert drivers[0]["driverRef"] == "antonelli"
     assert drivers[0]["rounds"] == list(range(1, 24))
+
+
+async def test_the_title_fight_ends_on_each_drivers_championship_total(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 2026 has sprint weekends: the chart's last point is the standings total,
+    # sprints included, not the Grands Prix' points alone
+    example = BY_SLUG["off-season-2026"]
+    rows = example_tables(example)
+    response = await _get(monkeypatch, FakeSupabase(rows), example.now)
+
+    ref_of = {d["id"]: d["ref"] for d in rows["drivers"]}
+    totals = {
+        ref_of[s["entity_id"]]: s["points"]
+        for s in rows["standings"]
+        if s["type"] == "driver" and s["round"] == 23
+    }
+    grands_prix: dict[str, float] = {}
+    for x in rows["race_results"]:
+        ref = ref_of[x["driver_id"]]
+        grands_prix[ref] = grands_prix.get(ref, 0.0) + x["points"]
+    drivers = response.json()["picture"]["drivers"]
+    assert len(drivers) == 5
+    assert all(d["points"][-1] == totals[d["driverRef"]] for d in drivers)
+    assert any(totals[d["driverRef"]] > grands_prix[d["driverRef"]] for d in drivers)
+
+
+def test_a_title_fight_that_disagrees_with_the_standings_is_left_out(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    example = BY_SLUG["off-season-2026"]
+    db = FakeSupabase(example_tables(example))
+    moment = assemble(load_rows(db), example.now)
+    series = briefing.title_fight(db, 2026)
+    # The leader's series without his last sprint: 8 points short
+    first = series[0]
+    points = [*first.points[:-1], first.points[-1] - 8]
+    fight = [first.model_copy(update={"points": points}), *series[1:]]
+
+    page = briefing_page(
+        moment, example.now, ZONE, lambda _code: None, lambda _season: fight
+    )
+
+    assert isinstance(page.picture, TitleFightPicture)
+    assert page.picture.drivers == []
+    assert "title fight" in caplog.text
 
 
 @pytest.mark.parametrize("tz", [None, "", "Not/AZone", "../../etc/passwd", "x" * 500])

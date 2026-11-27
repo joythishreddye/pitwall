@@ -8,7 +8,8 @@ the e2e fixtures come out the same on every run.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+import logging
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
@@ -18,6 +19,8 @@ from pydantic.alias_generators import to_camel
 from app.briefing.clock import View, next_session_change, session_states
 from app.briefing.lines import INTRO, RaceInfo, build_briefing, day, reader_zone, when
 from app.briefing.snapshot import Moment
+
+logger = logging.getLogger(__name__)
 
 SESSION_LABELS = {
     "practice_1": "Practice 1",
@@ -127,6 +130,18 @@ def iso(instant: datetime) -> str:
     return instant.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
+def _ends_on_standings(
+    fight: Sequence[TitleFightDriver], points_by_ref: Mapping[str, float]
+) -> bool:
+    """Whether each driver's last point is his championship total. Summed
+    Grand Prix points alone fall short by the sprints."""
+    for driver in fight:
+        total = points_by_ref.get(driver.driver_ref)
+        if not driver.points or total is None or abs(driver.points[-1] - total) > 1e-6:
+            return False
+    return True
+
+
 def _in(race: RaceInfo) -> str:
     return f"in {race.locality}" if race.locality else f"at the {race.name}"
 
@@ -221,11 +236,20 @@ def briefing_page(
             if snap.after_round
             else f"No {snap.season} race has a result yet"
         )
+        fight = list(title_fight(snap.season))
+        if not _ends_on_standings(fight, moment.points_by_ref):
+            # A chart that contradicts the lines is worse than none
+            logger.warning(
+                "The %s title fight doesn't end on the standings totals; the "
+                "picture is sent without it",
+                snap.season,
+            )
+            fight = []
         picture = TitleFightPicture(
             title="THE TITLE FIGHT, ROUND BY ROUND",
             season=snap.season,
             after_round=snap.after_round,
-            drivers=list(title_fight(snap.season)),
+            drivers=fight,
         )
 
     return BriefingPage(

@@ -146,9 +146,7 @@ def test_a_race_without_a_start_time_counts_once_it_has_results() -> None:
     )
     standings = tuple(
         {**s, "id": s["id"] + 1000, "round": 4, "points": p, "wins": w}
-        for s, p, w in zip(
-            ROWS.standings, (50, 43, 30, 123), (2, 2, 0, 4), strict=True
-        )
+        for s, p, w in zip(ROWS.standings, (50, 43, 30, 123), (2, 2, 0, 4), strict=True)
     )
     rows = replace(ROWS, results=results, standings=(*ROWS.standings, *standings))
     moment = assemble(rows, datetime(2026, 3, 23, 14, tzinfo=UTC))

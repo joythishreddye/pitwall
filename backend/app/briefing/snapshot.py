@@ -212,6 +212,9 @@ class Moment:
     schedule: RoundSchedule | None  # the view's race in the session times file
     podium: tuple[PodiumPlace, ...]  # after a race
     photo_round: int  # the round whose photo links the faces take
+    # Each driver's championship points by driver ref, which the title fight
+    # picture must end on
+    points_by_ref: Mapping[str, float]
 
 
 @dataclass(frozen=True)
@@ -587,6 +590,11 @@ def assemble(rows: Rows, now: datetime) -> Moment:
         schedule=rows.schedules.get(view_race.key) if view_race else None,
         podium=podium,
         photo_round=view_race.row["round"] if view_race else after_round,
+        points_by_ref={
+            ref: points
+            for did, points, _ in drivers
+            if (ref := rows.drivers.get(did, {}).get("ref"))
+        },
     )
 
 

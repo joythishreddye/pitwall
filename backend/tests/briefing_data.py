@@ -300,8 +300,12 @@ def _results(data: _Data, through: int) -> list[dict]:
 
 
 def _standings(data: _Data, results: list[dict], through: int) -> list[dict]:
-    """The 2026 standings after round ``through`` only, as the refresh stores
-    them by default."""
+    """The 2026 standings after every round up to ``through``, as the
+    every-round fill stores them (seed_database.py --standings-every-round).
+
+    Real after round 21, from the fixture. Each earlier round is the next
+    one's table less that round's results, so the season's sprint points all
+    sit in round 1: the title fight ends on the real totals, sprints in."""
     drivers = {d["driver_id"]: [d["points"], d["wins"]] for d in data.driver_standings}
     teams = {c["constructor_id"]: [c["points"], c["wins"]] for c in data.team_standings}
     # The fixture is after round 21: take Las Vegas off, or add the made-up ones
@@ -322,24 +326,34 @@ def _standings(data: _Data, results: list[dict], through: int) -> list[dict]:
             table[key][0] += sign * points
             table[key][1] += sign * (position == 1)
 
+    round_of = {v: k for k, v in data.race_id.items()}
     rows = []
-    for kind, table in (("driver", drivers), ("constructor", teams)):
-        # Python's sort is stable, so the fixture's order breaks ties
-        order = sorted(table, key=lambda key, table=table: -table[key][0])
-        for place, key in enumerate(order, start=1):
-            points, wins = table[key]
-            rows.append(
-                {
-                    "id": len(rows) + 1,
-                    "season": 2026,
-                    "round": through,
-                    "type": kind,
-                    "entity_id": key,
-                    "position": place,
-                    "points": float(points),
-                    "wins": int(wins),
-                }
-            )
+    for rnd in range(through, 0, -1):
+        for kind, table in (("driver", drivers), ("constructor", teams)):
+            # Python's sort is stable, so the fixture's order breaks ties
+            order = sorted(table, key=lambda key, table=table: -table[key][0])
+            for place, key in enumerate(order, start=1):
+                points, wins = table[key]
+                rows.append(
+                    {
+                        "id": len(rows) + 1,
+                        "season": 2026,
+                        "round": rnd,
+                        "type": kind,
+                        "entity_id": key,
+                        "position": place,
+                        "points": float(points),
+                        "wins": int(wins),
+                    }
+                )
+        # The table after the round before: this round's results taken off
+        for x in results:
+            if round_of.get(x["race_id"]) != rnd:
+                continue
+            for table, key in ((drivers, x["driver_id"]), (teams, x["constructor_id"])):
+                if key in table:
+                    table[key][0] -= x["points"]
+                    table[key][1] -= x["position"] == 1
     return rows
 
 
