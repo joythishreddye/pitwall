@@ -14,7 +14,8 @@
       "drivers": [
         {
           "code": "VER",
-          "headshotUrl": null
+          "headshotUrl": null,
+          "teamId": "red_bull"
         }
       ],
       "icon": null,
@@ -27,7 +28,8 @@
       "drivers": [
         {
           "code": "NOR",
-          "headshotUrl": null
+          "headshotUrl": null,
+          "teamId": "mclaren"
         }
       ],
       "icon": null,
@@ -40,7 +42,8 @@
       "drivers": [
         {
           "code": "PIA",
-          "headshotUrl": null
+          "headshotUrl": null,
+          "teamId": "mclaren"
         }
       ],
       "icon": null,
@@ -53,7 +56,8 @@
       "drivers": [
         {
           "code": "ANT",
-          "headshotUrl": null
+          "headshotUrl": null,
+          "teamId": "mercedes"
         }
       ],
       "icon": null,

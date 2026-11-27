@@ -22,7 +22,8 @@
       "drivers": [
         {
           "code": "ANT",
-          "headshotUrl": null
+          "headshotUrl": null,
+          "teamId": "mercedes"
         }
       ],
       "icon": null,
@@ -35,11 +36,13 @@
       "drivers": [
         {
           "code": "VER",
-          "headshotUrl": null
+          "headshotUrl": null,
+          "teamId": "red_bull"
         },
         {
           "code": "HAM",
-          "headshotUrl": null
+          "headshotUrl": null,
+          "teamId": "ferrari"
         }
       ],
       "icon": null,
@@ -60,7 +63,8 @@
       "drivers": [
         {
           "code": "VER",
-          "headshotUrl": null
+          "headshotUrl": null,
+          "teamId": "red_bull"
         }
       ],
       "icon": "history",
@@ -76,6 +80,7 @@
   "picture": {
     "kind": "sessions",
     "title": "NEXT RACE · ROUND 22 OF 23",
+    "circuit": "Lusail International Circuit",
     "raceStart": "2026-11-29T16:00:00Z",
     "raceStartText": "Sun 29 Nov, 8:00 am PST",
     "sessions": [

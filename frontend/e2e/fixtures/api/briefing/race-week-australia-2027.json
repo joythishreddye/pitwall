@@ -22,7 +22,8 @@
       "drivers": [
         {
           "code": "ANT",
-          "headshotUrl": null
+          "headshotUrl": null,
+          "teamId": null
         }
       ],
       "icon": null,
@@ -43,7 +44,8 @@
       "drivers": [
         {
           "code": "RUS",
-          "headshotUrl": null
+          "headshotUrl": null,
+          "teamId": null
         }
       ],
       "icon": "history",
@@ -59,6 +61,7 @@
   "picture": {
     "kind": "sessions",
     "title": "NEXT RACE · ROUND 1 OF 23",
+    "circuit": "Albert Park Grand Prix Circuit",
     "raceStart": "2027-03-07T04:00:00Z",
     "raceStartText": "Sat 6 Mar, 8:00 pm PST",
     "sessions": []

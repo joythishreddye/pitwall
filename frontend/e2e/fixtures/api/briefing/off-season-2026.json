@@ -14,7 +14,8 @@
       "drivers": [
         {
           "code": "ANT",
-          "headshotUrl": null
+          "headshotUrl": null,
+          "teamId": "mercedes"
         }
       ],
       "icon": null,
@@ -27,11 +28,13 @@
       "drivers": [
         {
           "code": "VER",
-          "headshotUrl": null
+          "headshotUrl": null,
+          "teamId": "red_bull"
         },
         {
           "code": "NOR",
-          "headshotUrl": null
+          "headshotUrl": null,
+          "teamId": "mclaren"
         }
       ],
       "icon": null,
@@ -68,6 +71,7 @@
     "drivers": [
       {
         "driverRef": "antonelli",
+        "code": "ANT",
         "surname": "Antonelli",
         "constructorRef": "mercedes",
         "rounds": [
@@ -123,6 +127,7 @@
       },
       {
         "driverRef": "max_verstappen",
+        "code": "VER",
         "surname": "Verstappen",
         "constructorRef": "red_bull",
         "rounds": [
@@ -178,6 +183,7 @@
       },
       {
         "driverRef": "norris",
+        "code": "NOR",
         "surname": "Norris",
         "constructorRef": "mclaren",
         "rounds": [
@@ -233,6 +239,7 @@
       },
       {
         "driverRef": "russell",
+        "code": "RUS",
         "surname": "Russell",
         "constructorRef": "mercedes",
         "rounds": [
@@ -288,6 +295,7 @@
       },
       {
         "driverRef": "hamilton",
+        "code": "HAM",
         "surname": "Hamilton",
         "constructorRef": "ferrari",
         "rounds": [

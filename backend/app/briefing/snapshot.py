@@ -508,6 +508,8 @@ def assemble(rows: Rows, now: datetime) -> Moment:
             team=rows.constructors.get(team_of.get(did, -1), {}).get("name") or "",
             points=points,
             wins=wins,
+            ref=rows.drivers.get(did, {}).get("ref") or "",
+            team_id=rows.constructors.get(team_of.get(did, -1), {}).get("ref") or "",
         )
         for did, points, wins in drivers
     )
