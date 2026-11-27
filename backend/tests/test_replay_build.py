@@ -7,6 +7,7 @@ import json
 import math
 import shutil
 import sys
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -155,26 +156,38 @@ def test_pit_stops_and_stints(replay: dict[str, Any]) -> None:
     assert (bot["laps"], bot["laptimes"], bot["stops"]) == (0, [], [])
 
 
-def test_the_pit_loss_counts_only_stops_on_the_same_compound(
+def test_the_pit_loss_is_the_median_time_in_the_pit_lane(
     replay: dict[str, Any],
 ) -> None:
-    # The stops onto or off intermediates don't count: NOR 49, VER 45, LAW 48, HAM 38,
-    # STR 16
-    assert replay["pitLoss"] == {"secs": 24.0, "stops": 5}
+    # Jolpica's 15 stops for these cars, sorted: 23.346 ... 24.145 (STR, the 8th) ...
+    # 25.519
+    assert replay["pitLoss"] == {"secs": 24.1, "stops": 15}
 
 
-def test_no_stop_to_count_gives_no_pit_loss() -> None:
-    car = {
-        "laptimes": [90.0] * 10,
-        "stops": [{"lap": 5, "dur": 22.0}],
-        "stints": [[1, 5, "M", 0], [6, 10, "H", 0]],
+def test_the_pit_loss_doesnt_need_openf1s_stints() -> None:
+    assert build_replay(_brazil(stints=[]))["pitLoss"] == {"secs": 24.1, "stops": 15}
+
+
+def _stops_car(*durs: float | None) -> dict[str, Any]:
+    return {
+        "laptimes": [90.0] * 50,
+        "stops": [{"lap": 10 * (i + 1), "dur": d} for i, d in enumerate(durs)],
+        "stints": [],
     }
-    assert pit_loss([car]) is None
 
 
-def test_stops_with_no_known_tyres_give_no_pit_loss() -> None:
-    # without OpenF1's stints a stop onto intermediates can't be told from a slick swap
-    assert build_replay(_brazil(stints=[]))["pitLoss"] is None
+def test_a_red_flag_tyre_change_isnt_counted() -> None:
+    # Monaco 2026: the cars changed tyres in the pit lane under the red flag (2154 s)
+    assert pit_loss([_stops_car(22.0, 2154.149, 24.0)]) == {"secs": 23.0, "stops": 2}
+
+
+def test_a_stop_with_no_duration_isnt_counted() -> None:
+    assert pit_loss([_stops_car(None)]) is None
+    assert pit_loss([_stops_car(None, 21.0)]) == {"secs": 21.0, "stops": 1}
+
+
+def test_no_stop_gives_no_pit_loss() -> None:
+    assert pit_loss([_stops_car()]) is None
 
 
 # ── Lap times ────────────────────────────────────────────────────────────────
@@ -236,6 +249,17 @@ def test_a_car_moved_up_by_someone_elses_penalty_isnt_listed(
     replay: dict[str, Any],
 ) -> None:
     assert "LAW" not in [c["code"] for c in result_changes(replay["drivers"])]
+
+
+def test_a_disqualification_ahead_doesnt_hide_a_penalty() -> None:
+    # crossed AAA, BBB, CCC; AAA was disqualified and a 5 s penalty put BBB behind CCC
+    a = {"code": "AAA", "pos": 3, "laps": 3, "laptimes": [90.0] * 3, "raceTime": None}
+    b = {"code": "BBB", "pos": 2, "laps": 3, "laptimes": [91.0] * 3, "raceTime": 278.0}
+    c = {"code": "CCC", "pos": 1, "laps": 3, "laptimes": [92.0] * 3, "raceTime": 276.0}
+    assert result_changes([a, b, c]) == [
+        {"code": "AAA", "crossed": 1, "official": 3, "addedSecs": None},
+        {"code": "BBB", "crossed": 2, "official": 2, "addedSecs": 5.0},
+    ]
 
 
 def test_a_penalised_car_off_the_lead_lap_has_no_added_seconds() -> None:
@@ -397,6 +421,14 @@ def test_a_zero_track_temperature_is_dropped() -> None:
     assert len(build_replay(_brazil(weather=weather))["weather"]) == len(weather) - 1
 
 
+@pytest.mark.parametrize("bad", ["nan", "0", "-1:23.456", "inf"])
+def test_a_bad_lap_time_stops_the_build(bad: str) -> None:
+    laps = copy.deepcopy(_load("jolpica-laps"))
+    laps[0]["Laps"][0]["Timings"][0]["time"] = bad
+    with pytest.raises(ReplayDataError, match="bad time"):
+        build_replay(_brazil(laps=laps))
+
+
 # ── Which OpenF1 session is the race ─────────────────────────────────────────
 
 
@@ -474,6 +506,29 @@ def test_each_fixture_outlines_start_lies_inside_its_bounds(circuit_id: str) -> 
     assert math.dist(track[-1], track[0]) < 100
     cut = outline(_outline_fixture(circuit_id)[:200])
     assert math.dist(cut[-1], cut[0]) > 100
+
+
+def test_the_outline_stops_where_the_lap_returns_to_the_line() -> None:
+    # a circle sampled 300 times a lap, with the window running a tenth of a lap past
+    # the line: the outline covers the lap once, not the tenth twice
+    raw = [
+        {
+            "x": 1000 * math.cos(2 * math.pi * i / 300),
+            "y": 1000 * math.sin(2 * math.pi * i / 300),
+        }
+        for i in range(330)
+    ]
+    track = outline(raw)
+    angles = [math.atan2(y - 500, x - 500) for x, y in track]
+    turns = [(b - a + math.pi) % (2 * math.pi) - math.pi for a, b in pairwise(angles)]
+    swept = sum(turns)
+    assert 1.95 * math.pi < abs(swept) < 2 * math.pi
+
+
+def test_bahrain_jeddah_and_imola_have_their_directions() -> None:
+    # Wikipedia's List of Formula One circuits, read 2026-11-27
+    assert DIRECTION["bahrain"] == "clockwise"
+    assert DIRECTION["jeddah"] == DIRECTION["imola"] == "anticlockwise"
 
 
 def test_las_vegas_and_interlagos_run_anticlockwise() -> None:
@@ -661,6 +716,23 @@ def test_a_round_with_no_lap_of_its_own_draws_from_the_cached_lap(
     assert replay["track"] == outline(live["points"])
 
 
+def test_a_round_with_too_few_samples_draws_from_the_cached_lap(tmp_path: Path) -> None:
+    cache, out = _cache(tmp_path), tmp_path / "out"
+    live = _load("openf1-location-lap")
+    short = dict(live, points=live["points"][:150])  # under 200 samples
+    (cache / "20" / "openf1-location-lap.json").write_text(json.dumps(short))
+    other = {
+        "season": 2025,
+        "session": "Race",
+        "lap_number": 40,
+        "points": live["points"],
+    }
+    (cache / "outlines" / "interlagos.json").write_text(json.dumps(other))
+    assert _script().main(cache, out) == 0
+    replay = json.loads((out / "20.json").read_text())
+    assert replay["track"] == outline(live["points"])
+
+
 def test_a_frozen_lap_with_no_other_lap_writes_nothing(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -681,14 +753,52 @@ def test_an_unsafe_circuit_id_writes_nothing(tmp_path: Path) -> None:
     assert not (tmp_path / "frontend").exists()
 
 
-def test_a_cached_outline_must_say_its_season(tmp_path: Path) -> None:
+@pytest.mark.parametrize("season", [None, " ", "twenty"])
+def test_a_cached_outline_must_say_its_season(
+    tmp_path: Path, season: str | None
+) -> None:
     cache, out = _cache(tmp_path), tmp_path / "out"
     p = cache / "outlines" / "vegas.json"
     body = json.loads(p.read_text())
-    del body["season"]
+    if season is None:
+        del body["season"]
+    else:
+        body["season"] = season
     p.write_text(json.dumps(body))
     assert _script().main(cache, out) == 1
     assert not out.exists()
+
+
+def test_a_cached_outline_with_too_few_samples_writes_nothing(tmp_path: Path) -> None:
+    cache, out = _cache(tmp_path), tmp_path / "out"
+    p = cache / "outlines" / "vegas.json"
+    body = json.loads(p.read_text())
+    p.write_text(json.dumps(dict(body, points=body["points"][:150])))
+    assert _script().main(cache, out) == 1
+    assert not out.exists()
+
+
+def test_a_lap_without_a_driver_number_says_none() -> None:
+    lap = {"season": " 2025 ", "session": " ", "lap_number": 40, "points": [{}]}
+    assert _script()._outline_from(lap, None) == {
+        "season": 2025,
+        "session": "Race",
+        "lap": 40,
+        "driverNumber": None,
+    }
+
+
+def test_a_number_that_isnt_finite_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cache, out = _cache(tmp_path), tmp_path / "out"
+    p = cache / "20" / "openf1-weather.json"
+    rows = json.loads(p.read_text())
+    rows[1]["track_temperature"] = float("nan")
+    p.write_text(json.dumps(rows))
+    assert _script().main(cache, out) == 1
+    assert not out.exists()
+    assert "20.json: a number that isn't finite" in capsys.readouterr().out
 
 
 def test_a_race_without_its_jolpica_laps_writes_nothing(tmp_path: Path) -> None:

@@ -10,6 +10,7 @@ beyond the outline itself.
 
 from __future__ import annotations
 
+import math
 import re
 import statistics
 from dataclasses import dataclass, field
@@ -44,10 +45,13 @@ _PENALTY = re.compile(
 DIRECTION = {
     "albert_park": "clockwise",
     "americas": "anticlockwise",
+    "bahrain": "clockwise",
     "baku": "anticlockwise",
     "catalunya": "clockwise",
     "hungaroring": "clockwise",
+    "imola": "anticlockwise",
     "interlagos": "anticlockwise",
+    "jeddah": "anticlockwise",
     "losail": "clockwise",
     "madring": "clockwise",
     "marina_bay": "anticlockwise",
@@ -155,7 +159,12 @@ def _lap_times(inp: RaceInput, drivers: dict[str, dict[str, Any]]) -> int:
         for lap in race.get("Laps", []):
             n = int(lap["number"])
             for t in lap["Timings"]:
-                by_lap.setdefault(n, {})[t["driverId"]] = seconds(t["time"])
+                secs = seconds(t["time"])
+                if not math.isfinite(secs) or secs <= 0:
+                    raise ReplayDataError(
+                        f"{t['driverId']} has a bad time {t['time']!r} for lap {n}"
+                    )
+                by_lap.setdefault(n, {})[t["driverId"]] = secs
     for did, d in drivers.items():
         timed = sorted(n for n in by_lap if did in by_lap[n])
         gap = next((i for i, n in enumerate(timed, start=1) if n != i), None)
@@ -206,35 +215,30 @@ def _stints(inp: RaceInput, drivers: dict[str, dict[str, Any]]) -> None:
         )
 
 
-def compound_at(stints: list[list[Any]], lap: int) -> str | None:
-    for first, last, compound, _age in stints:
-        if first <= lap <= last:
-            return compound
-    return None
+# A stop longer than this happened under a red flag, with the cars stopped
+_MAX_STOP_S = 60
 
 
 def pit_loss(drivers: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """The median time a stop costs: in-lap plus out-lap, minus two laps at the pace
-    before.
+    """The median time in the pit lane, from Jolpica's stop durations (pit entry to
+    exit), and the number of stops it's based on.
 
-    Only stops with the same known compound before and after, and two steady laps before
-    it, count (a change of conditions skews the rest).
+    It overstates what a stop really costs by the few seconds a car on track takes to
+    cover the same stretch, which differs by circuit, so the page should say "about X s
+    in the pit lane" rather than name the place a car rejoins. Red-flag tyre changes
+    (over 60 s) and stops with no duration don't count. Lap times would give the true
+    loss, but stops under a safety car or in changing weather swamp them: on the 2026
+    races they gave Monaco 81 s and Mexico 72 s.
     """
-    losses = []
-    for d in drivers:
-        lt = d["laptimes"]
-        for s in d["stops"]:
-            lap = s["lap"]
-            if lap < 3 or lap + 1 > len(lt):
-                continue
-            a, b = lt[lap - 3], lt[lap - 2]
-            before = compound_at(d["stints"], lap)
-            same = before is not None and before == compound_at(d["stints"], lap + 1)
-            if same and abs(a - b) < 1.5:
-                losses.append(lt[lap - 1] + lt[lap] - (a + b))
-    if not losses:
+    durs = [
+        s["dur"]
+        for d in drivers
+        for s in d["stops"]
+        if s["dur"] is not None and s["dur"] <= _MAX_STOP_S
+    ]
+    if not durs:
         return None
-    return {"secs": round(statistics.median(losses), 1), "stops": len(losses)}
+    return {"secs": round(statistics.median(durs), 1), "stops": len(durs)}
 
 
 # ── The clock ────────────────────────────────────────────────────────────────
@@ -369,6 +373,7 @@ def outline(points: list[dict[str, Any]]) -> list[list[float]]:
     pts = [(p["x"], p["y"]) for p in points if p.get("x") or p.get("y")]
     if len(pts) < 3:
         return []
+    pts = _one_lap(pts)
     keep = min(len(pts), _OUTLINE_POINTS)
     pts = [
         pts[i * len(pts) // keep] for i in range(keep)
@@ -380,6 +385,20 @@ def outline(points: list[dict[str, Any]]) -> list[list[float]]:
     return [
         [round((x - min(xs)) * scale, 1), round((top - y) * scale, 1)] for x, y in pts
     ]
+
+
+def _one_lap(pts: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """The samples up to the car's return to the first one: the lap's window runs a
+    second past the line, so cut at the closest approach to the start in the lap's
+    last fifth, when it comes within 5% of the circuit's size.
+    """
+    tail = range(len(pts) * 4 // 5, len(pts))
+    end = min(tail, key=lambda i: math.dist(pts[i], pts[0]))
+    xs, ys = [x for x, _ in pts], [y for _, y in pts]
+    span = max(max(xs) - min(xs), max(ys) - min(ys))
+    if end > 2 and math.dist(pts[end], pts[0]) <= 0.05 * span:
+        return pts[:end]
+    return pts
 
 
 def feed_frozen(points: list[dict[str, Any]]) -> bool:
@@ -451,7 +470,9 @@ def result_changes(drivers: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
     Each entry: the code, the place crossed in (among the timed cars), the official
     place, and the seconds added when the official time shows them (finishers only).
-    Cars that moved up because of someone else's penalty aren't listed.
+    A car is listed when a car that crossed behind it is officially ahead, so a
+    disqualification ahead doesn't hide its penalty; cars that moved up because of
+    someone else's penalty aren't listed.
     """
     order = line_order(drivers)
     timed = {d["code"]: d for d in drivers if d["code"] in set(order)}
@@ -459,7 +480,7 @@ def result_changes(drivers: list[dict[str, Any]]) -> list[dict[str, Any]]:
     place = {d["code"]: i for i, d in enumerate(official, start=1)}
     changes = []
     for crossed, code in enumerate(order, start=1):
-        if place[code] <= crossed:
+        if all(place[behind] > place[code] for behind in order[crossed:]):
             continue
         d = timed[code]
         added = None

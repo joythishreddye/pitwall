@@ -52,15 +52,33 @@ def _outline_from(loc: dict[str, Any], season: int | None) -> dict[str, Any] | N
     """
     if not loc.get("points"):
         return None
-    year = loc.get("season") or season
+    year = str(loc.get("season") or "").strip() or season
+    try:
+        year = int(year) if year else None
+    except ValueError:
+        year = None
     if not year:
         raise ReplayDataError("the outline lap doesn't say its season")
+    driver = loc.get("driver_number")
     return {
-        "season": int(year),
-        "session": loc.get("session") or "Race",
+        "season": year,
+        "session": str(loc.get("session") or "").strip() or "Race",
         "lap": loc.get("lap_number"),
-        "driverNumber": str(loc.get("driver_number")),
+        "driverNumber": None if driver is None else str(driver),
     }
+
+
+# OpenF1 samples a car about 3.7 times a second, so a lap has 270 or more
+_MIN_SAMPLES = 200
+
+
+def _draws(points: list[dict[str, Any]]) -> bool:
+    """A lap that draws an outline: a live feed and enough samples."""
+    return (
+        len(points) >= _MIN_SAMPLES
+        and bool(outline(points))
+        and not feed_frozen(points)
+    )
 
 
 def _safe_id(circuit_id: Any) -> str:
@@ -82,16 +100,15 @@ def _race(
     loc = _read(folder, "openf1-location-lap", {})
     loc = loc if isinstance(loc, dict) else {}
     source = _outline_from(loc, int(race["season"]))
-    frozen = feed_frozen(loc.get("points", []))
-    if frozen or not loc.get("points"):
+    if not _draws(loc.get("points", [])):
         # the round's own lap can't draw the circuit: use the cached lap for it
         other = extras.get(circuit_id, {})
-        if other.get("points") and not feed_frozen(other["points"]):
+        if _draws(other.get("points", [])):
             loc, source = other, _outline_from(other, None)
-        elif frozen:
+        elif loc.get("points"):
             raise ReplayDataError(
-                f"the position feed froze on the outline lap, and the cache has no "
-                f"other lap for {circuit_id}"
+                f"the outline lap can't draw the circuit (a frozen feed or too few "
+                f"samples), and the cache has no other lap for {circuit_id}"
             )
     return build_replay(
         RaceInput(
@@ -160,8 +177,10 @@ def main(cache: Path, out: Path) -> int:
         if f"outlines/{circuit_id}.json" in files:
             continue  # a race in this run drew it
         try:
-            if feed_frozen(loc.get("points", [])):
-                raise ReplayDataError("the position feed froze on its lap")
+            if not _draws(loc.get("points", [])):
+                raise ReplayDataError(
+                    "its lap can't draw the circuit (a frozen feed or too few samples)"
+                )
             source = _outline_from(loc, None)
         except ReplayDataError as e:
             failed.append(f"outline {circuit_id}: {e}")
@@ -177,12 +196,18 @@ def main(cache: Path, out: Path) -> int:
                 "points": points,
             }
         print(f"outline {circuit_id}: {len(points)} pts ({direction}), from {source}")
+    texts = {}
+    for name, body in files.items():
+        try:  # browsers can't parse NaN or Infinity, so no file may hold one
+            texts[name] = json.dumps(body, separators=(",", ":"), allow_nan=False)
+        except ValueError:
+            failed.append(f"{name}: a number that isn't finite")
     if failed:
         print(f"NOTHING WRITTEN: {failed}")
         return 1
     (out / "outlines").mkdir(parents=True, exist_ok=True)
-    for name, body in files.items():
-        (out / name).write_text(json.dumps(body, separators=(",", ":")))
+    for name, text in texts.items():
+        (out / name).write_text(text)
     return 0
 
 
