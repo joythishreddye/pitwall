@@ -32,6 +32,7 @@ from typing import Any
 from app.api.routes.briefing import title_fight
 from app.briefing.page import BriefingPage, briefing_page
 from app.briefing.snapshot import assemble, load_rows
+from app.schedule import RoundSchedule, load_schedule
 from tests.fake_supabase import FakeSupabase
 
 FIXTURE_DIR = (
@@ -381,13 +382,19 @@ def tables(example: Example) -> dict[str, list[dict]]:
     }
 
 
+def _schedule(season: int) -> list[RoundSchedule]:
+    """The shipped 2026 session times only: a later season's file, once a
+    refresh writes it, mustn't change the made-up 2027 weekends."""
+    return load_schedule(season) if season == 2026 else []
+
+
 def page(
     example: Example, headshot: Callable[[str], str | None] = lambda _code: None
 ) -> BriefingPage:
     """The example's page as the e2e fixtures hold it: Los Angeles times and,
     by default, no photo links (the fixture server serves no images)."""
     db = FakeSupabase(tables(example))
-    moment = assemble(load_rows(db), example.now)
+    moment = assemble(load_rows(db, _schedule), example.now)
     return briefing_page(
         moment, example.now, ZONE, headshot, lambda season: title_fight(db, season)
     )

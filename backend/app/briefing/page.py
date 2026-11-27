@@ -231,11 +231,13 @@ def briefing_page(
     else:
         eyebrow = "OFF-SEASON"
         title = f"The {snap.season} season"
-        meta = (
-            f"Final standings after round {snap.after_round} of {snap.rounds}"
-            if snap.after_round
-            else f"No {snap.season} race has a result yet"
-        )
+        if not snap.after_round:
+            meta = f"No {snap.season} race has a result yet"
+        elif snap.remaining:
+            # A race without a result still counts: not final yet
+            meta = f"Standings after round {snap.after_round} of {snap.rounds}"
+        else:
+            meta = f"Final standings after round {snap.after_round} of {snap.rounds}"
         fight = list(title_fight(snap.season))
         if not _ends_on_standings(fight, moment.points_by_ref):
             # A chart that contradicts the lines is worse than none

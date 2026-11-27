@@ -306,3 +306,42 @@ def test_a_race_whose_results_are_late_still_counts_for_the_title() -> None:
     assert moment.choice.view is View.OFF_SEASON
     assert moment.snapshot.after_round == 22
     assert [r.round for r in moment.snapshot.remaining] == [23]
+
+
+async def test_the_off_season_says_final_only_when_no_race_is_left(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    late = Example("late-abu-dhabi", datetime(2026, 12, 9, 13, tzinfo=UTC), 22)
+    response = await _get(monkeypatch, FakeSupabase(example_tables(late)), late.now)
+    assert response.json()["meta"] == "Standings after round 22 of 23"
+
+    briefing.clear_caches()  # another database: drop the cached rows
+    done = BY_SLUG["off-season-2026"]
+    response = await _get(monkeypatch, FakeSupabase(example_tables(done)), done.now)
+    assert response.json()["meta"] == "Final standings after round 23 of 23"
+
+
+async def test_a_session_under_way_is_live(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Half an hour into Qatar's qualifying
+    quali = Example("qatar-quali", datetime(2026, 11, 28, 18, 30, tzinfo=UTC), 21)
+    response = await _get(monkeypatch, FakeSupabase(example_tables(quali)), quali.now)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["view"], body["phase"]) == ("race_week", "countdown")
+    states = {s["name"]: s["state"] for s in body["picture"]["sessions"]}
+    assert states["qualifying"] == "live"
+    assert states["race"] == "next"
+
+
+async def test_the_race_under_way_is_its_own_phase(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Half an hour into Qatar's race
+    race = Example("qatar-race", datetime(2026, 11, 29, 16, 30, tzinfo=UTC), 21)
+    response = await _get(monkeypatch, FakeSupabase(example_tables(race)), race.now)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["view"], body["phase"]) == ("race_week", "under_way")
+    assert body["picture"]["sessions"][-1]["state"] == "live"
