@@ -4,6 +4,7 @@ file, and every outline runs its circuit's real way round on screen."""
 import copy
 import importlib.util
 import json
+import math
 import shutil
 import sys
 from pathlib import Path
@@ -14,8 +15,10 @@ import pytest
 from app.replay.build import (
     DIRECTION,
     RaceInput,
+    ReplayDataError,
     build_replay,
     classify,
+    feed_frozen,
     lights_out,
     line_order,
     order_at_lap,
@@ -169,6 +172,50 @@ def test_no_stop_to_count_gives_no_pit_loss() -> None:
     assert pit_loss([car]) is None
 
 
+def test_stops_with_no_known_tyres_give_no_pit_loss() -> None:
+    # without OpenF1's stints a stop onto intermediates can't be told from a slick swap
+    assert build_replay(_brazil(stints=[]))["pitLoss"] is None
+
+
+# ── Lap times ────────────────────────────────────────────────────────────────
+
+
+def _laps_without(driver_id: str, lap_number: int) -> list[dict[str, Any]]:
+    laps = copy.deepcopy(_load("jolpica-laps"))
+    for lap in laps[0]["Laps"]:
+        if int(lap["number"]) == lap_number:
+            lap["Timings"] = [t for t in lap["Timings"] if t["driverId"] != driver_id]
+    return laps
+
+
+def test_a_missing_lap_time_mid_race_stops_the_build() -> None:
+    with pytest.raises(ReplayDataError, match="NOR has no lap time for lap 2"):
+        build_replay(_brazil(laps=_laps_without("norris", 2)))
+
+
+def test_fewer_lap_times_than_laps_completed_stops_the_build() -> None:
+    message = "NOR completed 71 laps but has times for 70"
+    with pytest.raises(ReplayDataError, match=message):
+        build_replay(_brazil(laps=_laps_without("norris", 71)))
+
+
+def test_no_lap_data_at_all_stops_the_build() -> None:
+    with pytest.raises(ReplayDataError):
+        build_replay(_brazil(laps=[]))
+
+
+def test_lap_times_beyond_the_credited_laps_are_kept_and_listed() -> None:
+    # Silverstone 2026: SAI is credited with 51 laps but timed on 52
+    laps = copy.deepcopy(_load("jolpica-laps"))
+    last = next(lap for lap in laps[0]["Laps"] if lap["number"] == "71")
+    extra = {"driverId": "hamilton", "position": "9", "time": "1:30.000"}
+    last["Timings"].append(extra)
+    replay = build_replay(_brazil(laps=laps))
+    ham = _driver(replay, "HAM")
+    assert (ham["laps"], len(ham["laptimes"]), ham["laptimes"][-1]) == (70, 71, 90.0)
+    assert replay["checks"]["extraLaps"] == [{"code": "HAM", "laps": 70, "timed": 71}]
+
+
 # ── The official result ──────────────────────────────────────────────────────
 
 
@@ -258,29 +305,36 @@ def test_race_control_keeps_what_an_engineer_relays_on_the_race_clock(
     kinds = [e["kind"] for e in replay["rc"]]
     assert kinds == [
         "lowgrip",
+        "overtake_off",
         "green",
         "rainrisk",
+        "start",
         "normalgrip",
+        "overtake_on",
         "penalty",
         "penalty",
         "lowgrip",
+        "overtake_off",
         "chequered",
     ]
     assert replay["rc"][0]["t"] < 0  # before lights out
-    hul = replay["rc"][5]
+    start = replay["rc"][4]
+    assert abs(start["t"]) < 5  # race control's RACE START sits on lights out
+    hul = replay["rc"][8]
     assert (hul["lap"], hul["code"], hul["secs"]) == (53, "HUL", 10)
     assert hul["reason"] == "leaving the track and gaining an advantage"
     flag = replay["rc"][-1]
-    assert (flag["lap"], flag["t"]) == (
-        71,
-        5723.8,
-    )  # the chequered flag at NOR's race time
+    # the chequered flag at NOR's race time
+    assert (flag["lap"], flag["t"]) == (71, 5723.8)
     assert [e["t"] for e in replay["rc"]] == sorted(e["t"] for e in replay["rc"])
 
 
 @pytest.mark.parametrize(
     ("row", "kind"),
     [
+        ({"category": "Other", "message": "RACE START"}, "start"),
+        ({"category": "Other", "message": "OVERTAKE ENABLED"}, "overtake_on"),
+        ({"category": "Other", "message": "OVERTAKE DISABLED"}, "overtake_off"),
         ({"category": "SafetyCar", "message": "SAFETY CAR DEPLOYED"}, "sc"),
         ({"category": "SafetyCar", "message": "SAFETY CAR IN THIS LAP"}, "sc_end"),
         ({"category": "SafetyCar", "message": "VIRTUAL SAFETY CAR DEPLOYED"}, "vsc"),
@@ -354,6 +408,31 @@ def test_the_race_session_is_on_the_race_date_or_the_day_before() -> None:
     assert race_session([same], "2026-11-10") is None
 
 
+def test_a_sprint_the_day_before_isnt_the_race() -> None:
+    sprint = {
+        "session_key": 1,
+        "session_name": "Sprint",
+        "date_start": "2026-05-02T16:00:00+00:00",
+    }
+    race = {
+        "session_key": 2,
+        "session_name": "Race",
+        "date_start": "2026-05-03T17:00:00+00:00",
+    }
+    assert race_session([sprint, race], "2026-05-03") == race
+    assert race_session([sprint], "2026-05-03") is None
+
+
+def test_the_race_date_wins_and_a_date_a_day_early_still_matches() -> None:
+    before = {"session_key": 1, "date_start": "2026-11-07T22:00:00+00:00"}
+    same = {"session_key": 2, "date_start": "2026-11-08T17:00:00+00:00"}
+    assert race_session([before, same], "2026-11-08") == same
+    # a stored date a day early (brief 002: the 2024 Las Vegas row)
+    late = {"session_key": 3, "date_start": "2024-11-24T06:00:00+00:00"}
+    assert race_session([late], "2024-11-23") == late
+    assert race_session([late], "2024-11-22") is None
+
+
 def test_a_cancelled_session_isnt_the_race() -> None:
     off = {
         "session_key": 1,
@@ -390,6 +469,11 @@ def test_each_fixture_outlines_start_lies_inside_its_bounds(circuit_id: str) -> 
     assert min(xs) <= start[0] <= max(xs) and min(ys) <= start[1] <= max(ys)
     assert min(xs) == 0 and min(ys) == 0 and max(max(xs), max(ys)) == 1000
     assert len(track) == 160
+    # one whole lap: it ends back near the line it started from (a tenth of the
+    # drawing's size; a lap cut short ends far from it)
+    assert math.dist(track[-1], track[0]) < 100
+    cut = outline(_outline_fixture(circuit_id)[:200])
+    assert math.dist(cut[-1], cut[0]) > 100
 
 
 def test_las_vegas_and_interlagos_run_anticlockwise() -> None:
@@ -419,6 +503,24 @@ def test_a_figure_of_eight_or_an_unknown_circuit_isnt_checked() -> None:
     assert track_direction("suzuka", track) == "unchecked"
     assert track_direction("nowhere", track) == "unchecked"
     assert track_direction("monaco", []) == "unchecked"
+
+
+def _frozen(points: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A lap as a frozen position feed sends it: each position repeated 12 times."""
+    return [p for p in points[::12] for _ in range(12)]
+
+
+def test_a_frozen_position_feed_is_caught() -> None:
+    live = _outline_fixture("interlagos")
+    assert not feed_frozen(live)
+    assert feed_frozen(_frozen(live))
+    assert not feed_frozen([])
+
+
+def test_a_frozen_outline_lap_stops_the_build() -> None:
+    lap = _frozen(_load("openf1-location-lap")["points"])
+    with pytest.raises(ReplayDataError, match="position feed froze"):
+        build_replay(_brazil(outline_lap=lap))
 
 
 def test_too_few_samples_give_no_outline() -> None:
@@ -475,7 +577,12 @@ def test_the_script_writes_each_race_and_each_circuits_outline(tmp_path: Path) -
     assert brazil["points"] == replay["track"]
     vegas = json.loads((out / "outlines" / "vegas.json").read_text())
     assert track_direction("vegas", vegas["points"]) == "ok"
-    assert vegas["from"]["session"] == "Race"
+    assert vegas["from"] == {
+        "season": 2026,
+        "session": "Race",
+        "lap": 50,
+        "driverNumber": "3",
+    }
 
 
 def test_the_script_fails_on_a_mirrored_outline(tmp_path: Path) -> None:
@@ -484,4 +591,108 @@ def test_the_script_fails_on_a_mirrored_outline(tmp_path: Path) -> None:
     body = json.loads(p.read_text())
     body["points"] = [{"x": -pt["x"], "y": pt["y"]} for pt in body["points"]]
     p.write_text(json.dumps(body))
-    assert _script().main(cache, tmp_path / "out") == 1
+    out = tmp_path / "out"
+    assert _script().main(cache, out) == 1
+    assert not out.exists()  # nothing written, not even the good race
+
+
+def test_a_rerun_rebuilds_an_outline_already_in_the_output(tmp_path: Path) -> None:
+    cache, out = _cache(tmp_path), tmp_path / "out"
+    (out / "outlines").mkdir(parents=True)
+    stale = out / "outlines" / "vegas.json"
+    stale.write_text('{"circuitId": "vegas", "points": [[0, 0], [1, 1], [2, 0]]}')
+    p = cache / "outlines" / "vegas.json"
+    body = json.loads(p.read_text())
+    flipped = [{"x": -pt["x"], "y": pt["y"]} for pt in body["points"]]
+    mirrored = dict(body, points=flipped)
+    p.write_text(json.dumps(mirrored))
+    assert _script().main(cache, out) == 1  # a file already there doesn't hide it
+    p.write_text(json.dumps(body))
+    assert _script().main(cache, out) == 0
+    assert track_direction("vegas", json.loads(stale.read_text())["points"]) == "ok"
+
+
+def _freeze_brazil_lap(cache: Path) -> dict[str, Any]:
+    p = cache / "20" / "openf1-location-lap.json"
+    body = json.loads(p.read_text())
+    p.write_text(json.dumps(dict(body, points=_frozen(body["points"]))))
+    return body
+
+
+def test_a_round_whose_lap_froze_draws_from_the_cached_lap(tmp_path: Path) -> None:
+    cache, out = _cache(tmp_path), tmp_path / "out"
+    live = _freeze_brazil_lap(cache)
+    other = {
+        "season": 2025,
+        "session": "Race",
+        "lap_number": 40,
+        "driver_number": "4",
+        "points": live["points"],
+    }
+    (cache / "outlines" / "interlagos.json").write_text(json.dumps(other))
+    assert _script().main(cache, out) == 0
+    replay = json.loads((out / "20.json").read_text())
+    assert replay["trackFrom"] == {
+        "season": 2025,
+        "session": "Race",
+        "lap": 40,
+        "driverNumber": "4",
+    }
+    drawn = json.loads((out / "outlines" / "interlagos.json").read_text())
+    assert drawn["points"] == replay["track"] == outline(live["points"])
+
+
+def test_a_round_with_no_lap_of_its_own_draws_from_the_cached_lap(
+    tmp_path: Path,
+) -> None:
+    cache, out = _cache(tmp_path), tmp_path / "out"
+    live = json.loads((BRAZIL / "openf1-location-lap.json").read_text())
+    (cache / "20" / "openf1-location-lap.json").rename(tmp_path / "moved.json")
+    other = {
+        "season": 2025,
+        "session": "Race",
+        "lap_number": 40,
+        "points": live["points"],
+    }
+    (cache / "outlines" / "interlagos.json").write_text(json.dumps(other))
+    assert _script().main(cache, out) == 0
+    replay = json.loads((out / "20.json").read_text())
+    assert replay["trackFrom"]["season"] == 2025
+    assert replay["track"] == outline(live["points"])
+
+
+def test_a_frozen_lap_with_no_other_lap_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cache, out = _cache(tmp_path), tmp_path / "out"
+    _freeze_brazil_lap(cache)
+    assert _script().main(cache, out) == 1
+    assert not out.exists()
+    assert "no other lap for interlagos" in capsys.readouterr().out
+
+
+def test_an_unsafe_circuit_id_writes_nothing(tmp_path: Path) -> None:
+    cache, out = _cache(tmp_path), tmp_path / "out"
+    race = _load("jolpica-results")
+    race["Circuit"]["circuitId"] = "../../frontend/package"
+    (cache / "20" / "jolpica-results.json").write_text(json.dumps([race]))
+    assert _script().main(cache, out) == 1
+    assert not out.exists()
+    assert not (tmp_path / "frontend").exists()
+
+
+def test_a_cached_outline_must_say_its_season(tmp_path: Path) -> None:
+    cache, out = _cache(tmp_path), tmp_path / "out"
+    p = cache / "outlines" / "vegas.json"
+    body = json.loads(p.read_text())
+    del body["season"]
+    p.write_text(json.dumps(body))
+    assert _script().main(cache, out) == 1
+    assert not out.exists()
+
+
+def test_a_race_without_its_jolpica_laps_writes_nothing(tmp_path: Path) -> None:
+    cache, out = _cache(tmp_path), tmp_path / "out"
+    (cache / "20" / "jolpica-laps.json").rename(tmp_path / "laps-moved.json")
+    assert _script().main(cache, out) == 1
+    assert not out.exists()

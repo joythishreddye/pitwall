@@ -67,6 +67,19 @@
  {
   "meeting_key": 1299,
   "session_key": 11412,
+  "date": "2026-11-08T16:15:02+00:00",
+  "driver_number": null,
+  "lap_number": 1,
+  "category": "Flag",
+  "flag": "CLEAR",
+  "scope": "Sector",
+  "sector": 14,
+  "qualifying_phase": null,
+  "message": "CLEAR IN TRACK SECTOR 14"
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
   "date": "2026-11-08T16:20:00+00:00",
   "driver_number": null,
   "lap_number": 1,
@@ -93,6 +106,19 @@
  {
   "meeting_key": 1299,
   "session_key": 11412,
+  "date": "2026-11-08T17:03:22+00:00",
+  "driver_number": null,
+  "lap_number": 1,
+  "category": "Other",
+  "flag": null,
+  "scope": null,
+  "sector": null,
+  "qualifying_phase": null,
+  "message": "RACE START"
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
   "date": "2026-11-08T17:35:46+00:00",
   "driver_number": null,
   "lap_number": 23,
@@ -102,6 +128,19 @@
   "sector": null,
   "qualifying_phase": null,
   "message": "NORMAL GRIP CONDITIONS"
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "date": "2026-11-08T17:35:48+00:00",
+  "driver_number": null,
+  "lap_number": 23,
+  "category": "Other",
+  "flag": null,
+  "scope": null,
+  "sector": null,
+  "qualifying_phase": null,
+  "message": "OVERTAKE ENABLED"
  },
  {
   "meeting_key": 1299,
@@ -141,6 +180,19 @@
   "sector": null,
   "qualifying_phase": null,
   "message": "LOW GRIP CONDITIONS"
+ },
+ {
+  "meeting_key": 1299,
+  "session_key": 11412,
+  "date": "2026-11-08T18:24:44+00:00",
+  "driver_number": null,
+  "lap_number": 62,
+  "category": "Other",
+  "flag": null,
+  "scope": null,
+  "sector": null,
+  "qualifying_phase": null,
+  "message": "OVERTAKE DISABLED"
  },
  {
   "meeting_key": 1299,

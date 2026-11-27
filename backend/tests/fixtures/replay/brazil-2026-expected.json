@@ -1385,6 +1385,12 @@
    "msg": "LOW GRIP CONDITIONS"
   },
   {
+   "t": -3000.2,
+   "lap": 1,
+   "kind": "overtake_off",
+   "msg": "OVERTAKE DISABLED"
+  },
+  {
    "t": -2602.2,
    "lap": 1,
    "kind": "green",
@@ -1397,10 +1403,22 @@
    "msg": "RISK OF RAIN FOR THE F1 RACE IS 80%"
   },
   {
+   "t": -0.2,
+   "lap": 1,
+   "kind": "start",
+   "msg": "RACE START"
+  },
+  {
    "t": 1943.8,
    "lap": 23,
    "kind": "normalgrip",
    "msg": "NORMAL GRIP CONDITIONS"
+  },
+  {
+   "t": 1945.8,
+   "lap": 23,
+   "kind": "overtake_on",
+   "msg": "OVERTAKE ENABLED"
   },
   {
    "t": 3402.8,
@@ -1425,6 +1443,12 @@
    "lap": 62,
    "kind": "lowgrip",
    "msg": "LOW GRIP CONDITIONS"
+  },
+  {
+   "t": 4881.8,
+   "lap": 62,
+   "kind": "overtake_off",
+   "msg": "OVERTAKE DISABLED"
   },
   {
    "t": 5723.8,
@@ -1474,6 +1498,7 @@
  "checks": {
   "lightsOutFrom": "timing",
   "trackDirection": "ok",
+  "extraLaps": [],
   "storedStartOffBy": -202,
   "storedStartWrong": false
  },

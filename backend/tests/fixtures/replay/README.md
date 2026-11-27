@@ -7,7 +7,7 @@ Recorded on 2026-11-27 from Jolpica and OpenF1 (both CC BY-NC-SA 4.0), then trim
   retired after 30 laps; BOT didn't start. OpenF1 laps keep laps 1 and 2 only (lights out needs lap 2's start).
   Race control keeps every message the builder relays plus 4 it drops. Weather keeps the first 6 samples, and the
   outline lap keeps only `x` and `y`.
-- `outlines/`: one lap of location samples (`x`, `y` only) for two more circuits: Monaco 2026 (qualifying lap 27,
+- `outlines/`: one lap of location samples (`x`, `y` only), with the season and session it came from, for two more circuits: Monaco 2026 (qualifying lap 27,
   since its race has too few samples) and Las Vegas 2026 (the winner's lap).
 
 `brazil-2026-expected.json` is the builder's output for `brazil-2026/`. Its key values are checked by hand in

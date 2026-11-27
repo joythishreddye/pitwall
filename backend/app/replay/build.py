@@ -27,6 +27,10 @@ _STORED_START_TOLERANCE_S = 15 * 60
 # the file
 _OUTLINE_POINTS = 160
 _OUTLINE_SIZE = 1000
+# A live position feed gives a new position in nearly every sample. Below this share
+# of distinct samples the feed froze (Hungary 2026: 26 distinct in 307), and the lap
+# would draw a crude polygon.
+_LIVE_SHARE = 0.95
 
 _PENALTY = re.compile(
     r"(\d+) SECOND TIME PENALTY FOR CAR (\d+) \((\w+)\)"
@@ -125,8 +129,8 @@ def _drivers(inp: RaceInput) -> dict[str, dict[str, Any]]:
             "grid": int(r["grid"]),
             "status": r["status"],
             "laps": int(r["laps"]),
-            # The official race time in seconds (lead-lap finishers only), penalties
-            # included
+            # The official race time in seconds over the car's own laps, penalties
+            # included; None when Jolpica gives none (a car that didn't finish)
             "raceTime": int(r["Time"]["millis"]) / 1000 if r.get("Time") else None,
             "laptimes": [],
             "stops": [],
@@ -135,19 +139,43 @@ def _drivers(inp: RaceInput) -> dict[str, dict[str, Any]]:
     return out
 
 
+class ReplayDataError(ValueError):
+    """The raw data can't make a correct replay (a lap time missing, say)."""
+
+
 def _lap_times(inp: RaceInput, drivers: dict[str, dict[str, Any]]) -> int:
-    """Fill each driver's lap times in lap order; return the race's lap count."""
+    """Fill each driver's lap times in lap order; return the race's lap count.
+
+    Every lap a car completed needs a time, from lap 1 with no gap: a missing one would
+    shift every later lap. Times beyond the laps the result credits are kept (the car
+    did drive them) and listed by `extra_laps`.
+    """
     by_lap: dict[int, dict[str, float]] = {}
     for race in inp.laps:
         for lap in race.get("Laps", []):
             n = int(lap["number"])
             for t in lap["Timings"]:
                 by_lap.setdefault(n, {})[t["driverId"]] = seconds(t["time"])
-    for n in sorted(by_lap):
-        for did, s in by_lap[n].items():
-            if did in drivers:
-                drivers[did]["laptimes"].append(round(s, 3))
+    for did, d in drivers.items():
+        timed = sorted(n for n in by_lap if did in by_lap[n])
+        gap = next((i for i, n in enumerate(timed, start=1) if n != i), None)
+        if gap is not None:  # the first lap without a time
+            raise ReplayDataError(f"{d['code']} has no lap time for lap {gap}")
+        if len(timed) < d["laps"]:
+            raise ReplayDataError(
+                f"{d['code']} completed {d['laps']} laps but has times for {len(timed)}"
+            )
+        d["laptimes"] = [round(by_lap[n][did], 3) for n in timed]
     return max(by_lap) if by_lap else 0
+
+
+def extra_laps(drivers: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Cars with lap times beyond the laps the official result credits them with."""
+    return [
+        {"code": d["code"], "laps": d["laps"], "timed": len(d["laptimes"])}
+        for d in drivers
+        if len(d["laptimes"]) > d["laps"]
+    ]
 
 
 def _stops(inp: RaceInput, drivers: dict[str, dict[str, Any]]) -> None:
@@ -189,8 +217,8 @@ def pit_loss(drivers: list[dict[str, Any]]) -> dict[str, Any] | None:
     """The median time a stop costs: in-lap plus out-lap, minus two laps at the pace
     before.
 
-    Only stops with the same compound before and after, and two steady laps before it,
-    count (a change of conditions skews the rest).
+    Only stops with the same known compound before and after, and two steady laps before
+    it, count (a change of conditions skews the rest).
     """
     losses = []
     for d in drivers:
@@ -200,7 +228,8 @@ def pit_loss(drivers: list[dict[str, Any]]) -> dict[str, Any] | None:
             if lap < 3 or lap + 1 > len(lt):
                 continue
             a, b = lt[lap - 3], lt[lap - 2]
-            same = compound_at(d["stints"], lap) == compound_at(d["stints"], lap + 1)
+            before = compound_at(d["stints"], lap)
+            same = before is not None and before == compound_at(d["stints"], lap + 1)
             if same and abs(a - b) < 1.5:
                 losses.append(lt[lap - 1] + lt[lap] - (a + b))
     if not losses:
@@ -255,6 +284,14 @@ def classify(row: dict[str, Any]) -> tuple[str | None, dict[str, Any]]:
     it."""
     msg = (row.get("message") or "").strip()
     cat, flag, scope = row.get("category"), row.get("flag"), row.get("scope")
+    simple = {
+        "RACE START": "start",
+        # 2026's overtake mode, the battery boost that replaced DRS
+        "OVERTAKE ENABLED": "overtake_on",
+        "OVERTAKE DISABLED": "overtake_off",
+    }
+    if msg in simple:
+        return simple[msg], {}
     if msg.startswith("RISK OF RAIN"):
         return "rainrisk", {}
     if msg == "LOW GRIP CONDITIONS":
@@ -345,6 +382,14 @@ def outline(points: list[dict[str, Any]]) -> list[list[float]]:
     ]
 
 
+def feed_frozen(points: list[dict[str, Any]]) -> bool:
+    """True when OpenF1's position feed froze on this lap: it kept repeating positions,
+    so fewer than 95% of the samples are distinct.
+    """
+    xy = [(p.get("x"), p.get("y")) for p in points]
+    return bool(xy) and len(set(xy)) < _LIVE_SHARE * len(xy)
+
+
 def screen_area(points: list[list[float]]) -> float:
     """The shoelace area on screen (y down): positive when the lap runs clockwise."""
     n = len(points)
@@ -405,7 +450,7 @@ def result_changes(drivers: list[dict[str, Any]]) -> list[dict[str, Any]]:
     stewards' changes after the flag, for the engineer to call out.
 
     Each entry: the code, the place crossed in (among the timed cars), the official
-    place, and the seconds added when the official time shows them (lead-lap finishers).
+    place, and the seconds added when the official time shows them (finishers only).
     Cars that moved up because of someone else's penalty aren't listed.
     """
     order = line_order(drivers)
@@ -439,10 +484,13 @@ def build_replay(inp: RaceInput) -> dict[str, Any]:
     ordered = sorted(drivers.values(), key=lambda d: d["pos"])
 
     circuit_id = inp.results["Circuit"]["circuitId"]
+    if feed_frozen(inp.outline_lap):
+        raise ReplayDataError("the position feed froze on the outline lap")
     track = outline(inp.outline_lap)
     checks: dict[str, Any] = {
         "lightsOutFrom": how,
         "trackDirection": track_direction(circuit_id, track),
+        "extraLaps": extra_laps(ordered),
     }
     stored = stored_start(inp.results)
     if t0 is not None and stored is not None:
@@ -475,15 +523,17 @@ def build_replay(inp: RaceInput) -> dict[str, Any]:
 def race_session(
     sessions: list[dict[str, Any]], race_date: str
 ) -> dict[str, Any] | None:
-    """The OpenF1 race session held on Jolpica's race date (UTC), or the day before it:
-    a race late in the evening in the Americas starts on the next UTC day, and Jolpica
-    dates the start in UTC.
+    """The OpenF1 race session (never a sprint) held on Jolpica's race date, else the
+    day before it, else the day after. A race late in the evening in the Americas
+    starts on the next UTC day, and some stored dates are a day early (brief 002: the
+    2024 Las Vegas row). Races are a week apart, so a day either way can't reach the
+    next one.
     """
     day = datetime.fromisoformat(race_date).date()
+    by_offset: dict[int, dict[str, Any]] = {}
     for s in sessions:
-        if s.get("is_cancelled"):
+        if s.get("is_cancelled") or s.get("session_name", "Race") != "Race":
             continue
         start = datetime.fromisoformat(s["date_start"].replace("Z", "+00:00")).date()
-        if (day - start).days in (0, 1):
-            return s
-    return None
+        by_offset.setdefault((day - start).days, s)
+    return next((by_offset[k] for k in (0, 1, -1) if k in by_offset), None)

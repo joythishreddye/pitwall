@@ -4,18 +4,22 @@ data (brief 002).
 The cache holds <cache>/openf1-sessions-race.json and one folder per round (01, 02 ...)
 with jolpica-results.json, jolpica-laps.json, jolpica-pitstops.json and the OpenF1 files
 (openf1-laps, -stints, -race_control, -weather, -location-lap).
-<cache>/outlines/<circuitId>.json holds a lap of location samples for a circuit that
-hasn't raced yet this season (from last season's race). Reading a cache keeps the build
-off the network, so it runs the same in tests, by hand and during a live session's
-OpenF1 block.
+<cache>/outlines/<circuitId>.json holds a lap of location samples, with the season and
+session it came from, for a circuit that hasn't raced yet this season or whose race
+lap can't draw it (the position feed froze, as at Hungary 2026). Reading a cache keeps
+the build off the network, so it runs the same in tests, by hand and during a live
+session's OpenF1 block.
 
 Usage: python scripts/build_replays.py <cache_dir> <out_dir>
-Writes <out_dir>/<round>.json and <out_dir>/outlines/<circuitId>.json (compact) and
-prints one line per file, its checks included. Writes nothing for a round with no
-result. Exits 1 when any outline would be drawn mirrored.
+Builds every file first and prints one line per file, its checks included. Then, only if
+every round built and no outline would be drawn mirrored, writes <out_dir>/<round>.json
+and <out_dir>/outlines/<circuitId>.json (compact); otherwise writes nothing and exits 1.
+A round with no result is skipped. The Jolpica files are required for a round with a
+result; the OpenF1 ones are optional (the file's checks say what was missing).
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -24,11 +28,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.replay.build import (
     RaceInput,
+    ReplayDataError,
     build_replay,
+    feed_frozen,
     outline,
     race_session,
     track_direction,
 )
+
+_REQUIRED = ("jolpica-laps", "jolpica-pitstops")
+# A circuit id names an output file, so it may hold only these (Jolpica's ids do)
+_SAFE_ID = re.compile(r"[a-z0-9_]+")
 
 
 def _read(folder: Path, name: str, default: Any) -> Any:
@@ -36,35 +46,55 @@ def _read(folder: Path, name: str, default: Any) -> Any:
     return json.loads(p.read_text()) if p.exists() else default
 
 
-def _write(path: Path, body: dict[str, Any]) -> int:
-    text = json.dumps(body, separators=(",", ":"))
-    path.write_text(text)
-    return len(text)
-
-
-def _outline_from(loc: dict[str, Any], season: int) -> dict[str, Any] | None:
+def _outline_from(loc: dict[str, Any], season: int | None) -> dict[str, Any] | None:
+    """Where an outline lap came from. A round's own lap defaults to its race's season
+    and the race; a cached outline must name its season.
+    """
     if not loc.get("points"):
         return None
+    year = loc.get("season") or season
+    if not year:
+        raise ReplayDataError("the outline lap doesn't say its season")
     return {
-        "season": int(loc.get("season") or season),
+        "season": int(year),
         "session": loc.get("session") or "Race",
         "lap": loc.get("lap_number"),
         "driverNumber": str(loc.get("driver_number")),
     }
 
 
-def main(cache: Path, out: Path) -> int:
-    sessions = _read(cache, "openf1-sessions-race", [])
-    (out / "outlines").mkdir(parents=True, exist_ok=True)
-    mirrored = []
-    for folder in sorted(p for p in cache.iterdir() if p.is_dir() and p.name.isdigit()):
-        results = _read(folder, "jolpica-results", [])
-        if not results or not results[0].get("Results"):
-            continue
-        race = results[0]
-        loc = _read(folder, "openf1-location-lap", {})
-        loc = loc if isinstance(loc, dict) else {}
-        inp = RaceInput(
+def _safe_id(circuit_id: Any) -> str:
+    if not isinstance(circuit_id, str) or not _SAFE_ID.fullmatch(circuit_id):
+        raise ReplayDataError(f"unsafe circuit id {circuit_id!r}")
+    return circuit_id
+
+
+def _race(
+    folder: Path,
+    race: dict[str, Any],
+    sessions: list[Any],
+    extras: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    missing = [n for n in _REQUIRED if not (folder / f"{n}.json").exists()]
+    if missing:
+        raise ReplayDataError(f"missing {', '.join(missing)}")
+    circuit_id = _safe_id(race["Circuit"]["circuitId"])
+    loc = _read(folder, "openf1-location-lap", {})
+    loc = loc if isinstance(loc, dict) else {}
+    source = _outline_from(loc, int(race["season"]))
+    frozen = feed_frozen(loc.get("points", []))
+    if frozen or not loc.get("points"):
+        # the round's own lap can't draw the circuit: use the cached lap for it
+        other = extras.get(circuit_id, {})
+        if other.get("points") and not feed_frozen(other["points"]):
+            loc, source = other, _outline_from(other, None)
+        elif frozen:
+            raise ReplayDataError(
+                f"the position feed froze on the outline lap, and the cache has no "
+                f"other lap for {circuit_id}"
+            )
+    return build_replay(
+        RaceInput(
             results=race,
             laps=_read(folder, "jolpica-laps", []),
             pitstops=_read(folder, "jolpica-pitstops", []),
@@ -74,50 +104,85 @@ def main(cache: Path, out: Path) -> int:
             race_control=_read(folder, "openf1-race_control", []),
             weather=_read(folder, "openf1-weather", []),
             outline_lap=loc.get("points", []),
-            outline_from=_outline_from(loc, int(race["season"])),
+            outline_from=source,
         )
-        replay = build_replay(inp)
-        size = _write(out / f"{replay['round']:02d}.json", replay)
+    )
+
+
+def _extras(cache: Path, failed: list[str]) -> dict[str, dict[str, Any]]:
+    """The cached outline laps by circuit id; an unsafe file name is a failure."""
+    folder = cache / "outlines"
+    out = {}
+    for p in sorted(folder.glob("*.json")) if folder.is_dir() else []:
+        try:
+            out[_safe_id(p.stem)] = json.loads(p.read_text())
+        except ReplayDataError as e:
+            failed.append(f"outline {p.name}: {e}")
+    return out
+
+
+def main(cache: Path, out: Path) -> int:
+    sessions = _read(cache, "openf1-sessions-race", [])
+    files: dict[str, dict[str, Any]] = {}  # path under out_dir -> body
+    failed: list[str] = []
+    extras = _extras(cache, failed)
+    for folder in sorted(p for p in cache.iterdir() if p.is_dir() and p.name.isdigit()):
+        results = _read(folder, "jolpica-results", [])
+        if not results or not results[0].get("Results"):
+            continue
+        try:
+            replay = _race(folder, results[0], sessions, extras)
+        except ReplayDataError as e:
+            failed.append(f"round {folder.name}: {e}")
+            print(f"{folder.name} FAILED: {e}")
+            continue
         c = replay["checks"]
         if c["trackDirection"] == "mirrored":
-            mirrored.append(replay["circuitId"])
+            failed.append(f"round {folder.name}: {replay['circuitId']} is mirrored")
+        files[f"{replay['round']:02d}.json"] = replay
         if replay["track"]:
-            _write(
-                out / "outlines" / f"{replay['circuitId']}.json",
-                {
-                    "circuitId": replay["circuitId"],
-                    "from": replay["trackFrom"],
-                    "points": replay["track"],
-                },
-            )
+            files[f"outlines/{replay['circuitId']}.json"] = {
+                "circuitId": replay["circuitId"],
+                "from": replay["trackFrom"],
+                "points": replay["track"],
+            }
         print(
-            f"{replay['round']:02d} {replay['race']}: {size // 1024} KB, "
+            f"{replay['round']:02d} {replay['race']}: "
+            f"{len(json.dumps(replay, separators=(',', ':'))) // 1024} KB, "
             f"{replay['laps']} laps, track {len(replay['track'])} pts "
-            f"({c['trackDirection']}), rc {len(replay['rc'])}, "
+            f"({c['trackDirection']}, from {replay['trackFrom']}), "
+            f"rc {len(replay['rc'])}, "
             f"lights out {replay['lightsOutUtc']} ({c['lightsOutFrom']}), "
             f"stored start off {c.get('storedStartOffBy')} s, "
-            f"result changes {replay['resultChanges']}"
+            f"extra laps {c['extraLaps']}, result changes {replay['resultChanges']}"
         )
-    extra = cache / "outlines"
-    for p in sorted(extra.glob("*.json")) if extra.is_dir() else []:
-        circuit_id = p.stem
-        if (out / "outlines" / p.name).exists():
-            continue  # this season's race already drew it
-        loc = json.loads(p.read_text())
+    for circuit_id, loc in extras.items():
+        if f"outlines/{circuit_id}.json" in files:
+            continue  # a race in this run drew it
+        try:
+            if feed_frozen(loc.get("points", [])):
+                raise ReplayDataError("the position feed froze on its lap")
+            source = _outline_from(loc, None)
+        except ReplayDataError as e:
+            failed.append(f"outline {circuit_id}: {e}")
+            continue
         points = outline(loc.get("points", []))
         direction = track_direction(circuit_id, points)
         if direction == "mirrored":
-            mirrored.append(circuit_id)
-        source = _outline_from(loc, 0)
+            failed.append(f"outline {circuit_id} mirrored")
         if points:
-            _write(
-                out / "outlines" / p.name,
-                {"circuitId": circuit_id, "from": source, "points": points},
-            )
+            files[f"outlines/{circuit_id}.json"] = {
+                "circuitId": circuit_id,
+                "from": source,
+                "points": points,
+            }
         print(f"outline {circuit_id}: {len(points)} pts ({direction}), from {source}")
-    if mirrored:
-        print(f"MIRRORED outlines: {mirrored}")
+    if failed:
+        print(f"NOTHING WRITTEN: {failed}")
         return 1
+    (out / "outlines").mkdir(parents=True, exist_ok=True)
+    for name, body in files.items():
+        (out / name).write_text(json.dumps(body, separators=(",", ":")))
     return 0
 
 
