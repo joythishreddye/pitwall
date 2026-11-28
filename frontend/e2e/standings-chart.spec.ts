@@ -120,6 +120,16 @@ test("an empty season says PitWall has no round-by-round standings for it and po
   ).toBeVisible();
 });
 
+test("with only one season in the picker, an empty chart doesn't point to the picker", async ({ page }) => {
+  await page.route(PROGRESSION, (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/seasons", (route) => route.fulfill({ json: [{ year: 2026, race_count: 23 }] }));
+  await page.goto("/standings");
+  // the list has arrived (the fallback option reads just "2026")
+  await expect(page.getByRole("combobox", { name: "Select season" }).locator("option")).toHaveText(["2026 (23 races)"]);
+  await expect(page.getByText("PitWall has no round-by-round standings for 2026.", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Pick another season/)).toHaveCount(0);
+});
+
 test("with the standings failed too, one error and one Retry reload both", async ({ page }) => {
   const chart = await failFirst(page, await savedProgression());
   // the standings fail only once the chart's call has failed, so the Retry below starts a new chart call instead of

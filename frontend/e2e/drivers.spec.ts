@@ -144,6 +144,22 @@ test("an empty season says PitWall has no results for it and points to the seaso
   ).toBeVisible();
 });
 
+// The picker offers no other season while its list hasn't arrived, or when the list holds one year (its fallback is
+// the season shown), so the empty state doesn't point to it then
+test("with only one season in the picker, an empty season doesn't point to the picker", async ({ page }) => {
+  const results = await saved("drivers-antonelli-results-2026.json");
+  await page.route("**/api/v1/drivers/antonelli/results**", (route) =>
+    route.fulfill({ json: { ...results, total: 0, results: [] } }),
+  );
+  await page.route("**/api/v1/seasons", (route) => route.fulfill({ json: [{ year: 2026, race_count: 23 }] }));
+  await page.goto("/drivers/antonelli");
+  await showsAntonelli(page);
+  // the list has arrived (the fallback option reads just "2026")
+  await expect(page.getByRole("combobox", { name: "Select season" }).locator("option")).toHaveText(["2026 (23 races)"]);
+  await expect(page.getByText("PitWall has no 2026 race results for this driver.", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Pick another season/)).toHaveCount(0);
+});
+
 test("a half point keeps its half, in his career tile and his results", async ({ page }) => {
   // a shortened race pays half points (Spa 2021's winner scored 12.5), and rounding down used to show 12
   const profile = await saved("drivers-antonelli.json");
