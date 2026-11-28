@@ -2,12 +2,14 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
-// The Standings page's championship chart when its data doesn't arrive. Before, a failed load (a server error, or
-// the 5 s timeout in lib/api-client.ts) left "Loading progression data..." on screen for good, with no way to try
-// again but reloading. Now it says the chart couldn't load and offers a retry; a season whose round-by-round
-// standings come back empty says that. When the standings fail too, their one error and Retry stand for the page,
-// and that Retry reloads the chart as well; when only the standings fail, a chart that loaded stays. A failed
-// standings load no longer leaves "Loading..." under the page's title. 2026 after round 21 from the saved fixtures.
+// The Standings page's championship chart when its data doesn't arrive. Before, a failed load (a server error, a
+// dropped connection or the 5 s timeout in lib/api-client.ts) left "Loading progression data..." on screen for good,
+// with no way to try again but reloading. Now it says the chart couldn't load and offers a retry; a season whose
+// round-by-round standings come back empty says PitWall has none and points to the season picker (an empty chart is a
+// gap in the data, never standings still to come). When the standings fail too, their one error and Retry stand for
+// the page, and that Retry reloads the chart as well; when only the standings fail, a chart that loaded stays. A
+// failed standings load no longer leaves "Loading..." under the page's title. 2026 after round 21 from the saved
+// fixtures.
 
 const PROGRESSION = "**/api/v1/standings/2026/progression";
 const STANDINGS = /\/api\/v1\/standings\/2026(\?.*)?$/;
@@ -77,12 +79,45 @@ test("a failed chart load says so and retries, instead of loading for good", asy
   expect(calls.n).toBe(2);
 });
 
-test("a season with no round-by-round standings says so", async ({ page }) => {
+test("a dropped connection says so and retries, as a server error does", async ({ page }) => {
+  const body = await savedProgression();
+  let calls = 0;
+  await page.route(PROGRESSION, (route) => {
+    calls += 1;
+    return calls === 1 ? route.abort("internetdisconnected") : route.fulfill({ json: body });
+  });
+  await page.goto("/standings");
+  await expect(page.locator("a.standings-row-driver")).toHaveCount(25);
+  await expect(page.getByText("Couldn't load the championship chart.")).toBeVisible();
+  await expect(page.getByText("Loading progression data...")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.locator(CHART)).toBeVisible();
+  expect(calls).toBe(2);
+});
+
+test("an empty season says PitWall has no round-by-round standings for it and points to the picker", async ({
+  page,
+}) => {
   await page.route(PROGRESSION, (route) => route.fulfill({ json: [] }));
   await page.goto("/standings");
-  await expect(page.getByText("No round-by-round standings for 2026.")).toBeVisible();
+  await expect(
+    page.getByText("PitWall has no round-by-round standings for 2026. Pick another season above."),
+  ).toBeVisible();
   await expect(page.getByText("Loading progression data...")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
+
+  // the message follows the season picked (2025 serves the saved 2026 standings and calendar, since only the chart's
+  // message is under test)
+  await page.route("**/api/v1/standings/2025/progression", (route) => route.fulfill({ json: [] }));
+  const standings = await saved("standings-2026.json");
+  await page.route(/\/api\/v1\/standings\/2025(\?.*)?$/, (route) => route.fulfill({ json: standings }));
+  const calendar = await saved("seasons-2026-races.json");
+  await page.route("**/api/v1/seasons/2025/races", (route) => route.fulfill({ json: calendar }));
+  await page.getByRole("combobox", { name: "Select season" }).selectOption("2025");
+  await expect(
+    page.getByText("PitWall has no round-by-round standings for 2025. Pick another season above."),
+  ).toBeVisible();
 });
 
 test("with the standings failed too, one error and one Retry reload both", async ({ page }) => {

@@ -123,6 +123,27 @@ test("failed results say so and retry, instead of reading no results", async ({ 
   expect(calls.n).toBe(2);
 });
 
+// The page opens at this season even for a driver who no longer races, so an empty season never promises results
+test("an empty season says PitWall has no results for it and points to the season picker", async ({ page }) => {
+  const results = await saved("drivers-antonelli-results-2026.json");
+  await page.route("**/api/v1/drivers/antonelli/results**", (route) =>
+    route.fulfill({ json: { ...results, total: 0, results: [] } }),
+  );
+  await page.goto("/drivers/antonelli");
+  await showsAntonelli(page);
+  await expect(page.getByText("NO RESULTS FOR 2026 SEASON")).toBeVisible();
+  await expect(
+    page.getByText("PitWall has no 2026 race results for this driver. Pick another season above."),
+  ).toBeVisible();
+  await expect(page.getByText(/after each race/)).toHaveCount(0);
+
+  await page.getByRole("combobox", { name: "Select season" }).selectOption("2025");
+  await expect(page.getByText("NO RESULTS FOR 2025 SEASON")).toBeVisible();
+  await expect(
+    page.getByText("PitWall has no 2025 race results for this driver. Pick another season above."),
+  ).toBeVisible();
+});
+
 test("a half point keeps its half, in his career tile and his results", async ({ page }) => {
   // a shortened race pays half points (Spa 2021's winner scored 12.5), and rounding down used to show 12
   const profile = await saved("drivers-antonelli.json");

@@ -198,8 +198,10 @@ export default function StandingsPage() {
                 />
               </>
             ) : progressions ? (
+              // only what the data shows: the site moves to a new season once its first results are in, so an empty
+              // chart is a gap in the data, not standings still to come
               <p className="text-f1-muted text-sm py-8 text-center">
-                No round-by-round standings for {season}.
+                PitWall has no round-by-round standings for {season}. Pick another season above.
               </p>
             ) : (
               <ErrorState
