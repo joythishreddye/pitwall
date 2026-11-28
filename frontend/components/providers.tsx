@@ -13,6 +13,11 @@ export function Providers({ children }: { children: ReactNode }) {
             staleTime: 60 * 1000,
             refetchOnWindowFocus: false,
             retry: false,
+            // Every load is tried, even when the browser says it's offline. The default ("online") pauses a load
+            // started offline with no error, so a season picked with no connection showed an empty list as if it
+            // held nothing (Drivers read "NO DRIVERS MATCH FILTER"). Now it fails, the page shows its error and
+            // Retry, and the load runs again on its own when the connection is back (refetchOnReconnect).
+            networkMode: "always",
           },
         },
       })

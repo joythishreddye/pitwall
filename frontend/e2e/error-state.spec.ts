@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 
 // The message a page shows when its data doesn't load is readable: small red text is f1-red-text (#FF5C5C, 6.33:1
 // on the page's background), never the brand red #DC0000 (3.69:1), per DESIGN.md. Before, the shared error message
-// on Standings, Races and Drivers used the brand red at 14 px.
+// on Standings, Races and Drivers used the brand red at 14 px. And a season picked with no connection shows that error,
+// where Drivers showed "NO DRIVERS MATCH FILTER" and Standings an empty table under "Loading...", and loads once the
+// connection is back.
 
 let errors: string[] = [];
 // the browser logs a failed request as a console error; these tests fail the API's calls on purpose, and any other
@@ -39,5 +41,40 @@ for (const { path, message } of PAGES) {
     await expect(text).toBeVisible();
     await expect(text).toHaveCSS("color", "rgb(255, 92, 92)");
     await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  });
+}
+
+// Picked offline, 2025 fails as a dropped connection does; back online, the page loads it by itself, with no Retry
+// tap. 2025's calls are answered with the saved 2026 data, since only the load's path is under test. The Races page
+// isn't here: it changes season through its address, so offline that step is Next's navigation, not this load.
+const OFFLINE_PAGES = [
+  { path: "/standings", message: "Failed to load standings data", loaded: /^Round \d+ · 2025 season$/ },
+  { path: "/drivers", message: "Failed to load drivers", loaded: /DRIVERS \/\/ 2025 CHAMPIONSHIP$/ },
+];
+
+for (const { path, message, loaded } of OFFLINE_PAGES) {
+  test(`${path} offline: a season picked shows the error, and loads once the connection is back`, async ({
+    context,
+    page,
+  }) => {
+    await page.goto(path);
+    // the page's own loads and Next's link prefetches finish first, so only the season's load meets the dropped line
+    await page.waitForLoadState("networkidle");
+    let offline = false;
+    await page.route(/\/api\/v1\/.*2025/, (route) => {
+      if (offline) return route.abort("internetdisconnected");
+      return route.continue({ url: route.request().url().replaceAll("2025", "2026") });
+    });
+    offline = true;
+    await context.setOffline(true);
+    await page.getByRole("combobox", { name: "Select season" }).selectOption("2025");
+    await expect(page.getByText(message, { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+
+    offline = false;
+    await context.setOffline(false);
+    await expect(page.getByText(loaded)).toBeVisible();
+    await expect(page.getByText(message, { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
   });
 }
