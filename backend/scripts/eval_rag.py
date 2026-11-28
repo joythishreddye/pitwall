@@ -5,6 +5,7 @@ Usage (from backend/):
     python scripts/eval_rag.py --reranker none    # skip the cross-encoder
     python scripts/eval_rag.py --embedder hf      # production HF path (uses budget)
     python scripts/eval_rag.py --limit 10         # quick smoke run
+    python scripts/eval_rag.py --gold evals/rag_heldout.json   # held-out set
 
 Each question runs through these retrieval modes (top 5 chunks each):
 
@@ -293,14 +294,22 @@ async def main() -> None:
         action="store_true",
         help="Use the classifier's raw filters (reproduces the first baseline)",
     )
+    parser.add_argument(
+        "--gold",
+        type=Path,
+        default=GOLD_PATH,
+        help="Question file (default evals/rag_gold.json; evals/rag_heldout.json"
+        " is the held-out set, reported only)",
+    )
     args = parser.parse_args()
+    gold_file = json.loads(args.gold.read_text())
 
     logging.basicConfig(
         level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s"
     )
     logging.getLogger("app.rag.retriever").addFilter(_HideOutageWarnings())
 
-    gold = json.loads(GOLD_PATH.read_text())["questions"]
+    gold = gold_file["questions"]
     if args.limit:
         gold = gold[: args.limit]
 
@@ -357,6 +366,8 @@ async def main() -> None:
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H%MZ")
     tag = "raw" if args.no_linker else "linked"
+    if args.gold.resolve() != GOLD_PATH.resolve():
+        tag += f"-{args.gold.stem}"
     out = RESULTS_DIR / f"{stamp}-{args.embedder}-{args.reranker}-{tag}.json"
     out.write_text(
         json.dumps(
@@ -378,7 +389,8 @@ async def main() -> None:
                     if cache
                     else None
                 ),
-                "gold_version": json.loads(GOLD_PATH.read_text())["version"],
+                "gold_file": args.gold.name,
+                "gold_version": gold_file["version"],
                 "summary": summary,
                 "questions": [
                     {
