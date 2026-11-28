@@ -2,12 +2,13 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
-// The Standings page's championship chart when its data doesn't arrive. Before, a failed load (a server error, or
-// the 5 s timeout in lib/api-client.ts) left "Loading progression data..." on screen for good, with no way to try
-// again but reloading. Now it says the chart couldn't load and offers a retry; a season whose round-by-round
-// standings come back empty says that. When the standings fail too, their one error and Retry stand for the page,
-// and that Retry reloads the chart as well; when only the standings fail, a chart that loaded stays. A failed
-// standings load no longer leaves "Loading..." under the page's title. 2026 after round 21 from the saved fixtures.
+// The Standings page's championship chart when its data doesn't arrive. Before, a failed load (a server error, a
+// dropped connection or the 5 s timeout in lib/api-client.ts) left "Loading progression data..." on screen for good,
+// with no way to try again but reloading. Now it says the chart couldn't load and offers a retry; a season whose
+// round-by-round standings come back empty says that, and that they fill in as each race's standings arrive. When
+// the standings fail too, their one error and Retry stand for the page, and that Retry reloads the chart as well;
+// when only the standings fail, a chart that loaded stays. A failed standings load no longer leaves "Loading..."
+// under the page's title. 2026 after round 21 from the saved fixtures.
 
 const PROGRESSION = "**/api/v1/standings/2026/progression";
 const STANDINGS = /\/api\/v1\/standings\/2026(\?.*)?$/;
@@ -77,10 +78,29 @@ test("a failed chart load says so and retries, instead of loading for good", asy
   expect(calls.n).toBe(2);
 });
 
-test("a season with no round-by-round standings says so", async ({ page }) => {
+test("a dropped connection says so and retries, as a server error does", async ({ page }) => {
+  const body = await savedProgression();
+  let calls = 0;
+  await page.route(PROGRESSION, (route) => {
+    calls += 1;
+    return calls === 1 ? route.abort("internetdisconnected") : route.fulfill({ json: body });
+  });
+  await page.goto("/standings");
+  await expect(page.locator("a.standings-row-driver")).toHaveCount(25);
+  await expect(page.getByText("Couldn't load the championship chart.")).toBeVisible();
+  await expect(page.getByText("Loading progression data...")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.locator(CHART)).toBeVisible();
+  expect(calls).toBe(2);
+});
+
+test("a season with no round-by-round standings says so, and that they fill in race by race", async ({ page }) => {
   await page.route(PROGRESSION, (route) => route.fulfill({ json: [] }));
   await page.goto("/standings");
-  await expect(page.getByText("No round-by-round standings for 2026.")).toBeVisible();
+  await expect(
+    page.getByText(/^No round-by-round standings for 2026 yet\. The chart fills in as each race/),
+  ).toBeVisible();
   await expect(page.getByText("Loading progression data...")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
 });

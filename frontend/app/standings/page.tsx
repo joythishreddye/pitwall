@@ -199,7 +199,8 @@ export default function StandingsPage() {
               </>
             ) : progressions ? (
               <p className="text-f1-muted text-sm py-8 text-center">
-                No round-by-round standings for {season}.
+                No round-by-round standings for {season} yet. The chart fills in as each race&apos;s standings
+                arrive.
               </p>
             ) : (
               <ErrorState
