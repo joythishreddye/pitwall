@@ -20,7 +20,7 @@ export default function StandingsPage() {
   const [season, setSeason] = useState(CURRENT_SEASON);
   const [activeTab, setActiveTab] = useState<Tab>("drivers");
 
-  const { data, isLoading, error, refetch } = useStandings(season);
+  const { data, error, refetch } = useStandings(season);
   const {
     data: progressions,
     isLoading: progressionLoading,
@@ -29,12 +29,14 @@ export default function StandingsPage() {
   const { data: races = [] } = useRaceCalendar(season);
 
   // The standings' Retry also reloads the chart when it has nothing to show, and while both have failed the
-  // chart's section stays hidden: one error and one Retry stand for the page.
+  // chart's section stays hidden: one error and one Retry stand for the page. Standings already on screen stay when
+  // a later refresh fails (offline, an older season picked again), so only a load with nothing to show counts.
   const retryStandings = () => {
     void refetch();
     if (!progressions?.length) void refetchProgression();
   };
-  const showChart = !error || Boolean(progressions?.length);
+  const standingsFailed = Boolean(error) && !data;
+  const showChart = !standingsFailed || Boolean(progressions?.length);
 
   // Build round → country label map from race calendar
   const roundLabels = Object.fromEntries(
@@ -159,14 +161,16 @@ export default function StandingsPage() {
 
         {/* Table */}
         <div ref={contentRef}>
-          {isLoading ? (
-            <LoadingSkeleton rows={activeTab === "drivers" ? 20 : 10} />
+          {data ? (
+            activeTab === "drivers" ? (
+              <DriversTable drivers={drivers} maxPoints={maxPoints} />
+            ) : (
+              <ConstructorsTable constructors={constructors} maxPoints={maxPoints} />
+            )
           ) : error ? (
             <ErrorState message="Failed to load standings data" onRetry={retryStandings} />
-          ) : activeTab === "drivers" ? (
-            <DriversTable drivers={drivers} maxPoints={maxPoints} />
           ) : (
-            <ConstructorsTable constructors={constructors} maxPoints={maxPoints} />
+            <LoadingSkeleton rows={activeTab === "drivers" ? 20 : 10} />
           )}
         </div>
       </div>
@@ -181,9 +185,9 @@ export default function StandingsPage() {
             </h2>
           </div>
           <div className="w-full bg-f1-dark-2 border-y border-f1-grid py-5 px-6 relative">
-            {/* The chart while its data loads (the chart says it's loading) and once it's in. A failed load, or one
-                paused offline, says so and offers a retry: before, "Loading progression data..." stayed for good.
-                A season with no round-by-round standings says that. */}
+            {/* The chart while its data loads (the chart says it's loading) and once it's in. A failed load (no
+                connection included) says so and offers a retry: before, "Loading progression data..." stayed for
+                good. A season with no round-by-round standings says that. */}
             {progressionLoading || progressions?.length ? (
               <>
                 {progressionLoading && (
