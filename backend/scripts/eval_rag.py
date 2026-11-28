@@ -303,6 +303,7 @@ async def main() -> None:
     )
     args = parser.parse_args()
     gold_file = json.loads(args.gold.read_text())
+    gold_version = gold_file.get("version")
 
     logging.basicConfig(
         level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s"
@@ -390,7 +391,7 @@ async def main() -> None:
                     else None
                 ),
                 "gold_file": args.gold.name,
-                "gold_version": gold_file["version"],
+                "gold_version": gold_version,
                 "summary": summary,
                 "questions": [
                     {

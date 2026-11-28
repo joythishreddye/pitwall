@@ -57,7 +57,7 @@ The UI gate (`python3 ~/.claude/gates/bin/gates.py verify-outcome`, from the rep
 curl https://pitwall-api-dfyi.onrender.com/health/ready     # deep: ?deep=true + X-Health-Token header
 ```
 `eval_rag.py` isn't a gate yet: it exits 0 even on a regression. Compare its new file in `backend/evals/results/` with the last recorded run yourself.
-`--gold evals/rag_heldout.json` runs the held-out set (36 Qs, its own results file): reported, never gated, and never tuned against. When one of its questions misses, fix the cause through a gold question of its own.
+`--gold evals/rag_heldout.json` runs the held-out set (36 Qs, its own results file, ending `-rag_heldout`): reported, never gated, and never tuned against. The bar's baseline is the latest gold file, never a `-rag_heldout` one. When one of its questions misses, fix the cause through a gold question of its own.
 
 ## Local Prerequisites
 - **Python:** 3.12 (`/opt/homebrew/bin/python3.12`). Not 3.14; ML packages lag.
