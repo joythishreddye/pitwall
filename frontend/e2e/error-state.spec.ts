@@ -146,3 +146,23 @@ for (const { path: pagePath, message, shown } of SEEN_PAGES) {
     await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
   });
 }
+
+// The season picker's list failed: it offers only the season shown. Opening it tries the list again, so the other
+// seasons appear without a reload.
+test("a season list that failed to load is tried again when the picker is opened", async ({ page }) => {
+  let calls = 0;
+  await page.route("**/api/v1/seasons", async (route) => {
+    calls += 1;
+    if (calls === 1) return route.fulfill({ status: 503, json: { detail: "busy" } });
+    return route.continue();
+  });
+  await page.goto("/standings");
+  const picker = page.getByRole("combobox", { name: "Select season" });
+  await expect(page.getByText(/^Round \d+ · 2026 season$/)).toBeVisible();
+  await expect(picker.locator("option")).toHaveText(["2026"]);
+  expect(calls).toBe(1);
+
+  await picker.focus();
+  await expect(picker.locator("option")).toHaveText(["2026 (23 races)", "2025 (24 races)"]);
+  expect(calls).toBe(2);
+});
