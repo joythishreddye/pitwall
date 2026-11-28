@@ -36,18 +36,38 @@ def _won(
     last_round: int,
     schedule: list[RoundSchedule] | None = None,
     latest_raced: bool = True,
+    past_season: bool = False,
 ) -> bool:
-    """With no schedule file, unless one is given; the races table holds rounds 1
-    to ``last_round``."""
+    """A season still running with no schedule file, unless told otherwise; the
+    races table holds rounds 1 to ``last_round``."""
     return drivers_route._won_title(
-        ME, top_two, list(range(1, last_round + 1)), schedule or [], latest_raced
+        ME,
+        top_two,
+        list(range(1, last_round + 1)),
+        schedule or [],
+        latest_raced,
+        past_season,
     )
 
 
 def test_leading_the_final_round_wins_the_title() -> None:
     top_two = [_standing(2025, 24, ME, 1, 423), _standing(2025, 24, RIVAL, 2, 421)]
 
-    assert _won(top_two, last_round=24)
+    assert _won(top_two, last_round=24, past_season=True)
+    # This season's: its schedule file lists the last round
+    assert _won(top_two, last_round=24, schedule=_schedule(24, sprints=set()))
+
+
+def test_a_calendar_of_only_the_rounds_run_is_no_proof_the_season_is_over() -> None:
+    # This season, no schedule file, and the races table holds only round 1
+    top_two = [_standing(2027, 1, ME, 1, 25), _standing(2027, 1, RIVAL, 2, 18)]
+
+    assert not _won(top_two, last_round=1)
+    # Nor is a schedule file that stops before the standings' round (stale)
+    late = [_standing(2026, 24, ME, 1, 400), _standing(2026, 24, RIVAL, 2, 399)]
+    assert not _won(late, last_round=24, schedule=_schedule(23, sprints=set()))
+    # A past season is over, whatever was stored
+    assert _won(top_two, last_round=1, past_season=True)
 
 
 def test_leading_after_round_one_is_not_a_title() -> None:
@@ -121,6 +141,8 @@ def test_the_last_rounds_sprint_alone_is_not_a_title() -> None:
 
     assert not _won(top_two, 23, _schedule(23, sprints={23}), latest_raced=False)
     assert _won(top_two, 23, _schedule(23, sprints={23}), latest_raced=True)
+    # A past season is over (a Grand Prix called off after its sprint has none)
+    assert _won(top_two, 23, latest_raced=False, past_season=True)
 
 
 def test_a_grand_prix_still_to_run_after_its_sprint_counts_as_left() -> None:
@@ -195,6 +217,50 @@ class FakeDB:
 
     def table(self, name: str) -> FakeTable:
         return FakeTable(self.tables[name])
+
+
+def _gp_db(results_through: int, wins_at_latest: int) -> FakeDB:
+    """2026, rounds 1 to 23 (race id = round); Grand Prix results stored for
+    rounds 1 to ``results_through``; standings after round 21."""
+    return FakeDB(
+        {
+            "race_results": [
+                {"id": rnd, "race_id": rnd} for rnd in range(1, results_through + 1)
+            ],
+            "standings": [
+                {
+                    "id": 1,
+                    "type": "driver",
+                    "season": 2026,
+                    "round": 21,
+                    "wins": wins_at_latest,
+                }
+            ],
+        }
+    )
+
+
+RACE_IDS = {rnd: rnd for rnd in range(1, 24)}
+
+
+def test_a_round_with_its_grand_prix_in_counts_as_run() -> None:
+    db = _gp_db(results_through=21, wins_at_latest=21)
+
+    assert drivers_route._grand_prix_in(db, 2026, 21, RACE_IDS)
+
+
+def test_standings_a_win_short_of_the_results_are_from_before_the_grand_prix() -> None:
+    # Round 21's result is in, but its standings were stored after its sprint
+    db = _gp_db(results_through=21, wins_at_latest=20)
+
+    assert not drivers_route._grand_prix_in(db, 2026, 21, RACE_IDS)
+
+
+def test_a_round_with_no_grand_prix_result_is_not_run() -> None:
+    db = _gp_db(results_through=20, wins_at_latest=20)
+
+    assert not drivers_route._grand_prix_in(db, 2026, 21, RACE_IDS)
+    assert not drivers_route._grand_prix_in(db, 2026, 30, RACE_IDS)
 
 
 @pytest.fixture
