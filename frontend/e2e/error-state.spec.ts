@@ -6,7 +6,8 @@ import { expect, test, type Route } from "@playwright/test";
 // on the page's background), never the brand red #DC0000 (3.69:1), per DESIGN.md. Before, the shared error message
 // on Standings, Races and Drivers used the brand red at 14 px. And a season picked with no connection shows that error,
 // where Drivers showed "NO DRIVERS MATCH FILTER" and Standings an empty table under "Loading...", and loads once the
-// connection is back; a season already loaded keeps its list offline.
+// connection is back; a season already loaded keeps its list offline. And a season list that failed to load is tried
+// again when the picker is opened.
 
 let errors: string[] = [];
 // the browser logs a failed request as a console error; these tests fail the API's calls on purpose, and any other
