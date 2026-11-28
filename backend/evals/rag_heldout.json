@@ -35,7 +35,7 @@
     {"id": "ho-31", "kind": "history", "question": "How did Pierre Gasly win at Monza in 2020?", "expected": ["history/iconic-races.md", "races/2020-r08-monza.md"]},
     {"id": "ho-32", "kind": "history", "question": "How did Sergio Perez go from last to first at the 2020 Sakhir Grand Prix?", "expected": ["history/iconic-races.md", "races/2020-r16-bahrain.md"]},
     {"id": "ho-33", "kind": "race-page", "question": "Who finished second?", "race": {"season": 2026, "round": 21}, "expected": ["races/2026-r21-vegas.md"]},
-    {"id": "ho-34", "kind": "race-page", "question": "Why were the McLarens disqualified?", "race": {"season": 2025, "round": 22}, "expected": ["races/2025-r22-vegas.md"]},
+    {"id": "ho-34", "kind": "race-page", "question": "Which McLaren drivers got disqualified?", "race": {"season": 2025, "round": 22}, "expected": ["races/2025-r22-vegas.md"]},
     {"id": "ho-35", "kind": "comparison", "question": "Russell vs Antonelli this year?", "expected": ["drivers/russell.md", "drivers/antonelli.md"]},
     {"id": "ho-36", "kind": "comparison", "question": "Ferrari or Red Bull, who's ahead in 2026?", "expected": ["teams/ferrari.md", "teams/red_bull.md"]}
   ]
