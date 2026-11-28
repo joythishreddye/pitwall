@@ -7,7 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from supabase import Client
 
-from app.db.supabase import get_supabase
+from app.briefing.title import Standing, points_left, title_decided
+from app.db.supabase import fetch_all, get_supabase
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +100,44 @@ class PaginatedDriverResults(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+def _won_title(driver_id: int, top_two: list[dict], rounds: list[int]) -> bool:
+    """Whether one season's title is his.
+
+    He must lead the season's latest stored standings. Then the title is his if
+    no race is left after that round (``rounds``: every round in the races
+    table), or if his lead is bigger than the points still on offer (brief
+    001's title maths, app/briefing/title.py).
+
+    Args:
+        driver_id: The driver.
+        top_two:   The season's P1 and P2 driver standings rows, every round stored.
+        rounds:    The season's race rounds, run or not.
+    """
+    if not top_two:
+        return False
+    latest = max(row["round"] for row in top_two)
+    at_latest = sorted(
+        (row for row in top_two if row["round"] == latest),
+        key=lambda row: row["position"],
+    )
+    leader = at_latest[0]
+    if leader["position"] != 1 or leader["entity_id"] != driver_id:
+        return False
+    races_left = sum(1 for rnd in rounds if rnd > latest)
+    if races_left == 0:
+        return True
+    if len(at_latest) < 2:
+        # No second place stored (a partial seed): the lead isn't known
+        return False
+    # The races table doesn't say which weekends have sprints, so count every
+    # one left as a sprint: a title may show a round late, never early
+    left = points_left("driver", races_left, races_left)
+    return title_decided(
+        [Standing(str(row["entity_id"]), float(row["points"])) for row in at_latest],
+        left,
+    )
+
+
 def _compute_career_stats(
     db: Client, driver_id: int
 ) -> tuple[CareerStats, list[SeasonStat]]:
@@ -171,48 +210,41 @@ def _compute_career_stats(
     )
     poles = poles_result.count or 0
 
-    # Championships: driver standing position == 1 at the final round of any season
-    # We look at standings where type="driver", position=1, and round is the season max.
-    # Strategy: fetch all driver standings at position 1 for this driver then verify
-    # it was the final round of its season.
-    champ_standings = (
-        db.table("standings")
-        .select("season, round")
+    # Championships: a season counts once it's over, or once his lead can't be
+    # caught. Leading a season in progress isn't a title yet.
+    led = fetch_all(
+        lambda: db.table("standings")
+        .select("season")
         .eq("entity_id", driver_id)
         .eq("type", "driver")
         .eq("position", 1)
-        .execute()
+        .order("id")
     )
-    # Build a map of {season: max_round_where_P1} from the candidate rows
-    champ_by_season: dict[int, int] = {}
-    for row in champ_standings.data or []:
-        s, r = row["season"], row["round"]
-        if s not in champ_by_season or r > champ_by_season[s]:
-            champ_by_season[s] = r
-
-    # Verify each candidate was actually at the final round of its season.
-    # Fetch the max round for each candidate season in one query.
+    seasons = sorted({row["season"] for row in led})
     championships = 0
-    if champ_by_season:
-        all_seasons = list(champ_by_season.keys())
-        final_rounds = (
-            db.table("standings")
-            .select("season, round")
+    if seasons:
+        top_two = fetch_all(
+            lambda: db.table("standings")
+            .select("season, round, entity_id, position, points")
             .eq("type", "driver")
-            .in_("season", all_seasons)
-            .order("round", desc=True)
-            .execute()
+            .in_("season", seasons)
+            .in_("position", [1, 2])
+            .order("id")
         )
-        # Build {season: max_round} from all standings rows
-        season_max: dict[int, int] = {}
-        for row in final_rounds.data or []:
-            s = row["season"]
-            if s not in season_max or row["round"] > season_max[s]:
-                season_max[s] = row["round"]
-
-        for season, p1_round in champ_by_season.items():
-            if season_max.get(season) == p1_round:
-                championships += 1
+        races = fetch_all(
+            lambda: db.table("races")
+            .select("season, round")
+            .in_("season", seasons)
+            .order("id")
+        )
+        championships = sum(
+            _won_title(
+                driver_id,
+                [row for row in top_two if row["season"] == season],
+                [row["round"] for row in races if row["season"] == season],
+            )
+            for season in seasons
+        )
 
     career_stats = CareerStats(
         races=total_races,
