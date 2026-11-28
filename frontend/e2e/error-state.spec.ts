@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 // The message a page shows when its data doesn't load is readable: small red text is f1-red-text (#FF5C5C, 6.33:1
@@ -45,25 +47,37 @@ for (const { path, message } of PAGES) {
 }
 
 // Picked offline, 2025 fails as a dropped connection does; back online, the page loads it by itself, with no Retry
-// tap. 2025's calls are answered with the saved 2026 data, since only the load's path is under test. The Races page
-// isn't here: it changes season through its address, so offline that step is Next's navigation, not this load.
+// tap. 2025's calls are answered from the saved 2026 data, since only the load's path is under test; the test answers
+// them itself, so the reload doesn't depend on when the browser's network comes back. The Races page isn't here: it
+// changes season through its address, so offline that step is Next's navigation, not this load.
 const OFFLINE_PAGES = [
   { path: "/standings", message: "Failed to load standings data", loaded: /^Round \d+ · 2025 season$/ },
   { path: "/drivers", message: "Failed to load drivers", loaded: /DRIVERS \/\/ 2025 CHAMPIONSHIP$/ },
 ];
+const SAVED_2025: [RegExp, string][] = [
+  [/\/api\/v1\/standings\/2025\/progression$/, "standings-2026-progression.json"],
+  [/\/api\/v1\/standings\/2025$/, "standings-2026.json"],
+  [/\/api\/v1\/seasons\/2025\/races$/, "seasons-2026-races.json"],
+];
 
-for (const { path, message, loaded } of OFFLINE_PAGES) {
-  test(`${path} offline: a season picked shows the error, and loads once the connection is back`, async ({
+for (const { path: pagePath, message, loaded } of OFFLINE_PAGES) {
+  test(`${pagePath} offline: a season picked shows the error, and loads once the connection is back`, async ({
     context,
     page,
   }) => {
-    await page.goto(path);
+    await page.goto(pagePath);
     // the page's own loads and Next's link prefetches finish first, so only the season's load meets the dropped line
     await page.waitForLoadState("networkidle");
     let offline = false;
-    await page.route(/\/api\/v1\/.*2025/, (route) => {
+    let reloads = 0;
+    await page.route(/\/api\/v1\/.*2025/, async (route) => {
       if (offline) return route.abort("internetdisconnected");
-      return route.continue({ url: route.request().url().replaceAll("2025", "2026") });
+      const url = new URL(route.request().url());
+      const file = SAVED_2025.find(([pattern]) => pattern.test(url.pathname))?.[1];
+      if (!file) return route.fulfill({ status: 404 });
+      reloads += 1;
+      const body = await readFile(path.join(test.info().project.testDir, "fixtures/api", file), "utf8");
+      return route.fulfill({ contentType: "application/json", body });
     });
     offline = true;
     await context.setOffline(true);
@@ -76,5 +90,6 @@ for (const { path, message, loaded } of OFFLINE_PAGES) {
     await expect(page.getByText(loaded)).toBeVisible();
     await expect(page.getByText(message, { exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
+    expect(reloads).toBeGreaterThan(0);
   });
 }
