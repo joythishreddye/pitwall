@@ -9,6 +9,7 @@ from httpx import ASGITransport, AsyncClient
 
 from app.api.routes import drivers as drivers_route
 from app.main import app
+from app.schedule import RoundSchedule
 
 ME, RIVAL = 1, 2
 
@@ -23,8 +24,24 @@ def _standing(season: int, rnd: int, driver: int, position: int, points: float):
     }
 
 
-def _won(top_two: list[dict], last_round: int) -> bool:
-    return drivers_route._won_title(ME, top_two, list(range(1, last_round + 1)))
+def _schedule(last_round: int, sprints: set[int]) -> list[RoundSchedule]:
+    return [
+        RoundSchedule(2026, rnd, f"Round {rnd}", "ref", rnd in sprints, ())
+        for rnd in range(1, last_round + 1)
+    ]
+
+
+def _won(
+    top_two: list[dict],
+    last_round: int,
+    schedule: list[RoundSchedule] | None = None,
+    latest_raced: bool = True,
+) -> bool:
+    """With no schedule file, unless one is given; the races table holds rounds 1
+    to ``last_round``."""
+    return drivers_route._won_title(
+        ME, top_two, list(range(1, last_round + 1)), schedule or [], latest_raced
+    )
 
 
 def test_leading_the_final_round_wins_the_title() -> None:
@@ -68,6 +85,64 @@ def test_leading_earlier_but_not_the_latest_round_is_not_a_title() -> None:
 def test_no_second_place_stored_is_not_a_decided_title() -> None:
     # A partial seed: without second place the lead isn't known
     assert not _won([_standing(2026, 21, ME, 1, 402)], last_round=23)
+
+
+def test_a_lead_the_last_race_cant_close_is_a_title() -> None:
+    # 30 ahead with one race left and no sprint there: 25 points left
+    top_two = [_standing(2026, 22, ME, 1, 400), _standing(2026, 22, RIVAL, 2, 370)]
+
+    assert _won(top_two, 23, _schedule(23, sprints={2, 4, 5, 9, 12, 17}))
+
+
+def test_a_sprint_weekend_left_keeps_its_points_in_play() -> None:
+    # The same lead with a sprint at the last race: 33 points left
+    top_two = [_standing(2026, 22, ME, 1, 400), _standing(2026, 22, RIVAL, 2, 370)]
+
+    assert not _won(top_two, 23, _schedule(23, sprints={23}))
+
+
+def test_without_a_schedule_every_race_left_counts_as_a_sprint() -> None:
+    # The same lead, no schedule file: 33 points left, so not yet
+    top_two = [_standing(2026, 22, ME, 1, 400), _standing(2026, 22, RIVAL, 2, 370)]
+
+    assert not _won(top_two, 23)
+
+
+def test_a_round_only_the_schedule_lists_is_still_to_come() -> None:
+    # The races table stops at round 22; the schedule has a round 23
+    top_two = [_standing(2026, 22, ME, 1, 400), _standing(2026, 22, RIVAL, 2, 390)]
+
+    assert not _won(top_two, 22, _schedule(23, sprints=set()))
+
+
+def test_the_last_rounds_sprint_alone_is_not_a_title() -> None:
+    # Standings stored after the last round's sprint, before its Grand Prix
+    top_two = [_standing(2026, 23, ME, 1, 400), _standing(2026, 23, RIVAL, 2, 399)]
+
+    assert not _won(top_two, 23, _schedule(23, sprints={23}), latest_raced=False)
+    assert _won(top_two, 23, _schedule(23, sprints={23}), latest_raced=True)
+
+
+def test_a_grand_prix_still_to_run_after_its_sprint_counts_as_left() -> None:
+    # Stored after round 22's sprint: its Grand Prix and round 23 are left, 50
+    # points (22's sprint is in the points already)
+    top_two = [_standing(2026, 22, ME, 1, 400), _standing(2026, 22, RIVAL, 2, 360)]
+    schedule = _schedule(23, sprints={22})
+
+    assert not _won(top_two, 23, schedule, latest_raced=False)
+    assert _won(top_two, 23, schedule, latest_raced=True)
+
+
+def test_an_unreadable_schedule_counts_as_none(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken(_season: int) -> list[RoundSchedule]:
+        raise ValueError("not json")
+
+    monkeypatch.setattr(drivers_route, "load_schedule", broken)
+
+    assert drivers_route._season_schedule(2026) == []
+    assert "2026" in caplog.text
 
 
 class FakeTable:
@@ -138,15 +213,19 @@ def champion_db() -> Iterator[None]:
     ]
     tables = {
         "drivers": [{"id": ME, "ref": "me", "forename": "Test", "surname": "Me"}],
+        # Race ids follow the races list below: 2025's round 24 is 23, 2027's
+        # round 1 is 24
         "race_results": [
             {
+                "id": race_id,
                 "driver_id": ME,
-                "race_id": 1,
+                "race_id": race_id,
                 "position": 1,
                 "points": 25,
-                "races": {"season": 2027, "round": 1},
+                "races": {"season": season, "round": rnd},
                 "constructors": None,
             }
+            for race_id, season, rnd in ((23, 2025, 24), (24, 2027, 1))
         ],
         "qualifying_results": [],
         "standings": [
