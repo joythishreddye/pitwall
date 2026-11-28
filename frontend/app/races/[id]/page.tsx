@@ -144,7 +144,7 @@ export default function RaceDetailPage({
   }
 
   // No race to show. An id that can't name a race (no request is made) or a 404 means the race doesn't exist; anything
-  // else (a server error, a dropped connection, the client's timeout, a request paused while offline) is a failed
+  // else (a server error, a dropped connection or none at all, the client's timeout) is a failed
   // load the reader can retry. Retry also reloads the pit stops whenever there are none yet (failed, or failing but not
   // rendered so yet), since nothing else would. A background refetch that fails keeps the race already on screen.
   if (!race) {

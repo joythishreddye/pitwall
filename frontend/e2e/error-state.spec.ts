@@ -1,8 +1,12 @@
-import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { expect, test, type Route } from "@playwright/test";
 
 // The message a page shows when its data doesn't load is readable: small red text is f1-red-text (#FF5C5C, 6.33:1
 // on the page's background), never the brand red #DC0000 (3.69:1), per DESIGN.md. Before, the shared error message
-// on Standings, Races and Drivers used the brand red at 14 px.
+// on Standings, Races and Drivers used the brand red at 14 px. And a season picked with no connection shows that error,
+// where Drivers showed "NO DRIVERS MATCH FILTER" and Standings an empty table under "Loading...", and loads once the
+// connection is back; a season already loaded keeps its list offline.
 
 let errors: string[] = [];
 // the browser logs a failed request as a console error; these tests fail the API's calls on purpose, and any other
@@ -39,5 +43,106 @@ for (const { path, message } of PAGES) {
     await expect(text).toBeVisible();
     await expect(text).toHaveCSS("color", "rgb(255, 92, 92)");
     await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  });
+}
+
+// Picked offline, 2025 fails as a dropped connection does; back online, the page loads it by itself, with no Retry
+// tap. 2025's calls are answered from the saved 2026 data, since only the load's path is under test; the test answers
+// them itself, so the reload doesn't depend on when the browser's network comes back. The Races page isn't here: it
+// changes season through its address, so offline that step is Next's navigation, not this load.
+const OFFLINE_PAGES = [
+  { path: "/standings", message: "Failed to load standings data", loaded: /^Round \d+ · 2025 season$/ },
+  { path: "/drivers", message: "Failed to load drivers", loaded: /DRIVERS \/\/ 2025 CHAMPIONSHIP$/ },
+];
+const SAVED_2025: [RegExp, string][] = [
+  [/\/api\/v1\/standings\/2025\/progression$/, "standings-2026-progression.json"],
+  [/\/api\/v1\/standings\/2025$/, "standings-2026.json"],
+  [/\/api\/v1\/seasons\/2025\/races$/, "seasons-2026-races.json"],
+];
+
+/** Answers a 2025 call with its saved 2026 data. */
+async function answerFromSaved(route: Route) {
+  const url = new URL(route.request().url());
+  const file = SAVED_2025.find(([pattern]) => pattern.test(url.pathname))?.[1];
+  if (!file) return route.fulfill({ status: 404 });
+  const body = await readFile(path.join(test.info().project.testDir, "fixtures/api", file), "utf8");
+  return route.fulfill({ contentType: "application/json", body });
+}
+
+for (const { path: pagePath, message, loaded } of OFFLINE_PAGES) {
+  test(`${pagePath} offline: a season picked shows the error, and loads once the connection is back`, async ({
+    context,
+    page,
+  }) => {
+    await page.goto(pagePath);
+    // the page's own loads and Next's link prefetches finish first, so only the season's load meets the dropped line
+    await page.waitForLoadState("networkidle");
+    let offline = false;
+    let reloads = 0;
+    await page.route(/\/api\/v1\/.*2025/, async (route) => {
+      if (offline) return route.abort("internetdisconnected");
+      reloads += 1;
+      return answerFromSaved(route);
+    });
+    offline = true;
+    await context.setOffline(true);
+    await page.getByRole("combobox", { name: "Select season" }).selectOption("2025");
+    await expect(page.getByText(message, { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+
+    offline = false;
+    await context.setOffline(false);
+    await expect(page.getByText(loaded)).toBeVisible();
+    await expect(page.getByText(message, { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
+    expect(reloads).toBeGreaterThan(0);
+  });
+}
+
+// Offline, a season already on screen once stays when it's picked again, though it's older than the client's one
+// minute (so it refreshes) and the refresh fails: only a load with nothing to show is an error. Before the list pages
+// checked the error first, the refresh's failure replaced the list. The clock is fixed, then moved 2 minutes on.
+const SEEN_PAGES = [
+  {
+    path: "/standings",
+    message: "Failed to load standings data",
+    shown: (year: number) => new RegExp(`^Round \\d+ · ${year} season$`),
+  },
+  {
+    path: "/drivers",
+    message: "Failed to load drivers",
+    shown: (year: number) => new RegExp(`DRIVERS // ${year} CHAMPIONSHIP$`),
+  },
+];
+
+for (const { path: pagePath, message, shown } of SEEN_PAGES) {
+  test(`${pagePath} offline: a season already loaded stays when picked again, though its refresh fails`, async ({
+    context,
+    page,
+  }) => {
+    const start = new Date("2026-11-25T18:00:00Z");
+    await page.clock.setFixedTime(start);
+    await page.goto(pagePath);
+    await expect(page.getByText(shown(2026))).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await page.route(/\/api\/v1\/.*2025/, answerFromSaved);
+    const picker = page.getByRole("combobox", { name: "Select season" });
+    await picker.selectOption("2025");
+    await expect(page.getByText(shown(2025))).toBeVisible();
+
+    let refreshes = 0;
+    await page.route(/\/api\/v1\/.*2026/, (route) => {
+      refreshes += 1;
+      return route.abort("internetdisconnected");
+    });
+    await context.setOffline(true);
+    await page.clock.setFixedTime(new Date(start.getTime() + 2 * 60_000));
+    await picker.selectOption("2026");
+    await expect.poll(() => refreshes).toBeGreaterThan(0);
+    // the failed refresh has settled (its error, if shown, renders within a frame or two)
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    await expect(page.getByText(shown(2026))).toBeVisible();
+    await expect(page.getByText(message, { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
   });
 }

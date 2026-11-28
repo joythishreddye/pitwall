@@ -44,7 +44,7 @@ export default function DriverProfilePage({
   }
 
   // No driver to show. A 404 means the API has no such driver; anything else (a server error, a dropped
-  // connection, the client's timeout, a request paused while offline) is a failed load the reader can retry.
+  // connection or none at all, the client's timeout) is a failed load the reader can retry.
   // Retry also reloads the season's results when there are none yet, since nothing else would. A background
   // refetch that fails keeps the driver already on screen.
   if (!driver) {
@@ -109,7 +109,7 @@ export default function DriverProfilePage({
           <SeasonSelector value={season} onChange={setSeason} />
         </div>
         {/* "No results" only when the season's results came back empty: while they load the space holds a
-            placeholder, and a failed load (or one paused offline) says so and offers a retry */}
+            placeholder, and a failed load (no connection included) says so and offers a retry */}
         {resultsData ? (
           <SeasonResultsTable results={resultsData.results} season={season} />
         ) : resultsLoading ? (

@@ -9,7 +9,7 @@ import { SeasonSelector } from "@/components/season-selector";
 
 export default function DriversPage() {
   const [season, setSeason] = useState(CURRENT_SEASON);
-  const { data, isLoading, error, refetch } = useStandings(season, "driver");
+  const { data, error, refetch } = useStandings(season, "driver");
   const drivers = data?.driver_standings ?? [];
 
   return (
@@ -24,7 +24,13 @@ export default function DriversPage() {
         </p>
       </div>
 
-      {isLoading ? (
+      {/* The drivers once they're in, even when a later refresh fails (offline, an older season picked again keeps its
+          list); the error only when there's nothing to show; else the placeholder while they load */}
+      {data ? (
+        <DriverGrid drivers={drivers} />
+      ) : error ? (
+        <ErrorState message="Failed to load drivers" onRetry={refetch} />
+      ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-w-5xl">
           {Array.from({ length: 9 }, (_, i) => (
             <div
@@ -33,10 +39,6 @@ export default function DriversPage() {
             />
           ))}
         </div>
-      ) : error ? (
-        <ErrorState message="Failed to load drivers" onRetry={refetch} />
-      ) : (
-        <DriverGrid drivers={drivers} />
       )}
     </div>
   );
