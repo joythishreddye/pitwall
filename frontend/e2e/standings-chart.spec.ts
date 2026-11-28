@@ -5,7 +5,8 @@ import { expect, test, type Page } from "@playwright/test";
 // The Standings page's championship chart when its data doesn't arrive. Before, a failed load (a server error, a
 // dropped connection or the 5 s timeout in lib/api-client.ts) left "Loading progression data..." on screen for good,
 // with no way to try again but reloading. Now it says the chart couldn't load and offers a retry; a season whose
-// round-by-round standings come back empty says that, and that they fill in as each race's standings arrive. When
+// round-by-round standings come back empty says that: this season's fill in race by race, and an earlier season's
+// points back to the season picker, since nothing more is coming. When
 // the standings fail too, their one error and Retry stand for the page, and that Retry reloads the chart as well;
 // when only the standings fail, a chart that loaded stays. A failed standings load no longer leaves "Loading..."
 // under the page's title. 2026 after round 21 from the saved fixtures.
@@ -95,7 +96,9 @@ test("a dropped connection says so and retries, as a server error does", async (
   expect(calls).toBe(2);
 });
 
-test("a season with no round-by-round standings says so, and that they fill in race by race", async ({ page }) => {
+test("an empty season says so: this one fills in race by race, an earlier one points to the picker", async ({
+  page,
+}) => {
   await page.route(PROGRESSION, (route) => route.fulfill({ json: [] }));
   await page.goto("/standings");
   await expect(
@@ -103,6 +106,19 @@ test("a season with no round-by-round standings says so, and that they fill in r
   ).toBeVisible();
   await expect(page.getByText("Loading progression data...")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
+
+  // an earlier season picked above has nothing more coming, so it points back to the picker (2025 serves the saved
+  // 2026 standings and calendar, since only the chart's message is under test)
+  await page.route("**/api/v1/standings/2025/progression", (route) => route.fulfill({ json: [] }));
+  const standings = await saved("standings-2026.json");
+  await page.route(/\/api\/v1\/standings\/2025(\?.*)?$/, (route) => route.fulfill({ json: standings }));
+  const calendar = await saved("seasons-2026-races.json");
+  await page.route("**/api/v1/seasons/2025/races", (route) => route.fulfill({ json: calendar }));
+  await page.getByRole("combobox", { name: "Select season" }).selectOption("2025");
+  await expect(
+    page.getByText("PitWall has no round-by-round standings for 2025. Pick another season above."),
+  ).toBeVisible();
+  await expect(page.getByText(/The chart fills in/)).toHaveCount(0);
 });
 
 test("with the standings failed too, one error and one Retry reload both", async ({ page }) => {
