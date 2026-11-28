@@ -198,11 +198,10 @@ export default function StandingsPage() {
                 />
               </>
             ) : progressions ? (
-              // this season's standings arrive race by race; an earlier season picked above has nothing coming
+              // only what the data shows: the site moves to a new season once its first results are in, so an empty
+              // chart is a gap in the data, not standings still to come
               <p className="text-f1-muted text-sm py-8 text-center">
-                {season >= CURRENT_SEASON
-                  ? `No round-by-round standings for ${season} yet. The chart fills in as each race's standings arrive.`
-                  : `PitWall has no round-by-round standings for ${season}. Pick another season above.`}
+                PitWall has no round-by-round standings for {season}. Pick another season above.
               </p>
             ) : (
               <ErrorState

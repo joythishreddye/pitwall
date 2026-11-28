@@ -5,7 +5,6 @@ import Link from "next/link";
 import { gsap, useGSAP, ScrollTrigger, respectsReducedMotion } from "@/lib/gsap";
 import { cn } from "@/lib/utils";
 import { formatPoints, positionColor } from "@/lib/format";
-import { CURRENT_SEASON } from "@/lib/constants/season";
 import type { DriverResult } from "@/lib/schemas/drivers";
 
 void ScrollTrigger;
@@ -44,16 +43,15 @@ export function SeasonResultsTable({ results, season }: SeasonResultsTableProps)
     { scope: tableRef, dependencies: [results] }
   );
 
-  // An empty season says why and what's coming (DESIGN.md): this season's results arrive race by race; for an
-  // earlier season there's nothing to wait for, so it points back to the season picker
+  // An empty season says why and what to do (DESIGN.md), and only what the data shows: the page opens at this
+  // season even for a driver who no longer races, and the site moves to a new season only once its first results
+  // are in, so no empty season here is one whose results are still coming
   if (results.length === 0) {
     return (
       <div className="py-8 text-center">
         <p className="text-f1-muted text-sm font-mono">NO RESULTS FOR {season} SEASON</p>
         <p className="mt-1 text-f1-muted text-sm">
-          {season >= CURRENT_SEASON
-            ? `PitWall has no ${season} race results for this driver yet. They show here after each race.`
-            : `PitWall has no ${season} race results for this driver. Pick another season above.`}
+          PitWall has no {season} race results for this driver. Pick another season above.
         </p>
       </div>
     );
