@@ -1,6 +1,6 @@
 """GET /api/v1/races/{id}/laps: every lap of a race, past PostgREST's 1,000-row
 cap (a full race is about 20 drivers x 57 laps). Also each race's date at its
-circuit, on the race page and the season's calendar."""
+circuit, on the race page, the season's calendar and a driver's results."""
 
 from collections.abc import Iterator
 from unittest.mock import MagicMock
@@ -8,6 +8,7 @@ from unittest.mock import MagicMock
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from app.api.routes import drivers as drivers_route
 from app.api.routes import races as races_route
 from app.api.routes import seasons as seasons_route
 from app.main import app
@@ -203,3 +204,51 @@ async def test_the_calendar_gives_each_race_its_day_at_the_circuit(
         (21, "2026-11-21"),
         (22, "2026-11-29"),
     ]
+
+
+def _result(race: dict) -> dict:
+    # A driver's result as the results route reads it, with its race embedded
+    keys = ("id", "name", "season", "round", "date", "time")
+    return {
+        "race_id": race["id"],
+        "driver_id": 1,
+        "grid": 1,
+        "position": 1,
+        "position_text": "1",
+        "points": 25,
+        "laps": 50,
+        "status": "Finished",
+        "time_millis": None,
+        "fastest_lap_rank": None,
+        "races": {
+            **{k: race[k] for k in keys},
+            "circuits": {"ref": race["circuits"]["ref"]},
+        },
+        "constructors": {"name": "Mercedes"},
+    }
+
+
+@pytest.fixture
+def results_db() -> Iterator[FakeDB]:
+    db = FakeDB(
+        {
+            "drivers": [{"id": 1, "ref": "russell"}],
+            "race_results": [_result(r) for r in (VEGAS, QATAR, VEGAS_2024)],
+        }
+    )
+    app.dependency_overrides[drivers_route.get_db] = lambda: db
+    yield db
+    app.dependency_overrides.clear()
+
+
+async def test_a_drivers_results_give_each_race_its_day_at_the_circuit(
+    results_db: FakeDB,
+) -> None:
+    body = (await _get("/api/v1/drivers/russell/results?season=2026")).json()
+    assert [(r["round"], r["date"], r["local_date"]) for r in body["results"]] == [
+        (22, "2026-11-29", "2026-11-29"),
+        (21, "2026-11-22", "2026-11-21"),
+    ]
+    # the 2024 row as stored before its override still reads Saturday
+    body = (await _get("/api/v1/drivers/russell/results?season=2024")).json()
+    assert [r["local_date"] for r in body["results"]] == ["2024-11-23"]

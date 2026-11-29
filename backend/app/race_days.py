@@ -1,10 +1,11 @@
 """The day a race ran where it ran.
 
 The races table stores Jolpica's race date and start time in UTC, so a Saturday
-night race in Las Vegas (20:00 or 22:00 local) is stored on the Sunday. Pages and
-the chat's race docs show the circuit's own day instead: the UTC start moved into
-the circuit's time zone. Standard library only (the zones come from the tzdata
-package in requirements.txt), like app.schedule.
+night race in Las Vegas (20:00 or 22:00 local) is stored on the Sunday. The API
+gives the circuit's own day beside the stored date (``local_date``), and the race
+docs' Date line uses it: the UTC start moved into the circuit's time zone.
+Standard library only (the zones come from the tzdata package in
+requirements.txt), like app.schedule.
 """
 
 from __future__ import annotations
