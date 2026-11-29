@@ -83,8 +83,8 @@ class FakeTable:
     def in_(self, column: str, values: list) -> "FakeTable":
         return FakeTable([r for r in self.rows if r[column] in values])
 
-    def order(self, column: str, **_kwargs) -> "FakeTable":
-        return FakeTable(sorted(self.rows, key=lambda r: r[column]))
+    def order(self, column: str, desc: bool = False) -> "FakeTable":
+        return FakeTable(sorted(self.rows, key=lambda r: r[column], reverse=desc))
 
     def execute(self) -> MagicMock:
         return MagicMock(data=self.rows[:ROW_CAP])
@@ -135,10 +135,11 @@ def calendar_db() -> Iterator[FakeDB]:
     db = FakeDB(
         {
             "races": [
-                # Stored out of round order
-                _race(3, 2026, 3, "Japanese Grand Prix"),
-                _race(1, 2026, 1, "Australian Grand Prix"),
-                _race(2, 2026, 2, "Chinese Grand Prix"),
+                # Stored out of round order, and with ids out of round order
+                # too, as a race added late would be
+                _race(3, 2026, 2, "Chinese Grand Prix"),
+                _race(1, 2026, 3, "Japanese Grand Prix"),
+                _race(2, 2026, 1, "Australian Grand Prix"),
                 _race(9, 2025, 1, "Australian Grand Prix"),
             ],
             "race_results": [
@@ -147,10 +148,10 @@ def calendar_db() -> Iterator[FakeDB]:
                 # this season's
                 *(_finish(1000 + i, 1, "Hamilton") for i in range(ROW_CAP)),
                 # P2 after P1, so only the P1 filter keeps Norris the winner
-                _finish(1, 1, "Norris"),
-                _finish(1, 2, "Piastri"),
-                # Race 2's winner row lost its driver; race 3 has no results yet
-                _finish(2, 1, None),
+                _finish(2, 1, "Norris"),
+                _finish(2, 2, "Piastri"),
+                # Round 2's winner row lost its driver; round 3 has no results yet
+                _finish(3, 1, None),
                 _finish(9, 1, "Verstappen"),
             ],
         }
