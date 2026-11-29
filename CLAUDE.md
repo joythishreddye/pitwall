@@ -100,6 +100,7 @@ curl https://pitwall-api-dfyi.onrender.com/health/ready     # deep: ?deep=true +
 - **FastF1:** since 2026-10-15 F1's archive returns 401 without an F1 TV login, and F1 blocks cloud IPs. FastF1 ≥3.9 runs **locally only**, with the owner's own F1 TV login. Never use it in CI or on Render.
   - **A free F1 account's live feed lacks the track map and telemetry.** `fastf1.livetiming save` with a free sign-in gets timing, tyres, pit in/out, race control and weather, but never subscribes `Position.z` or `CarData.z` (checked 2026-11-19, Vegas FP2).
 - **f1db:** 1950–2017 backfill (#18), CC BY 4.0.
+- **Race days:** the races table holds Jolpica's date and start in UTC, so Las Vegas (Saturday night local) is stored on the Sunday. The race, calendar and driver results responses add `local_date` (`backend/app/race_days.py`); pages show `raceDay(race)` (`frontend/lib/format.ts`), and the race docs' Date line and the chat's race calendar (`backend/app/rag/race_calendar.py`, a time on another day at the circuit) use it. Countdowns and past-or-next checks stay on the UTC date and time. A new circuit needs its zone in `CIRCUIT_ZONES` when it joins the calendar: until then its pages show the UTC day, and `test_every_circuit_with_a_race_doc_has_a_zone` fails only once its first race doc exists.
 - PostgREST caps responses at 1,000 rows. Page with `.range()` (see `fetch_all` in `backend/app/db/supabase.py`); `.limit()` alone silently truncates.
 
 ### Infrastructure
