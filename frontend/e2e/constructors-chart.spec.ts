@@ -68,7 +68,8 @@ async function expectWhole(cell: Locator, name: string) {
   expect(cut, `"${name}" is cut short in the tooltip`).toBeLessThanOrEqual(0);
 }
 
-const TOOLTIP = "div.pointer-events-none.absolute";
+// the tooltip box (the sidebar's active-row marker is pointer-events-none and absolute too) and its rows
+const TOOLTIP = "div.pointer-events-none.absolute:has(.py-1)";
 const ROWS = `${TOOLTIP} .py-1 > div`;
 
 test("each team's line ends on its points in the table", async ({ page }) => {
@@ -99,8 +100,8 @@ test("mid-chart, the tooltip stays inside the chart and shows every team's whole
   await page.getByRole("tab", { name: "constructors" }).click();
   await expect(page.getByRole("button", { name: /^Hide / })).toHaveCount(11);
 
-  // just left of the middle: on a phone neither side of the cursor has the tooltip's 240 px, so it used to shrink to
-  // what was left and cut the longer names short
+  // just left of the middle: on a phone neither side of the cursor has the tooltip's 240 px, so it ran past the
+  // chart's right edge, off the screen
   const chart = page.locator(CHART);
   const box = (await chart.boundingBox())!;
   await chart.hover({ position: { x: box.width * 0.45, y: box.height / 2 } });
