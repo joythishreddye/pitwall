@@ -1,0 +1,547 @@
+{
+ "openai/gpt-oss-20b|d40e88282607|Do drivers still get a point for the fastest lap?": {
+  "entities": {
+   "circuits": [],
+   "drivers": [],
+   "seasons": [],
+   "teams": []
+  },
+  "intent": "explanation",
+  "metadata_filter": {
+   "category": "explainers"
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|Ferrari or Red Bull, who's ahead in 2026?": {
+  "entities": {
+   "circuits": [],
+   "drivers": [],
+   "seasons": [
+    2026
+   ],
+   "teams": [
+    "ferrari",
+    "red_bull"
+   ]
+  },
+  "intent": "comparison",
+  "metadata_filter": {}
+ },
+ "openai/gpt-oss-20b|d40e88282607|How did Franco Colapinto do in his last few races?": {
+  "entities": {
+   "circuits": [],
+   "drivers": [],
+   "seasons": [],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {}
+ },
+ "openai/gpt-oss-20b|d40e88282607|How did Pierre Gasly win at Monza in 2020?": {
+  "entities": {
+   "circuits": [
+    "monza"
+   ],
+   "drivers": [
+    "pierre_gasly"
+   ],
+   "seasons": [
+    2020
+   ],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "circuit_ref": "monza",
+   "driver_ref": "pierre_gasly",
+   "season": 2020
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|How did Sergio Perez go from last to first at the 2020 Sakhir Grand Prix?": {
+  "entities": {
+   "circuits": [
+    "sakhir"
+   ],
+   "drivers": [
+    "sergio_perez"
+   ],
+   "seasons": [
+    2020
+   ],
+   "teams": []
+  },
+  "intent": "explanation",
+  "metadata_filter": {
+   "circuit_ref": "sakhir",
+   "season": 2020
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|How is Racing Bulls doing in the 2026 season?": {
+  "entities": {
+   "circuits": [],
+   "drivers": [],
+   "seasons": [
+    2026
+   ],
+   "teams": [
+    "racing_bulls"
+   ]
+  },
+  "intent": "factual",
+  "metadata_filter": {}
+ },
+ "openai/gpt-oss-20b|d40e88282607|How long is a sprint race?": {
+  "entities": {
+   "circuits": [],
+   "drivers": [],
+   "seasons": [],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "category": "explainers"
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|How many DNFs does Valtteri Bottas have in 2026?": {
+  "entities": {
+   "circuits": [],
+   "drivers": [
+    "bottas"
+   ],
+   "seasons": [
+    2026
+   ],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "driver_ref": "bottas"
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|How many podiums does Aston Martin have this year?": {
+  "entities": {
+   "circuits": [],
+   "drivers": [],
+   "seasons": [
+    2024
+   ],
+   "teams": [
+    "aston_martin"
+   ]
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "constructor_ref": "aston_martin"
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|How many points has Isack Hadjar scored in 2026?": {
+  "entities": {
+   "circuits": [],
+   "drivers": [
+    "isack_hadjar"
+   ],
+   "seasons": [
+    2026
+   ],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "driver_ref": "isack_hadjar"
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|How many points has Red Bull scored since 2018?": {
+  "entities": {
+   "circuits": [],
+   "drivers": [],
+   "seasons": [
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024
+   ],
+   "teams": [
+    "red_bull"
+   ]
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "constructor_ref": "red_bull"
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|How many pole positions does Charles Leclerc have since 2018?": {
+  "entities": {
+   "circuits": [],
+   "drivers": [
+    "leclerc"
+   ],
+   "seasons": [
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025,
+    2026
+   ],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "driver_ref": "leclerc"
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|How many races has Verstappen won this year?": {
+  "entities": {
+   "circuits": [],
+   "drivers": [
+    "max_verstappen"
+   ],
+   "seasons": [
+    2026
+   ],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "driver_ref": "max_verstappen"
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|How many stops did most drivers make at the 2025 Chinese Grand Prix?": {
+  "entities": {
+   "circuits": [
+    "shanghai"
+   ],
+   "drivers": [],
+   "seasons": [
+    2025
+   ],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "circuit_ref": "shanghai",
+   "season": 2025
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|Is Pierre Gasly having a good season?": {
+  "entities": {
+   "circuits": [],
+   "drivers": [
+    "gasly"
+   ],
+   "seasons": [],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "driver_ref": "gasly"
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|Russell vs Antonelli this year?": {
+  "entities": {
+   "circuits": [],
+   "drivers": [
+    "russell",
+    "antonelli"
+   ],
+   "seasons": [],
+   "teams": []
+  },
+  "intent": "comparison",
+  "metadata_filter": {}
+ },
+ "openai/gpt-oss-20b|d40e88282607|What does a yellow flag mean?": {
+  "entities": {
+   "circuits": [],
+   "drivers": [],
+   "seasons": [],
+   "teams": []
+  },
+  "intent": "explanation",
+  "metadata_filter": {
+   "category": "explainers"
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|What is 130R?": {
+  "entities": {
+   "circuits": [],
+   "drivers": [],
+   "seasons": [],
+   "teams": []
+  },
+  "intent": "explanation",
+  "metadata_filter": {
+   "category": "explainers"
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|What is an overcut?": {
+  "entities": {
+   "circuits": [],
+   "drivers": [],
+   "seasons": [],
+   "teams": []
+  },
+  "intent": "explanation",
+  "metadata_filter": {
+   "category": "explainers"
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|What is the Parabolica?": {
+  "entities": {
+   "circuits": [
+    "parabolica"
+   ],
+   "drivers": [],
+   "seasons": [],
+   "teams": []
+  },
+  "intent": "explanation",
+  "metadata_filter": {
+   "circuit_ref": "parabolica"
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|What's the difference between the hard and soft tyres?": {
+  "entities": {
+   "circuits": [],
+   "drivers": [],
+   "seasons": [],
+   "teams": []
+  },
+  "intent": "explanation",
+  "metadata_filter": {
+   "category": "explainers"
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|Which McLaren drivers got disqualified?": {
+  "entities": {
+   "circuits": [],
+   "drivers": [],
+   "seasons": [],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {}
+ },
+ "openai/gpt-oss-20b|d40e88282607|Who are Haas's drivers?": {
+  "entities": {
+   "circuits": [],
+   "drivers": [],
+   "seasons": [],
+   "teams": [
+    "haas"
+   ]
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "constructor_ref": "haas"
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|Who didn't start the 2026 Chinese Grand Prix?": {
+  "entities": {
+   "circuits": [
+    "shanghai"
+   ],
+   "drivers": [],
+   "seasons": [
+    2026
+   ],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "circuit_ref": "shanghai",
+   "season": 2026
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|Who does Nico Hulkenberg race for now?": {
+  "entities": {
+   "circuits": [],
+   "drivers": [
+    "nico_hulkenberg"
+   ],
+   "seasons": [],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "driver_ref": "nico_hulkenberg"
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|Who finished second?": {
+  "entities": {
+   "circuits": [],
+   "drivers": [],
+   "seasons": [],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {}
+ },
+ "openai/gpt-oss-20b|d40e88282607|Who was disqualified from the 2025 Las Vegas Grand Prix?": {
+  "entities": {
+   "circuits": [
+    "las_vegas"
+   ],
+   "drivers": [],
+   "seasons": [
+    2025
+   ],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {}
+ },
+ "openai/gpt-oss-20b|d40e88282607|Who was on the podium at the 2018 German Grand Prix?": {
+  "entities": {
+   "circuits": [
+    "nurburgring"
+   ],
+   "drivers": [],
+   "seasons": [
+    2018
+   ],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "circuit_ref": "nurburgring",
+   "season": 2018
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|Who won at Zandvoort in 2025?": {
+  "entities": {
+   "circuits": [
+    "zandvoort"
+   ],
+   "drivers": [],
+   "seasons": [
+    2025
+   ],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "circuit_ref": "zandvoort",
+   "season": 2025
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|Who won in Las Vegas in 2026?": {
+  "entities": {
+   "circuits": [
+    "las_vegas"
+   ],
+   "drivers": [],
+   "seasons": [
+    2026
+   ],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "circuit_ref": "las_vegas",
+   "season": 2026
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|Who won the 2022 Saudi Arabian Grand Prix in Jeddah?": {
+  "entities": {
+   "circuits": [
+    "jeddah"
+   ],
+   "drivers": [],
+   "seasons": [
+    2022
+   ],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "circuit_ref": "jeddah",
+   "season": 2022
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|Who won the 2023 Mexico City Grand Prix?": {
+  "entities": {
+   "circuits": [
+    "mexico_city"
+   ],
+   "drivers": [],
+   "seasons": [
+    2023
+   ],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "circuit_ref": "mexico_city",
+   "season": 2023
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|Who won the 2026 Brazilian Grand Prix at Interlagos?": {
+  "entities": {
+   "circuits": [
+    "interlagos"
+   ],
+   "drivers": [],
+   "seasons": [
+    2026
+   ],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "circuit_ref": "interlagos",
+   "season": 2026
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|Why is the weather at Spa so hard to predict?": {
+  "entities": {
+   "circuits": [
+    "spa"
+   ],
+   "drivers": [],
+   "seasons": [],
+   "teams": []
+  },
+  "intent": "explanation",
+  "metadata_filter": {
+   "circuit_ref": "spa"
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|how's alpine doing in 2026": {
+  "entities": {
+   "circuits": [],
+   "drivers": [],
+   "seasons": [
+    2026
+   ],
+   "teams": [
+    "alpine"
+   ]
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "constructor_ref": "alpine"
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|what's alonso's best finish this year": {
+  "entities": {
+   "circuits": [],
+   "drivers": [
+    "alonso"
+   ],
+   "seasons": [
+    2026
+   ],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "driver_ref": "alonso"
+  }
+ }
+}
