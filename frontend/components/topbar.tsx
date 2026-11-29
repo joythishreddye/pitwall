@@ -55,8 +55,9 @@ function buildBreadcrumbs(pathname: string, raceName?: string): Crumb[] {
 
 export function Topbar() {
   const pathname = usePathname();
-  // the race page asks for the same race (the same cached call), so naming it adds no request
-  const { data: race } = useRaceDetail(raceIdOf(pathname));
+  // the name the race page loaded; asking itself, the topbar retried a failed load on the page's mount, so the page
+  // never said it couldn't load (race-load.spec.ts)
+  const { data: race } = useRaceDetail(raceIdOf(pathname), false);
   const crumbs = buildBreadcrumbs(pathname, race?.name);
 
   return (
