@@ -46,6 +46,8 @@ export const DriverResultSchema = z.object({
   season: z.number(),
   round: z.number(),
   date: z.string().nullable(),
+  // The race's day at its circuit (Las Vegas's Saturday night race is a UTC Sunday); show it through raceDay()
+  local_date: z.string().nullable().optional(),
   constructor_name: z.string().nullable(),
   grid: z.number().nullable(),
   position: z.number().nullable(),

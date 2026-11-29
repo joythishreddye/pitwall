@@ -4,7 +4,7 @@ import { useRef } from "react";
 import Link from "next/link";
 import { gsap, useGSAP, ScrollTrigger, respectsReducedMotion } from "@/lib/gsap";
 import { cn } from "@/lib/utils";
-import { formatPoints, formatRaceDate, isClassified, positionColor, unclassifiedLabel } from "@/lib/format";
+import { formatPoints, formatRaceDate, isClassified, positionColor, raceDay, unclassifiedLabel } from "@/lib/format";
 import { useSeasons } from "@/lib/hooks/use-races";
 import type { DriverResult } from "@/lib/schemas/drivers";
 
@@ -85,7 +85,7 @@ export function SeasonResultsTable({ results, season }: SeasonResultsTableProps)
         // a retirement has a position too (it read P21, with a lost-places number): only a numeric position text
         // is a finishing place. Rows saved without one fall back to the position.
         const isDnf = r.position_text != null ? !isClassified(r.position_text) : r.position == null;
-        const date = formatRaceDate(r.date);
+        const date = formatRaceDate(raceDay(r));
 
         return (
           <Link

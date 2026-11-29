@@ -197,9 +197,9 @@ async function resultsFit(page: Page) {
     expect(spill).toBeLessThanOrEqual(0);
   }
 
-  // Las Vegas, the newest row, ran on 22 Nov
+  // Las Vegas, the newest row, ran on Saturday 21 Nov local (the UTC date is the 22nd)
   const first = rows.first();
-  const date = first.getByText("22 Nov", { exact: true });
+  const date = first.getByText("21 Nov", { exact: true });
   await expect(date).toHaveCount(2); // one for each layout, one of them hidden
   await expect(date.filter({ visible: true })).toHaveCount(1);
   const name = (await first.locator(".result-race").boundingBox())!;
