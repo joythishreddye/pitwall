@@ -15,6 +15,9 @@ const ROUTES = new Map([
   ["/api/v1/seasons", "api/seasons.json"],
   ["/api/v1/standings/2026", "api/standings-2026.json"],
   ["/api/v1/standings/2026/progression", "api/standings-2026-progression.json"],
+  // Every team's points round by round (saved 2026-11-28 from production, after round 21: each line ends on the
+  // constructors' table in standings-2026.json).
+  ["/api/v1/standings/2026/constructor-progression", "api/standings-2026-constructor-progression.json"],
   ["/api/v1/seasons/2026/races", "api/seasons-2026-races.json"],
   // One driver's page (saved 2026-11-28, after round 21). The results ignore the query too, so every season
   // picked on his page answers with his 2026 results.

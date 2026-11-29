@@ -4,7 +4,11 @@ import { useRef, useState } from "react";
 import { gsap, useGSAP, respectsReducedMotion } from "@/lib/gsap";
 import { cn } from "@/lib/utils";
 import { CURRENT_SEASON } from "@/lib/constants/season";
-import { useStandings, useStandingsProgression } from "@/lib/hooks/use-standings";
+import {
+  useStandings,
+  useStandingsProgression,
+  useConstructorProgression,
+} from "@/lib/hooks/use-standings";
 import { useRaceCalendar, useSeasons } from "@/lib/hooks/use-races";
 import { ErrorState } from "@/components/error-state";
 import { SeasonSelector } from "@/components/season-selector";
@@ -21,11 +25,15 @@ export default function StandingsPage() {
   const [activeTab, setActiveTab] = useState<Tab>("drivers");
 
   const { data, error, refetch } = useStandings(season);
-  const {
-    data: progressions,
-    isLoading: progressionLoading,
-    refetch: refetchProgression,
-  } = useStandingsProgression(season);
+  const driverChart = useStandingsProgression(season);
+  // every team's line, asked for once the Constructors tab is opened (the drivers' chart doesn't need it)
+  const onConstructors = activeTab === "constructors";
+  const teamChart = useConstructorProgression(season, onConstructors);
+  // the chart on screen: its loading, its failure and its retry are the tab's own
+  const chart = onConstructors ? teamChart : driverChart;
+  const chartData = chart.data;
+  const chartLoading = chart.isLoading;
+  const refetchChart = chart.refetch;
   const { data: races = [] } = useRaceCalendar(season);
   // the season picker's list (the same cached call), so an empty chart points to it only when it offers a choice
   const { data: seasons } = useSeasons();
@@ -36,10 +44,10 @@ export default function StandingsPage() {
   // a later refresh fails (offline, an older season picked again), so only a load with nothing to show counts.
   const retryStandings = () => {
     void refetch();
-    if (!progressions?.length) void refetchProgression();
+    if (!chartData?.length) void refetchChart();
   };
   const standingsFailed = Boolean(error) && !data;
-  const showChart = !standingsFailed || Boolean(progressions?.length);
+  const showChart = !standingsFailed || Boolean(chartData?.length);
 
   // Build round → country label map from race calendar
   const roundLabels = Object.fromEntries(
@@ -191,20 +199,21 @@ export default function StandingsPage() {
             {/* The chart while its data loads (the chart says it's loading) and once it's in. A failed load (no
                 connection included) says so and offers a retry: before, "Loading progression data..." stayed for
                 good. A season with no round-by-round standings says that. */}
-            {progressionLoading || progressions?.length ? (
+            {chartLoading || chartData?.length ? (
               <>
-                {progressionLoading && (
+                {chartLoading && (
                   <div className="absolute inset-x-0 top-0">
                     <ScannerLine />
                   </div>
                 )}
                 <ChampionshipChart
-                  progressions={progressions ?? []}
+                  progressions={driverChart.data ?? []}
+                  teams={teamChart.data}
                   roundLabels={roundLabels}
-                  mode={activeTab === "constructors" ? "constructors" : "drivers"}
+                  mode={onConstructors ? "constructors" : "drivers"}
                 />
               </>
-            ) : progressions ? (
+            ) : chartData ? (
               // only what the data shows: the site moves to a new season once its first results are in, so an empty
               // chart is a gap in the data, not standings still to come
               <p className="text-f1-muted text-sm py-8 text-center">
@@ -214,7 +223,7 @@ export default function StandingsPage() {
             ) : (
               <ErrorState
                 message="Couldn't load the championship chart."
-                onRetry={() => void refetchProgression()}
+                onRetry={() => void refetchChart()}
               />
             )}
           </div>
