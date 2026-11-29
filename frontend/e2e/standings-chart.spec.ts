@@ -5,11 +5,11 @@ import { expect, test, type Page } from "@playwright/test";
 // The Standings page's championship chart when its data doesn't arrive. Before, a failed load (a server error, a
 // dropped connection or the 5 s timeout in lib/api-client.ts) left "Loading progression data..." on screen for good,
 // with no way to try again but reloading. Now it says the chart couldn't load and offers a retry; a season whose
-// round-by-round standings come back empty says PitWall has none and points to the season picker (an empty chart is a
-// gap in the data, never standings still to come). When the standings fail too, their one error and Retry stand for
-// the page, and that Retry reloads the chart as well; when only the standings fail, a chart that loaded stays. A
-// failed standings load no longer leaves "Loading..." under the page's title. 2026 after round 21 from the saved
-// fixtures.
+// round-by-round standings come back empty says PitWall has none, and points to the season picker when it offers
+// another season (an empty chart is a gap in the data, never standings still to come). When the standings fail too,
+// their one error and Retry stand for the page, and that Retry reloads the chart as well; when only the standings fail,
+// a chart that loaded stays. A failed standings load no longer leaves "Loading..." under the page's title. 2026 after
+// round 21 from the saved fixtures.
 
 const PROGRESSION = "**/api/v1/standings/2026/progression";
 const STANDINGS = /\/api\/v1\/standings\/2026(\?.*)?$/;
@@ -118,6 +118,16 @@ test("an empty season says PitWall has no round-by-round standings for it and po
   await expect(
     page.getByText("PitWall has no round-by-round standings for 2025. Pick another season above."),
   ).toBeVisible();
+});
+
+test("with only one season in the picker, an empty chart doesn't point to the picker", async ({ page }) => {
+  await page.route(PROGRESSION, (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/seasons", (route) => route.fulfill({ json: [{ year: 2026, race_count: 23 }] }));
+  await page.goto("/standings");
+  // the list has arrived (the fallback option reads just "2026")
+  await expect(page.getByRole("combobox", { name: "Select season" }).locator("option")).toHaveText(["2026 (23 races)"]);
+  await expect(page.getByText("PitWall has no round-by-round standings for 2026.", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Pick another season/)).toHaveCount(0);
 });
 
 test("with the standings failed too, one error and one Retry reload both", async ({ page }) => {

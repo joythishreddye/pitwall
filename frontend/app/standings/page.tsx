@@ -5,7 +5,7 @@ import { gsap, useGSAP, respectsReducedMotion } from "@/lib/gsap";
 import { cn } from "@/lib/utils";
 import { CURRENT_SEASON } from "@/lib/constants/season";
 import { useStandings, useStandingsProgression } from "@/lib/hooks/use-standings";
-import { useRaceCalendar } from "@/lib/hooks/use-races";
+import { useRaceCalendar, useSeasons } from "@/lib/hooks/use-races";
 import { ErrorState } from "@/components/error-state";
 import { SeasonSelector } from "@/components/season-selector";
 import { DriversTable, ConstructorsTable } from "@/components/standings";
@@ -27,6 +27,9 @@ export default function StandingsPage() {
     refetch: refetchProgression,
   } = useStandingsProgression(season);
   const { data: races = [] } = useRaceCalendar(season);
+  // the season picker's list (the same cached call), so an empty chart points to it only when it offers a choice
+  const { data: seasons } = useSeasons();
+  const canPickAnother = (seasons?.length ?? 0) > 1;
 
   // The standings' Retry also reloads the chart when it has nothing to show, and while both have failed the
   // chart's section stays hidden: one error and one Retry stand for the page. Standings already on screen stay when
@@ -205,7 +208,8 @@ export default function StandingsPage() {
               // only what the data shows: the site moves to a new season once its first results are in, so an empty
               // chart is a gap in the data, not standings still to come
               <p className="text-f1-muted text-sm py-8 text-center">
-                PitWall has no round-by-round standings for {season}. Pick another season above.
+                PitWall has no round-by-round standings for {season}.
+                {canPickAnother && " Pick another season above."}
               </p>
             ) : (
               <ErrorState

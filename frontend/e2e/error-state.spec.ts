@@ -6,7 +6,8 @@ import { expect, test, type Route } from "@playwright/test";
 // on the page's background), never the brand red #DC0000 (3.69:1), per DESIGN.md. Before, the shared error message
 // on Standings, Races and Drivers used the brand red at 14 px. And a season picked with no connection shows that error,
 // where Drivers showed "NO DRIVERS MATCH FILTER" and Standings an empty table under "Loading...", and loads once the
-// connection is back; a season already loaded keeps its list offline.
+// connection is back; a season already loaded keeps its list offline. And a season list that failed to load is tried
+// again when the picker is opened.
 
 let errors: string[] = [];
 // the browser logs a failed request as a console error; these tests fail the API's calls on purpose, and any other
@@ -146,3 +147,64 @@ for (const { path: pagePath, message, shown } of SEEN_PAGES) {
     await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
   });
 }
+
+// The season picker's list failed: it offers only the season shown. Opening it tries the list again, so the other
+// seasons appear without a reload. The picker acts only once the failure has reached the page (before that it offers
+// the same one season while loading), so focusing is retried until the list arrives; focus during the load calls
+// nothing, so the count still shows one retry.
+const SEASONS_FAILED = (r: { url(): string; status(): number }) =>
+  r.url().endsWith("/api/v1/seasons") && r.status() === 503;
+const ALL_SEASONS = ["2026 (23 races)", "2025 (24 races)"];
+
+test("a season list that failed to load is tried again when the picker is opened", async ({ page }) => {
+  let calls = 0;
+  await page.route("**/api/v1/seasons", async (route) => {
+    calls += 1;
+    if (calls === 1) return route.fulfill({ status: 503, json: { detail: "busy" } });
+    return route.continue();
+  });
+  const failed = page.waitForResponse(SEASONS_FAILED);
+  await page.goto("/standings");
+  await failed;
+  const picker = page.getByRole("combobox", { name: "Select season" });
+  await expect(page.getByText(/^Round \d+ · 2026 season$/)).toBeVisible();
+  await expect(picker.locator("option")).toHaveText(["2026"]);
+  expect(calls).toBe(1);
+
+  await expect(async () => {
+    await picker.blur();
+    await picker.focus();
+    await expect(picker.locator("option")).toHaveText(ALL_SEASONS, { timeout: 1_000 });
+  }).toPass();
+  expect(calls).toBe(2);
+});
+
+// Closing the picker keeps its focus, so when the retry fails too, the next tap or click on it (no new focus) tries
+// again. Each step waits up to 2 s for its call before trying again, so a step that did call is never repeated.
+test("a picker that is already focused tries a failed list again when tapped", async ({ page }) => {
+  let calls = 0;
+  await page.route("**/api/v1/seasons", async (route) => {
+    calls += 1;
+    if (calls <= 2) return route.fulfill({ status: 503, json: { detail: "busy" } });
+    return route.continue();
+  });
+  const failed = page.waitForResponse(SEASONS_FAILED);
+  await page.goto("/standings");
+  await failed;
+  const picker = page.getByRole("combobox", { name: "Select season" });
+  await expect(page.getByText(/^Round \d+ · 2026 season$/)).toBeVisible();
+
+  await expect(async () => {
+    await picker.blur();
+    await picker.focus();
+    await expect.poll(() => calls, { timeout: 2_000 }).toBe(2);
+  }).toPass();
+  await expect(picker).toBeFocused();
+  // the second failure has reached the page once a press calls again; the list then arrives with focus never moving
+  await expect(async () => {
+    await picker.dispatchEvent("pointerdown");
+    await expect.poll(() => calls, { timeout: 2_000 }).toBe(3);
+  }).toPass();
+  await expect(picker).toBeFocused();
+  await expect(picker.locator("option")).toHaveText(ALL_SEASONS);
+});
