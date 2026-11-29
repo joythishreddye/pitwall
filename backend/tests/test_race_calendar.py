@@ -20,6 +20,7 @@ def _weekend(
     name: str,
     sessions: list[tuple[str, str]],
     sprint: bool = False,
+    circuit: str = "ref",
 ) -> RoundSchedule:
     """sessions: (name, "YYYY-MM-DD" for a day with no time, or an ISO start)."""
     built = []
@@ -29,7 +30,7 @@ def _weekend(
             built.append(Session(session, start.date(), start))
         else:
             built.append(Session(session, date.fromisoformat(when), None))
-    return RoundSchedule(season, rnd, name, "ref", sprint, tuple(built))
+    return RoundSchedule(season, rnd, name, circuit, sprint, tuple(built))
 
 
 VEGAS = _weekend(
@@ -310,3 +311,65 @@ def test_the_shipped_2026_file_gives_a_note() -> None:
 
     assert note is not None
     assert "This race weekend: Qatar Grand Prix (2026, round" in note
+
+
+# The same weekends at their real circuits, for the circuit's own day
+VEGAS_AT_CIRCUIT = _weekend(
+    2026,
+    21,
+    "Las Vegas Grand Prix",
+    [("qualifying", "2026-11-21T04:00:00Z"), ("race", "2026-11-22T04:00:00Z")],
+    circuit="vegas",
+)
+QATAR_AT_CIRCUIT = _weekend(
+    2026,
+    22,
+    "Qatar Grand Prix",
+    [("qualifying", "2026-11-28T18:00:00Z"), ("race", "2026-11-29T16:00:00Z")],
+    circuit="losail",
+)
+
+
+def test_a_session_on_another_day_at_the_circuit_gives_that_day_too() -> None:
+    # Las Vegas's Saturday night race starts on a UTC Sunday
+    note = calendar_note(_at("2026-11-20T12:00:00Z"), [VEGAS_AT_CIRCUIT])
+
+    assert note == "\n".join(
+        [
+            "Now: Fri 20 Nov 2026, 12:00 UTC. All times are UTC.",
+            "Next race weekend: Las Vegas Grand Prix (2026, round 21 of 1):",
+            "- Qualifying: Sat 21 Nov 2026, 04:00 UTC "
+            "(Fri 20 Nov 2026, 20:00 at the circuit) (next)",
+            "- Race: Sun 22 Nov 2026, 04:00 UTC "
+            "(Sat 21 Nov 2026, 20:00 at the circuit)",
+            "No race after it is in PitWall's schedule yet.",
+        ]
+    )
+
+
+def test_the_last_race_gives_the_circuits_day_and_same_day_times_stay_plain() -> None:
+    note = calendar_note(
+        _at("2026-11-25T09:00:00Z"), [QATAR_AT_CIRCUIT, VEGAS_AT_CIRCUIT]
+    )
+
+    assert note == "\n".join(
+        [
+            "Now: Wed 25 Nov 2026, 09:00 UTC. All times are UTC.",
+            "Last race: Las Vegas Grand Prix (2026, round 21 of 2), "
+            "Sun 22 Nov 2026, 04:00 UTC (Sat 21 Nov 2026, 20:00 at the circuit).",
+            "Next race weekend: Qatar Grand Prix (2026, round 22 of 2):",
+            "- Qualifying: Sat 28 Nov 2026, 18:00 UTC (next)",
+            "- Race: Sun 29 Nov 2026, 16:00 UTC",
+            "No race after it is in PitWall's schedule yet.",
+        ]
+    )
+
+
+def test_the_shipped_2026_note_gives_las_vegas_its_saturday() -> None:
+    note = race_calendar_note(_at("2026-11-25T09:00:00Z"))
+
+    assert note is not None
+    assert (
+        "Las Vegas Grand Prix (2026, round 21 of 23), Sun 22 Nov 2026, 04:00 UTC "
+        "(Sat 21 Nov 2026, 20:00 at the circuit)." in note
+    )
