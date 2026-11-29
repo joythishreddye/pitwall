@@ -112,7 +112,7 @@ export function SeasonResultsTable({ results, season }: SeasonResultsTableProps)
               <span
                 className={cn(
                   "font-mono font-semibold tabular-nums",
-                  // small red text in the brighter red (DESIGN.md); f1-red is 3.69:1 on the panel
+                  // small red text in the brighter red (DESIGN.md); f1-red is 3.69:1 on f1-dark, less on the dark-2 rows
                   isDnf ? "text-f1-red-text" : positionColor(r.position)
                 )}
               >

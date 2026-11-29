@@ -87,11 +87,17 @@ test("a path segment named like an object's own property still reads as a word",
   await expect(crumb(page)).toHaveText("CONSTRUCTOR");
 });
 
+// f1-red-text, #FF5C5C
+const RED_TEXT = "rgb(255, 92, 92)";
+
 test("a race's results say who didn't start and who retired", async ({ page }) => {
   await page.goto("/races/193");
   const row = (name: string) => page.locator(".result-row").filter({ hasText: name });
   await expect(row("Bottas").locator("span").first()).toHaveText("DNS");
   await expect(row("Stroll").locator("span").first()).toHaveText("DNF");
+  // small red text in the brighter red (DESIGN.md: f1-red is for fills, bars, icons and borders)
+  await expect(row("Bottas").locator("span").first()).toHaveCSS("color", RED_TEXT);
+  await expect(row("Stroll").locator("span").first()).toHaveCSS("color", RED_TEXT);
 });
 
 test("a driver's results show a retirement and a non-start, not a finishing place", async ({ page }) => {
@@ -108,6 +114,7 @@ test("a driver's results show a retirement and a non-start, not a finishing plac
   // the position cell and nothing after it (a lost-places number would follow the word)
   await expect(row("Italian Grand Prix").locator("div.text-right")).toHaveText("DNF");
   await expect(row("Spanish Grand Prix").locator("div.text-right")).toHaveText("DNS");
+  await expect(row("Italian Grand Prix").locator("div.text-right span").first()).toHaveCSS("color", RED_TEXT);
   await expect(row("Azerbaijan Grand Prix").locator("div.text-right")).toContainText("5");
 });
 
