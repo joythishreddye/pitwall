@@ -28,8 +28,9 @@ const ROUTES = new Map([
 ]);
 const RACE_IDS = new Set(["192", "193", "194", "195", "1388"]);
 // Pit-stop strategy for a race page: the races not yet run (Qatar 195, Abu Dhabi 1388) have none, and the API
-// answered none for Brazil 193 too (checked 2026-11-27: 2026's stops aren't in the database yet).
-const NO_STRATEGY = new Set(["193", "195", "1388"]);
+// answered none for Brazil 193 too (checked 2026-11-27: 2026's stops aren't in the database yet), and for Las Vegas
+// 194 (checked 2026-11-28).
+const NO_STRATEGY = new Set(["193", "194", "195", "1388"]);
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
