@@ -68,7 +68,8 @@ async def test_list_seasons_reads_past_the_row_cap(races_db: FakeRaces) -> None:
 
 
 class FakeTable:
-    """One table query with the calendar's filters: eq, in_ and order."""
+    """One table query with the calendar's filters (eq, in_ and order) and
+    PostgREST's cap of 1,000 rows per response."""
 
     def __init__(self, rows: list[dict]) -> None:
         self.rows = rows
@@ -86,7 +87,7 @@ class FakeTable:
         return FakeTable(sorted(self.rows, key=lambda r: r[column]))
 
     def execute(self) -> MagicMock:
-        return MagicMock(data=self.rows)
+        return MagicMock(data=self.rows[:ROW_CAP])
 
 
 class FakeDB:
@@ -141,6 +142,10 @@ def calendar_db() -> Iterator[FakeDB]:
                 _race(9, 2025, 1, "Australian Grand Prix"),
             ],
             "race_results": [
+                # Every earlier season's winner: past the row cap, so a winners
+                # query that read P1 rows beyond this season's races would lose
+                # this season's
+                *(_finish(1000 + i, 1, "Hamilton") for i in range(ROW_CAP)),
                 # P2 after P1, so only the P1 filter keeps Norris the winner
                 _finish(1, 1, "Norris"),
                 _finish(1, 2, "Piastri"),
