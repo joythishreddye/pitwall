@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // The Standings page's Constructors chart draws every team, from the team progression. Before, it summed the drivers'
 // chart (its top 5 drivers), so only their teams showed and each team missed any other driver's points (found live on
@@ -56,6 +56,21 @@ test("the Constructors chart has a line for every team, asked for only once its 
   expect(calls).toBe(1);
 });
 
+/** Fails the test when the text in `cell` is cut short ("CADILLAC F1 T…"): its text holds the whole name either way,
+ * so this compares the text's own width with its box's. */
+async function expectWhole(cell: Locator, name: string) {
+  const cut = await cell.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const past = range.getBoundingClientRect().width - el.getBoundingClientRect().width - 0.01;
+    return Math.max(el.scrollWidth - el.clientWidth, past);
+  });
+  expect(cut, `"${name}" is cut short in the tooltip`).toBeLessThanOrEqual(0);
+}
+
+const TOOLTIP = "div.pointer-events-none.absolute";
+const ROWS = `${TOOLTIP} .py-1 > div`;
+
 test("each team's line ends on its points in the table", async ({ page }) => {
   const standings = await saved("standings-2026.json");
   const table: { name: string; points: number }[] = standings.constructor_standings;
@@ -68,22 +83,38 @@ test("each team's line ends on its points in the table", async ({ page }) => {
   const chart = page.locator(CHART);
   const box = (await chart.boundingBox())!;
   await chart.hover({ position: { x: box.width - 2, y: box.height / 2 } });
-  const rows = page.locator("div.pointer-events-none.absolute .py-1 > div");
+  const rows = page.locator(ROWS);
   await expect(rows).toHaveCount(11);
   // each row: its place, the team's name, its points, then what it scored in that round
   for (const [i, team] of table.entries()) {
     const cells = rows.nth(i).locator("span");
     await expect(cells.nth(1)).toHaveText(team.name);
     await expect(cells.nth(2)).toHaveText(String(team.points));
-    // the whole name shows, not "CADILLAC F1 T…" (the text holds it either way, so compare the widths)
-    const cut = await cells.nth(1).evaluate((el) => {
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      const past = range.getBoundingClientRect().width - el.getBoundingClientRect().width - 0.01;
-      return Math.max(el.scrollWidth - el.clientWidth, past);
-    });
-    expect(cut, `"${team.name}" is cut short in the tooltip`).toBeLessThanOrEqual(0);
+    await expectWhole(cells.nth(1), team.name);
   }
+});
+
+test("mid-chart, the tooltip stays inside the chart and shows every team's whole name", async ({ page }) => {
+  await page.goto("/standings");
+  await page.getByRole("tab", { name: "constructors" }).click();
+  await expect(page.getByRole("button", { name: /^Hide / })).toHaveCount(11);
+
+  // just left of the middle: on a phone neither side of the cursor has the tooltip's 240 px, so it used to shrink to
+  // what was left and cut the longer names short
+  const chart = page.locator(CHART);
+  const box = (await chart.boundingBox())!;
+  await chart.hover({ position: { x: box.width * 0.45, y: box.height / 2 } });
+  const rows = page.locator(ROWS);
+  await expect(rows).toHaveCount(11);
+  for (const i of Array.from({ length: 11 }, (_, n) => n)) {
+    const name = rows.nth(i).locator("span").nth(1);
+    await expectWhole(name, (await name.textContent()) ?? "");
+  }
+  // inside the chart's own width, with the page scrolled as the hover left it
+  const now = (await chart.boundingBox())!;
+  const tip = (await page.locator(TOOLTIP).boundingBox())!;
+  expect(tip.x).toBeGreaterThanOrEqual(now.x - 0.5);
+  expect(tip.x + tip.width).toBeLessThanOrEqual(now.x + now.width + 0.5);
 });
 
 /** Fails the first call for every team's progression with a 503, then serves the saved one; returns the call count. */
