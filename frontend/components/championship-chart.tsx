@@ -5,7 +5,7 @@ import { gsap, useGSAP, DrawSVGPlugin, respectsReducedMotion } from "@/lib/gsap"
 import { getTeamHexColor } from "@/lib/constants/teams";
 import { cn } from "@/lib/utils";
 import { formatPoints } from "@/lib/format";
-import type { DriverProgression } from "@/lib/schemas/standings";
+import type { ConstructorProgression, DriverProgression } from "@/lib/schemas/standings";
 
 void DrawSVGPlugin;
 
@@ -61,15 +61,6 @@ interface ChartLine {
   dash: boolean;
 }
 
-function getPointsAtRound(driver: DriverProgression, round: number): number {
-  let pts = 0;
-  for (let i = 0; i < driver.rounds.length; i++) {
-    if (driver.rounds[i] <= round) pts = driver.points[i];
-    else break;
-  }
-  return pts;
-}
-
 /** One line per driver; leading scorer per team = solid, teammate = dashed */
 function toDriverLines(progressions: DriverProgression[]): ChartLine[] {
   const byTeam = new Map<string, DriverProgression[]>();
@@ -99,27 +90,17 @@ function toDriverLines(progressions: DriverProgression[]): ChartLine[] {
   return lines;
 }
 
-/** One line per team — sum both drivers' cumulative points at each round */
-function toConstructorLines(progressions: DriverProgression[]): ChartLine[] {
-  const byTeam = new Map<string, DriverProgression[]>();
-  for (const p of progressions) {
-    const arr = byTeam.get(p.constructor_ref) ?? [];
-    arr.push(p);
-    byTeam.set(p.constructor_ref, arr);
-  }
-  return Array.from(byTeam.entries()).map(([teamRef, drivers]) => {
-    const allRounds = [...new Set(drivers.flatMap((d) => d.rounds))].sort(
-      (a, b) => a - b
-    );
-    const points = allRounds.map((round) =>
-      drivers.reduce((sum, d) => sum + getPointsAtRound(d, round), 0)
-    );
-    const label = teamRef
-      .split("_")
-      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-      .join(" ");
-    return { id: teamRef, label, teamRef, rounds: allRounds, points, dash: false };
-  });
+/** One line per team, from the team progression: summing the drivers' lines left out every driver outside the
+ *  drivers' chart (its top 5), so most teams were missing and the rest short of their points. */
+function toTeamLines(teams: ConstructorProgression[]): ChartLine[] {
+  return teams.map((t) => ({
+    id: t.constructor_ref,
+    label: t.name,
+    teamRef: t.constructor_ref,
+    rounds: t.rounds,
+    points: t.points,
+    dash: false,
+  }));
 }
 
 // ---------------------------------------------------------------------------
@@ -133,6 +114,8 @@ interface TooltipState {
 
 export interface ChampionshipChartProps {
   progressions: DriverProgression[];
+  /** Every team's points round by round, drawn in constructors mode */
+  teams?: ConstructorProgression[];
   roundLabels?: Record<number, string>;
   mode?: "drivers" | "constructors";
   /**
@@ -148,6 +131,7 @@ export interface ChampionshipChartProps {
 // ---------------------------------------------------------------------------
 export function ChampionshipChart({
   progressions,
+  teams,
   roundLabels,
   mode = "drivers",
   compact = false,
@@ -184,9 +168,7 @@ export function ChampionshipChart({
 
   // ── Derived data ──────────────────────────────────────────────────────────
   const lines =
-    mode === "constructors"
-      ? toConstructorLines(progressions)
-      : toDriverLines(progressions);
+    mode === "constructors" ? toTeamLines(teams ?? []) : toDriverLines(progressions);
 
   const allRounds = lines.flatMap((l) => l.rounds);
   const maxRound = allRounds.length ? Math.max(...allRounds) : 20;
@@ -246,7 +228,8 @@ export function ChampionshipChart({
         });
       }
     },
-    { scope: svgRef, dependencies: [progressions, mode, svgW] }
+    // only the shown mode's data: the other tab's data landing mustn't replay this one's lines
+    { scope: svgRef, dependencies: [mode === "constructors" ? teams : progressions, mode, svgW] }
   );
 
   // ── Mouse handler ─────────────────────────────────────────────────────────
@@ -321,7 +304,8 @@ export function ChampionshipChart({
           })
           .filter((l) => l.pts != null)
           .sort((a, b) => (b.pts ?? 0) - (a.pts ?? 0))
-          .slice(0, mode === "constructors" ? 11 : 5)
+          // every team, as the legend lists them; the top 5 drivers
+          .slice(0, mode === "constructors" ? undefined : 5)
       : [];
 
   const isLeftHalf = (tooltip?.px ?? 0) < svgW / 2;
@@ -339,8 +323,8 @@ export function ChampionshipChart({
   return (
     <div ref={containerRef} className="relative w-full select-none">
 
-      {/* Loading state — shown while progressions are empty */}
-      {!progressions.length && (
+      {/* Loading state — shown while the mode's lines are empty */}
+      {!lines.length && (
         <div className="h-[240px] flex items-center justify-center">
           <span className="font-data text-xs text-f1-muted tracking-widest uppercase">
             Loading progression data...
@@ -349,12 +333,12 @@ export function ChampionshipChart({
       )}
 
       {/* Width pending — shown on first render before ResizeObserver fires */}
-      {progressions.length > 0 && svgW === 0 && (
+      {lines.length > 0 && svgW === 0 && (
         <div style={{ height: SVG_H }} />
       )}
 
       {/* Chart — only rendered once both data and container width are known */}
-      {progressions.length > 0 && svgW > 0 && (
+      {lines.length > 0 && svgW > 0 && (
         <>
           <svg
             ref={svgRef}
@@ -476,7 +460,11 @@ export function ChampionshipChart({
           {/* Tooltip — interactive mode only */}
           {!compact && tooltip && tooltipRows.length > 0 && (
             <div
-              className="pointer-events-none absolute z-20 min-w-[160px] max-w-[200px] bg-f1-dark-2 border border-f1-grid"
+              // wider for teams: "CADILLAC F1 TEAM" was cut short at 200px
+              className={cn(
+                "pointer-events-none absolute z-20 min-w-[160px] bg-f1-dark-2 border border-f1-grid",
+                mode === "constructors" ? "max-w-[240px]" : "max-w-[200px]"
+              )}
               style={{
                 ...(isLeftHalf
                   ? { left: `${tooltip.px + 14}px` }
