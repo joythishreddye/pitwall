@@ -1,6 +1,7 @@
 """GET /api/v1/races/{id}/laps: every lap of a race, past PostgREST's 1,000-row
 cap (a full race is about 20 drivers x 57 laps). Also each race's date at its
-circuit, on the race page, the season's calendar and a driver's results."""
+circuit, on the race page, the season's calendar and a driver's results, the
+race page's pit stops (/strategy) and its results order."""
 
 from collections.abc import Iterator
 from unittest.mock import MagicMock
@@ -58,7 +59,8 @@ class FakeTable:
         rows = [r for r in self.rows if all(r[c] == v for c, v in self.filters)]
         rows = [r for r in rows if all(r[c] in v for c, v in self.members)]
         for column, desc in reversed(self.orders):
-            rows.sort(key=lambda r: r[column], reverse=desc)
+            # Postgres's defaults: nulls last going up, first going down
+            rows.sort(key=lambda r: (r[column] is None, r[column] or 0), reverse=desc)
         if self.window is not None:
             rows = rows[self.window[0] : self.window[1] + 1]
         if self.most is not None:
@@ -252,3 +254,124 @@ async def test_a_drivers_results_give_each_race_its_day_at_the_circuit(
     # the 2024 row as stored before its override still reads Saturday
     body = (await _get("/api/v1/drivers/russell/results?season=2024")).json()
     assert [r["local_date"] for r in body["results"]] == ["2024-11-23"]
+
+
+def _stop(driver_id: int, stop: int, lap: int, ms: int | None, race_id: int = RACE_ID):
+    return {
+        "race_id": race_id,
+        "driver_id": driver_id,
+        "stop_number": stop,
+        "lap": lap,
+        "duration_ms": ms,
+        "drivers": _driver(driver_id),
+    }
+
+
+@pytest.fixture
+def stops_db() -> Iterator[FakeDB]:
+    stops = [
+        # Stored out of order, as two ingests can leave them
+        _stop(2, 2, 40, 2_400),
+        {**_stop(1, 1, 18, 2_300), "drivers": {**_driver(1), "number": 44}},
+        _stop(2, 1, 15, None),
+        _stop(1, 1, 20, 2_100, race_id=RACE_ID + 1),
+        # A stop whose driver row is gone
+        {**_stop(3, 1, 22, 2_500), "drivers": None},
+    ]
+    db = FakeDB({"races": [{"id": RACE_ID}, {"id": RACE_ID + 2}], "pit_stops": stops})
+    app.dependency_overrides[races_route.get_db] = lambda: db
+    yield db
+    app.dependency_overrides.clear()
+
+
+async def test_pit_stops_come_per_driver_in_stop_order(stops_db: FakeDB) -> None:
+    response = await _get(f"/api/v1/races/{RACE_ID}/strategy")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert [d["driver"]["id"] for d in body] == [1, 2, 3]
+    assert body[0]["driver"]["number"] == "44"
+    assert body[0]["pit_stops"] == [{"stop_number": 1, "lap": 18, "duration_ms": 2_300}]
+    assert body[1]["pit_stops"] == [
+        {"stop_number": 1, "lap": 15, "duration_ms": None},
+        {"stop_number": 2, "lap": 40, "duration_ms": 2_400},
+    ]
+    # The stop stays, under the driver id it was stored with
+    assert body[2]["driver"] == {
+        "id": 3,
+        "ref": "",
+        "forename": "Unknown",
+        "surname": "",
+        "code": None,
+        "number": None,
+        "nationality": None,
+    }
+    assert body[2]["pit_stops"] == [{"stop_number": 1, "lap": 22, "duration_ms": 2_500}]
+
+
+async def test_pit_stops_for_a_race_without_any_or_an_unknown_race(
+    stops_db: FakeDB,
+) -> None:
+    empty = await _get(f"/api/v1/races/{RACE_ID + 2}/strategy")
+    assert empty.status_code == 200
+    assert empty.json() == []
+    assert (await _get("/api/v1/races/999/strategy")).status_code == 404
+
+
+def _finish(driver_id: int, position: int | None, points: float, status: str) -> dict:
+    return {
+        "race_id": QATAR["id"],
+        "grid": driver_id,
+        "position": position,
+        "position_text": str(position) if position else "R",
+        "points": points,
+        "laps": 57 if position else 30,
+        "status": status,
+        "time_millis": None,
+        "fastest_lap_rank": None,
+        "drivers": _driver(driver_id),
+        "constructors": {"id": 9, "ref": "mercedes", "name": "Mercedes"},
+    }
+
+
+@pytest.fixture
+def results_page_db() -> Iterator[FakeDB]:
+    finishes = [
+        _finish(3, None, 0, "Accident"),
+        _finish(2, 2, 18, "Finished"),
+        _finish(1, 1, 25, "Finished"),
+        {**_finish(4, 3, 15.5, "Finished"), "drivers": None, "constructors": None},
+        {**_finish(5, 1, 25, "Finished"), "race_id": VEGAS["id"]},
+    ]
+    db = FakeDB({"races": [VEGAS, QATAR], "race_results": finishes})
+    app.dependency_overrides[races_route.get_db] = lambda: db
+    yield db
+    app.dependency_overrides.clear()
+
+
+async def test_a_race_page_lists_finishers_in_order_then_the_unclassified(
+    results_page_db: FakeDB,
+) -> None:
+    response = await _get(f"/api/v1/races/{QATAR['id']}")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["circuit"]["name"] == "Losail"
+    rows = [
+        (r["position"], r["driver"]["id"], r["points"], r["status"])
+        for r in body["results"]
+    ]
+    assert rows == [
+        (1, 1, 25.0, "Finished"),
+        (2, 2, 18.0, "Finished"),
+        (3, 0, 15.5, "Finished"),
+        (None, 3, 0.0, "Accident"),
+    ]
+    # A result whose driver and team rows are gone still shows, named Unknown
+    assert body["results"][2]["driver"]["forename"] == "Unknown"
+    assert body["results"][2]["constructor"]["name"] == "Unknown"
+    assert body["results"][3]["position_text"] == "R"
+
+
+async def test_a_race_page_404s_for_an_unknown_race(results_page_db: FakeDB) -> None:
+    assert (await _get("/api/v1/races/999")).status_code == 404
