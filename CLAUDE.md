@@ -76,7 +76,7 @@ curl https://pitwall-api-dfyi.onrender.com/health/ready     # deep: ?deep=true +
   - **Race names:** a weak circuit alias counts inside a race name ("Monaco Grand Prix", "Singapore GP").
   - **Comparisons:** several entities of one kind get no filter, but a targeted search and a guaranteed slot each.
   - **A named corner wins:** when the scan finds only one circuit, through a corner name, it replaces a different classifier circuit that the question never names, even weakly, unless the question names a race ("GP", "Grand Prix"). A full circuit name or a race name never overrides ("the Japanese GP" names Suzuka with no alias to show it).
-  - **Relaxing:** empty filters relax to season-only, then to none, judged on the filtered search alone.
+  - **Relaxing:** empty filters relax to season-only, then to none, judged on the filtered search alone. A race on the season's schedule file with nothing stored yet (its circuit and season find no chunk: not run, or run before the refresh) relaxes to its circuit first, so its earlier races come before the season's others ("Who is on pole for the Qatar Grand Prix?" on race weekend).
 - **Embeddings:** BAAI/bge-base-en-v1.5 (768 dim). Queries go through the HuggingFace router; ingestion runs locally with sentence-transformers.
 - **Spend guard:** `consume_api_budget()` in Postgres caps HF calls per month (`HF_MONTHLY_CALL_LIMIT`). Without embeddings, retrieval falls back to `search_knowledge_text()` (full-text search).
 - **LLM:** Groq, through the provider abstraction. `LLM_MODEL` writes the answers and `LLM_INTENT_MODEL` the intent JSON. Groq rate-limits each model separately.

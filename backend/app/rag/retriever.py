@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -18,6 +19,8 @@ from app.rag.budget import ApiBudget
 from app.rag.entities import EntityLinker
 from app.rag.prompt import INTENT_CLASSIFICATION_PROMPT
 from app.rag.query_embedder import EmbeddingUnavailable
+from app.rag.race_calendar import season_rounds
+from app.schedule import RoundSchedule
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +103,7 @@ class Retriever:
         linker: EntityLinker | None = None,
         rerank_enabled: bool | None = None,
         intent_timeout: float | None = None,
+        schedule: Callable[[int], Sequence[RoundSchedule]] | None = None,
     ) -> None:
         self.db = db
         self.llm = llm
@@ -113,6 +117,8 @@ class Retriever:
         if intent_timeout is None:
             intent_timeout = settings.intent_timeout_seconds
         self.intent_timeout = intent_timeout
+        # A season's rounds from its schedule file, () without one
+        self.schedule = schedule or season_rounds
         # How the last retrieve() found its context: "vector+rerank", "vector",
         # "fulltext" or "none". Sent to clients and recorded by evals.
         self.last_mode = "none"
@@ -448,6 +454,13 @@ class Retriever:
         # search alone, before entity searches pad the list.
         if len(primary) < 5 and metadata_filter:
             fallbacks: list[dict] = []
+            if not primary and self._scheduled_at_circuit(metadata_filter):
+                # Except for a race on the season's schedule with nothing
+                # stored yet (it hasn't run, or ran before the data refresh):
+                # its circuit's earlier races say more than the season's others
+                fallbacks.append(
+                    {k: v for k, v in metadata_filter.items() if k != "season"}
+                )
             if "season" in metadata_filter and len(metadata_filter) > 1:
                 fallbacks.append({"season": metadata_filter["season"]})
             fallbacks.append({})
@@ -555,6 +568,15 @@ class Retriever:
         if meta.get(key) != ref:
             return False
         return key != "constructor_ref" or not meta.get("driver_ref")
+
+    def _scheduled_at_circuit(self, metadata_filter: dict) -> bool:
+        """Whether the filter's season has a round at the filter's circuit in
+        its schedule file. False for a season without one."""
+        season = metadata_filter.get("season")
+        circuit = metadata_filter.get("circuit_ref")
+        if not isinstance(season, int) or not circuit:
+            return False
+        return any(r.circuit_ref == circuit for r in self.schedule(season))
 
     def _ensure_entity_coverage(
         self,
