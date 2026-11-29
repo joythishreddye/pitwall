@@ -2,7 +2,8 @@
 
 - **Status:** proposed 2026-11-29 by Claude; he said yes to it the same day. Nothing is built yet. Every open call
   below has a recommended option, and the build starts on those unless he changes one (a change gets a follow-up PR).
-  Open call 1's milestone moves happen on GitHub only with his OK.
+  Open call 1's milestone moves happen on GitHub only with his OK. Round 2's review notes were folded in on
+  2026-11-29 with his OK: the blend's rules, the CI split for lightgbm, the passing feature and the `.txt` model file.
 - **Dates (D16 step 5):** Dec 21 to Jan 3.
 - **Sources:** decisions D4, D9 and D16 live in the local project notes, which a cloud session can't read; what this
   brief needs from them is written out below. So are the one-off research scripts behind its numbers, which is why
@@ -61,13 +62,15 @@ script, run 2026-11-29 02:56):
 - **So the model has two bars:** the qualifying order (gated) and this blend (reported next to it), judged by the same
   rule (criterion 3). A LightGBM model that can't beat a two-number blend isn't earning its place: open call 3 then
   ships the blend.
-- **The blend's rules, as the table's numbers were made:** score = 0.7 × qualifying place + 0.3 × form, lowest first,
-  ties kept in qualifying order. Form is the mean of the driver's stored `position` (so a non-finish counts at its
-  classified place) over his last 5 races before this one, in date order and across seasons (2018 warms it up). A
-  driver with no earlier race uses his qualifying place for form. The weight was picked on NDCG@3 plus Spearman.
+- **The blend's rules, as the table's numbers were made (except as below):** score = 0.7 × qualifying place + 0.3 ×
+  form, lowest first, ties kept in qualifying order. Form is the mean of the driver's stored `position` (so a
+  non-finish counts at its classified place) over his last 5 races before this one, in date order and across seasons
+  (2018 warms it up). A driver with no earlier race uses his qualifying place for form. The weight was picked on
+  NDCG@3 plus Spearman.
 - **Drivers with no qualifying row** go to the back of the qualifying order, for the baseline and the blend alike.
-  Both research scripts ordered those few by their finish, a small leak: the scorer orders them by grid slot instead
-  (a grid of 0, a pit-lane start, last).
+  Both research scripts ordered those few by their finish, a small leak: the scorer orders them by championship
+  position before the race instead (a driver with none last), which is stored before lights out, so a live
+  prediction can use the same rule. They sit at the back, so NDCG@3 and Top-1 don't move.
 
 ## Goal
 1. A model that ranks a race's drivers after qualifying, trained only on races before the one it predicts.
