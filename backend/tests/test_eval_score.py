@@ -52,7 +52,7 @@ def _question(qid: str, **modes: tuple[bool, float, float, float]):
 
 
 def test_each_mode_averages_over_the_questions() -> None:
-    # Hit, recall and MRR differ on each question, so a swapped key shows
+    # Hit, recall and MRR average to different values, so a swapped key shows
     summary = ev.summarize(
         [
             _question("q1", **{"vector+intent": (True, 1.0, 1.0, 1.0)}),
