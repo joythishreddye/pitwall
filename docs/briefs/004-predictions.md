@@ -32,14 +32,16 @@ in 2022 and 2024 and Spearman below 0.6 in 2022 and 2023 (Jolpica's full results
 | **2022 to 2025** | 92 | **0.724** | **58%** | **0.648** | | | |
 | 2026 so far | 21 | 0.690 | 67% | 0.686 | 0.721 | 71% | 0.635 |
 
-- So the bar is **beating the qualifying order on the same races**, on all three numbers, not #8's fixed targets.
+- So the bar is **beating the qualifying order on the same races**, not #8's fixed targets: a higher NDCG@3 and
+  Spearman, and a Top-1 at least as high (one race moves Top-1 by about a point, so a tie there counts). Acceptance
+  criterion 3 holds the rule.
 - The margin is narrow: over 92 races the qualifying order's own 90% interval is 0.686 to 0.761 for NDCG@3 and
   0.617 to 0.681 for Spearman (bootstrap over races). Compared season against season, a gain of a few hundredths
   would be lost in that spread; paired on the same races it isn't (the two-number check below gains 0.03 with its
   interval above zero). So the comparison is paired and its interval is reported.
-- These numbers use Jolpica's classified order for retirements. The build's own scorer reads the database, where a
-  retirement has no position (see Landmines), so its first run should reproduce this table within 0.01 before any
-  model is trained. That's the scorer's test.
+- These numbers use Jolpica's classified order, which the database stores as every car's `position`, retirements
+  included (see Landmines). So the build's own scorer, reading the database, should reproduce this table within 0.01
+  before any model is trained. That's the scorer's test.
 - The fetch took 88 Jolpica calls, and its data isn't in the repo: criterion 1's scorer rebuilds these numbers from
   the database.
 
@@ -56,8 +58,9 @@ script, run 2026-11-29 02:56):
 - **There's room:** even two numbers beat the qualifying order on 2022 to 2025, with both intervals above zero.
 - **Old form misleads after a reset:** in 2026 the blend's winner pick fell from 67% to 52%. Early-season form came
   from 2025's cars. The model needs form that restarts or fades at a regulation change (see Landmines).
-- **So the model has two bars:** the qualifying order (gated) and this blend (reported next to it). A LightGBM model
-  that can't beat a two-number blend isn't earning its place: open call 3 then ships the blend.
+- **So the model has two bars:** the qualifying order (gated) and this blend (reported next to it), judged by the same
+  rule (criterion 3). A LightGBM model that can't beat a two-number blend isn't earning its place: open call 3 then
+  ships the blend.
 
 ## Goal
 1. A model that ranks a race's drivers after qualifying, trained only on races before the one it predicts.
@@ -92,8 +95,8 @@ script, run 2026-11-29 02:56):
 - **Per race, then averaged over races** (each race counts once).
 - **NDCG@3:** gains 3, 2 and 1 for the drivers who finished 1st, 2nd and 3rd, against the model's top 3.
 - **Top-1:** the model's first pick won.
-- **Spearman:** the model's order against the finishing order. Retirements (stored with no position) rank below every
-  finisher, ordered by laps completed, which comes close to the classified order.
+- **Spearman:** the model's order against the finishing order, read from the stored `position` (Jolpica's classified
+  order, which already puts every non-finisher behind the finishers).
 - **The baseline:** the qualifying order (Jolpica's qualifying P1, P2 and so on), scored the same way on the same races.
 - **The interval:** a paired bootstrap over races (1,000 draws) gives each difference a 90% interval. It's reported,
   not gated: with about 90 test races, the interval will be wide, and the report should say so.
@@ -109,24 +112,28 @@ script, run 2026-11-29 02:56):
    such) until a model beats it; the work turns to features. Never ship a model that loses to a simpler one.
 4. **Storing features in `ml_features`.** The table exists, but nothing would read it. **Recommended: no** in v1; the
    script computes features each run (a few thousand rows, seconds).
-5. **A tuning search (Optuna).** **Recommended: not in v1.** 80 to 173 training races (2022's split to 2026's) overfit a search easily; tune
-   once the walk-forward shows the model is close to the bar.
+5. **A tuning search (Optuna).** **Recommended: not in v1.** 81 to 173 training races (2022's split to 2026's)
+   overfit a search easily; tune once the walk-forward shows the model is close to the bar.
 6. **A page.** **Recommended:** backend and numbers in this window; the page (predicted against actual, the season's
    numbers against pole) in January with #10, on the race page's design.
 
 ## Acceptance criteria (each one is a check)
 1. `python scripts/backtest_predictions.py` writes `backend/evals/predictions/<UTC time>.json` with each test season's
    NDCG@3, Top-1 and Spearman for the model and the qualifying order (2022 to 2025 walk-forward, 2026 holdout), the
-   races counted, and the bootstrap intervals. Its qualifying-order numbers match the table above within 0.01 (Jolpica
-   orders retirements and disqualifications its own way, the database by laps completed, so a few places differ).
-2. A leakage test: building race N's features from a fixture where every row from race N on holds poison values
-   gives the same features as without those rows (pytest, database mocked).
+   races counted, and the bootstrap intervals. Its qualifying-order numbers match the table above within 0.01 on the
+   same races: the 2022 to 2025 rows, and 2026's rounds 1 to 21 (the full 2026 holdout holds more races by then).
+2. A leakage test (pytest, database mocked): building race N's features from a fixture where race N's results, the
+   standings after race N and every row of later races hold poison values gives the same features as the clean
+   fixture, and the clean fixture gives feature values worked out by hand. Race N's qualifying and its race and
+   circuit rows stay clean: the after-qualifying model needs them.
 3. On the pooled 2022 to 2025 walk-forward, the model beats the qualifying order on NDCG@3 and Spearman, and its Top-1
-   is at least the qualifying order's. The two-number blend's numbers sit next to it. 2026's numbers are reported,
-   not gated (the regulation reset). If the model loses to either, open call 3 applies.
+   is at least the qualifying order's. The same rule applies against the two-number blend, whose numbers sit next to
+   it. 2026's numbers are reported, not gated (the regulation reset). If the model fails the rule against either,
+   open call 3 applies.
 4. The model file is versioned in `backend/app/ml/models/` (LightGBM's text format, under 5 MB) with a metadata JSON:
    training seasons, features, git commit, backtest file.
-5. The two endpoints read `model_predictions` only, with tests (database mocked); `requirements.txt` is unchanged.
+5. The two endpoints read stored rows only (`model_predictions`, plus `races` and `race_results` for the next race and
+   the result) and never load a model, with tests (database mocked); `requirements.txt` is unchanged.
 6. No migration. Writing stored predictions to production is a data write: his OK until the automatic refresh does it.
 7. A model change reruns the backtest and must not drop the pooled NDCG@3 or Spearman of the latest recorded run (a
    CLAUDE.md rule added at merge, like the retrieval eval's).
@@ -144,13 +151,20 @@ script, run 2026-11-29 02:56):
 - **2021 and 2022 sprint weekends** set the Grand Prix grid from the sprint, and sprints aren't stored. The qualifying
   order there is Friday's. Count those races in the report.
 - **Points before the race:** standings for every round exist only for 2026 (the seed's `--standings-every-round`).
-  For 2018 to 2025, sum earlier races' points from `race_results`, which misses sprint points from 2021 on. A stored
-  standings row for round N already includes race N: read round N−1.
-- **Retirements have no position** (`position` is null; `position_text` says Ret or DSQ): rank them by laps for
-  Spearman, and keep them out of "average finish" or count them as a set value, but the same way every time.
-- **Rebrands break team history:** Toro Rosso, AlphaTauri, RB and Racing Bulls; Racing Point and Aston Martin; Renault
-  and Alpine; Sauber, Alfa Romeo and Audi. Team form needs a lineage map, or it restarts at each name. 2026's new teams
-  (Cadillac) have none.
+  So use one definition for every season, in training and prediction alike: the sum of earlier races' points from
+  `race_results`, which leaves out sprint points from 2021 on. Reading 2026's stored standings instead would hand the
+  holdout up to about 48 sprint points the model never saw in training. (A stored standings row for round N already
+  includes race N.)
+- **A retirement keeps a position:** the database stores Jolpica's classified position for every car, retirements
+  included, and `position_text` holds the place or a one-letter code (R retired, D disqualified, E excluded,
+  W withdrew, F did not qualify, N not classified). Migration 002's comment (`NULL = DNF/DSQ`, 'Ret', 'DSQ') and some
+  test fixtures (`tests/test_ingestion.py`, `tests/test_races_route.py`) show an older shape: don't build to them.
+  Tell a non-finish from `status`, as `_is_dnf` and `_did_not_start` in `generate_knowledge.py` do; that also catches
+  a classified retirement (a numbered place with status "Retired"). Keep non-finishes out of "average finish" or
+  count them as a set value, but the same way every time.
+- **Rebrands break team history:** Toro Rosso, AlphaTauri, RB and Racing Bulls; Force India, Racing Point and Aston
+  Martin; Renault and Alpine; Sauber, Alfa Romeo and Audi. Team form needs a lineage map, or it restarts at each
+  name. 2026's new teams (Cadillac) have none.
 - **Races with no results** (cancelled or not run yet) are skipped, never scored as every car retiring.
 - **PostgREST returns at most 1,000 rows:** nine seasons of results are about 4,000. Page with `fetch_all`.
 - **Never show a backtest prediction as one made before the race.** The March prediction log is only honest if
