@@ -207,4 +207,12 @@ describe("formatRaceDate", () => {
     expect(formatRaceDate("2026-13-01")).toBe("\u2014");
     expect(formatRaceDate("6 Sep 2026")).toBe("\u2014");
   });
+
+  it("shows a dash for a day the month doesn't have", () => {
+    expect(formatRaceDate("2026-02-31")).toBe("\u2014");
+    expect(formatRaceDate("2026-09-00")).toBe("\u2014");
+    expect(formatRaceDate("2026-02-29")).toBe("\u2014");
+    expect(formatRaceDate("2028-02-29")).toBe("29 Feb"); // a leap year
+    expect(formatRaceDate("2026-04-30")).toBe("30 Apr");
+  });
 });

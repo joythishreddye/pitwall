@@ -63,13 +63,14 @@ export function Topbar() {
   return (
     <header className="sticky top-0 z-10 flex items-center justify-between h-10 px-4 border-b border-f1-grid bg-f1-dark">
       {/* Breadcrumb */}
-      {/* min-w-0 down to the last crumb, so a long race name ends in "…" rather than running off a phone */}
+      {/* min-w-0 down to the last crumb, so a long race name ends in "…" rather than running off a phone; the crumbs
+          before it keep their width */}
       <nav aria-label="Breadcrumb" className="min-w-0">
         <ol className="flex items-center gap-1 min-w-0">
           {crumbs.map((crumb, i) => {
             const isLast = i === crumbs.length - 1;
             return (
-              <li key={crumb.href} className="flex items-center gap-1 min-w-0">
+              <li key={crumb.href} className={cn("flex items-center gap-1", isLast ? "min-w-0" : "shrink-0")}>
                 {i > 0 && (
                   <ChevronRight className="h-3 w-3 text-f1-muted/50 shrink-0" aria-hidden />
                 )}

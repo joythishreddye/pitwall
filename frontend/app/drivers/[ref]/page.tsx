@@ -83,11 +83,10 @@ export default function DriverProfilePage({
     surname: driver.surname,
   });
 
+  // every driver's page says it: a career that began before PitWall's first season can't be told from one that began
+  // in it (Kubica's came back in 2019); the line goes once PitWall holds every season since 1950, F1's first
   const firstHeld = seasons?.length ? Math.min(...seasons.map((s) => s.year)) : null;
-  const firstRaced = driver.career_seasons.length
-    ? Math.min(...driver.career_seasons.map((s) => s.season))
-    : null;
-  const countedSince = firstHeld != null && firstRaced === firstHeld ? firstHeld : null;
+  const countedSince = firstHeld != null && firstHeld > 1950 ? firstHeld : null;
 
   return (
     <div className="p-4 md:p-8">

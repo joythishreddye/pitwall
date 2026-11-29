@@ -8,7 +8,8 @@ import { expect, test, type Page } from "@playwright/test";
 // - on a driver's page a retirement read as a finishing place (P21, with a lost-places number), since the API gives
 //   retirements a position too; it reads DNF now;
 // - September read "Sept" (the browser's en-GB month), the only four-letter month;
-// - a driver's career numbers start in 2018, PitWall's first season, with nothing to say so (Hamilton's 44 wins).
+// - a driver's career numbers start in 2018, PitWall's first season, with nothing to say so (Hamilton's 44 wins); every
+//   driver's page says so now, since a career that began earlier can't be told apart (Kubica's came back in 2019).
 // From the saved fixtures: Brazil 2026 (193: Bottas didn't start, Stroll retired) and Antonelli's 2026.
 
 let errors: string[] = [];
@@ -42,6 +43,29 @@ async function allSeasons(page: Page) {
 test("a race page's breadcrumb names the race", async ({ page }) => {
   await page.goto("/races/193");
   await expect(crumb(page)).toHaveText("BRAZILIAN GRAND PRIX");
+});
+
+test("on a narrow phone a long race name ends in an ellipsis, and the crumbs before it keep their width", async ({
+  page,
+}) => {
+  const race = await saved("races-193.json");
+  await page.route("**/api/v1/races/193", (route) =>
+    route.fulfill({ json: { ...race, name: "70th Anniversary Grand Prix" } }),
+  );
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/races/193");
+  await expect(crumb(page)).toHaveText("70TH ANNIVERSARY GRAND PRIX");
+  const items = page.getByRole("navigation", { name: "Breadcrumb" }).locator("li");
+  await expect(items).toHaveCount(3);
+  // HOME and RACES aren't squeezed under their text (it would run into the chevrons)
+  for (const i of [0, 1]) {
+    const over = await items.nth(i).evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(over, `crumb ${i + 1} is squeezed under its text`).toBeLessThanOrEqual(0);
+  }
+  // the race's name is the one cut short, inside the screen
+  const last = (await crumb(page).boundingBox())!;
+  expect(last.x + last.width).toBeLessThanOrEqual(320);
+  expect(await crumb(page).evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
 });
 
 test("a driver's breadcrumb reads his ref as words", async ({ page }) => {
@@ -88,23 +112,18 @@ test("September has three letters, as every month does", async ({ page }) => {
   await expect(page.getByText(/\bSept\b/)).toHaveCount(0);
 });
 
-test("a career that starts in PitWall's first season says its numbers start there", async ({ page }) => {
+test("a driver's page says where its career numbers start", async ({ page }) => {
   await allSeasons(page);
-  const profile = await saved("drivers-antonelli.json");
-  const since2018 = {
-    ...profile,
-    career_seasons: [{ season: 2018, points: 408, wins: 11, races: 21 }, ...profile.career_seasons],
-  };
-  await page.route("**/api/v1/drivers/antonelli", (route) => route.fulfill({ json: since2018 }));
   await page.goto("/drivers/antonelli");
   await expect(page.getByText("Career numbers since 2018, the first season PitWall holds")).toBeVisible();
 });
 
-test("a career that starts later says nothing about where its numbers start", async ({ page }) => {
-  await allSeasons(page);
+test("once PitWall holds every season since 1950, the line goes", async ({ page }) => {
+  const seasons = Array.from({ length: 77 }, (_, i) => ({ year: 2026 - i, race_count: 22 }));
+  await page.route("**/api/v1/seasons", (route) => route.fulfill({ json: seasons }));
   await page.goto("/drivers/antonelli");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("ANTONELLI");
-  // the seasons are in (the picker lists all 9), so the line has had its chance to show
-  await expect(page.getByRole("combobox", { name: "Select season" }).locator("option")).toHaveCount(9);
+  // the seasons are in (the picker lists all 77), so the line has had its chance to show
+  await expect(page.getByRole("combobox", { name: "Select season" }).locator("option")).toHaveCount(77);
   await expect(page.getByText(/^Career numbers since/)).toHaveCount(0);
 });

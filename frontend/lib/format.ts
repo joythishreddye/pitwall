@@ -143,6 +143,9 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 export function formatRaceDate(date: string | null | undefined, withYear = false): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? "");
   const month = m ? MONTHS[Number(m[2]) - 1] : undefined;
-  if (!m || !month) return "—";
+  // the day exists in that month ("2026-02-31" doesn't): day 0 of the next month is this month's last day
+  const lastDay = m ? new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).getUTCDate() : 0;
+  const day = m ? Number(m[3]) : 0;
+  if (!m || !month || day < 1 || day > lastDay) return "—";
   return withYear ? `${m[3]} ${month} ${m[1]}` : `${m[3]} ${month}`;
 }
