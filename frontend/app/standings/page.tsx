@@ -16,9 +16,13 @@ import { DriversTable, ConstructorsTable } from "@/components/standings";
 import { ChampionshipChart } from "@/components/championship-chart";
 import { ScannerLine } from "@/components/ui/scanner-line";
 import { TrendingUp } from "lucide-react";
+import type { DriverProgression } from "@/lib/schemas/standings";
 
 type Tab = "drivers" | "constructors";
 const TABS: Tab[] = ["drivers", "constructors"];
+
+// one empty list for every render, so a failed drivers' chart doesn't replay the team lines on each render
+const NO_DRIVERS: DriverProgression[] = [];
 
 export default function StandingsPage() {
   const [season, setSeason] = useState(CURRENT_SEASON);
@@ -207,7 +211,7 @@ export default function StandingsPage() {
                   </div>
                 )}
                 <ChampionshipChart
-                  progressions={driverChart.data ?? []}
+                  progressions={driverChart.data ?? NO_DRIVERS}
                   teams={teamChart.data}
                   roundLabels={roundLabels}
                   mode={onConstructors ? "constructors" : "drivers"}

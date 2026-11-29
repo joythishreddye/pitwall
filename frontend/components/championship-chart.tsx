@@ -228,7 +228,8 @@ export function ChampionshipChart({
         });
       }
     },
-    { scope: svgRef, dependencies: [progressions, teams, mode, svgW] }
+    // only the shown mode's data: the other tab's data landing mustn't replay this one's lines
+    { scope: svgRef, dependencies: [mode === "constructors" ? teams : progressions, mode, svgW] }
   );
 
   // ── Mouse handler ─────────────────────────────────────────────────────────
@@ -303,7 +304,8 @@ export function ChampionshipChart({
           })
           .filter((l) => l.pts != null)
           .sort((a, b) => (b.pts ?? 0) - (a.pts ?? 0))
-          .slice(0, mode === "constructors" ? 11 : 5)
+          // every team, as the legend lists them; the top 5 drivers
+          .slice(0, mode === "constructors" ? undefined : 5)
       : [];
 
   const isLeftHalf = (tooltip?.px ?? 0) < svgW / 2;
@@ -458,7 +460,11 @@ export function ChampionshipChart({
           {/* Tooltip — interactive mode only */}
           {!compact && tooltip && tooltipRows.length > 0 && (
             <div
-              className="pointer-events-none absolute z-20 min-w-[160px] max-w-[200px] bg-f1-dark-2 border border-f1-grid"
+              // wider for teams: "CADILLAC F1 TEAM" was cut short at 200px
+              className={cn(
+                "pointer-events-none absolute z-20 min-w-[160px] bg-f1-dark-2 border border-f1-grid",
+                mode === "constructors" ? "max-w-[240px]" : "max-w-[200px]"
+              )}
               style={{
                 ...(isLeftHalf
                   ? { left: `${tooltip.px + 14}px` }

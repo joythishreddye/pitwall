@@ -75,6 +75,14 @@ test("each team's line ends on its points in the table", async ({ page }) => {
     const cells = rows.nth(i).locator("span");
     await expect(cells.nth(1)).toHaveText(team.name);
     await expect(cells.nth(2)).toHaveText(String(team.points));
+    // the whole name shows, not "CADILLAC F1 T…" (the text holds it either way, so compare the widths)
+    const cut = await cells.nth(1).evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const past = range.getBoundingClientRect().width - el.getBoundingClientRect().width - 0.01;
+      return Math.max(el.scrollWidth - el.clientWidth, past);
+    });
+    expect(cut, `"${team.name}" is cut short in the tooltip`).toBeLessThanOrEqual(0);
   }
 });
 
