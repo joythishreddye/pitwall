@@ -47,9 +47,9 @@ export function SeasonResultsTable({ results, season }: SeasonResultsTableProps)
     { scope: tableRef, dependencies: [results] }
   );
 
-  // An empty season says why and what to do (DESIGN.md), and only what the data shows: the page opens at this
-  // season even for a driver who no longer races, and the site moves to a new season only once its first results
-  // are in, so no empty season here is one whose results are still coming
+  // An empty season says why (DESIGN.md), and what to do when the picker offers another season, and only what the
+  // data shows: the page opens at this season even for a driver who no longer races, and the site moves to a new
+  // season only once its first results are in, so no empty season here is one whose results are still coming
   if (results.length === 0) {
     return (
       <div className="py-8 text-center">
