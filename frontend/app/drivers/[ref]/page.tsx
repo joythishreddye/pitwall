@@ -6,6 +6,7 @@ import { getTeamHexColor } from "@/lib/constants/teams";
 import { CURRENT_SEASON } from "@/lib/constants/season";
 import { useDriverProfile, useDriverResults } from "@/lib/hooks/use-drivers";
 import { useDriverPhotos, findHeadshotUrl } from "@/lib/hooks/use-driver-photos";
+import { useSeasons } from "@/lib/hooks/use-races";
 import { ProfileHeader } from "@/components/drivers/profile-header";
 import { StatTileGrid } from "@/components/drivers/stat-tile-grid";
 import { SeasonResultsTable } from "@/components/drivers/season-results-table";
@@ -28,6 +29,9 @@ export default function DriverProfilePage({
     refetch: refetchResults,
   } = useDriverResults(ref, season);
   const { data: photoDrivers } = useDriverPhotos();
+  // the seasons PitWall holds (the picker's cached list): a career that starts in the first of them may have started
+  // earlier, so its numbers say where they begin
+  const { data: seasons } = useSeasons();
 
   if (isLoading) {
     return (
@@ -79,6 +83,12 @@ export default function DriverProfilePage({
     surname: driver.surname,
   });
 
+  const firstHeld = seasons?.length ? Math.min(...seasons.map((s) => s.year)) : null;
+  const firstRaced = driver.career_seasons.length
+    ? Math.min(...driver.career_seasons.map((s) => s.season))
+    : null;
+  const countedSince = firstHeld != null && firstRaced === firstHeld ? firstHeld : null;
+
   return (
     <div className="p-4 md:p-8">
       {/* Profile header: photo + SplitReveal name + team color glow */}
@@ -87,6 +97,13 @@ export default function DriverProfilePage({
         teamHex={teamHex}
         headshotUrl={headshotUrl}
       />
+
+      {/* Hamilton's tiles read 2018 onwards only, with nothing to say so */}
+      {countedSince != null && (
+        <p className="mb-2 font-mono text-[11px] uppercase tracking-widest text-f1-muted">
+          Career numbers since {countedSince}, the first season PitWall holds
+        </p>
+      )}
 
       {/* Bento stat tiles with GSAP entrance timeline */}
       <StatTileGrid

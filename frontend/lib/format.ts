@@ -114,3 +114,35 @@ export function formatLapsDown(
   if (diff <= 0) return "\u2014";
   return diff === 1 ? "+1 Lap" : `+${diff} Laps`;
 }
+
+/** True when a result has a finishing place: Jolpica's positionText is a number for every classified driver, a
+ *  letter otherwise. Its `position` is set for everyone (a retirement can read 21), so it can't tell. */
+export function isClassified(positionText: string | null | undefined): boolean {
+  return positionText != null && /^\d+$/.test(positionText);
+}
+
+const UNCLASSIFIED: Record<string, string> = {
+  R: "DNF", // retired
+  W: "DNS", // withdrew: did not start
+  D: "DSQ", // disqualified
+  E: "DSQ", // excluded
+  N: "NC", // not classified
+  F: "DNQ", // failed to qualify
+};
+
+/** The position cell's word for a driver with no finishing place, from Jolpica's positionText (R, W, D, E, N, F).
+ *  Any other letter reads DNF, as every unclassified result did before. */
+export function unclassifiedLabel(positionText: string | null | undefined): string {
+  return UNCLASSIFIED[positionText ?? ""] ?? "DNF";
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** A race's calendar date (YYYY-MM-DD) as "06 Sep", or "06 Sep 2026" with the year. The day is the API's, never
+ *  shifted by the reader's time zone. Intl's en-GB short month is "Sept" for September, the only four-letter one. */
+export function formatRaceDate(date: string | null | undefined, withYear = false): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? "");
+  const month = m ? MONTHS[Number(m[2]) - 1] : undefined;
+  if (!m || !month) return "—";
+  return withYear ? `${m[3]} ${month} ${m[1]}` : `${m[3]} ${month}`;
+}

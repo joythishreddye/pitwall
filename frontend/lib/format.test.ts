@@ -5,9 +5,12 @@ import {
   formatLapsDown,
   formatPitDuration,
   formatPoints,
+  formatRaceDate,
   formatRaceTime,
+  isClassified,
   pointsDecimals,
   stripMarkdown,
+  unclassifiedLabel,
 } from "@/lib/format";
 
 describe("formatLapTime", () => {
@@ -150,5 +153,58 @@ describe("stripMarkdown", () => {
 
   it("removes italics that follow each other", () => {
     expect(stripMarkdown("*soft* *medium* *hard*")).toBe("soft medium hard");
+  });
+});
+
+describe("isClassified", () => {
+  it("is true for a finishing place and false for a letter or nothing", () => {
+    expect(isClassified("1")).toBe(true);
+    expect(isClassified("21")).toBe(true);
+    expect(isClassified("R")).toBe(false);
+    expect(isClassified("W")).toBe(false);
+    expect(isClassified("")).toBe(false);
+    expect(isClassified(null)).toBe(false);
+    expect(isClassified(undefined)).toBe(false);
+  });
+});
+
+describe("unclassifiedLabel", () => {
+  it("names each kind of result with no finishing place", () => {
+    expect(unclassifiedLabel("R")).toBe("DNF");
+    expect(unclassifiedLabel("W")).toBe("DNS");
+    expect(unclassifiedLabel("D")).toBe("DSQ");
+    expect(unclassifiedLabel("E")).toBe("DSQ");
+    expect(unclassifiedLabel("N")).toBe("NC");
+    expect(unclassifiedLabel("F")).toBe("DNQ");
+  });
+
+  it("reads DNF for anything else", () => {
+    expect(unclassifiedLabel("X")).toBe("DNF");
+    expect(unclassifiedLabel(null)).toBe("DNF");
+    expect(unclassifiedLabel(undefined)).toBe("DNF");
+  });
+});
+
+describe("formatRaceDate", () => {
+  it("gives every month three letters, September included", () => {
+    expect(formatRaceDate("2026-09-06")).toBe("06 Sep");
+    expect(formatRaceDate("2026-03-08")).toBe("08 Mar");
+    expect(formatRaceDate("2026-12-06")).toBe("06 Dec");
+  });
+
+  it("adds the year when asked", () => {
+    expect(formatRaceDate("2026-09-06", true)).toBe("06 Sep 2026");
+  });
+
+  it("keeps the API's day whatever the reader's time zone", () => {
+    // parsing "2026-01-01" as a Date is midnight UTC, the evening before in the Americas
+    expect(formatRaceDate("2026-01-01")).toBe("01 Jan");
+  });
+
+  it("shows a dash for a missing or malformed date", () => {
+    expect(formatRaceDate(null)).toBe("\u2014");
+    expect(formatRaceDate("")).toBe("\u2014");
+    expect(formatRaceDate("2026-13-01")).toBe("\u2014");
+    expect(formatRaceDate("6 Sep 2026")).toBe("\u2014");
   });
 });
