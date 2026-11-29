@@ -1,5 +1,6 @@
 """GET /api/v1/races/{id}/laps: every lap of a race, past PostgREST's 1,000-row
-cap (a full race is about 20 drivers x 57 laps)."""
+cap (a full race is about 20 drivers x 57 laps). Also each race's date at its
+circuit, on the race page and the season's calendar."""
 
 from collections.abc import Iterator
 from unittest.mock import MagicMock
@@ -8,6 +9,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.api.routes import races as races_route
+from app.api.routes import seasons as seasons_route
 from app.main import app
 
 ROW_CAP = 1000
@@ -23,6 +25,7 @@ class FakeTable:
     def __init__(self, rows: list[dict]) -> None:
         self.rows = rows
         self.filters: list[tuple[str, object]] = []
+        self.members: list[tuple[str, list]] = []
         self.orders: list[tuple[str, bool]] = []
         self.window: tuple[int, int] | None = None
         self.most: int | None = None
@@ -32,6 +35,10 @@ class FakeTable:
 
     def eq(self, column: str, value: object) -> "FakeTable":
         self.filters.append((column, value))
+        return self
+
+    def in_(self, column: str, values: list) -> "FakeTable":
+        self.members.append((column, values))
         return self
 
     def order(self, column: str, desc: bool = False) -> "FakeTable":
@@ -48,6 +55,7 @@ class FakeTable:
 
     def execute(self) -> MagicMock:
         rows = [r for r in self.rows if all(r[c] == v for c, v in self.filters)]
+        rows = [r for r in rows if all(r[c] in v for c, v in self.members)]
         for column, desc in reversed(self.orders):
             rows.sort(key=lambda r: r[column], reverse=desc)
         if self.window is not None:
@@ -129,3 +137,60 @@ async def test_race_laps_404_for_an_unknown_race_or_driver(race_db: FakeDB) -> N
     assert (await _get("/api/v1/races/999/laps")).status_code == 404
     unknown = await _get(f"/api/v1/races/{RACE_ID}/laps?driver_ref=nobody")
     assert unknown.status_code == 404
+
+
+# Las Vegas 2026 as stored: Saturday 20:00 local is Sunday 04:00 UTC
+VEGAS = {
+    "id": 194,
+    "season": 2026,
+    "round": 21,
+    "name": "Las Vegas Grand Prix",
+    "date": "2026-11-22",
+    "time": "04:00:00",
+    "url": None,
+    "circuits": {
+        "id": 80,
+        "ref": "vegas",
+        "name": "Las Vegas Strip Street Circuit",
+        "location": "Las Vegas",
+        "country": "United States",
+        "lat": 36.11,
+        "lng": -115.17,
+    },
+}
+QATAR = {
+    **VEGAS,
+    "id": 195,
+    "round": 22,
+    "name": "Qatar Grand Prix",
+    "date": "2026-11-29",
+    "time": "16:00:00",
+    "circuits": {**VEGAS["circuits"], "id": 78, "ref": "losail", "name": "Losail"},
+}
+
+
+@pytest.fixture
+def calendar_db() -> Iterator[FakeDB]:
+    db = FakeDB({"races": [VEGAS, QATAR], "race_results": []})
+    app.dependency_overrides[races_route.get_db] = lambda: db
+    app.dependency_overrides[seasons_route.get_db] = lambda: db
+    yield db
+    app.dependency_overrides.clear()
+
+
+async def test_a_race_page_gives_the_day_at_the_circuit(calendar_db: FakeDB) -> None:
+    body = (await _get("/api/v1/races/194")).json()
+    # the stored UTC date stays as it was, beside the local one
+    assert (body["date"], body["local_date"]) == ("2026-11-22", "2026-11-21")
+    body = (await _get("/api/v1/races/195")).json()
+    assert (body["date"], body["local_date"]) == ("2026-11-29", "2026-11-29")
+
+
+async def test_the_calendar_gives_each_race_its_day_at_the_circuit(
+    calendar_db: FakeDB,
+) -> None:
+    races = (await _get("/api/v1/seasons/2026/races")).json()
+    assert [(r["round"], r["local_date"]) for r in races] == [
+        (21, "2026-11-21"),
+        (22, "2026-11-29"),
+    ]

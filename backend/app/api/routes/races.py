@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from supabase import Client
 
 from app.db.supabase import fetch_all, get_supabase
+from app.race_days import local_date
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +79,8 @@ class RaceDetail(BaseModel):
     name: str
     date: str | None = None
     time: str | None = None
+    # The race's date at its circuit (app/race_days.py)
+    local_date: str | None = None
     url: str | None = None
     circuit: CircuitBrief | None = None
     results: list[RaceResult] = []
@@ -166,7 +169,7 @@ def get_race(race_id: int, db: DB) -> RaceDetail:
     """
     race_result = (
         db.table("races")
-        .select("*, circuits(id, name, location, country, lat, lng)")
+        .select("*, circuits(id, ref, name, location, country, lat, lng)")
         .eq("id", race_id)
         .limit(1)
         .execute()
@@ -228,6 +231,9 @@ def get_race(race_id: int, db: DB) -> RaceDetail:
         name=race_row["name"],
         date=race_row.get("date"),
         time=race_row.get("time"),
+        local_date=local_date(
+            race_row.get("date"), race_row.get("time"), (circuit_data or {}).get("ref")
+        ),
         url=race_row.get("url"),
         circuit=circuit,
         results=race_results,

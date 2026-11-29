@@ -13,6 +13,7 @@ from pathlib import Path
 from supabase import Client
 
 from app.db.supabase import fetch_all as _fetch_all
+from app.race_days import local_date
 
 logger = logging.getLogger(__name__)
 
@@ -252,7 +253,7 @@ def _all_races(supabase: Client) -> list[dict]:
     reason (about 1,150 races from 1950)."""
     return _fetch_all(
         lambda: supabase.table("races")
-        .select("id, season, round, name, date, circuits(name, ref)")
+        .select("id, season, round, name, date, time, circuits(name, ref)")
         .order("season")
         .order("round")
         .order("id")
@@ -842,7 +843,7 @@ tags:
 
 # {race["name"]} {race["season"]} — Race Summary
 
-**Date:** {race["date"]}
+**Date:** {local_date(race["date"], race.get("time"), circuit_ref)}
 **Circuit:** {circuit_name}
 **Winner:** {w["forename"]} {w["surname"]} ({wc["name"]})
 **Winner Time:** {_format_time(winner_time)}
