@@ -255,6 +255,23 @@
    "circuit_ref": "monaco"
   }
  },
+ "openai/gpt-oss-20b|d40e88282607|Is Leclerc fast at Monza?": {
+  "entities": {
+   "circuits": [
+    "monza"
+   ],
+   "drivers": [
+    "leclerc"
+   ],
+   "seasons": [],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "circuit_ref": "monza",
+   "driver_ref": "leclerc"
+  }
+ },
  "openai/gpt-oss-20b|d40e88282607|Tell me about Oliver Bearman.": {
   "entities": {
    "circuits": [],
