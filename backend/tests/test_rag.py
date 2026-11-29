@@ -1013,11 +1013,13 @@ class TestRetrieverResilience:
             for i in range(n)
         ]
 
-    def _ask_about(self, retriever: Retriever, circuit: str) -> None:
+    def _ask_about(
+        self, retriever: Retriever, circuit: str, season: int = 2026
+    ) -> None:
         retriever.llm.generate.return_value = (
             '{"intent": "factual", "entities": {"drivers": [], "teams": [],'
-            f' "circuits": [], "seasons": [2026]}}, "metadata_filter":'
-            f' {{"circuit_ref": "{circuit}", "season": 2026}}}}'
+            f' "circuits": [], "seasons": [{season}]}}, "metadata_filter":'
+            f' {{"circuit_ref": "{circuit}", "season": {season}}}}}'
         )
 
     @staticmethod
@@ -1113,19 +1115,21 @@ class TestRetrieverResilience:
     async def test_a_season_without_a_schedule_file_relaxes_to_the_season(
         self, retriever: Retriever
     ) -> None:
-        retriever.schedule = lambda season: ()
-        self._ask_about(retriever, "losail")
-        season = self._rows("races/2026-r21-vegas.md", 6, season=2026)
+        # Losail is on 2026's schedule, but the question is about 2025's race,
+        # and 2025 has no schedule file: the filter's season decides, not this one
+        retriever.schedule = self._schedule("losail")
+        self._ask_about(retriever, "losail", season=2025)
+        season = self._rows("races/2025-r22-vegas.md", 6, season=2025)
         retriever.db.rpc.return_value.execute.side_effect = [
             MagicMock(data=[]),
             MagicMock(data=season),
         ]
 
-        await retriever.retrieve("Who is on pole for the Qatar Grand Prix?")
+        await retriever.retrieve("Who was on pole for the 2025 Qatar Grand Prix?")
 
         assert self._filters(retriever) == [
-            {"circuit_ref": "losail", "season": 2026},
-            {"season": 2026},
+            {"circuit_ref": "losail", "season": 2025},
+            {"season": 2025},
         ]
 
     # The production path: a linker, entity searches and coverage together.
