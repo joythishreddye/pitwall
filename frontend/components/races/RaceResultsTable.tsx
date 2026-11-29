@@ -95,7 +95,8 @@ export function RaceResultsTable({ results, winnerMs }: RaceResultsTableProps) {
             <span
               className={cn(
                 "font-data text-base font-bold",
-                isDnf ? "text-f1-red" : positionColor(r.position)
+                // 16 px bold is small text by DESIGN.md's rule (large is 24 px, or 18.66 px bold): the brighter red
+                isDnf ? "text-f1-red-text" : positionColor(r.position)
               )}
             >
               {isDnf ? (

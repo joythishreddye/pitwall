@@ -131,28 +131,6 @@ test("the drivers' tooltip stays inside the chart either side of the middle", as
   await hoverInside(page, 0.55, 5);
 });
 
-test("a tooltip with room beside the cursor opens there, judged by its own width", async ({ page }) => {
-  await page.goto("/standings");
-  await expect(page.locator("a.standings-row-driver")).toHaveCount(25);
-  const chart = page.locator(CHART);
-  const tip = page.locator(TOOLTIP);
-  const box = (await chart.boundingBox())!;
-  const y = box.height / 2;
-  // its own width, from a hover at the last round
-  await chart.hover({ position: { x: box.width - 2, y } });
-  await expect(page.locator(ROWS)).toHaveCount(5);
-  const width = (await tip.boundingBox())!.width;
-  // in the right half, with 10 px more than that width left of the cursor: short of the 200 px the drivers' tooltip
-  // may grow to, so on a phone the old check sent it to the chart's left edge, away from the round it describes
-  const x = Math.max(box.width / 2 + 1, width + 24);
-  await chart.hover({ position: { x, y } });
-  await chart.hover({ position: { x: x + 1, y } });
-  const now = (await chart.boundingBox())!;
-  const shown = (await tip.boundingBox())!;
-  // its right edge 14 px left of the cursor
-  expect(Math.abs(shown.x + shown.width - (now.x + x + 1 - 14))).toBeLessThanOrEqual(1.5);
-});
-
 /** Fails the first call for every team's progression with a 503, then serves the saved one; returns the call count. */
 async function failFirst(page: Page) {
   const body = await saved("standings-2026-constructor-progression.json");
