@@ -1,6 +1,6 @@
 {
-  "description": "Hand-written retrieval gold set. Each question lists the knowledge docs that contain its answer. A retrieval hits when any expected doc appears in the top 5 chunks. v2 paraphrased exp-01, r26-01 and circ-01, which duplicated the intent prompt's few-shot examples.",
-  "version": 2,
+  "description": "Hand-written retrieval gold set. Each question lists the knowledge docs that contain its answer. A retrieval hits when any expected doc appears in the top 5 chunks. v2 paraphrased exp-01, r26-01 and circ-01, which duplicated the intent prompt's few-shot examples. v3 adds rp-01 to rp-05, asked from a race page: each carries the page's race (season and round) in its own field, never in the question text. v4 adds circ-06 to circ-08, circuit questions that name a season (#44): the year must not push the circuit's own profile out of the top 5. v5 adds rname-01 to rname-03, race names phrased around a country (\"Grand Prix of Monaco\", \"the Bahrain race\", \"at Bahrain\"), the shapes #33 lists. On their first run all three ranked first in every mode but the reranked one (rname-03 fifth there), while the scan built no filter for them, so they guard the answers, not the linker: a linker change for these phrasings needs a unit test of its own. v6 adds circ-09 to circ-12, a corner named without its circuit (Blanchimont, Rascasse, Degner, Lesmo). On their first run the linker knew no corner names, so none of the four filtered to its circuit; the classifier filed circ-09 under Monaco and it missed in production mode. With the linker's corner names (the 2026-11-28T1410Z run), Rascasse, Degner and Lesmo filter to their circuits, and circ-09 keeps the classifier's Monaco filter but gets a search and a guaranteed slot of its own for Spa, which finds spa.md 5th. With a named corner beating the classifier's circuit (the 2026-11-28T1504Z run), circ-09 filters to Spa and finds spa.md 1st. The held-out set's corner questions (ho-23, ho-25, on the unmerged chore/eval-heldout-set branch) were not copied. v7 adds dc-01, a driver at a circuit (\"Is Leclerc fast at Monza?\", #33): a question that names a driver and a circuit must keep the circuit's docs, though his own doc never mentions Monza. Its expected docs are the ones that hold the answer: monza.md (it names his 2019 and 2024 wins), those two race docs, and iconic-races.md (a section on his 2019 win). A hit needs any one of them, and under the Monza filter monza.md comes first, so the question guards the circuit's docs; whether the race docs themselves make the top 5 shows only in recall@5, which isn't gated.",
+  "version": 7,
   "questions": [
     {"id": "drv-01", "kind": "driver", "question": "How many wins has Kimi Antonelli taken in the 2026 season?", "expected": ["drivers/antonelli.md"]},
     {"id": "drv-02", "kind": "driver", "question": "How is George Russell's 2026 season going?", "expected": ["drivers/russell.md"]},
@@ -35,11 +35,21 @@
     {"id": "rold-06", "kind": "race", "question": "Who won the 2024 Miami Grand Prix?", "expected": ["races/2024-r06-miami.md"]},
     {"id": "rold-07", "kind": "race", "question": "What happened at the 2021 Abu Dhabi Grand Prix?", "expected": ["races/2021-r22-yas_marina.md", "history/iconic-races.md"]},
     {"id": "rold-08", "kind": "race", "question": "Who won the 2019 British Grand Prix?", "expected": ["races/2019-r10-silverstone.md"]},
+    {"id": "rname-01", "kind": "race", "question": "Who won the Grand Prix of Monaco in 2023?", "expected": ["races/2023-r06-monaco.md"]},
+    {"id": "rname-02", "kind": "race", "question": "How did the Bahrain race go in 2025?", "expected": ["races/2025-r04-bahrain.md"]},
+    {"id": "rname-03", "kind": "race", "question": "Who finished on the podium at Bahrain in 2024?", "expected": ["races/2024-r01-bahrain.md"]},
     {"id": "circ-01", "kind": "circuit", "question": "Why do drivers struggle to pass each other on the streets of Monte Carlo?", "expected": ["circuits/monaco.md"]},
     {"id": "circ-02", "kind": "circuit", "question": "Why is Monza called the Temple of Speed?", "expected": ["circuits/monza.md"]},
     {"id": "circ-03", "kind": "circuit", "question": "What makes Eau Rouge at Spa special?", "expected": ["circuits/spa.md"]},
     {"id": "circ-04", "kind": "circuit", "question": "Why is Suzuka shaped like a figure eight?", "expected": ["circuits/suzuka.md"]},
     {"id": "circ-05", "kind": "circuit", "question": "What are Maggotts and Becketts at Silverstone?", "expected": ["circuits/silverstone.md"]},
+    {"id": "circ-06", "kind": "circuit", "question": "Why is Suzuka hard on tyres for the 2026 cars?", "expected": ["circuits/suzuka.md"]},
+    {"id": "circ-07", "kind": "circuit", "question": "Why is overtaking still so hard at Monaco in 2025?", "expected": ["circuits/monaco.md"]},
+    {"id": "circ-08", "kind": "circuit", "question": "How do the 2026 cars take Eau Rouge at Spa?", "expected": ["circuits/spa.md"]},
+    {"id": "circ-09", "kind": "circuit", "question": "Is Blanchimont taken flat out?", "expected": ["circuits/spa.md"]},
+    {"id": "circ-10", "kind": "circuit", "question": "Why is Rascasse famous?", "expected": ["circuits/monaco.md"]},
+    {"id": "circ-11", "kind": "circuit", "question": "Who are the Degner curves named after?", "expected": ["circuits/suzuka.md"]},
+    {"id": "circ-12", "kind": "circuit", "question": "Why does the exit of Lesmo 2 matter?", "expected": ["circuits/monza.md"]},
     {"id": "exp-01", "kind": "explainer", "question": "What does the drag reduction system actually do on an F1 car?", "expected": ["explainers/drs-explained.md", "explainers/glossary.md"]},
     {"id": "exp-02", "kind": "explainer", "question": "What is an undercut in F1?", "expected": ["explainers/race-strategy-101.md", "explainers/glossary.md"]},
     {"id": "exp-03", "kind": "explainer", "question": "What is dirty air?", "expected": ["explainers/glossary.md"]},
@@ -56,6 +66,12 @@
     {"id": "hist-02", "kind": "history", "question": "How did Lewis Hamilton win his first title in 2008?", "expected": ["history/iconic-races.md"]},
     {"id": "cmp-01", "kind": "comparison", "question": "Compare Lando Norris and Oscar Piastri in 2026.", "expected": ["drivers/norris.md", "drivers/piastri.md"]},
     {"id": "cmp-02", "kind": "comparison", "question": "Who is doing better in 2026, Leclerc or Hamilton?", "expected": ["drivers/leclerc.md", "drivers/hamilton.md"]},
-    {"id": "cmp-03", "kind": "comparison", "question": "Compare Mercedes and McLaren this season.", "expected": ["teams/mercedes.md", "teams/mclaren.md"]}
+    {"id": "cmp-03", "kind": "comparison", "question": "Compare Mercedes and McLaren this season.", "expected": ["teams/mercedes.md", "teams/mclaren.md"]},
+    {"id": "rp-01", "kind": "race-page", "question": "Who won this one?", "race": {"season": 2026, "round": 20}, "expected": ["races/2026-r20-interlagos.md"]},
+    {"id": "rp-02", "kind": "race-page", "question": "How many places did Verstappen make up?", "race": {"season": 2026, "round": 20}, "expected": ["races/2026-r20-interlagos.md"]},
+    {"id": "rp-03", "kind": "race-page", "question": "Who retired?", "race": {"season": 2025, "round": 8}, "expected": ["races/2025-r08-monaco.md"]},
+    {"id": "rp-04", "kind": "race-page", "question": "Who was on the podium?", "race": {"season": 2024, "round": 6}, "expected": ["races/2024-r06-miami.md"]},
+    {"id": "rp-05", "kind": "race-page", "question": "What does DRS do?", "race": {"season": 2026, "round": 6}, "expected": ["explainers/drs-explained.md", "explainers/glossary.md"]},
+    {"id": "dc-01", "kind": "driver_circuit", "question": "Is Leclerc fast at Monza?", "expected": ["circuits/monza.md", "races/2019-r14-monza.md", "races/2024-r16-monza.md", "history/iconic-races.md"]}
   ]
 }

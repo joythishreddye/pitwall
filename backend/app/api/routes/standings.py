@@ -72,6 +72,13 @@ class DriverPointsProgression(BaseModel):
     points: list[float]
 
 
+class ConstructorPointsProgression(BaseModel):
+    constructor_ref: str
+    name: str
+    rounds: list[int]
+    points: list[float]
+
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -305,10 +312,18 @@ def _driver_standings_by_round(
 ) -> tuple[dict[int, dict[int, tuple[float, int | None]]], dict[int, int]]:
     """The season's driver standings rows as {round: {driver_id: (points,
     position)}}, and each round's wins added up."""
+    return _standings_by_round(db, season, "driver")
+
+
+def _standings_by_round(
+    db: Client, season: int, kind: str
+) -> tuple[dict[int, dict[int, tuple[float, int | None]]], dict[int, int]]:
+    """The season's standings rows of one kind ("driver" or "constructor") as
+    {round: {entity_id: (points, position)}}, and each round's wins added up."""
     rows = fetch_all(
         lambda: db.table("standings")
         .select("id, entity_id, round, points, position, wins")
-        .eq("type", "driver")
+        .eq("type", kind)
         .eq("season", season)
         .order("id")
     )
@@ -492,4 +507,117 @@ def get_standings_progression(
             )
         )
 
+    return result
+
+
+@router.get(
+    "/{year}/constructor-progression",
+    response_model=list[ConstructorPointsProgression],
+)
+def get_constructor_progression(
+    year: int, db: DB
+) -> list[ConstructorPointsProgression]:
+    """Return round-by-round cumulative championship points for every team.
+
+    The drivers' progression covers only its top drivers, so a team chart summed
+    from it left out every team-mate outside them. Like that progression: when
+    the constructor standings hold the standings after every round that has
+    results, each including that round's Grand Prix, the points come from them,
+    sprints included. Otherwise they're summed from race_results by each
+    result's team, which hold Grand Prix points only: no sprints, and no points
+    the FIA took off a team (Racing Point's 15 in 2020), so summed totals and
+    their order can differ from the constructors' table.
+
+    Teams are ordered by their latest position (or, summed, by points).
+
+    Args:
+        year: The F1 season year (e.g. 2024).
+        db:   Injected Supabase client.
+    """
+    season_races = (
+        db.table("races")
+        .select("id, round")
+        .eq("season", year)
+        .order("round")
+        .execute()
+    ).data or []
+    if not season_races:
+        return []
+    race_id_to_round: dict[int, int] = {r["id"]: r["round"] for r in season_races}
+
+    season_rows = fetch_all(
+        lambda: db.table("race_results")
+        .select("id, constructor_id, race_id, points")
+        .in_("race_id", list(race_id_to_round))
+        .order("id")
+    )
+    teams_by_round: dict[int, set[int]] = defaultdict(set)
+    for row in season_rows:
+        if row.get("constructor_id") is not None:
+            teams_by_round[race_id_to_round[row["race_id"]]].add(row["constructor_id"])
+    rounds_with_results = sorted(teams_by_round)
+    if not rounds_with_results:
+        return []
+
+    by_round, wins = _standings_by_round(db, year, "constructor")
+    # {constructor_id: {round: points after that round}}
+    totals_after: dict[int, dict[int, float]] = defaultdict(dict)
+    if _standings_hold_results(by_round, wins, teams_by_round):
+        latest = by_round[rounds_with_results[-1]]
+        team_ids = sorted(
+            latest,
+            key=lambda c: (latest[c][1] is None, latest[c][1] or 0, -latest[c][0]),
+        )
+        for rnd in rounds_with_results:
+            for cid, (points, _) in by_round[rnd].items():
+                totals_after[cid][rnd] = points
+    else:
+        # Grand Prix points only: race_results hold no sprint results
+        points_by_team: dict[int, dict[int, float]] = defaultdict(
+            lambda: defaultdict(float)
+        )
+        for row in season_rows:
+            cid = row.get("constructor_id")
+            if cid is None:
+                continue
+            rnd = race_id_to_round[row["race_id"]]
+            points_by_team[cid][rnd] += float(row.get("points") or 0)
+        for cid, rounds in points_by_team.items():
+            running = 0.0
+            for rnd in sorted(rounds):
+                running += rounds[rnd]
+                totals_after[cid][rnd] = running
+        team_ids = sorted(
+            totals_after,
+            key=lambda c: totals_after[c][max(totals_after[c])],
+            reverse=True,
+        )
+
+    team_ids = [cid for cid in team_ids if totals_after.get(cid)]
+    if not team_ids:
+        return []
+    teams = {
+        int(t["id"]): t
+        for t in (
+            db.table("constructors")
+            .select("id, ref, name")
+            .in_("id", team_ids)
+            .execute()
+        ).data
+        or []
+    }
+
+    result: list[ConstructorPointsProgression] = []
+    for cid in team_ids:
+        team = teams.get(cid, {})
+        after = totals_after[cid]
+        rounds = sorted(after)
+        result.append(
+            ConstructorPointsProgression(
+                constructor_ref=team.get("ref", ""),
+                name=team.get("name", ""),
+                rounds=rounds,
+                points=[after[rnd] for rnd in rounds],
+            )
+        )
     return result

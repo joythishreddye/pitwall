@@ -427,3 +427,161 @@ def test_a_classifier_season_beats_the_year_in_the_question() -> None:
 def test_a_year_in_the_question_is_not_added_to_profile_filters() -> None:
     out = _linker().link(_intent(), "How many wins has Lando Norris taken in 2026?")
     assert out["metadata_filter"] == {"driver_ref": "norris"}
+
+
+# The circuit's profile (#44): a season read from the question narrows the
+# filter to that year's race, so the profile is named for a slot of its own
+
+
+def test_a_season_read_from_the_question_names_the_circuit_profile() -> None:
+    out = _linker().link(
+        _intent({"circuit_ref": "suzuka"}),
+        "Why is Suzuka hard on tyres for the 2026 cars?",
+    )
+    assert out["metadata_filter"] == {"circuit_ref": "suzuka", "season": 2026}
+    assert out["circuit_profile"] == "suzuka"
+
+
+def test_a_classifier_season_names_no_circuit_profile() -> None:
+    out = _linker().link(
+        _intent({"circuit_ref": "suzuka", "season": 2026}),
+        "Who won at Suzuka in 2026?",
+    )
+    assert out["circuit_profile"] is None
+
+
+def test_no_season_or_no_circuit_names_no_circuit_profile() -> None:
+    linker = _linker()
+    two_years = linker.link(_intent(), "Who won at Suzuka in 2025 and in 2026?")
+    no_circuit = linker.link(_intent(), "How many wins has Lando Norris taken in 2026?")
+    assert two_years["circuit_profile"] is None
+    assert no_circuit["circuit_profile"] is None
+
+
+def _corner_linker(kb_circuits: tuple[str, ...] = ("monza", "spa", "monaco")):
+    extra = [
+        {
+            "ref": "monza",
+            "name": "Autodromo Nazionale di Monza",
+            "location": "Monza",
+            "country": "Italy",
+        },
+        {
+            "ref": "spa",
+            "name": "Circuit de Spa-Francorchamps",
+            "location": "Spa",
+            "country": "Belgium",
+        },
+        {
+            "ref": "monaco",
+            "name": "Circuit de Monaco",
+            "location": "Monte-Carlo",
+            "country": "Monaco",
+        },
+        {
+            "ref": "silverstone",
+            "name": "Silverstone Circuit",
+            "location": "Silverstone",
+            "country": "UK",
+        },
+    ]
+    return EntityLinker.from_rows(
+        [*KB, *({"circuit_ref": ref} for ref in kb_circuits)],
+        DRIVERS,
+        TEAMS,
+        [*CIRCUITS, *extra],
+    )
+
+
+def test_a_famous_corner_names_its_circuit() -> None:
+    # Before the corner names, a question naming only a corner got no circuit
+    # filter, and vector search returned glossary chunks instead of the track
+    linker = _corner_linker()
+    cases = {
+        "How fast is the Parabolica?": "monza",
+        "Why is Eau Rouge so hard to take flat out?": "spa",
+        "How slow is the Sainte Dévote corner?": "monaco",
+        "Is 130R still flat out?": "suzuka",
+    }
+    for question, ref in cases.items():
+        out = linker.link(_intent(), question)
+        assert out["metadata_filter"] == {"circuit_ref": ref}, question
+        assert out["entities"]["circuits"] == [ref], question
+
+
+def test_a_corner_the_classifier_names_is_repaired_to_its_circuit() -> None:
+    out = _corner_linker().link(
+        _intent({"circuit_ref": "parabolica"}), "Tell me about the Parabolica."
+    )
+    assert out["metadata_filter"] == {"circuit_ref": "monza"}
+
+
+def test_corner_names_that_are_everyday_words_are_not_aliases() -> None:
+    linker = _corner_linker(("monza", "spa", "monaco", "silverstone"))
+    for question in (
+        "Is Copse a fast corner?",
+        "What happened at the Casino?",
+        "Who was Alberto Ascari?",
+        "Where is the Swimming Pool section?",
+    ):
+        out = linker.link(_intent(), question)
+        assert out["metadata_filter"] == {}, question
+
+
+def test_a_corner_needs_its_circuit_in_the_knowledge_base() -> None:
+    # No Spa doc: the corner must not invent a filter that matches nothing
+    out = _corner_linker(("monza",)).link(_intent(), "What is Eau Rouge?")
+    assert out["metadata_filter"] == {}
+
+
+def test_a_corner_the_question_names_beats_the_classifiers_other_circuit() -> None:
+    # Gold circ-09: the classifier filed the question under Monaco, so Spa's
+    # page reached the top 5 only through its own slot
+    intent = _intent({"circuit_ref": "monaco", "season": 2024})
+    intent["entities"]["circuits"] = ["monaco"]
+    out = _corner_linker().link(intent, "Was Blanchimont taken flat out in 2024?")
+    assert out["metadata_filter"] == {"circuit_ref": "spa", "season": 2024}
+    # Both circuits keep their searches and slots
+    assert set(out["entities"]["circuits"]) == {"monaco", "spa"}
+
+
+def test_the_classifiers_circuit_stays_when_the_question_names_it_too() -> None:
+    linker = _corner_linker()
+    # A weak alias (the country) still counts as naming it here
+    out = linker.link(
+        _intent({"circuit_ref": "monaco"}), "Is Monaco slower than Eau Rouge?"
+    )
+    assert out["metadata_filter"] == {"circuit_ref": "monaco"}
+    # Two circuits in the question: the classifier's choice stands
+    out = linker.link(
+        _intent({"circuit_ref": "monza"}), "Is Eau Rouge harder than the Rascasse?"
+    )
+    assert out["metadata_filter"] == {"circuit_ref": "monza"}
+
+
+def test_the_classifiers_circuit_stays_when_the_question_names_none() -> None:
+    out = _corner_linker().link(
+        _intent({"circuit_ref": "monaco"}), "Who won the race in the principality?"
+    )
+    assert out["metadata_filter"] == {"circuit_ref": "monaco"}
+
+
+def test_a_full_circuit_name_does_not_beat_the_classifiers_circuit() -> None:
+    # "Japanese" names Suzuka, but no alias says so: only a corner, which the
+    # classifier doesn't know, overrides its circuit
+    out = _corner_linker().link(
+        _intent({"circuit_ref": "suzuka"}), "Was the Japanese GP faster than Monza?"
+    )
+    assert out["metadata_filter"] == {"circuit_ref": "suzuka"}
+
+
+def test_a_corner_beside_a_race_name_does_not_beat_the_classifiers_circuit() -> None:
+    # "the Japanese GP" names Suzuka with no alias to show it, so a corner
+    # beside a race name is a comparison, not a misfiled corner
+    linker = _corner_linker()
+    for question in (
+        "Was the Japanese GP faster than the Parabolica?",
+        "Is the Parabolica harder than anything at the Japanese Grand Prix?",
+    ):
+        out = linker.link(_intent({"circuit_ref": "suzuka"}), question)
+        assert out["metadata_filter"] == {"circuit_ref": "suzuka"}, question

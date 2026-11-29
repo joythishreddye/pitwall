@@ -104,11 +104,13 @@ def build_rag_prompt(
     chunks: list[dict],
     standings_context: str | None = None,
     history: list[Message] | None = None,
+    race_note: str | None = None,
+    calendar_context: str | None = None,
 ) -> list[Message]:
     """Assemble the full message list for the LLM.
 
-    Order: system prompt → context block → conversation history (last 3
-    exchanges) → current user query.
+    Order: system prompt → race note (a question from a race page) → context
+    block → conversation history (last 3 exchanges) → current user query.
     """
     # Build context block from retrieved chunks
     context_parts = []
@@ -119,10 +121,14 @@ def build_rag_prompt(
 
     if standings_context:
         context_parts.append(f"[Current Championship Standings]\n{standings_context}")
+    if calendar_context:
+        context_parts.append(f"[Race Calendar]\n{calendar_context}")
 
     context_block = "\n\n---\n\n".join(context_parts)
 
     system_content = SYSTEM_PROMPT
+    if race_note:
+        system_content += f"\n\n{race_note}"
     if context_block:
         system_content += f"\n\n<context>\n{context_block}\n</context>"
 

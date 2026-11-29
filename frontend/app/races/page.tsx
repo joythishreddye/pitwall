@@ -22,7 +22,7 @@ function RacesPageContent() {
     router.push(`${pathname}?${params.toString()}`);
   };
 
-  const { data: races, isLoading, error, refetch } = useRaceCalendar(season);
+  const { data: races, error, refetch } = useRaceCalendar(season);
 
   return (
     <div className="p-8">
@@ -36,7 +36,13 @@ function RacesPageContent() {
         </p>
       </div>
 
-      {isLoading ? (
+      {/* The calendar once it's in, even when a later refresh fails; the error only when there's nothing to show;
+          else the placeholder while it loads */}
+      {races ? (
+        <RacesList races={races} />
+      ) : error ? (
+        <ErrorState message="Failed to load race calendar" onRetry={refetch} />
+      ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {Array.from({ length: 24 }, (_, i) => (
             <div
@@ -48,11 +54,7 @@ function RacesPageContent() {
             />
           ))}
         </div>
-      ) : error ? (
-        <ErrorState message="Failed to load race calendar" onRetry={refetch} />
-      ) : races ? (
-        <RacesList races={races} />
-      ) : null}
+      )}
     </div>
   );
 }

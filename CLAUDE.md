@@ -14,7 +14,7 @@ An AI-powered F1 platform that makes Formula 1 accessible to newcomers while giv
 - Use the LLM provider abstraction (`backend/app/llm/base.py`); model ids come from env, never code
 - Secrets only in env vars; Render holds production env
 - ML models use temporal train/test splits; never leak future data
-- Every chat or retrieval code change re-runs `backend/scripts/eval_rag.py` and must not regress the latest recorded run on the same data in `backend/evals/results/` (gold v2). In production mode (vector+intent), no question may go from hit to miss, and hit@5 and MRR@5 may not drop. Other modes are reported, not gated. Last run: 2026-11-27T1744Z, 100% / 0.891 (with the chat limits; same data as the round 21 refresh).
+- Every chat or retrieval code change re-runs `backend/scripts/eval_rag.py` and must not regress the latest recorded run on the same data in `backend/evals/results/` (gold v7). In production mode (vector+intent), no question may go from hit to miss, and hit@5 and MRR@5 may not drop. Other modes are reported, not gated. Last run: 2026-11-29T0030Z, 100% / 0.872 (gold v7, 71 questions: gold v6's 70, four of them corner questions, plus a driver at a circuit, "Is Leclerc fast at Monza?"; on #39's docs with the fact-check and team-name fixes, chunked with short sections joined to their neighbours, and the linker's corner names, a named corner beating the classifier's circuit; vector+scan, the pipeline with the intent model down: 100% / 0.884). It replayed the intent model's answers recorded in `backend/evals/intent_cache.json` for all 71 questions (66 recorded by the 1256Z run, gold v6's four by the 1355Z run, gold v7's new one by a run on its first expected list, 0011Z, not kept) and asked the classifier none: compare a change with `--intent-cache evals/intent_cache.json`, so both runs score the same classifier answers and spend no Groq tokens (the free tier's 200k a day is shared with production; on Nov 28 about 80 fresh asks, with production's own use, reached its limit). The key is the model id, the prompt and the question: a change to the intent call itself (its parameters or the reasoning effort) records a fresh file, and a results file whose `intent_cache.failed` isn't 0 scored stand-ins.
 - Every knowledge ingest re-runs the eval too (`ingest_knowledge.py`, including the one after a data refresh), with a data-update bar.
   - **It passes** if, in production mode (vector+intent), no question goes from hit to miss and hit@5 doesn't drop.
   - **An MRR@5 drop is reported to Joythish, not blocking.** New numbers reorder near-tied pages after most refreshes, and the chat reads all five top chunks for each answer (`backend/app/rag/retriever.py`).
@@ -36,9 +36,9 @@ The project gates, run from the repo root, in the foreground and unpiped:
 (cd backend && source venv/bin/activate && ruff check . && ruff format --check .)
 (cd backend && source venv/bin/activate && pytest -q)   # all external services mocked
 (cd frontend && pnpm lint)                              # ESLint (must be 0 errors)
+(cd frontend && pnpm test)                              # unit tests (vitest) for plain functions under lib/
 (cd frontend && node_modules/.bin/tsc --noEmit)         # type-check
 (cd frontend && pnpm build)                             # production build
-# (no frontend unit tests yet; vitest is planned)
 ```
 Use these exact forms. The parentheses keep each `cd` (and the venv) inside a subshell: Claude Code's shell keeps a successful `cd`, so without them the next line's `cd` fails. `pytest` and `ruff` live in `backend/venv`, so a bare call exits 127. The gate hooks (the save nudge and the gate-failure record) recognize only the command forms in `~/.claude/brain/bin/gate-re.sh`, so another runner or path goes unrecorded.
 
@@ -53,7 +53,7 @@ The UI gate (`python3 ~/.claude/gates/bin/gates.py verify-outcome`, from the rep
 (cd frontend && pnpm dev)                                                             # web dev server
 (cd backend && source venv/bin/activate && python scripts/seed_database.py --seasons 2026 --skip-fastf1 --standings-every-round)   # Jolpica refresh; the flag re-reads every round's standings, for the points chart
 (cd backend && source venv/bin/activate && python scripts/ingest_knowledge.py)        # regenerate docs + re-embed locally
-(cd backend && source venv/bin/activate && python scripts/eval_rag.py)                # retrieval eval (55 Qs, local models, ~4 min)
+(cd backend && source venv/bin/activate && python scripts/eval_rag.py --intent-cache evals/intent_cache.json)   # retrieval eval (71 Qs, local models, ~7 min; a new or changed question asks Groq once and is recorded)
 curl https://pitwall-api-dfyi.onrender.com/health/ready     # deep: ?deep=true + X-Health-Token header
 ```
 `eval_rag.py` isn't a gate yet: it exits 0 even on a regression. Compare its new file in `backend/evals/results/` with the last recorded run yourself.
@@ -61,7 +61,7 @@ curl https://pitwall-api-dfyi.onrender.com/health/ready     # deep: ?deep=true +
 ## Local Prerequisites
 - **Python:** 3.12 (`/opt/homebrew/bin/python3.12`). Not 3.14; ML packages lag.
 - **Virtual env:** `backend/venv`
-- **Node.js:** 20.9+ (v23 at /opt/homebrew/bin/node); **pnpm** 10
+- **Node.js:** 20.19+ or 22.12+ (vitest runs on vite 7, which needs it; Next needs 20.9+). v23 at /opt/homebrew/bin/node; **pnpm** 10
 
 ## Gotchas
 
@@ -71,10 +71,11 @@ curl https://pitwall-api-dfyi.onrender.com/health/ready     # deep: ?deep=true +
   - **When to change:** add an approximate index back only past about 50k chunks, rebuilt after each bulk load.
 - **Reranker:** bge-reranker-base, **off by default** (`RERANK_ENABLED=false`). On the Nov 1 eval it lowered hit@5 from 100% to 98.2% and MRR@5 from 0.91 to 0.74, and added ~0.9 s.
 - **Entity linker:** `backend/app/rag/entities.py` maps classifier entities to knowledge-base refs and builds the filter. Category-only filters are never used (they hid the regulations docs).
-- **Entity linking rule:** filters come from entities the classifier named (repaired to KB refs) and from unambiguous names in the question: full names, team and circuit names, circuit cities. The classifier doesn't know the 2026 newcomers, so the scan is needed.
+- **Entity linking rule:** filters come from entities the classifier named (repaired to KB refs) and from unambiguous names in the question: full names, team and circuit names, circuit cities, famous corner names (`_CORNER_ALIASES`). The classifier doesn't know the 2026 newcomers, so the scan is needed.
   - **Weak aliases** only repair classifier output; a scan skips them. They are country names (including the refs `bahrain` and `monaco`), places that are also people or words (`americas`, `villeneuve`, `rodriguez`, `ricard`, `vegas`), word-like surnames (`stroll`) and `aston`.
   - **Race names:** a weak circuit alias counts inside a race name ("Monaco Grand Prix", "Singapore GP").
   - **Comparisons:** several entities of one kind get no filter, but a targeted search and a guaranteed slot each.
+  - **A named corner wins:** when the scan finds only one circuit, through a corner name, it replaces a different classifier circuit that the question never names, even weakly, unless the question names a race ("GP", "Grand Prix"). A full circuit name or a race name never overrides ("the Japanese GP" names Suzuka with no alias to show it).
   - **Relaxing:** empty filters relax to season-only, then to none, judged on the filtered search alone.
 - **Embeddings:** BAAI/bge-base-en-v1.5 (768 dim). Queries go through the HuggingFace router; ingestion runs locally with sentence-transformers.
 - **Spend guard:** `consume_api_budget()` in Postgres caps HF calls per month (`HF_MONTHLY_CALL_LIMIT`). Without embeddings, retrieval falls back to `search_knowledge_text()` (full-text search).

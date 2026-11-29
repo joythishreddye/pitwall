@@ -12,13 +12,24 @@ It also enforces the filter rules the eval baseline supports:
 * never filter on ``category`` alone (it hid the regulations docs);
 * keep ``season`` only alongside a circuit (profiles carry no season), and
   take it from the question when the classifier leaves it out and the
-  question names exactly one year;
+  question names exactly one year. A season taken that way also names the
+  circuit's profile (``circuit_profile``) for a guaranteed slot: "Why is
+  Suzuka hard on tyres for the 2026 cars?" asks about the track, and the
+  profile carries no season (#44);
 * no race or circuit filter for years before the first season the knowledge
   base covers (its race docs start in 2018, so "Suzuka in 1989" lives in
   the history docs);
 * comparisons use no filter, and entity searches cover each side;
+* a corner the question names beats a different circuit the classifier
+  filtered on, when it is the only circuit the scan finds and the question
+  names neither the classifier's circuit (weak aliases count for that) nor
+  a race ("GP", "Grand Prix"): "Is Blanchimont taken flat out?" filters to
+  Spa even when the classifier says Monaco. A full circuit name or a race
+  name never overrides: "the Japanese GP" names Suzuka with no alias to
+  show it;
 * a scan of the question trusts only unambiguous names: full names, team and
-  circuit names, circuit cities, and refs that aren't also everyday words.
+  circuit names, circuit cities, famous corner names (``_CORNER_ALIASES``),
+  and refs that aren't also everyday words.
   Weak aliases still repair names the classifier gave, but a scan skips
   them, so a stray word can't filter the answer out. Weak aliases are:
   - country names, including the refs "bahrain" and "monaco";
@@ -61,6 +72,36 @@ _WORD_CIRCUIT_ALIASES = frozenset(
 )
 # A weak circuit alias still counts as part of a race name ("Monaco GP")
 _RACE_NAME_WORDS = ("grand prix", "gp")
+# Corners the circuit docs describe, by names no other circuit, person or
+# everyday word uses. Left out on purpose: Copse, Stowe, Abbey, Club, Spoon,
+# Dunlop, Casino, Tabac, Portier, Swimming Pool, La Source, Bus Stop, Ascari,
+# Massenet, Curva Grande and Brooklands (also a circuit).
+_CORNER_ALIASES = {
+    "parabolica": "monza",
+    "curva alboreto": "monza",
+    "lesmo": "monza",
+    "rettifilo": "monza",
+    "roggia": "monza",
+    "eau rouge": "spa",
+    "raidillon": "spa",
+    "kemmel": "spa",
+    "les combes": "spa",
+    "pouhon": "spa",
+    "blanchimont": "spa",
+    "130r": "suzuka",
+    "degner": "suzuka",
+    "spoon curve": "suzuka",
+    "casio triangle": "suzuka",
+    "maggotts": "silverstone",
+    "becketts": "silverstone",
+    "luffield": "silverstone",
+    "sainte devote": "monaco",
+    "mirabeau": "monaco",
+    "fairmont hairpin": "monaco",
+    "nouvelle chicane": "monaco",
+    "rascasse": "monaco",
+    "anthony noghes": "monaco",
+}
 
 
 def _norm(text: str) -> str:
@@ -110,6 +151,14 @@ class _AliasTable:
             return None
         return self.to_ref.get(_norm(value))
 
+    def mentions(self, padded: str, ref: str) -> bool:
+        """True when space-padded normalized text holds any alias of ``ref``,
+        weak ones included ("monaco" names the circuit here)."""
+        return any(
+            alias_ref == ref and f" {alias} " in padded
+            for alias, alias_ref in self.to_ref.items()
+        )
+
     def find_and_strip(self, padded: str) -> tuple[list[str], str]:
         """Find whole-word aliases in space-padded normalized text.
 
@@ -146,6 +195,11 @@ class EntityLinker:
     )
     # Earliest season with race documents; older questions skip race filters
     first_season: int = 2018
+
+    @property
+    def is_empty(self) -> bool:
+        """No names at all: a build that read empty tables links nothing."""
+        return not (self.drivers.to_ref or self.teams.to_ref or self.circuits.to_ref)
 
     @classmethod
     def from_rows(
@@ -204,6 +258,9 @@ class EntityLinker:
                 linker.circuits.add(c["ref"], [alias], weak=weak)
             if country and country_counts[country] == 1:
                 linker.circuits.add(c["ref"], [country], weak=True)
+        for alias, ref in _CORNER_ALIASES.items():
+            if ref in kb_circuits:
+                linker.circuits.add(ref, [alias])
         return linker
 
     @classmethod
@@ -246,6 +303,9 @@ class EntityLinker:
         and from unambiguous names in the question (the classifier doesn't
         know the 2026 newcomers). One entity of a kind becomes the filter;
         several mean a comparison, which entity searches cover instead.
+        ``circuit_profile`` names the circuit whose profile needs a slot,
+        when the filter's season came from the question rather than the
+        classifier; else it is None.
         """
         raw_filter = intent.get("metadata_filter")
         raw_filter = raw_filter if isinstance(raw_filter, dict) else {}
@@ -258,8 +318,8 @@ class EntityLinker:
 
         # Circuits first, then teams, then drivers, each on what the previous
         # scan left, so "Red Bull Ring" doesn't also mean the Red Bull team.
-        text = f" {_norm(question)} "
-        found_circuits, text = self.circuits.find_and_strip(text)
+        question_text = f" {_norm(question)} "
+        found_circuits, text = self.circuits.find_and_strip(question_text)
         found_teams, text = self.teams.find_and_strip(text)
         found_drivers, _ = self.drivers.find_and_strip(text)
 
@@ -267,9 +327,24 @@ class EntityLinker:
         teams = _merge(named_teams, found_teams)
         circuits = _merge(named_circuits, found_circuits)
 
-        circuit_ref = self.circuits.resolve(raw_filter.get("circuit_ref")) or (
-            circuits[0] if len(circuits) == 1 else None
-        )
+        circuit_ref = self.circuits.resolve(raw_filter.get("circuit_ref"))
+        if (
+            circuit_ref
+            and len(found_circuits) == 1
+            and found_circuits[0] != circuit_ref
+            and found_circuits[0] in _corner_circuits(question_text)
+            and not self.circuits.mentions(question_text, circuit_ref)
+            and not _names_a_race(question_text)
+        ):
+            # The question names one circuit, by a corner the classifier
+            # doesn't know, and never the classifier's circuit ("Is Blanchimont
+            # taken flat out?" filed under Monaco): the corner wins. Only a
+            # corner, and never beside a race name: "the Japanese GP" names
+            # Suzuka with no alias to show it, so "Was the Japanese GP faster
+            # than the Parabolica?" is a comparison. Both circuits keep their
+            # entity searches.
+            circuit_ref = found_circuits[0]
+        circuit_ref = circuit_ref or (circuits[0] if len(circuits) == 1 else None)
         driver_ref = self.drivers.resolve(raw_filter.get("driver_ref")) or (
             drivers[0] if len(drivers) == 1 else None
         )
@@ -283,9 +358,11 @@ class EntityLinker:
         if any(y < self.first_season for y in years):
             # No race docs that old: let unfiltered search find the history
             circuit_ref = None
+        season_from_question = False
         if not isinstance(season, int) and len(question_years) == 1:
             # The classifier sometimes drops a season the question states
             season = next(iter(question_years))
+            season_from_question = True
 
         metadata_filter: dict = {}
         if circuit_ref:
@@ -301,6 +378,9 @@ class EntityLinker:
         return {
             **intent,
             "metadata_filter": metadata_filter,
+            "circuit_profile": circuit_ref
+            if season_from_question and "season" in metadata_filter
+            else None,
             "entities": {
                 "drivers": drivers,
                 "teams": teams,
@@ -308,6 +388,21 @@ class EntityLinker:
                 "seasons": seasons if isinstance(seasons, list) else [],
             },
         }
+
+
+_RACE_WORDS = (" gp ", " grand prix ")
+
+
+def _names_a_race(padded: str) -> bool:
+    """Whether the padded, normalised text names a race ("the Japanese GP")."""
+    return any(word in padded for word in _RACE_WORDS)
+
+
+def _corner_circuits(padded: str) -> set[str]:
+    """Circuits whose corners space-padded normalized text names."""
+    return {
+        ref for alias, ref in _CORNER_ALIASES.items() if f" {_norm(alias)} " in padded
+    }
 
 
 def _resolve_list(table: _AliasTable, values: object) -> list[str]:

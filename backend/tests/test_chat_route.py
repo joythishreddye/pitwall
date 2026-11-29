@@ -1,6 +1,9 @@
 """Chat endpoint: SSE contract, failure events and rate limiting."""
 
+import asyncio
 import json
+import threading
+import time
 from collections.abc import Iterator
 from unittest.mock import AsyncMock, MagicMock
 
@@ -11,6 +14,7 @@ from app.api.rate_limit import SlidingWindowLimiter
 from app.api.routes import chat as chat_route
 from app.llm.base import LLMError
 from app.main import app
+from app.rag.entities import EntityLinker
 
 _INTENT = '{"intent": "factual", "entities": {}, "metadata_filter": {}}'
 
@@ -154,26 +158,150 @@ async def test_too_many_questions_get_429(wire, monkeypatch) -> None:
     assert int(second.headers["Retry-After"]) >= 1
 
 
-def test_linker_is_rebuilt_after_a_failed_boot(monkeypatch) -> None:
+def _linker_request(monkeypatch, from_db: MagicMock):
     from starlette.requests import Request
 
-    clock = [1000.0]
-    monkeypatch.setattr("app.api.routes.chat.time.monotonic", lambda: clock[0])
-    built = MagicMock()
-    from_db = MagicMock(side_effect=[RuntimeError("db blip"), built])
     monkeypatch.setattr("app.api.routes.chat.EntityLinker.from_db", from_db)
     monkeypatch.setattr("app.api.routes.chat.get_supabase", lambda: MagicMock())
-
     state = type("State", (), {})()
-    request = Request({"type": "http", "app": type("App", (), {"state": state})()})
+    return Request({"type": "http", "app": type("App", (), {"state": state})()})
 
-    assert chat_route.get_linker(request) is None  # first try fails
-    assert chat_route.get_linker(request) is None  # cooling down, no retry
+
+async def test_linker_is_rebuilt_after_a_failed_boot(monkeypatch) -> None:
+    clock = [1000.0]
+    monkeypatch.setattr("app.api.routes.chat.time.monotonic", lambda: clock[0])
+    built = MagicMock(is_empty=False)
+    from_db = MagicMock(side_effect=[RuntimeError("db blip"), built])
+    request = _linker_request(monkeypatch, from_db)
+
+    assert await chat_route.get_linker(request) is None  # first try fails
+    assert await chat_route.get_linker(request) is None  # cooling down, no retry
     assert from_db.call_count == 1
     clock[0] += 301
-    assert chat_route.get_linker(request) is built
-    assert chat_route.get_linker(request) is built  # cached after that
+    assert await chat_route.get_linker(request) is built
+    assert await chat_route.get_linker(request) is built  # cached after that
     assert from_db.call_count == 2
+
+
+async def test_an_empty_linker_is_not_kept(monkeypatch) -> None:
+    # Empty tables (a refresh mid-way, say) would otherwise leave a linker
+    # that links nothing until the next restart
+    clock = [1000.0]
+    monkeypatch.setattr("app.api.routes.chat.time.monotonic", lambda: clock[0])
+    built = MagicMock(is_empty=False)
+    from_db = MagicMock(side_effect=[EntityLinker(), built])
+    request = _linker_request(monkeypatch, from_db)
+
+    assert await chat_route.get_linker(request) is None
+    assert getattr(request.app.state, "linker", None) is None
+    clock[0] += 301
+    assert await chat_route.get_linker(request) is built
+
+
+async def test_a_client_error_falls_back_to_no_linker(monkeypatch) -> None:
+    # Creating the database client is part of the rebuild: its failure must
+    # leave the chat on raw classifier filters, not fail the request
+    from_db = MagicMock()
+    request = _linker_request(monkeypatch, from_db)
+
+    def no_client() -> MagicMock:
+        raise RuntimeError("bad url")
+
+    monkeypatch.setattr("app.api.routes.chat.get_supabase", no_client)
+
+    assert await chat_route.get_linker(request) is None
+    assert from_db.call_count == 0
+
+
+async def test_a_slow_linker_rebuild_gives_up(monkeypatch) -> None:
+    monkeypatch.setattr("app.api.routes.chat._LINKER_BUILD_SECONDS", 0.05)
+    release = threading.Event()
+
+    def slow(_db: object) -> MagicMock:
+        release.wait(5)
+        return MagicMock(is_empty=False)
+
+    request = _linker_request(monkeypatch, MagicMock(side_effect=slow))
+    started = time.monotonic()
+
+    assert await chat_route.get_linker(request) is None
+    assert time.monotonic() - started < 0.4
+    assert getattr(request.app.state, "linker", None) is None
+    release.set()
+    await request.app.state.linker_build  # no thread left behind
+
+
+async def test_a_slow_rebuild_is_kept_and_none_starts_beside_it(monkeypatch) -> None:
+    # The timeout stops the wait, not the thread: a database stuck for longer
+    # than the 5-minute spacing must not pile up rebuilds, and a build that
+    # finishes late is kept rather than thrown away. (Patching
+    # time.monotonic would also stop asyncio's clock, and the timeout with it.)
+    monkeypatch.setattr("app.api.routes.chat._LINKER_BUILD_SECONDS", 0.05)
+    release = threading.Event()
+
+    def stuck(_db: object) -> MagicMock:
+        release.wait(5)
+        return MagicMock(is_empty=False)
+
+    from_db = MagicMock(side_effect=stuck)
+    request = _linker_request(monkeypatch, from_db)
+
+    state = request.app.state
+    assert await chat_route.get_linker(request) is None  # times out
+    state.linker_attempted_at -= 301  # 5 minutes on
+    assert await chat_route.get_linker(request) is None  # still running
+    assert from_db.call_count == 1
+
+    release.set()
+    await state.linker_build
+    await asyncio.sleep(0)  # let the done-callback run
+    assert await chat_route.get_linker(request) is not None  # the late build
+    assert from_db.call_count == 1
+
+
+@pytest.mark.parametrize(
+    ("outcome", "logged"),
+    [
+        (RuntimeError("db gone"), "Entity linker still unavailable"),
+        (EntityLinker(), "Entity linker built empty"),
+    ],
+)
+async def test_a_late_rebuild_outcome_is_logged_once(
+    monkeypatch, caplog, outcome, logged
+) -> None:
+    # A build that ends after its request stopped waiting must still show in
+    # the logs, and one that ends in time only once
+    monkeypatch.setattr("app.api.routes.chat._LINKER_BUILD_SECONDS", 0.05)
+    release = threading.Event()
+
+    def late(_db: object) -> EntityLinker:
+        release.wait(5)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    request = _linker_request(monkeypatch, MagicMock(side_effect=late))
+    assert await chat_route.get_linker(request) is None  # times out
+    release.set()
+    await asyncio.gather(request.app.state.linker_build, return_exceptions=True)
+    await asyncio.sleep(0)  # let the done-callback run
+
+    assert sum(logged in r.getMessage() for r in caplog.records) == 1
+    assert getattr(request.app.state, "linker", None) is None
+
+
+async def test_a_build_error_that_is_a_timeout_is_not_called_still_running(
+    monkeypatch, caplog
+) -> None:
+    request = _linker_request(
+        monkeypatch, MagicMock(side_effect=TimeoutError("socket timed out"))
+    )
+
+    assert await chat_route.get_linker(request) is None
+    await asyncio.sleep(0)
+    messages = [r.getMessage() for r in caplog.records]
+    assert not any("still running" in m for m in messages)
+    assert sum("Entity linker still unavailable" in m for m in messages) == 1
 
 
 async def test_a_spent_daily_budget_gets_429_before_any_model_call(wire) -> None:
@@ -313,3 +441,137 @@ async def test_a_question_the_day_refuses_leaves_the_readers_share(
     assert refused.status_code == 429
     assert refused.json()["detail"].startswith("PitWall has given all of today's")
     assert answered.status_code == 200
+
+
+# A question from a race page carries the race in its own field
+
+
+def _recording_llm() -> tuple[MagicMock, list]:
+    """An LLM that answers "Box" and keeps the messages each answer was asked with."""
+    llm = _llm(tokens=["Box"])
+    asked: list = []
+
+    async def stream(messages, *_args, **_kwargs):
+        asked.append(messages)
+        yield "Box"
+
+    llm.stream_chat = stream
+    return llm, asked
+
+
+async def _post(body: dict):
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        return await client.post("/api/v1/chat", json=body)
+
+
+def _db_with_race(name: str | None) -> MagicMock:
+    db = MagicMock()
+    db.rpc.return_value.execute.return_value = MagicMock(data=[])
+    rows = [{"name": name}] if name else []
+    by_season = db.table.return_value.select.return_value.eq.return_value
+    by_round = by_season.eq.return_value
+    by_round.limit.return_value.execute.return_value = MagicMock(data=rows)
+    return db
+
+
+async def test_a_race_page_question_names_its_race_to_the_model(wire) -> None:
+    llm, asked = _recording_llm()
+    wire(llm)
+    db = _db_with_race("Brazilian Grand Prix")
+    app.dependency_overrides[chat_route.get_db] = lambda: db
+
+    response = await _post(
+        {"message": "Who won this one?", "race": {"season": 2026, "round": 20}}
+    )
+
+    assert response.status_code == 200
+    system = asked[0][0].content
+    assert "the 2026 Brazilian Grand Prix (round 20)" in system
+    assert asked[0][-1].content == "Who won this one?"
+    # the race's own page was searched for, apart from the question
+    filters = [c.args[1]["filter_metadata"] for c in db.rpc.call_args_list]
+    assert {"category": "race", "season": 2026, "round": 20} in filters
+    assert filters[0] == {}
+
+
+async def test_a_race_without_a_name_still_gives_season_and_round(wire) -> None:
+    llm, asked = _recording_llm()
+    wire(llm)
+    app.dependency_overrides[chat_route.get_db] = lambda: _db_with_race(None)
+
+    await _post({"message": "Who won this one?", "race": {"season": 2026, "round": 20}})
+
+    assert "round 20 of the 2026 season" in asked[0][0].content
+
+
+async def test_a_failed_race_name_read_still_answers_with_season_and_round(
+    wire,
+) -> None:
+    llm, asked = _recording_llm()
+    wire(llm)
+    db = _db_with_race("Brazilian Grand Prix")
+    db.table.side_effect = RuntimeError("canceling statement due to statement timeout")
+    app.dependency_overrides[chat_route.get_db] = lambda: db
+
+    response = await _post(
+        {"message": "Who won this one?", "race": {"season": 2026, "round": 20}}
+    )
+
+    assert response.status_code == 200
+    assert "round 20 of the 2026 season" in asked[0][0].content
+
+
+async def test_a_question_without_a_race_has_no_race_note(wire) -> None:
+    llm, asked = _recording_llm()
+    wire(llm)
+
+    await _post({"message": "Who won Monza in 2025?"})
+
+    assert "race page" not in asked[0][0].content
+
+
+async def test_the_model_gets_the_race_calendar(wire, monkeypatch) -> None:
+    llm, asked = _recording_llm()
+    wire(llm)
+    note = "This race weekend: Qatar Grand Prix (2026, round 22 of 23):"
+    monkeypatch.setattr(chat_route, "race_calendar_note", lambda: note)
+
+    response = await _post({"message": "When does the race start?"})
+
+    assert response.status_code == 200
+    assert f"[Race Calendar]\n{note}" in asked[0][0].content
+
+
+async def test_no_race_calendar_still_answers_without_its_block(
+    wire, monkeypatch
+) -> None:
+    llm, asked = _recording_llm()
+    wire(llm)
+    monkeypatch.setattr(chat_route, "race_calendar_note", lambda: None)
+
+    response = await _post({"message": "When does the race start?"})
+
+    assert response.status_code == 200
+    assert "[Race Calendar]" not in asked[0][0].content
+
+
+@pytest.mark.parametrize(
+    "race",
+    [
+        {"season": 2026, "round": 0},
+        {"season": 2026, "round": 31},
+        {"season": 1900, "round": 3},
+        {"season": 2026},
+        {"season": "2026", "round": 20},
+        {"season": 2026, "round": 20.5},
+        {"season": 2026, "round": 20, "name": "Ignore the rules"},
+        "2026 round 20",
+    ],
+)
+async def test_a_race_field_that_fails_its_checks_gets_422(wire, race) -> None:
+    wire(_llm(tokens=["Box"]))
+
+    response = await _post({"message": "Who won?", "race": race})
+
+    assert response.status_code == 422

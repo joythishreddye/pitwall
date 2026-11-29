@@ -1,18 +1,23 @@
 """Tests for the RAG pipeline: chunker, prompt builder, knowledge level, retriever."""
 
+import asyncio
 import json
+import re
+import time
 from pathlib import Path
+from typing import Self
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from app.api.routes.chat import _detect_knowledge_level
+from app.config import settings
 from app.llm.base import LLMError, Message
 from app.rag.chunker import chunk_markdown
 from app.rag.entities import EntityLinker
 from app.rag.prompt import SYSTEM_PROMPT, build_rag_prompt
 from app.rag.query_embedder import EmbeddingUnavailable
-from app.rag.retriever import RetrievedChunk, Retriever
+from app.rag.retriever import RaceRef, RetrievedChunk, Retriever
 
 # ---------------------------------------------------------------------------
 # Chunker tests
@@ -90,6 +95,90 @@ class TestChunker:
         chunks = chunk_markdown(md)
         assert len(chunks) >= 2  # Should be split into multiple windows
 
+    def test_a_short_section_joins_the_next_one(self, tmp_path: Path) -> None:
+        # A driver doc's title and overview are under 20 words each, and the
+        # 20-word floor used to drop both, current team included
+        stats = " ".join(f"stat{i}" for i in range(30))
+        md = tmp_path / "norris.md"
+        md.write_text(
+            "---\ncategory: driver\n---\n\n# Lando Norris — Driver Profile\n\n"
+            "## Overview\n\n**Full Name:** Lando Norris\n**Current Team:** McLaren\n\n"
+            f"## Statistics\n\n{stats}\n"
+        )
+        chunks = chunk_markdown(md)
+        assert len(chunks) == 1
+        text = chunks[0]["content"]
+        assert text.startswith("# Lando Norris — Driver Profile")
+        assert "## Overview" in text and "McLaren" in text
+        assert "## Statistics" in text and "stat29" in text
+
+    def test_a_short_last_section_joins_the_one_before(self, tmp_path: Path) -> None:
+        results = " ".join(f"result{i}" for i in range(30))
+        md = tmp_path / "race.md"
+        md.write_text(
+            f"---\ncategory: race\n---\n\n## Results\n\n{results}\n\n"
+            "## Pit Strategy\n\n15 drivers on 1-stop, 4 on 2-stop\n"
+        )
+        chunks = chunk_markdown(md)
+        assert len(chunks) == 1
+        assert chunks[0]["content"].startswith("## Results")
+        assert chunks[0]["content"].endswith(
+            "## Pit Strategy\n\n15 drivers on 1-stop, 4 on 2-stop"
+        )
+
+    def test_sections_long_enough_stay_apart(self, tmp_path: Path) -> None:
+        words = " ".join(f"w{i}" for i in range(25))
+        md = tmp_path / "doc.md"
+        md.write_text(f"## One\n\n{words}\n\n## Two\n\n{words}\n")
+        chunks = chunk_markdown(md)
+        assert [c["content"].split("\n")[0] for c in chunks] == ["## One", "## Two"]
+
+    def test_a_long_sections_last_words_are_never_dropped(self, tmp_path: Path) -> None:
+        # A window ending under 50 words before the section's end used to drop
+        # those words; folding a short section in can make a section that long
+        for body_words in (501, 520, 549, 550, 600, 1049):
+            words = " ".join(f"w{i}" for i in range(body_words))
+            md = tmp_path / f"long{body_words}.md"
+            md.write_text(f"## Long\n\n{words}\n")
+            text = " ".join(c["content"] for c in chunk_markdown(md))
+            assert f"w{body_words - 1}" in text.split(), body_words
+
+    def test_a_folded_section_keeps_the_last_words_of_the_next(
+        self, tmp_path: Path
+    ) -> None:
+        stats = " ".join(f"s{i}" for i in range(490))
+        md = tmp_path / "doc.md"
+        md.write_text(
+            "## Overview\n\nten words of overview text for this driver here\n\n"
+            f"## Statistics\n\n{stats}\n"
+        )
+        text = " ".join(c["content"] for c in chunk_markdown(md))
+        assert "s489" in text.split()
+        assert "overview" in text.split()
+
+    def test_a_short_section_before_a_long_one_keeps_its_windows_headed(
+        self, tmp_path: Path
+    ) -> None:
+        # flags-and-penalties: a title-only preamble before a 600-word section
+        flags = " ".join(f"f{i}" for i in range(620))
+        md = tmp_path / "flags.md"
+        md.write_text(
+            "# Flags and Penalties — How F1 Polices the Track\n\n"
+            f"## Flag Signals\n\n{flags}\n"
+        )
+        chunks = chunk_markdown(md)
+        assert len(chunks) == 2
+        assert all(c["content"].startswith("## Flag Signals") for c in chunks)
+        assert "# Flags and Penalties" in chunks[0]["content"]
+        assert "f619" in chunks[-1]["content"].split()
+
+    def test_a_doc_under_20_words_in_all_still_gives_no_chunk(
+        self, tmp_path: Path
+    ) -> None:
+        md = tmp_path / "tiny.md"
+        md.write_text("# Tiny\n\n## Note\n\nToo short to index.\n")
+        assert chunk_markdown(md) == []
+
 
 # ---------------------------------------------------------------------------
 # Prompt builder tests
@@ -128,6 +217,19 @@ class TestPromptBuilder:
         )
         assert "Verstappen" in messages[0].content
 
+    def test_calendar_injection(self) -> None:
+        messages = build_rag_prompt(
+            query="When does the race start?",
+            chunks=[{"content": "Chunk one", "source": "a.md"}],
+            standings_context="P1. Verstappen — 400 pts",
+            calendar_context="- Race: Sun 29 Nov 2026, 16:00 UTC",
+        )
+        sys_content = messages[0].content
+        assert "[Race Calendar]\n- Race: Sun 29 Nov 2026, 16:00 UTC" in sys_content
+        # Inside the context fence, after the standings
+        assert sys_content.index("[Race Calendar]") > sys_content.index("Verstappen")
+        assert sys_content.index("[Race Calendar]") < sys_content.index("</context>")
+
     def test_history_included(self) -> None:
         history = [
             Message(role="user", content="Hi"),
@@ -157,6 +259,23 @@ class TestPromptBuilder:
         # The injected tags should be stripped
         assert "<context>injected</context>" not in sys_content
         assert "Normal injected text" in sys_content
+
+    def test_a_race_note_goes_in_the_system_message_before_the_context(self) -> None:
+        messages = build_rag_prompt(
+            query="Who won this one?",
+            chunks=[{"content": "Norris won", "source": "a.md"}],
+            race_note="Asked from the race page of the 2026 Brazilian Grand Prix.",
+        )
+        sys_content = messages[0].content
+        assert "2026 Brazilian Grand Prix" in sys_content
+        assert sys_content.index("Brazilian") < sys_content.index("<context>")
+        assert messages[-1].content == "Who won this one?"
+
+    def test_no_race_note_leaves_the_prompt_as_it_was(self) -> None:
+        chunks = [{"content": "DRS info", "source": "glossary.md"}]
+        assert build_rag_prompt(
+            query="What is DRS?", chunks=chunks
+        ) == build_rag_prompt(query="What is DRS?", chunks=chunks, race_note=None)
 
 
 # ---------------------------------------------------------------------------
@@ -340,6 +459,77 @@ class FakeKnowledgeBase:
         return call
 
 
+def _words(text: str) -> set[str]:
+    return set(re.findall(r"\w+", text.lower()))
+
+
+class LexicalKnowledgeBase(FakeKnowledgeBase):
+    """Answers search_knowledge_text the way Postgres does: a row needs a word
+    of the question. A read of the table itself filters by containment, in id
+    (list) order, and is recorded in ``table_reads``."""
+
+    def __init__(self, rows: list[dict], fail_table: bool = False) -> None:
+        super().__init__(rows)
+        self.fail_table = fail_table
+        self.table_reads: list[dict] = []
+
+    def rpc(self, name: str, params: dict) -> MagicMock:
+        if name != "search_knowledge_text":
+            return super().rpc(name, params)
+        wanted = params["filter_metadata"]
+        self.filters.append(wanted)
+        words = _words(params["query_text"])
+        matched = [
+            r
+            for r in self.rows
+            if words & _words(r["content"])
+            and all(r["metadata"].get(k) == v for k, v in wanted.items())
+        ]
+        call = MagicMock()
+        call.execute.return_value = MagicMock(data=matched[: params["match_count"]])
+        return call
+
+    def table(self, name: str) -> "_TableRead":
+        assert name == "knowledge_chunks"
+        return _TableRead(self)
+
+
+class _TableRead:
+    """select().contains("metadata", ...).order("id").limit(n).execute()"""
+
+    def __init__(self, kb: LexicalKnowledgeBase) -> None:
+        self.kb = kb
+        self.wanted: dict = {}
+        self.count = 1000
+
+    def select(self, _columns: str) -> Self:
+        return self
+
+    def contains(self, column: str, value: dict) -> Self:
+        assert column == "metadata"
+        self.wanted = value
+        return self
+
+    def order(self, column: str) -> Self:
+        assert column == "id"
+        return self
+
+    def limit(self, count: int) -> Self:
+        self.count = count
+        return self
+
+    def execute(self) -> MagicMock:
+        self.kb.table_reads.append(self.wanted)
+        if self.kb.fail_table:
+            raise RuntimeError("canceling statement due to statement timeout")
+        rows = [
+            r
+            for r in self.kb.rows
+            if all(r["metadata"].get(k) == v for k, v in self.wanted.items())
+        ]
+        return MagicMock(data=rows[: self.count])
+
+
 # In 2026 the "Bahrain Grand Prix" ran at Sepang. Older Bahrain races score
 # higher on the word "Bahrain", which is what buried the 2026 race.
 BAHRAIN_KB = [
@@ -384,6 +574,46 @@ BAHRAIN_CIRCUITS = [
         "name": "Sepang International Circuit",
         "location": "Kuala Lumpur",
         "country": "Malaysia",
+    },
+]
+
+# A circuit question that names a season (#44): that season's race has fewer
+# than 5 chunks, so the season-only search fills the list with other races
+SUZUKA_KB = [
+    *(
+        {
+            "content": f"2026 Japanese Grand Prix, part {i}",
+            "metadata": {"category": "race", "season": 2026, "circuit_ref": "suzuka"},
+            "similarity": 0.80 - i / 100,
+            "source": "races/2026-r03-suzuka.md",
+        }
+        for i in range(4)
+    ),
+    *(
+        _row(
+            f"races/2026-r{i:02d}-c{i}.md",
+            0.70 - i / 100,
+            category="race",
+            season=2026,
+            circuit_ref=f"c{i}",
+        )
+        for i in (1, 2, 4, 5, 6)
+    ),
+    _row(
+        "races/2025-r03-suzuka.md",
+        0.82,
+        category="race",
+        season=2025,
+        circuit_ref="suzuka",
+    ),
+    _row("circuits/suzuka.md", 0.60, category="circuits", circuit_ref="suzuka"),
+]
+SUZUKA_CIRCUITS = [
+    {
+        "ref": "suzuka",
+        "name": "Suzuka International Racing Course",
+        "location": "Suzuka",
+        "country": "Japan",
     },
 ]
 
@@ -464,6 +694,46 @@ class TestRetrieverResilience:
         result = await retriever.classify_intent("Anything")
         assert result["intent"] == "unknown"
         assert result["metadata_filter"] == {}
+
+    @pytest.mark.asyncio()
+    async def test_a_slow_intent_model_is_given_up_on(self) -> None:
+        # A rate-limited minute: Groq's SDK sleeps before retrying, so the call
+        # hangs. Retrieval goes on without the classifier instead of waiting.
+        async def hangs(*args, **kwargs) -> str:
+            await asyncio.sleep(30)
+            return '{"intent": "factual", "metadata_filter": {"season": 2026}}'
+
+        llm = AsyncMock()
+        llm.generate.side_effect = hangs
+        retriever = Retriever(
+            db=MagicMock(), llm=llm, embedder=MagicMock(), intent_timeout=0.05
+        )
+        start = time.perf_counter()
+        result = await retriever.classify_intent("Who won in Qatar?")
+        assert time.perf_counter() - start < 5
+        assert result["intent"] == "unknown"
+        assert result["metadata_filter"] == {}
+
+    @pytest.mark.asyncio()
+    async def test_no_time_limit_waits_for_the_intent_model(self) -> None:
+        async def slow(*args, **kwargs) -> str:
+            await asyncio.sleep(0.1)
+            return '{"intent": "factual", "metadata_filter": {"season": 2026}}'
+
+        llm = AsyncMock()
+        llm.generate.side_effect = slow
+        retriever = Retriever(
+            db=MagicMock(), llm=llm, embedder=MagicMock(), intent_timeout=0
+        )
+        result = await retriever.classify_intent("Who won in Qatar?")
+        assert result["intent"] == "factual"
+        assert result["metadata_filter"] == {"season": 2026}
+
+    def test_the_intent_time_limit_comes_from_settings(self, monkeypatch) -> None:
+        monkeypatch.setattr(settings, "intent_timeout_seconds", 3.0)
+        retriever = Retriever(db=MagicMock(), llm=AsyncMock(), embedder=MagicMock())
+        assert retriever.intent_timeout == 3.0
+        assert type(settings).model_fields["intent_timeout_seconds"].default == 8.0
 
     @pytest.mark.asyncio()
     async def test_classify_intent_rejects_non_object_json(
@@ -764,6 +1034,45 @@ class TestRetrieverResilience:
         assert kb.filters[0] == {"circuit_ref": "bahrain", "season": 2026}
         assert chunks[0].source == "races/2026-r16-sepang.md"
 
+    def _suzuka(self, retriever: Retriever, filter_: dict) -> FakeKnowledgeBase:
+        kb = FakeKnowledgeBase(SUZUKA_KB)
+        retriever.db = kb
+        retriever.linker = EntityLinker.from_rows(
+            [r["metadata"] for r in SUZUKA_KB], [], [], SUZUKA_CIRCUITS
+        )
+        retriever.llm.generate.return_value = _intent_json(filter_, circuits=["suzuka"])
+        return kb
+
+    @pytest.mark.asyncio()
+    async def test_a_season_from_the_question_keeps_the_circuit_profile(
+        self, retriever: Retriever
+    ) -> None:
+        # The classifier gave only the circuit; the linker read 2026 from the
+        # question, so the race's chunks and other 2026 races filled the list
+        kb = self._suzuka(retriever, {"circuit_ref": "suzuka"})
+
+        chunks = await retriever.retrieve(
+            "Why is Suzuka hard on tyres for the 2026 cars?"
+        )
+
+        assert kb.filters[0] == {"circuit_ref": "suzuka", "season": 2026}
+        assert {"circuit_ref": "suzuka", "category": "circuits"} in kb.filters
+        assert [c.source for c in chunks] == [
+            *["races/2026-r03-suzuka.md"] * 4,
+            "circuits/suzuka.md",
+        ]
+
+    @pytest.mark.asyncio()
+    async def test_a_classifier_season_gets_no_profile_slot(
+        self, retriever: Retriever
+    ) -> None:
+        kb = self._suzuka(retriever, {"circuit_ref": "suzuka", "season": 2026})
+
+        chunks = await retriever.retrieve("Who won at Suzuka in 2026?")
+
+        assert {"circuit_ref": "suzuka", "category": "circuits"} not in kb.filters
+        assert "circuits/suzuka.md" not in [c.source for c in chunks]
+
     @pytest.mark.asyncio()
     async def test_each_team_in_a_comparison_gets_its_own_doc(
         self, retriever: Retriever
@@ -814,3 +1123,210 @@ class TestRetrieverResilience:
             {},
         ]
         assert len(chunks) == 5
+
+
+# A question asked from a race page names no race ("Who won this one?"), so
+# the race's own page ranks low. The same round of another season must not
+# stand in for it.
+RACE_PAGE_KB = [
+    _row("explainers/drs-explained.md", 0.90, category="explainer"),
+    _row(
+        "races/2025-r20-interlagos.md",
+        0.85,
+        category="race",
+        season=2025,
+        round=20,
+        circuit_ref="interlagos",
+    ),
+    *(
+        _row(
+            f"races/2025-r{i:02d}-c{i}.md",
+            0.80 - i / 100,
+            category="race",
+            season=2025,
+            round=i,
+            circuit_ref=f"c{i}",
+        )
+        for i in range(1, 8)
+    ),
+    _row(
+        "races/2026-r20-interlagos.md",
+        0.40,
+        category="race",
+        season=2026,
+        round=20,
+        circuit_ref="interlagos",
+    ),
+]
+BRAZIL_2026 = RaceRef(season=2026, round=20)
+BRAZIL_2026_FILTER = {"category": "race", "season": 2026, "round": 20}
+
+
+class TestRacePageQuestions:
+    @pytest.fixture()
+    def retriever(self) -> Retriever:
+        llm = AsyncMock()
+        llm.generate.return_value = _intent_json({})
+        embedder = MagicMock()
+        embedder.embed_query.return_value = [0.1] * 768
+        return Retriever(db=FakeKnowledgeBase(RACE_PAGE_KB), llm=llm, embedder=embedder)
+
+    @pytest.mark.asyncio()
+    async def test_a_race_page_question_gets_its_race_page(
+        self, retriever: Retriever
+    ) -> None:
+        chunks = await retriever.retrieve("Who won this one?", race=BRAZIL_2026)
+
+        sources = [c.source for c in chunks]
+        assert len(chunks) == 5
+        assert "races/2026-r20-interlagos.md" in sources
+        # the question as typed is searched first, with no race filter
+        assert retriever.db.filters[0] == {}
+        assert BRAZIL_2026_FILTER in retriever.db.filters
+        assert retriever.last_mode == "vector"
+
+    @pytest.mark.asyncio()
+    async def test_the_race_slot_never_pushes_out_the_best_match(
+        self, retriever: Retriever
+    ) -> None:
+        chunks = await retriever.retrieve("What does DRS do?", race=BRAZIL_2026)
+
+        assert chunks[0].source == "explainers/drs-explained.md"
+        assert "races/2026-r20-interlagos.md" in [c.source for c in chunks]
+
+    @pytest.mark.asyncio()
+    async def test_a_race_that_ranks_on_its_own_is_not_repeated(
+        self, retriever: Retriever
+    ) -> None:
+        retriever.db = FakeKnowledgeBase(
+            [
+                {**r, "similarity": 0.95} if r["metadata"].get("season") == 2026 else r
+                for r in RACE_PAGE_KB
+            ]
+        )
+
+        chunks = await retriever.retrieve("Who won this one?", race=BRAZIL_2026)
+
+        sources = [c.source for c in chunks]
+        assert sources.count("races/2026-r20-interlagos.md") == 1
+        assert sources[0] == "races/2026-r20-interlagos.md"
+        assert len(chunks) == 5
+
+    @pytest.mark.asyncio()
+    async def test_a_failed_race_search_keeps_everything_else(
+        self, retriever: Retriever
+    ) -> None:
+        retriever.db = FakeKnowledgeBase(RACE_PAGE_KB, fail_on=[BRAZIL_2026_FILTER])
+
+        chunks = await retriever.retrieve("Who won this one?", race=BRAZIL_2026)
+
+        assert len(chunks) == 5
+        assert retriever.last_mode == "vector"
+
+    @pytest.mark.asyncio()
+    async def test_the_race_slot_holds_without_embeddings(
+        self, retriever: Retriever
+    ) -> None:
+        retriever.embedder.embed_query.side_effect = EmbeddingUnavailable("402")
+
+        chunks = await retriever.retrieve("Who won this one?", race=BRAZIL_2026)
+
+        assert "races/2026-r20-interlagos.md" in [c.source for c in chunks]
+        assert len(chunks) == 5
+        assert retriever.last_mode == "fulltext"
+
+    @staticmethod
+    def _lexical_kb(fail_table: bool = False) -> LexicalKnowledgeBase:
+        # The race's page shares no word with "Who triumphed?"; the explainer does
+        return LexicalKnowledgeBase(
+            [
+                {
+                    **_row("explainers/podium.md", 0.0, category="explainer"),
+                    "content": "Who triumphed: the podium explained",
+                },
+                {
+                    **_row(
+                        "races/2026-r20-interlagos.md",
+                        0.0,
+                        category="race",
+                        season=2026,
+                        round=20,
+                        circuit_ref="interlagos",
+                    ),
+                    "content": "Winner: Lando Norris",
+                },
+            ],
+            fail_table=fail_table,
+        )
+
+    @pytest.mark.asyncio()
+    async def test_without_embeddings_the_race_page_comes_with_no_shared_word(
+        self, retriever: Retriever
+    ) -> None:
+        retriever.embedder.embed_query.side_effect = EmbeddingUnavailable("402")
+        retriever.db = self._lexical_kb()
+
+        chunks = await retriever.retrieve("Who triumphed?", race=BRAZIL_2026)
+
+        assert [c.source for c in chunks] == [
+            "explainers/podium.md",
+            "races/2026-r20-interlagos.md",
+        ]
+        # full text found nothing in the race, so its page was read directly
+        assert retriever.db.table_reads == [BRAZIL_2026_FILTER]
+        assert retriever.last_mode == "fulltext"
+
+    @pytest.mark.asyncio()
+    async def test_without_embeddings_a_race_found_by_full_text_needs_no_read(
+        self, retriever: Retriever
+    ) -> None:
+        retriever.embedder.embed_query.side_effect = EmbeddingUnavailable("402")
+        retriever.db = self._lexical_kb()
+
+        chunks = await retriever.retrieve("Who was the winner?", race=BRAZIL_2026)
+
+        assert "races/2026-r20-interlagos.md" in [c.source for c in chunks]
+        assert retriever.db.table_reads == []
+
+    @pytest.mark.asyncio()
+    async def test_a_failed_race_page_read_keeps_the_full_text_answer(
+        self, retriever: Retriever
+    ) -> None:
+        retriever.embedder.embed_query.side_effect = EmbeddingUnavailable("402")
+        retriever.db = self._lexical_kb(fail_table=True)
+
+        chunks = await retriever.retrieve("Who triumphed?", race=BRAZIL_2026)
+
+        assert [c.source for c in chunks] == ["explainers/podium.md"]
+        assert retriever.last_mode == "fulltext"
+
+    @pytest.mark.asyncio()
+    @pytest.mark.parametrize(
+        "question", ["Who won this one?", "Compare Norris and Russell."]
+    )
+    async def test_without_a_race_the_searches_are_unchanged(
+        self, retriever: Retriever, question: str
+    ) -> None:
+        # The searches main ran before the race field existed, pinned
+        retriever.db = FakeKnowledgeBase(TEAMS_KB)
+        retriever.linker = EntityLinker.from_rows(*TEAMS_LINKER_ROWS)
+        drivers = ["Norris", "Russell"] if "Compare" in question else []
+        retriever.llm.generate.return_value = _intent_json({}, drivers=drivers)
+
+        chunks = await retriever.retrieve(question)
+
+        expected = (
+            [{}, {"driver_ref": "norris"}, {"driver_ref": "russell"}]
+            if drivers
+            else [{}]
+        )
+        assert retriever.db.filters == expected
+        assert len(chunks) == 5
+
+    def test_a_race_ref_is_whole_numbers_in_range(self) -> None:
+        with pytest.raises(ValueError):
+            RaceRef(season=2026, round=0)
+        with pytest.raises(ValueError):
+            RaceRef(season="2026", round=20)
+        with pytest.raises(ValueError):
+            RaceRef(season=2026, round=20, name="Brazil")

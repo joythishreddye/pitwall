@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { DrawPath } from "@/components/ui/draw-path";
 import { circuitPaths, getCircuitMeta } from "@/lib/constants/circuits";
 import { getTeamColor } from "@/lib/constants/teams";
+import { formatRaceDate, raceDay } from "@/lib/format";
 import { raceStart, useCountdown } from "@/lib/hooks/use-countdown";
 import type { RaceCalendarItem } from "@/lib/schemas/races";
 
@@ -17,7 +18,6 @@ interface RaceCardProps {
 
 export function RaceCard({ race, isNext, index }: RaceCardProps) {
   const now = new Date();
-  const raceDate = race.date ? new Date(race.date + "T00:00:00") : null;
   // Past once its lights go out, so a race isn't COMPLETED on its own morning east of UTC
   const isPast = race.date ? raceStart(race.date, race.time) < now.getTime() : false;
 
@@ -32,13 +32,9 @@ export function RaceCard({ race, isNext, index }: RaceCardProps) {
 
   const roundLabel = `R${String(race.round).padStart(2, "0")}`;
 
-  const formattedDate = raceDate
-    ? raceDate.toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    })
-    : "TBC";
+  // "06 Sep 2026": the browser's en-GB month is "Sept" for September; the day at the circuit (Las Vegas runs Saturday)
+  const day = raceDay(race);
+  const formattedDate = day ? formatRaceDate(day, true) : "TBC";
 
   // Above-fold cards (0-5): mount trigger with staggered delay so user sees the cascade.
   // Below-fold cards: scroll trigger fires when entering viewport.
