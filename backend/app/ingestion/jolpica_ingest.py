@@ -20,7 +20,7 @@ from app.ingestion._helpers import (
     safe_float,
     safe_int,
 )
-from app.race_starts import race_time
+from app.race_starts import race_date, race_time
 
 logger = logging.getLogger(__name__)
 
@@ -156,7 +156,7 @@ def _map_race(r: dict, circuit_lookup: dict[str, int]) -> dict | None:
         "round": int(r["round"]),
         "name": r["raceName"],
         "circuit_id": circuit_id,
-        "date": r["date"],
+        "date": race_date(r["season"], r["round"], r["date"]),
         "time": time_str,
         "url": r.get("url"),
     }
