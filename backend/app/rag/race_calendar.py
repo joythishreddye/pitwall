@@ -16,6 +16,11 @@ The session times come from the schedule files the code ships with
 A session with no time gets no tag: the clock places it only by its order in
 the weekend, not by its day. No database read: the note costs no wait and
 can't fail with the database.
+
+Times are UTC. A time that falls on another day at the circuit (Las Vegas's
+Saturday night race is a UTC Sunday) also gives the circuit's day and time, so
+the note agrees with the race docs, which give the day at the circuit
+(app/race_days.py).
 """
 
 from __future__ import annotations
@@ -25,9 +30,11 @@ from collections.abc import Sequence
 from datetime import UTC, date, datetime, time
 from functools import cache
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from app.briefing.clock import RACE_UNDER_WAY_FOR, SessionState, session_states
 from app.briefing.clock import Session as ClockSession
+from app.race_days import CIRCUIT_ZONES
 from app.schedule import DATA_DIR, RoundSchedule, Session, load_schedule
 
 logger = logging.getLogger(__name__)
@@ -53,10 +60,18 @@ def _day(day: date) -> str:
     return f"{day:%a} {day.day} {day:%b %Y}"
 
 
-def _when(session: Session) -> str:
+def _when(session: Session, circuit_ref: str) -> str:
     if session.start is None:
         return f"{_day(session.date)}, time not set"
-    return f"{_day(session.start.date())}, {session.start:%H:%M} UTC"
+    utc = session.start.astimezone(UTC)
+    when = f"{_day(utc.date())}, {utc:%H:%M} UTC"
+    zone = CIRCUIT_ZONES.get(circuit_ref)
+    if zone is None:
+        return when
+    local = utc.astimezone(ZoneInfo(zone))
+    if local.date() == utc.date():
+        return when
+    return f"{when} ({_day(local.date())}, {local:%H:%M} at the circuit)"
 
 
 def _race_start(weekend: RoundSchedule) -> datetime:
@@ -100,7 +115,7 @@ def calendar_note(now: datetime, rounds: Sequence[RoundSchedule]) -> str | None:
     ahead = [r for r in ordered if not _race_over(r, now)]
     if over:
         last = over[-1]
-        lines.append(f"Last race: {title(last)}, {_when(last.race)}.")
+        lines.append(f"Last race: {title(last)}, {_when(last.race, last.circuit_ref)}.")
     if not ahead:
         lines.append("No later race is in PitWall's schedule yet.")
         return "\n".join(lines)
@@ -123,17 +138,20 @@ def calendar_note(now: datetime, rounds: Sequence[RoundSchedule]) -> str | None:
     for session, (_clock, state) in zip(weekend.sessions, states, strict=True):
         name = _SESSION_NAMES.get(session.name, session.name)
         tag = _STATE_WORDS[state] if session.start is not None else ""
-        lines.append(f"- {name}: {_when(session)}{tag}")
+        lines.append(f"- {name}: {_when(session, weekend.circuit_ref)}{tag}")
     if len(ahead) > 1:
         after = ahead[1]
-        lines.append(f"After that: {title(after)}, race {_when(after.race)}.")
+        lines.append(
+            f"After that: {title(after)}, race {_when(after.race, after.circuit_ref)}."
+        )
     else:
         lines.append("No race after it is in PitWall's schedule yet.")
     # "When does {next season} start?" can come mid-season too
     opener = next((r for r in ahead[2:] if r.season > weekend.season), None)
     if opener is not None and ahead[1].season == weekend.season:
         lines.append(
-            f"Next season's first race: {title(opener)}, race {_when(opener.race)}."
+            f"Next season's first race: {title(opener)}, "
+            f"race {_when(opener.race, opener.circuit_ref)}."
         )
     return "\n".join(lines)
 
