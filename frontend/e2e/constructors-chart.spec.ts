@@ -6,6 +6,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 // chart (its top 5 drivers), so only their teams showed and each team missed any other driver's points (found live on
 // 2026-11-28). The team progression is asked for only once the Constructors tab is opened, and fails on its own, with
 // its own Retry; opening the tab again also tries again. 2026 after round 21 from the saved fixtures.
+// The tooltip tests hover the drivers' chart too: it shares the tooltip.
 
 const TEAMS = "**/api/v1/standings/2026/constructor-progression";
 const CHART = 'svg[aria-label="Championship points progression"]';
@@ -95,27 +96,61 @@ test("each team's line ends on its points in the table", async ({ page }) => {
   }
 });
 
-test("mid-chart, the tooltip stays inside the chart and shows every team's whole name", async ({ page }) => {
-  await page.goto("/standings");
-  await page.getByRole("tab", { name: "constructors" }).click();
-  await expect(page.getByRole("button", { name: /^Hide / })).toHaveCount(11);
-
-  // just left of the middle: on a phone neither side of the cursor has the tooltip's 240 px, so it ran past the
-  // chart's right edge, off the screen
+/** Hovers the chart at `at` of its width; the tooltip then shows `rows` whole names and stays inside the chart. */
+async function hoverInside(page: Page, at: number, rows: number) {
   const chart = page.locator(CHART);
   const box = (await chart.boundingBox())!;
-  await chart.hover({ position: { x: box.width * 0.45, y: box.height / 2 } });
-  const rows = page.locator(ROWS);
-  await expect(rows).toHaveCount(11);
-  for (const i of Array.from({ length: 11 }, (_, n) => n)) {
-    const name = rows.nth(i).locator("span").nth(1);
+  await chart.hover({ position: { x: box.width * at, y: box.height / 2 } });
+  const shown = page.locator(ROWS);
+  await expect(shown).toHaveCount(rows);
+  for (const i of Array.from({ length: rows }, (_, n) => n)) {
+    const name = shown.nth(i).locator("span").nth(1);
     await expectWhole(name, (await name.textContent()) ?? "");
   }
   // inside the chart's own width, with the page scrolled as the hover left it
   const now = (await chart.boundingBox())!;
   const tip = (await page.locator(TOOLTIP).boundingBox())!;
-  expect(tip.x).toBeGreaterThanOrEqual(now.x - 0.5);
-  expect(tip.x + tip.width).toBeLessThanOrEqual(now.x + now.width + 0.5);
+  expect(tip.x, `the tooltip at ${at} starts left of the chart`).toBeGreaterThanOrEqual(now.x - 0.5);
+  expect(tip.x + tip.width, `the tooltip at ${at} ends past the chart`).toBeLessThanOrEqual(now.x + now.width + 0.5);
+}
+
+test("mid-chart, the tooltip stays inside the chart and shows every team's whole name", async ({ page }) => {
+  await page.goto("/standings");
+  await page.getByRole("tab", { name: "constructors" }).click();
+  await expect(page.getByRole("button", { name: /^Hide / })).toHaveCount(11);
+  // either side of the middle: on a phone neither side of the cursor has room for the tooltip, so it ran past the
+  // chart's edge, off the screen; it sits against the far edge now
+  await hoverInside(page, 0.45, 11);
+  await hoverInside(page, 0.55, 11);
+});
+
+test("the drivers' tooltip stays inside the chart either side of the middle", async ({ page }) => {
+  await page.goto("/standings");
+  await expect(page.locator("a.standings-row-driver")).toHaveCount(25);
+  await hoverInside(page, 0.45, 5);
+  await hoverInside(page, 0.55, 5);
+});
+
+test("a tooltip with room beside the cursor opens there, judged by its own width", async ({ page }) => {
+  await page.goto("/standings");
+  await expect(page.locator("a.standings-row-driver")).toHaveCount(25);
+  const chart = page.locator(CHART);
+  const tip = page.locator(TOOLTIP);
+  const box = (await chart.boundingBox())!;
+  const y = box.height / 2;
+  // its own width, from a hover at the last round
+  await chart.hover({ position: { x: box.width - 2, y } });
+  await expect(page.locator(ROWS)).toHaveCount(5);
+  const width = (await tip.boundingBox())!.width;
+  // in the right half, with 10 px more than that width left of the cursor: short of the 200 px the drivers' tooltip
+  // may grow to, so on a phone the old check sent it to the chart's left edge, away from the round it describes
+  const x = Math.max(box.width / 2 + 1, width + 24);
+  await chart.hover({ position: { x, y } });
+  await chart.hover({ position: { x: x + 1, y } });
+  const now = (await chart.boundingBox())!;
+  const shown = (await tip.boundingBox())!;
+  // its right edge 14 px left of the cursor
+  expect(Math.abs(shown.x + shown.width - (now.x + x + 1 - 14))).toBeLessThanOrEqual(1.5);
 });
 
 /** Fails the first call for every team's progression with a 503, then serves the saved one; returns the call count. */
