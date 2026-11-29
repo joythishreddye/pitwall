@@ -70,13 +70,10 @@ def local_date(
     (app/race_starts.py), so a row stored before its override still reads right.
     Without a start, a known zone or a readable date and time, the stored date:
     it's the right day for every race that doesn't cross midnight UTC, which is
-    all of them but Las Vegas. A malformed overrides file, which fails the seed
-    loudly, leaves the stored values here, so it can't fail a page.
+    all of them but Las Vegas.
     """
-    try:
-        day, start = race_date(season, rnd, day), race_time(season, rnd, start)
-    except ValueError:
-        pass
+    day = race_date(season, rnd, day)
+    start = race_time(season, rnd, start)
     zone = CIRCUIT_ZONES.get(circuit_ref or "")
     if not day or not start or not zone:
         return day

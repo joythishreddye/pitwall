@@ -5,7 +5,6 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app import race_days
 from app.race_days import CIRCUIT_ZONES, local_date
 
 
@@ -76,13 +75,3 @@ def test_every_zone_loads() -> None:
     # A name the tzdata package doesn't ship would 500 that circuit's race page
     for ref, zone in CIRCUIT_ZONES.items():
         assert ZoneInfo(zone).key == zone, ref
-
-
-def test_a_malformed_overrides_file_keeps_the_stored_values(monkeypatch) -> None:
-    def broken(*_args):
-        raise ValueError("race_starts.json: 2026/21 isn't HH:MM:SSZ")
-
-    monkeypatch.setattr(race_days, "race_date", broken)
-    monkeypatch.setattr(race_days, "race_time", broken)
-    # the stored 2026 row, converted as usual
-    assert local_date(2026, 21, "2026-11-22", "04:00:00", "vegas") == "2026-11-21"
