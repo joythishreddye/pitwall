@@ -1,11 +1,11 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 // The Standings page's Constructors chart draws every team, from the team progression. Before, it summed the drivers'
-// chart (its top 5 drivers), so only their teams showed and each team missed its other driver's points: found live on
-// 2026-11-28, Mercedes' line ended under the table's total. The team progression is asked for only once the
-// Constructors tab is opened, and fails on its own, with its own Retry. 2026 after round 21 from the saved fixtures.
+// chart (its top 5 drivers), so only their teams showed and each team missed any other driver's points (found live on
+// 2026-11-28). The team progression is asked for only once the Constructors tab is opened, and fails on its own, with
+// its own Retry; opening the tab again also tries again. 2026 after round 21 from the saved fixtures.
 
 const TEAMS = "**/api/v1/standings/2026/constructor-progression";
 const CHART = 'svg[aria-label="Championship points progression"]';
@@ -63,9 +63,11 @@ test("each team's line ends on its points in the table", async ({ page }) => {
   await page.getByRole("tab", { name: "constructors" }).click();
   await expect(page.getByRole("button", { name: /^Hide / })).toHaveCount(11);
 
-  // the tooltip at the chart's right edge is the last round, every team in order of points
-  const chart = (await page.locator(CHART).boundingBox())!;
-  await page.mouse.move(chart.x + chart.width - 2, chart.y + chart.height / 2);
+  // the tooltip at the chart's right edge is the last round, every team in order of points (hover scrolls the chart,
+  // below the table, into view first)
+  const chart = page.locator(CHART);
+  const box = (await chart.boundingBox())!;
+  await chart.hover({ position: { x: box.width - 2, y: box.height / 2 } });
   const rows = page.locator("div.pointer-events-none.absolute .py-1 > div");
   await expect(rows).toHaveCount(11);
   // each row: its place, the team's name, its points, then what it scored in that round
@@ -76,19 +78,37 @@ test("each team's line ends on its points in the table", async ({ page }) => {
   }
 });
 
-test("a failed team chart load says so and retries; the drivers' chart is unaffected", async ({ page }) => {
+/** Fails the first call for every team's progression with a 503, then serves the saved one; returns the call count. */
+async function failFirst(page: Page) {
   const body = await saved("standings-2026-constructor-progression.json");
-  let calls = 0;
+  const calls = { n: 0 };
   await page.route(TEAMS, async (route) => {
-    calls += 1;
-    if (calls > 1) return route.fulfill({ json: body });
+    calls.n += 1;
+    if (calls.n > 1) return route.fulfill({ json: body });
     await route.fulfill({ status: 503, json: { detail: "busy" } });
   });
+  return calls;
+}
+
+test("a failed team chart load says so and retries", async ({ page }) => {
+  const calls = await failFirst(page);
   await page.goto("/standings");
   await page.getByRole("tab", { name: "constructors" }).click();
   await expect(page.locator(".standings-row-constructor")).toHaveCount(11);
   await expect(page.getByText("Couldn't load the championship chart.")).toBeVisible();
   await expect(page.locator(CHART)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByRole("button", { name: /^Hide / })).toHaveCount(11);
+  await expect(page.getByText("Couldn't load the championship chart.")).toHaveCount(0);
+  expect(calls.n).toBe(2);
+});
+
+test("a failed team chart leaves the drivers' chart alone, and opening its tab again tries again", async ({ page }) => {
+  const calls = await failFirst(page);
+  await page.goto("/standings");
+  await page.getByRole("tab", { name: "constructors" }).click();
+  await expect(page.getByText("Couldn't load the championship chart.")).toBeVisible();
 
   // the drivers' chart still draws from its own data
   await page.getByRole("tab", { name: "drivers" }).click();
@@ -96,8 +116,7 @@ test("a failed team chart load says so and retries; the drivers' chart is unaffe
   await expect(page.getByText("Couldn't load the championship chart.")).toHaveCount(0);
 
   await page.getByRole("tab", { name: "constructors" }).click();
-  await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByRole("button", { name: /^Hide / })).toHaveCount(11);
   await expect(page.getByText("Couldn't load the championship chart.")).toHaveCount(0);
-  expect(calls).toBe(2);
+  expect(calls.n).toBe(2);
 });
