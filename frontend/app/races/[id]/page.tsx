@@ -14,10 +14,12 @@ import { DrawPath } from "@/components/ui/draw-path";
 import { ErrorState } from "@/components/error-state";
 import { RaceResultsTable } from "@/components/races/RaceResultsTable";
 import { PitStopsTable } from "@/components/races/PitStopsTable";
+import { raceDay } from "@/lib/format";
 
 type Tab = "results" | "pitstops";
 
-function UpcomingRaceMessage({ date, time }: { date: string | null; time: string | null }) {
+/** `date` and `time` are the UTC start; `day` is the one shown, the day at the circuit (raceDay) */
+function UpcomingRaceMessage({ date, time, day }: { date: string | null; time: string | null; day: string | null }) {
   // Upcoming until lights out, as on the homepage and /races: the start time is UTC (raceStart)
   const isFuture = date != null && raceStart(date, time) > new Date().getTime();
   return (
@@ -28,9 +30,7 @@ function UpcomingRaceMessage({ date, time }: { date: string | null; time: string
           ? "This race hasn't taken place yet. Results will appear here after the chequered flag."
           : "Results for this race are not yet available."}
       </p>
-      {isFuture && date && (
-        <p className="font-data text-sm text-f1-muted">{date}</p>
-      )}
+      {isFuture && day && <p className="font-data text-sm text-f1-muted">{day}</p>}
     </div>
   );
 }
@@ -226,7 +226,7 @@ export default function RaceDetailPage({
                   </span>
                   <span className="relative pl-7">
                     <span className="absolute left-3 text-f1-grid" aria-hidden="true">|</span>
-                    <span className="font-data">{race.date}</span>
+                    <span className="font-data">{raceDay(race)}</span>
                   </span>
                   <span className="relative pl-7">
                     <span className="absolute left-3 text-f1-grid" aria-hidden="true">|</span>
@@ -312,7 +312,7 @@ export default function RaceDetailPage({
 
         {activeTab === "results" ? (
           race.results.length === 0 ? (
-            <UpcomingRaceMessage date={race.date} time={race.time} />
+            <UpcomingRaceMessage date={race.date} time={race.time} day={raceDay(race)} />
           ) : (
             <RaceResultsTable results={race.results} winnerMs={winnerMs} />
           )

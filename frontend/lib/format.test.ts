@@ -9,6 +9,7 @@ import {
   formatRaceTime,
   isClassified,
   pointsDecimals,
+  raceDay,
   stripMarkdown,
   unclassifiedLabel,
 } from "@/lib/format";
@@ -188,6 +189,19 @@ describe("unclassifiedLabel", () => {
     expect(unclassifiedLabel("__proto__")).toBe("DNF");
     expect(unclassifiedLabel("constructor")).toBe("DNF");
     expect(unclassifiedLabel("toString")).toBe("DNF");
+  });
+});
+
+describe("raceDay", () => {
+  it("shows the day at the circuit when the API gives it", () => {
+    // Las Vegas 2026: Saturday night local, Sunday in UTC
+    expect(raceDay({ date: "2026-11-22", local_date: "2026-11-21" })).toBe("2026-11-21");
+  });
+
+  it("falls back to the stored date", () => {
+    expect(raceDay({ date: "2026-11-29" })).toBe("2026-11-29");
+    expect(raceDay({ date: "2026-11-29", local_date: null })).toBe("2026-11-29");
+    expect(raceDay({ date: null, local_date: null })).toBeNull();
   });
 });
 

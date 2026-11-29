@@ -22,6 +22,9 @@ export const RaceCalendarItemSchema = z.object({
   round: z.number(),
   name: z.string(),
   date: z.string().nullable(),
+  // The race's day at its circuit: `date` is the UTC day, a Sunday for Las Vegas's Saturday night race. Optional so an
+  // API from before the field still parses; show it through raceDay()
+  local_date: z.string().nullable().optional(),
   time: z.string().nullable(),
   url: z.string().nullable(),
   circuit: CircuitSchema,
@@ -76,6 +79,9 @@ export const RaceDetailSchema = z.object({
   round: z.number(),
   name: z.string(),
   date: z.string().nullable(),
+  // The race's day at its circuit: `date` is the UTC day, a Sunday for Las Vegas's Saturday night race. Optional so an
+  // API from before the field still parses; show it through raceDay()
+  local_date: z.string().nullable().optional(),
   time: z.string().nullable(),
   url: z.string().nullable(),
   circuit: RaceDetailCircuitSchema,

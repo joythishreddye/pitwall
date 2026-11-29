@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { DrawPath } from "@/components/ui/draw-path";
 import { circuitPaths, getCircuitMeta } from "@/lib/constants/circuits";
 import { getTeamColor } from "@/lib/constants/teams";
-import { formatRaceDate } from "@/lib/format";
+import { formatRaceDate, raceDay } from "@/lib/format";
 import { raceStart, useCountdown } from "@/lib/hooks/use-countdown";
 import type { RaceCalendarItem } from "@/lib/schemas/races";
 
@@ -32,8 +32,9 @@ export function RaceCard({ race, isNext, index }: RaceCardProps) {
 
   const roundLabel = `R${String(race.round).padStart(2, "0")}`;
 
-  // "06 Sep 2026": the browser's en-GB month is "Sept" for September
-  const formattedDate = race.date ? formatRaceDate(race.date, true) : "TBC";
+  // "06 Sep 2026": the browser's en-GB month is "Sept" for September; the day at the circuit (Las Vegas runs Saturday)
+  const day = raceDay(race);
+  const formattedDate = day ? formatRaceDate(day, true) : "TBC";
 
   // Above-fold cards (0-5): mount trigger with staggered delay so user sees the cascade.
   // Below-fold cards: scroll trigger fires when entering viewport.

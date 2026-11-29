@@ -5,6 +5,7 @@ import { StatusDot } from "@/components/ui/status-dot";
 import { DrawPath } from "@/components/ui/draw-path";
 import { raceStart, useCountdown } from "@/lib/hooks/use-countdown";
 import { getCircuitMeta, circuitPaths } from "@/lib/constants/circuits";
+import { raceDay } from "@/lib/format";
 import type { RaceCalendarItem } from "@/lib/schemas/races";
 
 interface NextRaceTileProps {
@@ -75,7 +76,7 @@ export function NextRaceTile({ race, revealed = false }: NextRaceTileProps) {
             )}
 
             {/* Race date */}
-            <p className="font-data text-xs text-f1-muted">{race.date}</p>
+            <p className="font-data text-xs text-f1-muted">{raceDay(race)}</p>
           </div>
 
           {/* DrawPath circuit, outlined road-edge style, right-aligned in its column (it adds no height). Its top stays at

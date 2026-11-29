@@ -89,6 +89,7 @@ test("a path segment named like an object's own property still reads as a word",
 
 // f1-red-text, #FF5C5C
 const RED_TEXT = "rgb(255, 92, 92)";
+const BRAND_RED = "rgb(220, 0, 0)";
 
 test("a race's results say who didn't start and who retired", async ({ page }) => {
   await page.goto("/races/193");
@@ -98,6 +99,8 @@ test("a race's results say who didn't start and who retired", async ({ page }) =
   // small red text in the brighter red (DESIGN.md: f1-red is for fills, bars, icons and borders)
   await expect(row("Bottas").locator("span").first()).toHaveCSS("color", RED_TEXT);
   await expect(row("Stroll").locator("span").first()).toHaveCSS("color", RED_TEXT);
+  // the warning icon beside the label (from 1024 px) keeps the brand red: DESIGN.md gives icons f1-red
+  await expect(row("Stroll").locator("span").first().locator("svg")).toHaveCSS("color", BRAND_RED);
 });
 
 test("a driver's results show a retirement and a non-start, not a finishing place", async ({ page }) => {

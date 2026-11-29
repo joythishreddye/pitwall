@@ -101,7 +101,8 @@ export function RaceResultsTable({ results, winnerMs }: RaceResultsTableProps) {
             >
               {isDnf ? (
                 <span className="flex items-center gap-1">
-                  <AlertTriangle size={14} aria-hidden="true" className="hidden lg:block" />
+                  {/* an icon keeps the brand red (DESIGN.md: icons f1-red); only the small label takes the brighter red */}
+                  <AlertTriangle size={14} aria-hidden="true" className="hidden lg:block text-f1-red" />
                   {/* DNS, DSQ and NC said DNF too */}
                   <span>{unclassifiedLabel(r.position_text)}</span>
                 </span>
