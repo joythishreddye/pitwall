@@ -133,7 +133,9 @@ const UNCLASSIFIED: Record<string, string> = {
 /** The position cell's word for a driver with no finishing place, from Jolpica's positionText (R, W, D, E, N, F).
  *  Any other letter reads DNF, as every unclassified result did before. */
 export function unclassifiedLabel(positionText: string | null | undefined): string {
-  return UNCLASSIFIED[positionText ?? ""] ?? "DNF";
+  // its own codes only: a lookup of "__proto__" would return an object, and rendering that throws
+  const code = positionText ?? "";
+  return Object.hasOwn(UNCLASSIFIED, code) ? UNCLASSIFIED[code] : "DNF";
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

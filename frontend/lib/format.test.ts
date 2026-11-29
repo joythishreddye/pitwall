@@ -183,6 +183,12 @@ describe("unclassifiedLabel", () => {
     expect(unclassifiedLabel(null)).toBe("DNF");
     expect(unclassifiedLabel(undefined)).toBe("DNF");
   });
+
+  it("never reads a property every object has", () => {
+    expect(unclassifiedLabel("__proto__")).toBe("DNF");
+    expect(unclassifiedLabel("constructor")).toBe("DNF");
+    expect(unclassifiedLabel("toString")).toBe("DNF");
+  });
 });
 
 describe("formatRaceDate", () => {

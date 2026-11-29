@@ -309,6 +309,12 @@ export function ChampionshipChart({
       : [];
 
   const isLeftHalf = (tooltip?.px ?? 0) < svgW / 2;
+  // the tooltip opens on the cursor's roomier side; when even that side is narrower than the tooltip (mid-chart on a
+  // phone), it sits against the chart's far edge instead of shrinking and cutting "CADILLAC F1 TEAM" short
+  const tooltipMaxW = mode === "constructors" ? 240 : 200;
+  const tooltipFits = tooltip
+    ? (isLeftHalf ? svgW - tooltip.px : tooltip.px) - 14 >= tooltipMaxW
+    : true;
   const tooltipRoundLabel =
     tooltip && roundLabels?.[tooltip.round]
       ? roundLabels[tooltip.round]
@@ -460,15 +466,20 @@ export function ChampionshipChart({
           {/* Tooltip — interactive mode only */}
           {!compact && tooltip && tooltipRows.length > 0 && (
             <div
-              // wider for teams: "CADILLAC F1 TEAM" was cut short at 200px
+              // wider for teams: "CADILLAC F1 TEAM" was cut short at 200px; w-max keeps it its own width wherever
+              // it sits
               className={cn(
-                "pointer-events-none absolute z-20 min-w-[160px] bg-f1-dark-2 border border-f1-grid",
+                "pointer-events-none absolute z-20 w-max min-w-[160px] bg-f1-dark-2 border border-f1-grid",
                 mode === "constructors" ? "max-w-[240px]" : "max-w-[200px]"
               )}
               style={{
                 ...(isLeftHalf
-                  ? { left: `${tooltip.px + 14}px` }
-                  : { right: `calc(100% - ${tooltip.px}px + 14px)` }),
+                  ? tooltipFits
+                    ? { left: `${tooltip.px + 14}px` }
+                    : { right: 0 }
+                  : tooltipFits
+                    ? { right: `calc(100% - ${tooltip.px}px + 14px)` }
+                    : { left: 0 }),
                 top: `${Math.max(4, tooltip.py - 10)}px`,
               }}
             >
