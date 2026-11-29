@@ -1,6 +1,7 @@
 """A race's date at its circuit, from the stored UTC date and start."""
 
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -68,3 +69,9 @@ def test_every_circuit_with_a_race_doc_has_a_zone() -> None:
     refs = {p.stem.split("-", 2)[2] for p in races.glob("*.md")}
     assert refs, "no race docs found"
     assert refs <= CIRCUIT_ZONES.keys(), sorted(refs - CIRCUIT_ZONES.keys())
+
+
+def test_every_zone_loads() -> None:
+    # A name the tzdata package doesn't ship would 500 that circuit's race page
+    for ref, zone in CIRCUIT_ZONES.items():
+        assert ZoneInfo(zone).key == zone, ref
