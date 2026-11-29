@@ -14,6 +14,8 @@ from datetime import date as Date
 from datetime import time as Time
 from zoneinfo import ZoneInfo
 
+from app.race_starts import race_date, race_time
+
 # Every circuit with a race in the races table (2018 on), by Jolpica's circuit
 # ref. A circuit missing here keeps the stored date.
 CIRCUIT_ZONES: dict[str, str] = {
@@ -54,15 +56,23 @@ CIRCUIT_ZONES: dict[str, str] = {
 
 
 def local_date(
-    day: str | None, start: str | None, circuit_ref: str | None
+    season: int | str,
+    rnd: int | str,
+    day: str | None,
+    start: str | None,
+    circuit_ref: str | None,
 ) -> str | None:
     """The race's date at its circuit, as "YYYY-MM-DD".
 
     ``day`` and ``start`` are the stored date and UTC start ("04:00:00", with or
-    without Jolpica's "Z"). Without a start, a known zone or a readable date and
-    time, the stored date: it's the right day for every race that doesn't cross
-    midnight UTC, which is all of them but Las Vegas.
+    without Jolpica's "Z"). A start Jolpica stores wrong is fixed first
+    (app/race_starts.py), so a row stored before its override still reads right.
+    Without a start, a known zone or a readable date and time, the stored date:
+    it's the right day for every race that doesn't cross midnight UTC, which is
+    all of them but Las Vegas.
     """
+    day = race_date(season, rnd, day)
+    start = race_time(season, rnd, start)
     zone = CIRCUIT_ZONES.get(circuit_ref or "")
     if not day or not start or not zone:
         return day

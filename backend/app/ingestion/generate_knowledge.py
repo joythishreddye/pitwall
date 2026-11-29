@@ -825,6 +825,9 @@ def generate_race_summaries(supabase: Client) -> int:
 
         w = winner["drivers"]
         wc = winner["constructors"]
+        day = local_date(
+            race["season"], race["round"], race["date"], race.get("time"), circuit_ref
+        )
 
         md = f"""---
 category: race
@@ -843,7 +846,7 @@ tags:
 
 # {race["name"]} {race["season"]} — Race Summary
 
-**Date:** {local_date(race["date"], race.get("time"), circuit_ref)}
+**Date:** {day}
 **Circuit:** {circuit_name}
 **Winner:** {w["forename"]} {w["surname"]} ({wc["name"]})
 **Winner Time:** {_format_time(winner_time)}

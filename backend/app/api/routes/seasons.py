@@ -133,7 +133,11 @@ def get_season_races(year: int, db: DB) -> list[RaceCalendarEntry]:
                 date=row.get("date"),
                 time=row.get("time"),
                 local_date=local_date(
-                    row.get("date"), row.get("time"), (circuit_data or {}).get("ref")
+                    row["season"],
+                    row["round"],
+                    row.get("date"),
+                    row.get("time"),
+                    (circuit_data or {}).get("ref"),
                 ),
                 url=row.get("url"),
                 circuit=circuit,

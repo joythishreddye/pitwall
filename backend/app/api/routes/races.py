@@ -232,7 +232,11 @@ def get_race(race_id: int, db: DB) -> RaceDetail:
         date=race_row.get("date"),
         time=race_row.get("time"),
         local_date=local_date(
-            race_row.get("date"), race_row.get("time"), (circuit_data or {}).get("ref")
+            race_row["season"],
+            race_row["round"],
+            race_row.get("date"),
+            race_row.get("time"),
+            (circuit_data or {}).get("ref"),
         ),
         url=race_row.get("url"),
         circuit=circuit,

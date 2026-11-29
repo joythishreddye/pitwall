@@ -8,16 +8,25 @@ from app.race_days import CIRCUIT_ZONES, local_date
 
 
 @pytest.mark.parametrize(
-    ("day", "start", "expected"),
+    ("season", "rnd", "day", "start", "expected"),
     [
         # As stored: Saturday night in Las Vegas is Sunday in UTC
-        ("2023-11-19", "06:00:00", "2023-11-18"),  # 22:00 PST
-        ("2025-11-23", "04:00:00", "2025-11-22"),  # 20:00 PST
-        ("2026-11-22", "04:00:00Z", "2026-11-21"),  # with Jolpica's Z
+        (2023, 21, "2023-11-19", "06:00:00", "2023-11-18"),  # 22:00 PST
+        (2025, 22, "2025-11-23", "04:00:00", "2025-11-22"),  # 20:00 PST
+        (2026, 21, "2026-11-22", "04:00:00Z", "2026-11-21"),  # with Jolpica's Z
     ],
 )
-def test_las_vegas_runs_on_saturday_night_local(day, start, expected) -> None:
-    assert local_date(day, start, "vegas") == expected
+def test_las_vegas_runs_on_saturday_night_local(
+    season, rnd, day, start, expected
+) -> None:
+    assert local_date(season, rnd, day, start, "vegas") == expected
+
+
+def test_las_vegas_2024_reads_saturday_before_and_after_its_refresh() -> None:
+    # Jolpica's row pairs the local date with the UTC time; the override moves
+    # it to 2024-11-24 at the next refresh, and the day reads right either way
+    assert local_date(2024, 22, "2024-11-23", "06:00:00", "vegas") == "2024-11-23"
+    assert local_date(2024, 22, "2024-11-24", "06:00:00", "vegas") == "2024-11-23"
 
 
 @pytest.mark.parametrize(
@@ -32,7 +41,7 @@ def test_las_vegas_runs_on_saturday_night_local(day, start, expected) -> None:
     ],
 )
 def test_other_races_keep_their_stored_day(day, start, circuit) -> None:
-    assert local_date(day, start, circuit) == day
+    assert local_date(int(day[:4]), 1, day, start, circuit) == day
 
 
 @pytest.mark.parametrize(
@@ -46,11 +55,11 @@ def test_other_races_keep_their_stored_day(day, start, circuit) -> None:
     ],
 )
 def test_without_what_it_needs_it_keeps_the_stored_date(day, start, circuit) -> None:
-    assert local_date(day, start, circuit) == day
+    assert local_date(2026, 21, day, start, circuit) == day
 
 
 def test_no_date_stays_none() -> None:
-    assert local_date(None, "04:00:00", "vegas") is None
+    assert local_date(2026, 21, None, "04:00:00", "vegas") is None
 
 
 def test_every_circuit_with_a_race_doc_has_a_zone() -> None:

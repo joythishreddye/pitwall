@@ -169,9 +169,15 @@ QATAR = {
 }
 
 
+# Las Vegas 2024 as Jolpica stored it before its override: the local date
+# (Saturday the 23rd) with the UTC time
+VEGAS_2024 = {**VEGAS, "id": 147, "season": 2024, "round": 22}
+VEGAS_2024.update(date="2024-11-23", time="06:00:00")
+
+
 @pytest.fixture
 def calendar_db() -> Iterator[FakeDB]:
-    db = FakeDB({"races": [VEGAS, QATAR], "race_results": []})
+    db = FakeDB({"races": [VEGAS, QATAR, VEGAS_2024], "race_results": []})
     app.dependency_overrides[races_route.get_db] = lambda: db
     app.dependency_overrides[seasons_route.get_db] = lambda: db
     yield db
@@ -184,6 +190,9 @@ async def test_a_race_page_gives_the_day_at_the_circuit(calendar_db: FakeDB) -> 
     assert (body["date"], body["local_date"]) == ("2026-11-22", "2026-11-21")
     body = (await _get("/api/v1/races/195")).json()
     assert (body["date"], body["local_date"]) == ("2026-11-29", "2026-11-29")
+    # a row stored before its override still reads Saturday
+    body = (await _get("/api/v1/races/147")).json()
+    assert body["local_date"] == "2024-11-23"
 
 
 async def test_the_calendar_gives_each_race_its_day_at_the_circuit(
