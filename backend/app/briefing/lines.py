@@ -83,6 +83,7 @@ class RaceInfo:
     start: datetime  # timezone-aware; kept in UTC
     sprint: bool = False
     circuit: str = ""  # "Lusail International Circuit"
+    circuit_ref: str = ""  # "losail", the circuits table's ref (app/race_days.py)
     locality: str = ""  # "Lusail"
     sessions: tuple[Session, ...] = ()
     # The sprint already has results: between a sprint and its Grand Prix,

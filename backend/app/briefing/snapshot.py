@@ -74,7 +74,7 @@ class Rows:
     """Everything the briefing reads, loaded together."""
 
     races: tuple[dict, ...] = ()
-    circuits: Mapping[int, dict] = field(default_factory=dict)  # name, location
+    circuits: Mapping[int, dict] = field(default_factory=dict)  # ref, name, location
     # Every result of the two newest seasons; podiums and pole sitters before
     results: tuple[dict, ...] = ()
     # Every standings row of the two newest seasons; P1 rows before
@@ -177,7 +177,7 @@ def load_rows(
 
     return Rows(
         races=tuple(races),
-        circuits=by_id("circuits", "id, name, location", circuit_ids),
+        circuits=by_id("circuits", "id, ref, name, location", circuit_ids),
         results=tuple(unique_results.values()),
         standings=tuple(standing_rows),
         drivers=by_id("drivers", "id, ref, code, forename, surname", driver_ids),
@@ -431,6 +431,7 @@ def _race_info(rows: Rows, race: _Race, sprint_run: bool = False) -> RaceInfo:
         start=race.start,
         sprint=sprint,
         circuit=circuit.get("name") or "",
+        circuit_ref=circuit.get("ref") or "",
         locality=circuit.get("location") or "",
         sessions=tuple(Session(s.name, s.start) for s in sched.sessions)
         if sched

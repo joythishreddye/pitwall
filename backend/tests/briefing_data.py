@@ -201,12 +201,17 @@ class _Data:
         }
 
 
+# Each 2026 round's circuit ref, which the calendar fixture leaves out
+_CIRCUIT_REFS = {w.round: w.circuit_ref for w in load_schedule(2026)}
+
+
 def _races(data: _Data, next_season: bool) -> tuple[list[dict], list[dict]]:
     races, circuits = [], {}
     for r in data.calendar:
         cid = data.circuit_id(r["round"])
         circuits[cid] = {
             "id": cid,
+            "ref": _CIRCUIT_REFS[r["round"]],
             "name": r["circuit"]["name"],
             "location": r["circuit"]["location"],
         }
