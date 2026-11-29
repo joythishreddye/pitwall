@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { z } from "zod/v4";
 import { API_BASE } from "@/lib/api-client";
+import { readerTimeZone } from "@/lib/time-zone";
 
 const OFFLINE_MESSAGE =
   "Can't reach PitWall's race engineer right now. Try again in a minute.";
@@ -138,7 +139,8 @@ export function useChat() {
         const response = await fetch(`${API_BASE}/api/v1/chat`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: content.trim(), history }),
+          // The reader's time zone lets the race calendar give times on their clock; left out when unknown
+          body: JSON.stringify({ message: content.trim(), history, time_zone: readerTimeZone() ?? undefined }),
           signal: controller.signal,
         });
 

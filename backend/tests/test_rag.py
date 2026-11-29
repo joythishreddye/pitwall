@@ -18,6 +18,7 @@ from app.rag.entities import EntityLinker
 from app.rag.prompt import SYSTEM_PROMPT, build_rag_prompt
 from app.rag.query_embedder import EmbeddingUnavailable
 from app.rag.retriever import RaceRef, RetrievedChunk, Retriever
+from app.schedule import RoundSchedule
 
 # ---------------------------------------------------------------------------
 # Chunker tests
@@ -981,6 +982,155 @@ class TestRetrieverResilience:
         ]
         assert filters == [{"circuit_ref": "bahrain", "season": 2026}, {"season": 2026}]
         assert [c.source for c in chunks] == [r["source"] for r in season_rows[:5]]
+
+    # A race on the season's schedule with nothing stored yet (it hasn't run,
+    # or ran before the refresh): the circuit's earlier races come first.
+
+    @staticmethod
+    def _schedule(*circuits: str):
+        rounds = tuple(
+            RoundSchedule(
+                season=2026,
+                round=i + 1,
+                race_name=f"{c.title()} Grand Prix",
+                circuit_ref=c,
+                sprint=False,
+                sessions=(),
+            )
+            for i, c in enumerate(circuits)
+        )
+        return lambda season: rounds if season == 2026 else ()
+
+    @staticmethod
+    def _rows(source: str, n: int, **metadata: object) -> list[dict]:
+        return [
+            {
+                "content": f"{source} part {i}",
+                "metadata": metadata,
+                "similarity": 0.8,
+                "source": source,
+            }
+            for i in range(n)
+        ]
+
+    def _ask_about(
+        self, retriever: Retriever, circuit: str, season: int = 2026
+    ) -> None:
+        retriever.llm.generate.return_value = (
+            '{"intent": "factual", "entities": {"drivers": [], "teams": [],'
+            f' "circuits": [], "seasons": [{season}]}}, "metadata_filter":'
+            f' {{"circuit_ref": "{circuit}", "season": {season}}}}}'
+        )
+
+    @staticmethod
+    def _filters(retriever: Retriever) -> list[dict]:
+        return [c.args[1]["filter_metadata"] for c in retriever.db.rpc.call_args_list]
+
+    @pytest.mark.asyncio()
+    async def test_a_scheduled_race_with_nothing_stored_relaxes_to_its_circuit(
+        self, retriever: Retriever
+    ) -> None:
+        retriever.schedule = self._schedule("sepang", "losail")
+        self._ask_about(retriever, "losail")
+        past = self._rows("races/2025-r23-losail.md", 6, circuit_ref="losail")
+        retriever.db.rpc.return_value.execute.side_effect = [
+            MagicMock(data=[]),  # circuit + season: the race hasn't run
+            MagicMock(data=past),  # circuit only
+        ]
+
+        chunks = await retriever.retrieve("Who is on pole for the Qatar Grand Prix?")
+
+        assert self._filters(retriever) == [
+            {"circuit_ref": "losail", "season": 2026},
+            {"circuit_ref": "losail"},
+        ]
+        assert [c.content for c in chunks] == [r["content"] for r in past[:5]]
+
+    @pytest.mark.asyncio()
+    async def test_relaxing_to_the_circuit_drops_only_the_season(
+        self, retriever: Retriever
+    ) -> None:
+        # Without the linker the classifier's own keys stay in the filter
+        retriever.schedule = self._schedule("losail")
+        retriever.llm.generate.return_value = (
+            '{"intent": "factual", "entities": {"drivers": [], "teams": [],'
+            ' "circuits": [], "seasons": [2026]}, "metadata_filter":'
+            ' {"category": "race", "circuit_ref": "losail", "season": 2026}}'
+        )
+        past = self._rows("races/2025-r23-losail.md", 6, circuit_ref="losail")
+        retriever.db.rpc.return_value.execute.side_effect = [
+            MagicMock(data=[]),
+            MagicMock(data=past),
+        ]
+
+        await retriever.retrieve("Who is on pole for the Qatar Grand Prix?")
+
+        assert self._filters(retriever) == [
+            {"category": "race", "circuit_ref": "losail", "season": 2026},
+            {"category": "race", "circuit_ref": "losail"},
+        ]
+
+    @pytest.mark.asyncio()
+    async def test_a_circuit_off_the_schedule_still_relaxes_to_the_season(
+        self, retriever: Retriever
+    ) -> None:
+        # 2026's Bahrain Grand Prix ran at Sepang: no round at Bahrain's circuit
+        retriever.schedule = self._schedule("sepang", "losail")
+        self._ask_about(retriever, "bahrain")
+        season = self._rows("races/2026-r04-sepang.md", 6, season=2026)
+        retriever.db.rpc.return_value.execute.side_effect = [
+            MagicMock(data=[]),
+            MagicMock(data=season),
+        ]
+
+        await retriever.retrieve("Who won the 2026 Bahrain Grand Prix?")
+
+        assert self._filters(retriever) == [
+            {"circuit_ref": "bahrain", "season": 2026},
+            {"season": 2026},
+        ]
+
+    @pytest.mark.asyncio()
+    async def test_a_scheduled_race_with_a_few_chunks_keeps_the_season_first(
+        self, retriever: Retriever
+    ) -> None:
+        # Some of the race is stored, so the season's races still come next
+        retriever.schedule = self._schedule("losail")
+        self._ask_about(retriever, "losail")
+        stored = self._rows("races/2026-r22-losail.md", 2, season=2026)
+        season = self._rows("races/2026-r21-vegas.md", 6, season=2026)
+        retriever.db.rpc.return_value.execute.side_effect = [
+            MagicMock(data=stored),
+            MagicMock(data=season),
+        ]
+
+        await retriever.retrieve("Who won the 2026 Qatar Grand Prix?")
+
+        assert self._filters(retriever) == [
+            {"circuit_ref": "losail", "season": 2026},
+            {"season": 2026},
+        ]
+
+    @pytest.mark.asyncio()
+    async def test_a_season_without_a_schedule_file_relaxes_to_the_season(
+        self, retriever: Retriever
+    ) -> None:
+        # Losail is on 2026's schedule, but the question is about 2025's race,
+        # and 2025 has no schedule file: the filter's season decides, not this one
+        retriever.schedule = self._schedule("losail")
+        self._ask_about(retriever, "losail", season=2025)
+        season = self._rows("races/2025-r22-vegas.md", 6, season=2025)
+        retriever.db.rpc.return_value.execute.side_effect = [
+            MagicMock(data=[]),
+            MagicMock(data=season),
+        ]
+
+        await retriever.retrieve("Who was on pole for the 2025 Qatar Grand Prix?")
+
+        assert self._filters(retriever) == [
+            {"circuit_ref": "losail", "season": 2025},
+            {"season": 2025},
+        ]
 
     # The production path: a linker, entity searches and coverage together.
 
