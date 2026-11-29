@@ -112,7 +112,8 @@ export function SeasonResultsTable({ results, season }: SeasonResultsTableProps)
               <span
                 className={cn(
                   "font-mono font-semibold tabular-nums",
-                  isDnf ? "text-f1-red" : positionColor(r.position)
+                  // small red text in the brighter red (DESIGN.md); f1-red is 3.69:1 on the panel
+                  isDnf ? "text-f1-red-text" : positionColor(r.position)
                 )}
               >
                 {isDnf ? unclassifiedLabel(r.position_text) : r.position}
@@ -121,7 +122,7 @@ export function SeasonResultsTable({ results, season }: SeasonResultsTableProps)
                 <span
                   className={cn(
                     "text-[10px] font-mono tabular-nums",
-                    gridDelta > 0 ? "text-f1-green" : "text-f1-red"
+                    gridDelta > 0 ? "text-f1-green" : "text-f1-red-text"
                   )}
                 >
                   {gridDelta > 0 ? `+${gridDelta}` : gridDelta}

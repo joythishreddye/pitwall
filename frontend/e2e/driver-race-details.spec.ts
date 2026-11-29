@@ -77,6 +77,16 @@ test("a driver's breadcrumb reads his ref as words", async ({ page }) => {
   await expect(crumb(page)).toHaveText("MAX VERSTAPPEN");
 });
 
+test("a path segment named like an object's own property still reads as a word", async ({ page }) => {
+  // the label lookup found Object's constructor for "constructor" and the page threw
+  const profile = await saved("drivers-antonelli.json");
+  const results = await saved("drivers-antonelli-results-2026.json");
+  await page.route("**/api/v1/drivers/constructor", (route) => route.fulfill({ json: profile }));
+  await page.route("**/api/v1/drivers/constructor/results**", (route) => route.fulfill({ json: results }));
+  await page.goto("/drivers/constructor");
+  await expect(crumb(page)).toHaveText("CONSTRUCTOR");
+});
+
 test("a race's results say who didn't start and who retired", async ({ page }) => {
   await page.goto("/races/193");
   const row = (name: string) => page.locator(".result-row").filter({ hasText: name });

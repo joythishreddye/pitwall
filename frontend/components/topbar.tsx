@@ -43,7 +43,8 @@ function buildBreadcrumbs(pathname: string, raceName?: string): Crumb[] {
     // like max_verstappen reads MAX VERSTAPPEN)
     const isRace = i === 1 && segments[0] === "races";
     const label =
-      SEGMENT_LABELS[seg] ??
+      // own labels only (/drivers/constructor would find Object's constructor and throw on toUpperCase)
+      (Object.hasOwn(SEGMENT_LABELS, seg) ? SEGMENT_LABELS[seg] : undefined) ??
       (isRace
         ? (raceName ?? "Race")
         : seg.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()));
