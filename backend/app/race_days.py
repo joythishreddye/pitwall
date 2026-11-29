@@ -1,10 +1,11 @@
 """The day a race ran where it ran.
 
 The races table stores Jolpica's race date and start time in UTC, so a Saturday
-night race in Las Vegas (20:00 or 22:00 local) is stored on the Sunday. Pages and
-the chat's race docs show the circuit's own day instead: the UTC start moved into
-the circuit's time zone. Standard library only (the zones come from the tzdata
-package in requirements.txt), like app.schedule.
+night race in Las Vegas (20:00 or 22:00 local) is stored on the Sunday. The API
+gives the circuit's own day beside the stored date (``local_date``), and the race
+docs' Date line uses it: the UTC start moved into the circuit's time zone.
+Standard library only (the zones come from the tzdata package in
+requirements.txt), like app.schedule.
 """
 
 from __future__ import annotations
@@ -69,10 +70,13 @@ def local_date(
     (app/race_starts.py), so a row stored before its override still reads right.
     Without a start, a known zone or a readable date and time, the stored date:
     it's the right day for every race that doesn't cross midnight UTC, which is
-    all of them but Las Vegas.
+    all of them but Las Vegas. A malformed overrides file, which fails the seed
+    loudly, leaves the stored values here, so it can't fail a page.
     """
-    day = race_date(season, rnd, day)
-    start = race_time(season, rnd, start)
+    try:
+        day, start = race_date(season, rnd, day), race_time(season, rnd, start)
+    except ValueError:
+        pass
     zone = CIRCUIT_ZONES.get(circuit_ref or "")
     if not day or not start or not zone:
         return day
