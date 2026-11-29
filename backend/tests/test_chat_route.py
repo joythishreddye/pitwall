@@ -5,6 +5,7 @@ import json
 import threading
 import time
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -535,7 +536,7 @@ async def test_the_model_gets_the_race_calendar(wire, monkeypatch) -> None:
     llm, asked = _recording_llm()
     wire(llm)
     note = "This race weekend: Qatar Grand Prix (2026, round 22 of 23):"
-    monkeypatch.setattr(chat_route, "race_calendar_note", lambda: note)
+    monkeypatch.setattr(chat_route, "race_calendar_note", lambda reader=None: note)
 
     response = await _post({"message": "When does the race start?"})
 
@@ -548,12 +549,100 @@ async def test_no_race_calendar_still_answers_without_its_block(
 ) -> None:
     llm, asked = _recording_llm()
     wire(llm)
-    monkeypatch.setattr(chat_route, "race_calendar_note", lambda: None)
+    monkeypatch.setattr(chat_route, "race_calendar_note", lambda reader=None: None)
 
     response = await _post({"message": "When does the race start?"})
 
     assert response.status_code == 200
     assert "[Race Calendar]" not in asked[0][0].content
+
+
+def _calendar_readers(monkeypatch) -> list:
+    """Records the reader zone each question's calendar note was asked for."""
+    readers: list = []
+
+    def note(reader=None) -> str:
+        readers.append(reader)
+        return "Next race weekend: Qatar Grand Prix (2026, round 22 of 23):"
+
+    monkeypatch.setattr(chat_route, "race_calendar_note", note)
+    return readers
+
+
+async def test_the_readers_time_zone_reaches_the_calendar(wire, monkeypatch) -> None:
+    wire(_llm(tokens=["Box"]))
+    readers = _calendar_readers(monkeypatch)
+
+    response = await _post(
+        {"message": "When does the race start?", "time_zone": "America/Los_Angeles"}
+    )
+
+    assert response.status_code == 200
+    assert [r.key for r in readers] == ["America/Los_Angeles"]
+
+
+async def test_a_question_without_a_time_zone_gets_the_calendar_in_utc(
+    wire, monkeypatch
+) -> None:
+    wire(_llm(tokens=["Box"]))
+    readers = _calendar_readers(monkeypatch)
+
+    response = await _post({"message": "When does the race start?"})
+
+    assert response.status_code == 200
+    assert readers == [None]
+
+
+@pytest.mark.parametrize(
+    "time_zone",
+    [
+        "Nope/Zone",
+        "America",
+        "../../etc/passwd",
+        "Asia/Tokyo; drop",
+        "A" * 500,
+        7,
+        None,
+    ],
+)
+async def test_a_time_zone_that_isnt_one_is_dropped_not_refused(
+    wire, monkeypatch, time_zone
+) -> None:
+    wire(_llm(tokens=["Box"]))
+    readers = _calendar_readers(monkeypatch)
+
+    response = await _post(
+        {"message": "When does the race start?", "time_zone": time_zone}
+    )
+
+    assert response.status_code == 200
+    assert readers == [None]
+
+
+async def test_the_model_reads_times_on_the_readers_clock(wire, monkeypatch) -> None:
+    # The real note from the shipped schedule, not a stand-in, at a fixed
+    # moment in Qatar's race week (the real clock would outrun the shipped files)
+    real = chat_route.race_calendar_note
+    monkeypatch.setattr(
+        chat_route,
+        "race_calendar_note",
+        lambda reader=None: real(
+            datetime(2026, 11, 28, 17, 42, tzinfo=UTC), reader=reader
+        ),
+    )
+    llm, asked = _recording_llm()
+    wire(llm)
+
+    response = await _post(
+        {"message": "When does the race start?", "time_zone": "Asia/Tokyo"}
+    )
+
+    assert response.status_code == 200
+    assert "time zone Asia/Tokyo" in asked[0][0].content
+    assert (
+        "- Race: Sun 29 Nov 2026, 16:00 UTC (reader's time: Mon 30 Nov 2026, 01:00 JST)"
+        in asked[0][0].content
+    )
 
 
 @pytest.mark.parametrize(
