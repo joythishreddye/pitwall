@@ -524,7 +524,9 @@ def get_constructor_progression(
     the constructor standings hold the standings after every round that has
     results, each including that round's Grand Prix, the points come from them,
     sprints included. Otherwise they're summed from race_results by each
-    result's team, which hold Grand Prix points only.
+    result's team, which hold Grand Prix points only: no sprints, and no points
+    the FIA took off a team (Racing Point's 15 in 2020), so summed totals and
+    their order can differ from the constructors' table.
 
     Teams are ordered by their latest position (or, summed, by points).
 
