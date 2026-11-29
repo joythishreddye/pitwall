@@ -138,6 +138,12 @@ export function unclassifiedLabel(positionText: string | null | undefined): stri
   return Object.hasOwn(UNCLASSIFIED, code) ? UNCLASSIFIED[code] : "DNF";
 }
 
+/** The day a race ran at its circuit, for showing: the API's `local_date`, else its stored UTC `date`. `date` and
+ *  `time` stay the UTC start that countdowns and past-or-next checks read. */
+export function raceDay(race: { date: string | null; local_date?: string | null }): string | null {
+  return race.local_date ?? race.date;
+}
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** A race's calendar date (YYYY-MM-DD) as "06 Sep", or "06 Sep 2026" with the year. The day is the API's, never

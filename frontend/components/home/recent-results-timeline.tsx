@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Flag } from "lucide-react";
 import { getTeamHexColor } from "@/lib/constants/teams";
 import { useRaceDetail } from "@/lib/hooks/use-races";
+import { raceDay } from "@/lib/format";
 import type { RaceCalendarItem } from "@/lib/schemas/races";
 import { ScannerLine } from "@/components/ui/scanner-line";
 
@@ -47,7 +48,7 @@ function RecentRaceCard({ race }: { race: RaceCalendarItem }) {
         <span className="font-data text-[11px] text-f1-muted uppercase tracking-widest">
           RD {race.round}
         </span>
-        <span className="font-data text-[11px] text-f1-muted">{race.date}</span>
+        <span className="font-data text-[11px] text-f1-muted">{raceDay(race)}</span>
       </div>
 
       {/* Race name */}
