@@ -52,18 +52,19 @@ def _question(qid: str, **modes: tuple[bool, float, float, float]):
 
 
 def test_each_mode_averages_over_the_questions() -> None:
+    # Hit, recall and MRR differ on each question, so a swapped key shows
     summary = ev.summarize(
         [
             _question("q1", **{"vector+intent": (True, 1.0, 1.0, 1.0)}),
-            _question("q2", **{"vector+intent": (True, 0.5, 0.5, 3.0)}),
-            _question("q3", **{"vector+intent": (False, 0.0, 0.0, 2.0)}),
+            _question("q2", **{"vector+intent": (True, 0.5, 0.25, 1.0)}),
+            _question("q3", **{"vector+intent": (False, 0.0, 0.0, 10.0)}),
         ]
     )
     assert set(summary) == set(ev.MODES)
     production = summary["vector+intent"]
     assert production["hit@5"] == pytest.approx(2 / 3)
     assert production["recall@5"] == pytest.approx(0.5)
-    assert production["mrr@5"] == pytest.approx(0.5)
-    # The median, not the mean, so one slow question can't move it
-    assert production["p50_seconds"] == 2.0
+    assert production["mrr@5"] == pytest.approx(1.25 / 3)
+    # The median (1 s), not the mean (4 s), so one slow question can't move it
+    assert production["p50_seconds"] == 1.0
     assert summary["fulltext"]["hit@5"] == 0.0
