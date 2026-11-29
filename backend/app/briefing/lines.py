@@ -89,6 +89,9 @@ class RaceInfo:
     # The sprint already has results: between a sprint and its Grand Prix,
     # only the Grand Prix's points are still to win
     sprint_run: bool = False
+    # False: the data has the race's date but no start time, and ``start`` is
+    # that day at midday UTC; the lines give its date only
+    timed: bool = True
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "start", _utc(self.start))
@@ -215,6 +218,13 @@ def when(instant: datetime, zone: tzinfo) -> str:
     hour = t.hour % 12 or 12
     half = "am" if t.hour < 12 else "pm"
     return f"{day(instant, zone)}, {hour}:{t.minute:02d} {half} {t.tzname()}"
+
+
+def _race_day(race: RaceInfo, zone: tzinfo) -> str:
+    """A race's day in the reader's zone; with no start time, its stored date,
+    which no zone moves (its midday UTC stand-in reads as the next day in
+    Auckland)."""
+    return day(race.start, zone if race.timed else UTC)
 
 
 def _pts(points: float) -> str:
@@ -645,25 +655,28 @@ def _after_race(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[
         circuit = f", at the {nx.circuit}." if nx.circuit else "."
         later = [r for r in s.remaining if r.season == nx.season and r.round > nx.round]
         # The next two by name, then a count, so the detail stays short early on
-        items = [f"{_where(r)} on {day(r.start, zone)}" for r in later[:2]]
+        items = [f"{_where(r)} on {_race_day(r, zone)}" for r in later[:2]]
         if len(later) > 2:
             items.append(f"{len(later) - 2} more")
         then = f" Then {_join(items)}." if items else ""
         where = _where(nx)
-        lines.append(
-            Line(
-                "NEXT RACE",
-                fit_call(
-                    f"Next: {where}, {when(nx.start, zone)}.",
-                    f"Next: {where}, {day(nx.start, zone)}.",
-                    f"Next: {where}.",
-                ),
-                # The start time stays in the detail, since a long place name
-                # can push it out of the call
-                f"{of}{circuit} Lights out {when(nx.start, zone)}.{then}",
-                icon="calendar",
+        if nx.timed:
+            call = fit_call(
+                f"Next: {where}, {when(nx.start, zone)}.",
+                f"Next: {where}, {day(nx.start, zone)}.",
+                f"Next: {where}.",
             )
-        )
+            # The start time stays in the detail, since a long place name
+            # can push it out of the call
+            detail = f"{of}{circuit} Lights out {when(nx.start, zone)}.{then}"
+        else:
+            on = _race_day(nx, zone)
+            call = fit_call(f"Next: {where}, {on}.", f"Next: {where}.")
+            detail = (
+                f"{of}{circuit} It's on {on}; its start time isn't in the data "
+                f"yet.{then}"
+            )
+        lines.append(Line("NEXT RACE", call, detail, icon="calendar"))
 
     chips = [
         f"Who won {at}?",
@@ -787,15 +800,19 @@ def _off_season(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[
         )
     else:
         circuit = f", at the {opener.circuit}" if opener.circuit else ""
+        on = _race_day(opener, zone)
         lines.append(
             Line(
                 "NEXT SEASON",
                 fit_call(
-                    f"{opener.season} starts {day(opener.start, zone)} {_in(opener)}.",
-                    f"{opener.season} starts {day(opener.start, zone)}.",
+                    f"{opener.season} starts {on} {_in(opener)}.",
+                    f"{opener.season} starts {on}.",
                 ),
                 f"Round {opener.round} is the {opener.name}{circuit}: lights out "
-                f"{when(opener.start, zone)}.",
+                f"{when(opener.start, zone)}."
+                if opener.timed
+                else f"Round {opener.round} is the {opener.name}{circuit}. Its "
+                "start time isn't in the data yet.",
                 icon="calendar",
             )
         )

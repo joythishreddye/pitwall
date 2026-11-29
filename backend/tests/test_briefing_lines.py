@@ -608,6 +608,36 @@ def test_the_off_season_gives_round_one_when_its_in_the_data() -> None:
     )
 
 
+@pytest.mark.parametrize("zone", ["Pacific/Auckland", "America/Los_Angeles", "UTC"])
+def test_a_race_with_no_start_time_gives_its_stored_date_and_no_time(
+    zone: str,
+) -> None:
+    # The data has the opener's date only, and midday UTC stands in for its
+    # start: that reads as Monday in Auckland, so the day is the stored date,
+    # and no lights-out time is made up
+    opener = replace(OPENER_2027, start=_utc("2027-03-07T12:00Z"), timed=False)
+    after = replace(
+        AFTER_VEGAS,
+        after_round=23,
+        remaining=(),
+        next_race=opener,
+        latest=replace(AFTER_VEGAS.latest, race=ABU_DHABI),
+    )
+    nxt = build_briefing(View.AFTER_RACE, after, zone).lines[-1]
+    assert nxt.call == "Next: Melbourne, Sun 7 Mar."
+    assert nxt.detail == (
+        "Round 1 of the 2027 season, at the Albert Park Grand Prix Circuit. "
+        "It's on Sun 7 Mar; its start time isn't in the data yet."
+    )
+    off = replace(SEASON_OVER, next_race=opener)
+    season = build_briefing(View.OFF_SEASON, off, zone)
+    assert season.lines[-1].call == "2027 starts Sun 7 Mar in Melbourne."
+    assert season.lines[-1].detail == (
+        "Round 1 is the Australian Grand Prix, at the Albert Park Grand Prix "
+        "Circuit. Its start time isn't in the data yet."
+    )
+
+
 def test_the_off_season_crowns_no_one_a_race_without_a_result_could_still_change() -> (
     None
 ):
