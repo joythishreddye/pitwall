@@ -10,7 +10,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from starlette.datastructures import State
 from supabase import Client
 
@@ -22,7 +22,7 @@ from app.rag.budget import ApiBudget, DailyBudget, seconds_to_next_day
 from app.rag.entities import EntityLinker
 from app.rag.prompt import build_rag_prompt
 from app.rag.query_embedder import QueryEmbedder
-from app.rag.race_calendar import race_calendar_note, season_rounds
+from app.rag.race_calendar import race_calendar_note, reader_zone, season_rounds
 from app.rag.retriever import RaceRef, Retriever
 from app.rag.title_note import title_note
 
@@ -234,6 +234,16 @@ class ChatRequest(BaseModel):
     history: list[HistoryMessage] = Field(default_factory=list, max_length=6)
     # Set when the question is asked from a race page; never part of the text
     race: RaceRef | None = None
+    # The reader's IANA time zone, from the browser, so the race calendar gives
+    # times on the reader's clock too. Anything that isn't one is dropped, never
+    # refused: an odd browser still gets its answer, in UTC
+    time_zone: str | None = None
+
+    @field_validator("time_zone", mode="before")
+    @classmethod
+    def _known_zone(cls, value: object) -> str | None:
+        zone = reader_zone(value)
+        return zone.key if zone else None
 
 
 # ---------------------------------------------------------------------------
@@ -549,8 +559,9 @@ async def chat(
     )
 
     # The weekend's session times, for "When does the race start?" (brief 001's
-    # chips): read from the schedule files, so no wait and no database call
-    calendar_context = race_calendar_note()
+    # chips): read from the schedule files, so no wait and no database call;
+    # on the reader's clock too when the browser sent its time zone
+    calendar_context = race_calendar_note(reader=reader_zone(body.time_zone))
 
     race_note = None
     if body.race is not None:
