@@ -94,7 +94,9 @@ Tokens live in `frontend/app/globals.css` (`@theme`); use the Tailwind classes (
 ## Don't
 - **No text under 11px,** anywhere, at 1440, 768 or 390.
 - **No LIVE label or pulsing live dot outside a session.** "LIVE" means an F1 session is running now, from the
-  session times. Outside one, show the next session or nothing.
+  session times. Outside one, show the next session or nothing. The homepage's race week takes its tags from the
+  briefing, which holds until its `validUntil`: from then until a newer briefing arrives, LIVE and NEXT drop out,
+  "Race under way" or "Results soon" reads UPDATING, and so does THIS WEEKEND. DONE, the times and the countdown stay.
 - **No text still fading in or counting up 400ms after it appears.** Entrances (stagger included) finish within
   300ms; counters show the value on load and animate only when the value changes (150ms). The UI check reads
   contrast 400ms after load, and half-faded text fails it. The homepage has two exceptions (Motion).
@@ -155,9 +157,9 @@ Dated Nov 25, 2026, updated Nov 26. Each page is brought up to this file when it
   the nav), the error, loading and 404 pages: 77 texts under 11px in 17 files, small `text-f1-red` text, faded
   `text-f1-muted/NN` text, `rounded-sm` on some panels, fade-ins longer than 300ms, `box-shadow` glows, a LIVE
   label with a pinging dot on Live while no session is running, and pulsing live dots in Chat.
-- The chart and the number counter are shared with the homepage and changed with it: the Standings chart draws
-  in 300ms with 11px axis labels (labels that would overlap are dropped), and the driver stat tiles no longer
-  count up on load. Still open in both: a changed value counts for 0.8 to 1.05s, not 150ms; on Standings, the
+- Two shared parts are partly brought to this file. The chart, which the homepage shares, draws in 300ms on
+  Standings with 11px axis labels (labels that would overlap are dropped), and the number counter's driver stat
+  tiles no longer count up on load. Still open in both: a changed value counts for 0.8 to 1.05s, not 150ms; on Standings, the
   chart's legend toggles are about 17px tall, under the 44px touch target, and its legend swatches glow
   (`box-shadow`). The homepage's compact chart has a static legend, and neither its marks nor the points' marks
   under it glow.

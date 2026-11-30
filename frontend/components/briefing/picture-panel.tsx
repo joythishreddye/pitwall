@@ -22,6 +22,11 @@ import { FaceTile } from "./face-tile";
 interface PicturePanelProps {
   picture: Briefing["picture"];
   phase: Briefing["phase"];
+  /**
+   * The briefing's validUntil has passed with no newer briefing in, so race week's LIVE and NEXT tags and its race
+   * state may be out of date: the picture leaves them out and says it's updating (DESIGN.md).
+   */
+  stale: boolean;
 }
 
 /**
@@ -31,7 +36,7 @@ interface PicturePanelProps {
  * is already the tallest, and keeps to its content when open lines carry the briefing past it, as a title fight
  * with no chart keeps to its one line.
  */
-export function PicturePanel({ picture, phase }: PicturePanelProps) {
+export function PicturePanel({ picture, phase, stale }: PicturePanelProps) {
   const grows = picture.kind === "podium" || (picture.kind === "title_fight" && hasChart(picture));
   return (
     <section
@@ -44,7 +49,7 @@ export function PicturePanel({ picture, phase }: PicturePanelProps) {
         </h2>
       </div>
       <div className="flex w-full max-w-[760px] flex-1 flex-col gap-5 p-4 min-[1360px]:max-w-none">
-        {picture.kind === "sessions" && <RaceWeek picture={picture} phase={phase} />}
+        {picture.kind === "sessions" && <RaceWeek picture={picture} phase={phase} stale={stale} />}
         {picture.kind === "podium" && <Podium picture={picture} />}
         {picture.kind === "title_fight" && <TitleFight picture={picture} />}
       </div>
@@ -60,7 +65,7 @@ function startPoint(d: string): [number, number] | null {
   return m ? [Number(m[1]), Number(m[2])] : null;
 }
 
-function RaceWeek({ picture, phase }: { picture: SessionsPicture; phase: Briefing["phase"] }) {
+function RaceWeek({ picture, phase, stale }: { picture: SessionsPicture; phase: Briefing["phase"]; stale: boolean }) {
   const key = getCircuitMeta(picture.circuit)?.key;
   const path = key ? circuitPaths[key] : undefined;
   const start = path ? startPoint(path.d) : null;
@@ -92,17 +97,18 @@ function RaceWeek({ picture, phase }: { picture: SessionsPicture; phase: Briefin
           )}
         </div>
       )}
+      {/* The countdown runs on the page's own clock, so it stays when the briefing is out of date */}
       {phase === "countdown" ? (
         <Countdown raceStart={picture.raceStart} raceStartText={picture.raceStartText} />
       ) : (
         <div>
           <p className="font-data text-lg font-semibold uppercase tracking-widest text-f1-text">
-            {phase === "under_way" ? "Race under way" : "Results soon"}
+            {stale ? "Updating" : phase === "under_way" ? "Race under way" : "Results soon"}
           </p>
           <p className="font-data text-xs text-f1-muted">Lights out {picture.raceStartText}</p>
         </div>
       )}
-      <Weekend sessions={picture.sessions} />
+      <Weekend sessions={picture.sessions} stale={stale} />
     </>
   );
 }
@@ -135,10 +141,20 @@ const SESSION_TAG: Record<SessionSlot["state"], string | null> = {
   later: null,
 };
 
-function Weekend({ sessions }: { sessions: SessionSlot[] }) {
+/**
+ * A session's tag as the page can still stand by it. Past the briefing's validUntil a LIVE session may have ended
+ * and the NEXT one started, while DONE stays true: a session that has ended stays ended.
+ */
+function shownState(state: SessionSlot["state"], stale: boolean): SessionSlot["state"] {
+  return stale && (state === "live" || state === "next") ? "later" : state;
+}
+
+function Weekend({ sessions, stale }: { sessions: SessionSlot[]; stale: boolean }) {
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="font-data text-[11px] uppercase tracking-widest text-f1-muted">This weekend</h3>
+      <h3 className="font-data text-[11px] uppercase tracking-widest text-f1-muted">
+        {stale ? "This weekend · Updating" : "This weekend"}
+      </h3>
       {sessions.length === 0 ? (
         <p className="text-sm text-f1-muted">
           The session times aren&apos;t out yet. They show here once the calendar has them.
@@ -153,7 +169,7 @@ function Weekend({ sessions }: { sessions: SessionSlot[] }) {
               <span className="text-sm text-f1-text">{s.label}</span>
               <span className="flex items-center gap-3">
                 <span className="font-data text-xs text-f1-muted">{s.startText ?? s.date}</span>
-                <SessionTag state={s.state} />
+                <SessionTag state={shownState(s.state, stale)} />
               </span>
             </li>
           ))}
@@ -180,7 +196,10 @@ function SessionTag({ state }: { state: SessionSlot["state"] }) {
   );
 }
 
-/** Shown only while a session runs (its start to its scheduled end); the dot pulses unless motion is reduced. */
+/**
+ * Shown only while a session runs (its start to its scheduled end) and the briefing saying so is in date; the dot
+ * pulses unless motion is reduced.
+ */
 function LiveTag() {
   const scope = useRef<HTMLSpanElement>(null);
   useGSAP(

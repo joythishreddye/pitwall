@@ -290,6 +290,124 @@ test("an open page waiting on a result asks again within 5 minutes and shows the
   expect(asks).toBe(2);
 });
 
+/** The race-week example's fields the changed copies below touch. */
+interface RaceWeek {
+  phase: string | null;
+  generatedAt: string;
+  validUntil: string | null;
+  picture: { sessions: { state: string }[] };
+}
+
+/**
+ * Qatar's race week as the API would answer at `at`: each session's tag in weekend order, the phase, and the next
+ * moment the clock alone changes the page (validUntil: a session starting or ending).
+ */
+async function qatarAt(at: string, states: string[], validUntil: string, phase = "countdown"): Promise<RaceWeek> {
+  const briefing = await savedBriefing<RaceWeek>("race-week-qatar");
+  briefing.picture.sessions.forEach((s, i) => {
+    s.state = states[i];
+  });
+  return { ...briefing, phase, generatedAt: at, validUntil };
+}
+
+/**
+ * Open a briefing with the clock paused at `at` as it arrives, so the page's timers run only as far as the test
+ * moves the clock. Each later ask gets `later(ask)`: a briefing, or "down" to fail it. Returns the asks so far.
+ */
+async function openPausedAt(page: Page, at: string, first: RaceWeek, later: (ask: number) => RaceWeek | "down") {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let asks = 0;
+  await page.route("**/api/v1/briefing**", async (route) => {
+    asks += 1;
+    if (asks === 1) {
+      await held;
+      return route.fulfill({ json: first });
+    }
+    const answer = later(asks);
+    return answer === "down" ? route.abort() : route.fulfill({ json: answer });
+  });
+  await page.clock.install({ time: new Date(Date.parse(at) - 60_000) });
+  await page.goto("/");
+  await page.clock.pauseAt(new Date(at));
+  release();
+  return () => asks;
+}
+
+/** Move the paused clock on to `seconds` after `at`; a timer due on the way fires once, as when a laptop wakes. */
+async function pauseAfter(page: Page, at: string, seconds: number) {
+  await page.clock.pauseAt(new Date(Date.parse(at) + seconds * 1000));
+}
+
+// A session's tags hold only until the briefing's validUntil, its next session start or end. The page asks again at
+// most once a minute and keeps its briefing through a failed ask, so at that moment it stops showing LIVE and NEXT
+// on its own clock and says it's updating, until a newer briefing comes (DESIGN.md: no LIVE label outside a session)
+test("past its validUntil, race week drops its Live and Next tags until a newer briefing, even when an ask fails", async ({
+  page,
+}) => {
+  const at = "2026-11-27T17:59:30Z"; // 30 s before Practice 2's scheduled end
+  const live = await qatarAt(at, ["done", "live", "next", "later", "later"], "2026-11-27T18:00:00Z");
+  const newer = await qatarAt("2026-11-27T18:01:30Z", ["done", "done", "next", "later", "later"], "2026-11-28T14:30:00Z");
+  const asks = await openPausedAt(page, at, live, (ask) => (ask === 2 ? "down" : newer));
+  const sessions = picture(page).getByRole("listitem");
+  const tag = (text: string) => picture(page).getByText(text, { exact: true });
+  const weekend = (name: string) => picture(page).getByRole("heading", { level: 3, name, exact: true });
+
+  await stepUntil(page, tag("Live"), 1);
+  // Before its validUntil, the tags stand
+  await pauseAfter(page, at, 29);
+  await expect(sessions.nth(1)).toContainText("Live");
+  await expect(picture(page).locator("[data-dot]")).toHaveCount(1);
+  await expect(sessions.nth(2)).toContainText("Next");
+  await expect(weekend("This weekend")).toBeVisible();
+
+  // Past it, before the page may ask again: Live and Next go, while Done, the times and the countdown stay
+  await pauseAfter(page, at, 31);
+  await stepUntil(page, weekend("This weekend · Updating"), 1);
+  await expect(tag("Live")).toHaveCount(0);
+  await expect(picture(page).locator("[data-dot]")).toHaveCount(0);
+  await expect(tag("Next")).toHaveCount(0);
+  await expect(sessions.nth(0)).toContainText("Done");
+  await expect(sessions.nth(1)).toContainText("Fri 27 Nov, 9:00 am PST");
+  await expect(page.getByRole("timer", { name: "Time to the race" })).toBeVisible();
+  expect(asks()).toBe(1);
+
+  // The next ask fails: the page keeps its briefing, and still says it's updating
+  await pauseAfter(page, at, 61);
+  await expect.poll(asks).toBe(2);
+  await page.clock.runFor(100);
+  await expect(weekend("This weekend · Updating")).toBeVisible();
+  await expect(tag("Live")).toHaveCount(0);
+
+  // A newer briefing brings its tags back
+  await pauseAfter(page, at, 125);
+  await expect.poll(asks).toBe(3);
+  await stepUntil(page, weekend("This weekend"), 1);
+  await expect(sessions.nth(1)).toContainText("Done");
+  await expect(sessions.nth(2)).toContainText("Next");
+});
+
+test("past its validUntil, 'Race under way' gives way to 'Updating'", async ({ page }) => {
+  const at = "2026-11-29T17:59:30Z"; // 30 s before the race's scheduled end
+  const live = await qatarAt(at, ["done", "done", "done", "done", "live"], "2026-11-29T18:00:00Z", "under_way");
+  await openPausedAt(page, at, live, () => "down");
+  const text = (shown: string) => picture(page).getByText(shown, { exact: true });
+
+  await stepUntil(page, text("Race under way"), 1);
+  await pauseAfter(page, at, 29);
+  await expect(text("Race under way")).toBeVisible();
+  await expect(text("Live")).toBeVisible();
+
+  await pauseAfter(page, at, 31);
+  await stepUntil(page, text("Updating"), 1);
+  await expect(text("Race under way")).toHaveCount(0);
+  await expect(text("Live")).toHaveCount(0);
+  await expect(text("Lights out Sun 29 Nov, 8:00 am PST")).toBeVisible();
+  await expect(text("Done")).toHaveCount(4);
+});
+
 // The page makes one request, so a failed one leaves nothing to show but the retry notice (the old homepage's
 // partial-data notices went with its tiles: home-partial.spec.ts before brief 001).
 test("a briefing that doesn't arrive says so, keeps its notice through a failed retry, then loads", async ({

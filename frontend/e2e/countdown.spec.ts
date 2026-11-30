@@ -1,8 +1,9 @@
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 
-// The Next Race tile counts to the race's start: Jolpica's UTC start time, which the API sends without a
-// zone ("16:00:00"). Qatar 2026 starts 2026-11-29T16:00Z (e2e/fixtures/api/seasons-2026-races.json).
+// The briefing's countdown and the races pages agree on when a race starts: Qatar 2026 at 2026-11-29T16:00Z. The
+// briefing sends that instant with its zone; the races pages read Jolpica's UTC start time, which the API sends
+// without a zone ("16:00:00", e2e/fixtures/api/seasons-2026-races.json).
 
 // Nothing reaches the network beyond this machine (as in shell.spec.ts).
 test.beforeEach(async ({ context, baseURL }) => {
@@ -19,7 +20,8 @@ for (const timezoneId of ["America/Los_Angeles", "Asia/Tokyo"]) {
 
     // The homepage's countdown is the briefing's now (home.spec.ts): it counts to the instant the briefing
     // sends, so the zone can't move it. RACE DAY isn't on the briefing page, so its two tests went with the
-    // old Next Race tile.
+    // old Next Race tile. The saved example holds until Practice 1 (Nov 27), so on Nov 28 the page also says it's
+    // updating; its countdown runs on the page's own clock and stays (home.spec.ts).
     test("the homepage counts to the race's start, not to midnight of its day", async ({ page }) => {
       const file = path.join(test.info().project.testDir, "fixtures/api/briefing/race-week-qatar.json");
       await page.route("**/api/v1/briefing**", (route) => route.fulfill({ path: file }));

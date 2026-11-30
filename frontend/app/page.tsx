@@ -1,6 +1,7 @@
 "use client";
 
 import { useBriefing } from "@/lib/hooks/use-briefing";
+import { usePassed } from "@/lib/hooks/use-passed";
 import { DataLinkDown } from "@/components/data-link-down";
 import { ScannerLine } from "@/components/ui/scanner-line";
 import { BriefingPanel } from "@/components/briefing/briefing-panel";
@@ -15,6 +16,9 @@ import { AskPanel } from "@/components/briefing/ask-panel";
 export default function HomePage() {
   const briefing = useBriefing();
   const { data, isFetching, refetch } = briefing;
+  // Race week's session tags and race state hold until the briefing's validUntil. The page asks again at most once a
+  // minute and keeps its briefing through a failed ask, so from that moment the picture stops showing them itself
+  const stale = usePassed(data?.validUntil ?? null);
 
   // A load failed and nothing has arrived. Unlike the error and loading flags, this holds through a retry: a
   // refetch with no data clears the error and goes back to pending, which would unmount the notice, flash the
@@ -49,7 +53,7 @@ export default function HomePage() {
         </div>
         {/* A flex column, so the picture can take the whole height of its grid area (picture-panel.tsx) */}
         <div className="min-w-0 min-[1360px]:flex min-[1360px]:flex-col min-[1360px]:[grid-area:pic]">
-          <PicturePanel picture={data.picture} phase={data.phase} />
+          <PicturePanel picture={data.picture} phase={data.phase} stale={stale} />
         </div>
         <div className="min-w-0 min-[1360px]:[grid-area:ask]">
           <AskPanel chips={data.chips} />
