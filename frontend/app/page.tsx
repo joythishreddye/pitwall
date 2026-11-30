@@ -13,9 +13,13 @@ import { AskPanel } from "@/components/briefing/ask-panel";
  * when someone asks.
  */
 export default function HomePage() {
-  const { data, isLoading, error, isFetching, refetch } = useBriefing();
+  const briefing = useBriefing();
+  const { data, isFetching, refetch } = briefing;
 
-  if (error && !data) {
+  // A load failed and nothing has arrived. Unlike the error and loading flags, this holds through a retry: a
+  // refetch with no data clears the error and goes back to pending, which would unmount the notice, flash the
+  // loader and restart the notice's limited auto-retries from zero on every failure
+  if (!data && briefing.errorUpdateCount > 0) {
     return (
       <div className="px-4 py-6 md:p-8">
         <DataLinkDown onRetry={() => void refetch()} isRetrying={isFetching} />
@@ -23,7 +27,7 @@ export default function HomePage() {
     );
   }
 
-  if (isLoading || !data) {
+  if (!data) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 px-4 py-32">
         <ScannerLine className="w-full max-w-md" />

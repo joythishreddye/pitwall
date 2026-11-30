@@ -78,7 +78,7 @@ test("a line opens its detail and closes it again", async ({ page }) => {
 });
 
 test("the page asks the chat nothing until someone does, and a chip sends one question", async ({ page }) => {
-  const asked: { message: string; history: unknown[]; chip?: boolean }[] = [];
+  const asked: { message: string; history: unknown[]; time_zone?: string; chip?: boolean }[] = [];
   await page.route("**/api/v1/chat", (route) => {
     asked.push(route.request().postDataJSON());
     const events = [
@@ -99,7 +99,10 @@ test("the page asks the chat nothing until someone does, and a chip sends one qu
 
   await page.getByRole("button", { name: "When does the race start?" }).click();
   await expect(page.getByRole("log", { name: "Answers" })).toContainText("Lights out is at 8:00 am on Sunday.");
-  expect(asked).toEqual([{ message: "When does the race start?", history: [], chip: true }]);
+  // Alone, flagged as a chip, and with the reader's zone, as every chat question carries (use-chat.ts)
+  expect(asked).toEqual([
+    { message: "When does the race start?", history: [], time_zone: "America/Los_Angeles", chip: true },
+  ]);
 });
 
 test("an open page waiting on a result asks again within 5 minutes and shows the podium", async ({ page }) => {
@@ -116,4 +119,41 @@ test("an open page waiting on a result asks again within 5 minutes and shows the
   await page.clock.fastForward("05:01");
   await expect(page.getByRole("link", { name: "See the full result" })).toBeVisible();
   expect(asks).toBe(2);
+});
+
+// The page makes one request, so a failed one leaves nothing to show but the retry notice (the old homepage's
+// partial-data notices went with its tiles: home-partial.spec.ts before brief 001).
+test("a briefing that doesn't arrive says so, keeps its notice through a failed retry, then loads", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "error" && !msg.text().includes("net::ERR_FAILED")) errors.push(msg.text());
+  });
+  const briefing = /\/api\/v1\/briefing(\?.*)?$/;
+  await page.route(briefing, (route) => route.abort("failed"));
+  await page.clock.setFixedTime(new Date("2026-11-25T19:00:00Z"));
+  await page.goto("/");
+
+  const notice = page.getByTestId("data-link-down");
+  await expect(notice).toContainText("Data link lost");
+
+  // A retry that fails again keeps the same notice up: a remount would restart its auto-retries from zero, so
+  // they'd never stop, and the loader would flash in between
+  await notice.evaluate((el) => el.setAttribute("data-first", "yes"));
+  const failedAgain = page.waitForEvent("requestfailed", (req) => briefing.test(req.url()));
+  await notice.getByRole("button", { name: "Retry now" }).click();
+  await failedAgain;
+  await expect(page.getByRole("button", { name: "Retry now" })).toBeEnabled();
+  await expect(page.locator('[data-testid="data-link-down"][data-first="yes"]')).toHaveCount(1);
+  await expect(page.getByText("Loading the briefing")).toHaveCount(0);
+
+  // The next retry gets through, with the saved Qatar race-week example
+  await page.unroute(briefing);
+  const file = path.join(test.info().project.testDir, "fixtures/api/briefing", "race-week-qatar.json");
+  await page.route("**/api/v1/briefing**", (route) => route.fulfill({ path: file }));
+  await notice.getByRole("button", { name: "Retry now" }).click();
+  await expect(page.getByTestId("data-link-down")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Qatar Grand Prix");
+  expect(errors).toEqual([]);
 });

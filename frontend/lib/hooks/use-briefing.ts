@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import { BriefingSchema, type Briefing } from "@/lib/schemas/briefing";
+import { readerTimeZone } from "@/lib/time-zone";
 
 // However soon the page changes, it asks again at most once a minute
 const MIN_DELAY_MS = 60_000;
@@ -8,15 +9,6 @@ const MIN_DELAY_MS = 60_000;
 const DATA_DELAY_MS = 60 * 60_000;
 // While a race's result isn't in, every 5 minutes: the result arriving is a data change, not a clock one
 const RESULTS_SOON_DELAY_MS = 5 * 60_000;
-
-/** The reader's IANA zone, so the briefing's times come back in it. */
-function readerZone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  } catch {
-    return "UTC";
-  }
-}
 
 /**
  * How long until the briefing should be asked for again: its `validUntil` (the next instant the clock
@@ -43,7 +35,8 @@ function staleOnReturn(briefing: Briefing | undefined, fetchedAt: number, now: n
 
 /** The homepage's briefing: one request, in the reader's zone, asked again when it goes stale. */
 export function useBriefing() {
-  const tz = readerZone();
+  // The reader's zone, so the briefing's times come back in it; UTC when the browser can't say
+  const tz = readerTimeZone() ?? "UTC";
   return useQuery<Briefing>({
     queryKey: ["briefing", tz],
     queryFn: async () => {
