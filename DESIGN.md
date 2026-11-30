@@ -94,10 +94,13 @@ Tokens live in `frontend/app/globals.css` (`@theme`); use the Tailwind classes (
 ## Don't
 - **No text under 11px,** anywhere, at 1440, 768 or 390.
 - **No LIVE label or pulsing live dot outside a session.** "LIVE" means an F1 session is running now, from the
-  session times. Outside one, show the next session or nothing.
+  session times. Outside one, show the next session or nothing. The homepage's race week takes its tags from the
+  briefing, which holds until its `validUntil`: from then until a newer briefing arrives, LIVE and NEXT drop out,
+  "Race under way" or "Results soon" reads UPDATING, and so does THIS WEEKEND. DONE, the times and the countdown stay.
+  A briefing already past its `validUntil` when the page starts from it reads UPDATING from the first paint.
 - **No text still fading in or counting up 400ms after it appears.** Entrances (stagger included) finish within
   300ms; counters show the value on load and animate only when the value changes (150ms). The UI check reads
-  contrast 400ms after load, and half-faded text fails it.
+  contrast 400ms after load, and half-faded text fails it. The homepage has two exceptions (Motion).
 - No corner radius on panels; `rounded-sm` at most on small controls; `rounded-full` only for dots and avatars.
 - No shadows for elevation, no glassmorphism or `backdrop-blur`, no decorative gradients (team-colour face tiles
   and the photo fade into `f1-dark-2` are the exceptions), no carbon-fibre texture, no speed lines.
@@ -112,6 +115,15 @@ Tokens live in `frontend/app/globals.css` (`@theme`); use the Tailwind classes (
   `pitwall-pulse` (status).
 - Durations: entrance 300ms, hover and focus 100ms (CSS), data update 150ms, a circuit outline drawing in 1.8 to
   3.5s (a line, not text). Stagger at most 50ms per item.
+- **Two homepage exceptions** (Joythish's picks on Nov 27, from two demo pages):
+  - The briefing's calls type in letter by letter, one after another, at full contrast, all done in about 1 s,
+    with the engineer's cyan cursor after the letter just typed (letters and cursor confirmed Nov 29;
+    `components/briefing/briefing-panel.tsx`).
+  - The off-season title fight's lines draw in 2.4 s. Its legend and the points under it are there from the start
+    (`components/briefing/picture-panel.tsx`). They draw in once per title fight: a resize or a turned phone
+    redraws them at the new size, already drawn.
+  - Neither runs under reduced motion. Everywhere else the 300ms rule holds: /standings draws the same chart in 0.3 s.
+  - The UI check's screenshots are taken about 0.5 s after load, so they catch both partway through.
 - **Motion (`motion/react`) is installed but unused.** `components/providers.tsx` wraps the app in `LazyMotion`;
   nothing renders an `m.*` component, `PageTransition` isn't rendered, and nothing provides `AnimatePresence`.
   Card's hover is CSS (`components/ui/card.tsx`). Don't add page transitions or `whileHover` with it; new motion
@@ -147,28 +159,13 @@ Dated Nov 25, 2026, updated Nov 26. Each page is brought up to this file when it
   the nav), the error, loading and 404 pages: 77 texts under 11px in 17 files, small `text-f1-red` text, faded
   `text-f1-muted/NN` text, `rounded-sm` on some panels, fade-ins longer than 300ms, `box-shadow` glows, a LIVE
   label with a pinging dot on Live while no session is running, and pulsing live dots in Chat.
-- The chart and the number counter are shared with the homepage and changed with it: the Standings chart draws
-  in 300ms with 11px axis labels (labels that would overlap are dropped), and the driver stat tiles no longer
-  count up on load. Still open in both: a changed value counts for 0.8 to 1.05s, not 150ms; the chart's legend
-  toggles are about 17px tall, under the 44px touch target, and its legend swatches glow (`box-shadow`).
-- The homepage was brought up to this file on Nov 25 only as far as the UI check needs (its tiles and chart
-  settle at once, no watermark, a team-colour wash when there's no photo, readable numbers, 11px labels, no
-  pulsing RACE DAY dot). Left as is until the briefing homepage (`docs/briefs/001-briefing-homepage.md`)
-  replaces the page from Nov 27:
-  - the chart's totals leave out sprints (402 points on the leader tile, 371 on the chart), a data gap;
-  - below 1024px the top-5 strip scrolls sideways with no cue that the last drivers are off to the right (P4
-    and P5 at 768, P3 to P5 on phones), and at 768 and 390 the Recent Results row is cut off at the tile's edge
-    (the third race at 768; on phones only the latest race shows in full);
-  - on phones the leader tile's "CHAMPIONSHIP LEADER" label sits right on the P1 badge, with no gap;
-  - the six tile labels ("CHAMPIONSHIP LEADER", "NEXT RACE" and the rest) are in Inter, not `font-data`, and
-    most driver, team and race names are in IBM Plex Sans, not Inter;
-  - colours outside their meanings (green is a gain or a personal best, cyan the engineer, data highlights or
-    focus): `f1-green` on the Next Race calendar icon and its RACE DAY label and dot; `f1-cyan` on the Next Race
-    track outline, the Constructor Leader trend icon and the chart's View Full link;
-  - the leader tiles show the points in the team colour, and the drivers' tile shows its P1 badge as dark text
-    on the team colour: fine with today's leader (Mercedes), but the badge falls under 4.5:1 with a Red Bull
-    (4.0), Ferrari (4.1) or Audi (2.9) leader, and Audi points would break "Audi never as text";
-  - the View Full link is about 16px tall, under the 44px touch target;
-  - glows (`box-shadow`) on the RACE DAY dot and on the leader tile's hover;
-  - when the API can't be reached, its notice is a `rounded-sm` panel with a retry button under 44px tall and a
-    150ms hover; a race with no result says only "No result".
+- Two shared parts are partly brought to this file. The chart, which the homepage shares, draws in 300ms on
+  Standings with 11px axis labels (labels that would overlap are dropped), and the number counter's driver stat
+  tiles no longer count up on load. Still open in both: a changed value counts for 0.8 to 1.05s, not 150ms; on Standings, the
+  chart's legend toggles are about 17px tall, under the 44px touch target, and its legend swatches glow
+  (`box-shadow`). The homepage's compact chart has a static legend, and neither its marks nor the points' marks
+  under it glow.
+- The homepage is the engineer's briefing (`docs/briefs/001-briefing-homepage.md`), built to this file with
+  Motion's two exceptions; the tiles listed here before went with the old page. One departure stays: when the
+  briefing can't be reached, its notice (`components/data-link-down.tsx`) is a `rounded-sm` panel with a retry
+  button under 44px tall and a 150ms hover.

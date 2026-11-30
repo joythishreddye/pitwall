@@ -1,0 +1,4468 @@
+{
+  "run_at": "2026-11-29T0142Z",
+  "embedder": "local",
+  "reranker": "local",
+  "intent_model": "openai/gpt-oss-20b",
+  "linker": true,
+  "intent_cache": {
+    "file": "intent_cache_heldout.json",
+    "replayed": 11,
+    "asked": 25,
+    "failed": 0
+  },
+  "gold_file": "rag_heldout.json",
+  "gold_version": 1,
+  "summary": {
+    "fulltext": {
+      "hit@5": 0.7222222222222222,
+      "recall@5": 0.6944444444444444,
+      "mrr@5": 0.6375,
+      "p50_seconds": 0.3203007085248828
+    },
+    "fulltext+intent(raw)": {
+      "hit@5": 0.7777777777777778,
+      "recall@5": 0.7638888888888888,
+      "mrr@5": 0.7092592592592593,
+      "p50_seconds": 0.3438820210285485
+    },
+    "fulltext+intent": {
+      "hit@5": 0.8888888888888888,
+      "recall@5": 0.8333333333333334,
+      "mrr@5": 0.8273148148148148,
+      "p50_seconds": 0.3081853744806722
+    },
+    "vector": {
+      "hit@5": 0.8055555555555556,
+      "recall@5": 0.7916666666666666,
+      "mrr@5": 0.7523148148148148,
+      "p50_seconds": 1.7039859170326963
+    },
+    "vector+intent(raw)": {
+      "hit@5": 0.8611111111111112,
+      "recall@5": 0.8333333333333334,
+      "mrr@5": 0.7564814814814815,
+      "p50_seconds": 0.6801197500899434
+    },
+    "vector+intent": {
+      "hit@5": 1,
+      "recall@5": 0.9722222222222222,
+      "mrr@5": 0.9138888888888889,
+      "p50_seconds": 0.5600670204730704
+    },
+    "vector+scan": {
+      "hit@5": 1,
+      "recall@5": 0.9722222222222222,
+      "mrr@5": 0.9,
+      "p50_seconds": 0.6834430210292339
+    },
+    "full": {
+      "hit@5": 0.9722222222222222,
+      "recall@5": 0.9444444444444444,
+      "mrr@5": 0.6875,
+      "p50_seconds": 5.467567187384702
+    }
+  },
+  "questions": [
+    {
+      "id": "ho-01",
+      "kind": "driver",
+      "question": "what's alonso's best finish this year",
+      "expected": [
+        "drivers/alonso.md"
+      ],
+      "raw_filter": {
+        "driver_ref": "alonso"
+      },
+      "intent_filter": {
+        "driver_ref": "alonso"
+      },
+      "scan_filter": {
+        "driver_ref": "alonso"
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "teams/aston_martin.md",
+            "drivers/alonso.md",
+            "drivers/albon.md",
+            "drivers/antonelli.md",
+            "drivers/arvid_lindblad.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.5,
+          "seconds": 0.687
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "drivers/alonso.md",
+            "drivers/alonso.md",
+            "teams/aston_martin.md",
+            "drivers/albon.md",
+            "drivers/antonelli.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.369
+        },
+        "fulltext+intent": {
+          "sources": [
+            "drivers/alonso.md",
+            "drivers/alonso.md",
+            "teams/aston_martin.md",
+            "drivers/albon.md",
+            "drivers/antonelli.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.506
+        },
+        "vector": {
+          "sources": [
+            "history/iconic-races.md",
+            "history/iconic-races.md",
+            "history/iconic-races.md",
+            "races/2026-r06-monaco.md",
+            "races/2026-r12-zandvoort.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 3.176
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "drivers/alonso.md",
+            "drivers/alonso.md",
+            "drivers/alonso.md",
+            "drivers/alonso.md",
+            "history/iconic-races.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 3.678
+        },
+        "vector+intent": {
+          "sources": [
+            "drivers/alonso.md",
+            "drivers/alonso.md",
+            "drivers/alonso.md",
+            "drivers/alonso.md",
+            "history/iconic-races.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 1.909
+        },
+        "vector+scan": {
+          "sources": [
+            "drivers/alonso.md",
+            "drivers/alonso.md",
+            "drivers/alonso.md",
+            "drivers/alonso.md",
+            "history/iconic-races.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.911
+        },
+        "full": {
+          "sources": [
+            "history/iconic-races.md",
+            "teams/aston_martin.md",
+            "history/iconic-races.md",
+            "races/2022-r11-red_bull_ring.md",
+            "drivers/alonso.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.2,
+          "seconds": 12.88
+        }
+      }
+    },
+    {
+      "id": "ho-02",
+      "kind": "driver",
+      "question": "How many DNFs does Valtteri Bottas have in 2026?",
+      "expected": [
+        "drivers/bottas.md"
+      ],
+      "raw_filter": {
+        "driver_ref": "bottas"
+      },
+      "intent_filter": {
+        "driver_ref": "bottas"
+      },
+      "scan_filter": {
+        "driver_ref": "bottas"
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "drivers/bottas.md",
+            "teams/cadillac.md",
+            "races/2026-r20-interlagos.md",
+            "teams/cadillac.md",
+            "races/2026-r11-hungaroring.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.598
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "drivers/bottas.md",
+            "drivers/bottas.md",
+            "drivers/bottas.md",
+            "teams/cadillac.md",
+            "races/2026-r20-interlagos.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.695
+        },
+        "fulltext+intent": {
+          "sources": [
+            "drivers/bottas.md",
+            "drivers/bottas.md",
+            "drivers/bottas.md",
+            "teams/cadillac.md",
+            "races/2026-r20-interlagos.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.338
+        },
+        "vector": {
+          "sources": [
+            "races/2026-r18-americas.md",
+            "races/2026-r12-zandvoort.md",
+            "races/2026-r20-interlagos.md",
+            "races/2026-r11-hungaroring.md",
+            "races/2026-r06-monaco.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.959
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "drivers/bottas.md",
+            "drivers/bottas.md",
+            "drivers/bottas.md",
+            "drivers/bottas.md",
+            "races/2026-r18-americas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.848
+        },
+        "vector+intent": {
+          "sources": [
+            "drivers/bottas.md",
+            "drivers/bottas.md",
+            "drivers/bottas.md",
+            "drivers/bottas.md",
+            "races/2026-r18-americas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.53
+        },
+        "vector+scan": {
+          "sources": [
+            "drivers/bottas.md",
+            "drivers/bottas.md",
+            "drivers/bottas.md",
+            "drivers/bottas.md",
+            "races/2026-r18-americas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.746
+        },
+        "full": {
+          "sources": [
+            "teams/aston_martin.md",
+            "teams/mercedes.md",
+            "teams/ferrari.md",
+            "teams/alpine.md",
+            "drivers/bottas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.2,
+          "seconds": 5.612
+        }
+      }
+    },
+    {
+      "id": "ho-03",
+      "kind": "driver",
+      "question": "Is Pierre Gasly having a good season?",
+      "expected": [
+        "drivers/gasly.md"
+      ],
+      "raw_filter": {
+        "driver_ref": "gasly"
+      },
+      "intent_filter": {
+        "driver_ref": "gasly"
+      },
+      "scan_filter": {
+        "driver_ref": "gasly"
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "drivers/gasly.md",
+            "history/iconic-races.md",
+            "races/2020-r03-hungaroring.md",
+            "races/2025-r06-miami.md",
+            "teams/alpine.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.197
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "drivers/gasly.md",
+            "drivers/gasly.md",
+            "history/iconic-races.md",
+            "races/2020-r03-hungaroring.md",
+            "races/2025-r06-miami.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.262
+        },
+        "fulltext+intent": {
+          "sources": [
+            "drivers/gasly.md",
+            "drivers/gasly.md",
+            "history/iconic-races.md",
+            "races/2020-r03-hungaroring.md",
+            "races/2025-r06-miami.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.283
+        },
+        "vector": {
+          "sources": [
+            "drivers/gasly.md",
+            "teams/alpine.md",
+            "history/iconic-races.md",
+            "races/2024-r23-losail.md",
+            "races/2025-r06-miami.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 1.015
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "drivers/gasly.md",
+            "drivers/gasly.md",
+            "drivers/gasly.md",
+            "drivers/gasly.md",
+            "teams/alpine.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.663
+        },
+        "vector+intent": {
+          "sources": [
+            "drivers/gasly.md",
+            "drivers/gasly.md",
+            "drivers/gasly.md",
+            "drivers/gasly.md",
+            "teams/alpine.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.527
+        },
+        "vector+scan": {
+          "sources": [
+            "drivers/gasly.md",
+            "drivers/gasly.md",
+            "drivers/gasly.md",
+            "drivers/gasly.md",
+            "teams/alpine.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.695
+        },
+        "full": {
+          "sources": [
+            "history/iconic-races.md",
+            "drivers/gasly.md",
+            "races/2026-r05-villeneuve.md",
+            "teams/alpine.md",
+            "races/2025-r06-miami.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.5,
+          "seconds": 4.603
+        }
+      }
+    },
+    {
+      "id": "ho-04",
+      "kind": "driver",
+      "question": "How many points has Isack Hadjar scored in 2026?",
+      "expected": [
+        "drivers/hadjar.md"
+      ],
+      "raw_filter": {
+        "driver_ref": "isack_hadjar"
+      },
+      "intent_filter": {
+        "driver_ref": "hadjar"
+      },
+      "scan_filter": {
+        "driver_ref": "hadjar"
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "teams/red_bull.md",
+            "drivers/hadjar.md",
+            "teams/red_bull.md",
+            "races/2026-r04-miami.md",
+            "races/2026-r01-albert_park.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.5,
+          "seconds": 0.245
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "teams/red_bull.md",
+            "drivers/hadjar.md",
+            "teams/red_bull.md",
+            "races/2026-r04-miami.md",
+            "races/2026-r01-albert_park.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.5,
+          "seconds": 0.3
+        },
+        "fulltext+intent": {
+          "sources": [
+            "drivers/hadjar.md",
+            "drivers/hadjar.md",
+            "drivers/hadjar.md",
+            "drivers/hadjar.md",
+            "teams/red_bull.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.283
+        },
+        "vector": {
+          "sources": [
+            "drivers/hadjar.md",
+            "teams/red_bull.md",
+            "drivers/piastri.md",
+            "drivers/hamilton.md",
+            "drivers/leclerc.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 1.176
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "drivers/hadjar.md",
+            "teams/red_bull.md",
+            "drivers/piastri.md",
+            "drivers/hamilton.md",
+            "drivers/leclerc.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.507
+        },
+        "vector+intent": {
+          "sources": [
+            "drivers/hadjar.md",
+            "drivers/hadjar.md",
+            "drivers/hadjar.md",
+            "drivers/hadjar.md",
+            "teams/red_bull.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.823
+        },
+        "vector+scan": {
+          "sources": [
+            "drivers/hadjar.md",
+            "drivers/hadjar.md",
+            "drivers/hadjar.md",
+            "drivers/hadjar.md",
+            "teams/red_bull.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.541
+        },
+        "full": {
+          "sources": [
+            "drivers/hamilton.md",
+            "drivers/hadjar.md",
+            "drivers/norris.md",
+            "drivers/russell.md",
+            "drivers/piastri.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.5,
+          "seconds": 3.132
+        }
+      }
+    },
+    {
+      "id": "ho-05",
+      "kind": "driver",
+      "question": "Who does Nico Hulkenberg race for now?",
+      "expected": [
+        "drivers/hulkenberg.md"
+      ],
+      "raw_filter": {
+        "driver_ref": "nico_hulkenberg"
+      },
+      "intent_filter": {
+        "driver_ref": "hulkenberg"
+      },
+      "scan_filter": {
+        "driver_ref": "hulkenberg"
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "teams/audi.md",
+            "races/2020-r05-silverstone.md",
+            "races/2019-r13-spa.md",
+            "races/2020-r11-nurburgring.md",
+            "history/iconic-races.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.191
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "teams/audi.md",
+            "races/2020-r05-silverstone.md",
+            "races/2019-r13-spa.md",
+            "races/2020-r11-nurburgring.md",
+            "history/iconic-races.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.301
+        },
+        "fulltext+intent": {
+          "sources": [
+            "drivers/hulkenberg.md",
+            "drivers/hulkenberg.md",
+            "drivers/hulkenberg.md",
+            "teams/audi.md",
+            "races/2020-r05-silverstone.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.309
+        },
+        "vector": {
+          "sources": [
+            "drivers/hulkenberg.md",
+            "races/2023-r09-red_bull_ring.md",
+            "history/iconic-races.md",
+            "teams/audi.md",
+            "races/2026-r09-silverstone.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 1.612
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "drivers/hulkenberg.md",
+            "races/2023-r09-red_bull_ring.md",
+            "history/iconic-races.md",
+            "teams/audi.md",
+            "races/2026-r09-silverstone.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.594
+        },
+        "vector+intent": {
+          "sources": [
+            "drivers/hulkenberg.md",
+            "drivers/hulkenberg.md",
+            "drivers/hulkenberg.md",
+            "drivers/hulkenberg.md",
+            "races/2023-r09-red_bull_ring.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.572
+        },
+        "vector+scan": {
+          "sources": [
+            "drivers/hulkenberg.md",
+            "drivers/hulkenberg.md",
+            "drivers/hulkenberg.md",
+            "drivers/hulkenberg.md",
+            "races/2023-r09-red_bull_ring.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.835
+        },
+        "full": {
+          "sources": [
+            "races/2018-r20-interlagos.md",
+            "races/2025-r24-yas_marina.md",
+            "races/2026-r09-silverstone.md",
+            "teams/audi.md",
+            "drivers/hulkenberg.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.2,
+          "seconds": 4.827
+        }
+      }
+    },
+    {
+      "id": "ho-06",
+      "kind": "driver",
+      "question": "How many pole positions does Charles Leclerc have since 2018?",
+      "expected": [
+        "drivers/leclerc.md"
+      ],
+      "raw_filter": {
+        "driver_ref": "leclerc"
+      },
+      "intent_filter": {
+        "driver_ref": "leclerc"
+      },
+      "scan_filter": {
+        "driver_ref": "leclerc"
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "drivers/arvid_lindblad.md",
+            "drivers/alonso.md",
+            "drivers/albon.md",
+            "drivers/antonelli.md",
+            "drivers/bearman.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.195
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "drivers/leclerc.md",
+            "drivers/leclerc.md",
+            "drivers/arvid_lindblad.md",
+            "drivers/alonso.md",
+            "drivers/albon.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.277
+        },
+        "fulltext+intent": {
+          "sources": [
+            "drivers/leclerc.md",
+            "drivers/leclerc.md",
+            "drivers/arvid_lindblad.md",
+            "drivers/alonso.md",
+            "drivers/albon.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.388
+        },
+        "vector": {
+          "sources": [
+            "drivers/leclerc.md",
+            "drivers/hamilton.md",
+            "drivers/norris.md",
+            "drivers/max_verstappen.md",
+            "drivers/piastri.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.77
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "drivers/leclerc.md",
+            "drivers/leclerc.md",
+            "drivers/leclerc.md",
+            "drivers/leclerc.md",
+            "drivers/hamilton.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.513
+        },
+        "vector+intent": {
+          "sources": [
+            "drivers/leclerc.md",
+            "drivers/leclerc.md",
+            "drivers/leclerc.md",
+            "drivers/leclerc.md",
+            "drivers/hamilton.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.438
+        },
+        "vector+scan": {
+          "sources": [
+            "drivers/leclerc.md",
+            "drivers/leclerc.md",
+            "drivers/leclerc.md",
+            "drivers/leclerc.md",
+            "drivers/hamilton.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.463
+        },
+        "full": {
+          "sources": [
+            "drivers/norris.md",
+            "drivers/leclerc.md",
+            "drivers/hamilton.md",
+            "drivers/max_verstappen.md",
+            "drivers/russell.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.5,
+          "seconds": 2.966
+        }
+      }
+    },
+    {
+      "id": "ho-07",
+      "kind": "driver",
+      "question": "How did Franco Colapinto do in his last few races?",
+      "expected": [
+        "drivers/colapinto.md"
+      ],
+      "raw_filter": {},
+      "intent_filter": {
+        "driver_ref": "colapinto"
+      },
+      "scan_filter": {
+        "driver_ref": "colapinto"
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "teams/alpine.md",
+            "drivers/colapinto.md",
+            "teams/alpine.md",
+            "races/2025-r08-monaco.md",
+            "races/2024-r16-monza.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.5,
+          "seconds": 0.183
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "teams/alpine.md",
+            "drivers/colapinto.md",
+            "teams/alpine.md",
+            "races/2025-r08-monaco.md",
+            "races/2024-r16-monza.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.5,
+          "seconds": 0.168
+        },
+        "fulltext+intent": {
+          "sources": [
+            "drivers/colapinto.md",
+            "drivers/colapinto.md",
+            "drivers/colapinto.md",
+            "teams/alpine.md",
+            "teams/alpine.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.278
+        },
+        "vector": {
+          "sources": [
+            "drivers/colapinto.md",
+            "teams/alpine.md",
+            "races/2024-r16-monza.md",
+            "races/2026-r09-silverstone.md",
+            "races/2026-r14-madring.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 1.799
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "drivers/colapinto.md",
+            "teams/alpine.md",
+            "races/2024-r16-monza.md",
+            "races/2026-r09-silverstone.md",
+            "races/2026-r14-madring.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.433
+        },
+        "vector+intent": {
+          "sources": [
+            "drivers/colapinto.md",
+            "drivers/colapinto.md",
+            "drivers/colapinto.md",
+            "drivers/colapinto.md",
+            "teams/alpine.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.519
+        },
+        "vector+scan": {
+          "sources": [
+            "drivers/colapinto.md",
+            "drivers/colapinto.md",
+            "drivers/colapinto.md",
+            "drivers/colapinto.md",
+            "teams/alpine.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.626
+        },
+        "full": {
+          "sources": [
+            "drivers/colapinto.md",
+            "races/2026-r10-spa.md",
+            "races/2024-r16-monza.md",
+            "races/2026-r05-villeneuve.md",
+            "races/2026-r14-madring.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 4.081
+        }
+      }
+    },
+    {
+      "id": "ho-08",
+      "kind": "driver",
+      "question": "How many races has Verstappen won this year?",
+      "expected": [
+        "drivers/max_verstappen.md"
+      ],
+      "raw_filter": {
+        "driver_ref": "max_verstappen"
+      },
+      "intent_filter": {
+        "driver_ref": "max_verstappen"
+      },
+      "scan_filter": {
+        "driver_ref": "max_verstappen"
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "history/iconic-races.md",
+            "history/iconic-races.md",
+            "regulations/points-system.md",
+            "history/iconic-races.md",
+            "history/iconic-races.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.222
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "drivers/max_verstappen.md",
+            "drivers/max_verstappen.md",
+            "drivers/max_verstappen.md",
+            "history/iconic-races.md",
+            "history/iconic-races.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.366
+        },
+        "fulltext+intent": {
+          "sources": [
+            "drivers/max_verstappen.md",
+            "drivers/max_verstappen.md",
+            "drivers/max_verstappen.md",
+            "history/iconic-races.md",
+            "history/iconic-races.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.308
+        },
+        "vector": {
+          "sources": [
+            "history/iconic-races.md",
+            "history/iconic-races.md",
+            "history/iconic-races.md",
+            "races/2020-r11-nurburgring.md",
+            "races/2024-r01-bahrain.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 1.265
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "drivers/max_verstappen.md",
+            "drivers/max_verstappen.md",
+            "drivers/max_verstappen.md",
+            "drivers/max_verstappen.md",
+            "history/iconic-races.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.643
+        },
+        "vector+intent": {
+          "sources": [
+            "drivers/max_verstappen.md",
+            "drivers/max_verstappen.md",
+            "drivers/max_verstappen.md",
+            "drivers/max_verstappen.md",
+            "history/iconic-races.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.443
+        },
+        "vector+scan": {
+          "sources": [
+            "drivers/max_verstappen.md",
+            "drivers/max_verstappen.md",
+            "drivers/max_verstappen.md",
+            "drivers/max_verstappen.md",
+            "history/iconic-races.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.419
+        },
+        "full": {
+          "sources": [
+            "history/iconic-races.md",
+            "history/iconic-races.md",
+            "drivers/max_verstappen.md",
+            "history/iconic-races.md",
+            "races/2025-r19-americas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.3333333333333333,
+          "seconds": 4.247
+        }
+      }
+    },
+    {
+      "id": "ho-09",
+      "kind": "team",
+      "question": "How many podiums does Aston Martin have this year?",
+      "expected": [
+        "teams/aston_martin.md"
+      ],
+      "raw_filter": {
+        "constructor_ref": "aston_martin"
+      },
+      "intent_filter": {
+        "constructor_ref": "aston_martin"
+      },
+      "scan_filter": {
+        "constructor_ref": "aston_martin"
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "races/2023-r08-villeneuve.md",
+            "races/2023-r03-albert_park.md",
+            "races/2023-r01-bahrain.md",
+            "races/2023-r06-monaco.md",
+            "races/2023-r20-interlagos.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.343
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "teams/aston_martin.md",
+            "drivers/alonso.md",
+            "drivers/stroll.md",
+            "teams/aston_martin.md",
+            "teams/aston_martin.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.143
+        },
+        "fulltext+intent": {
+          "sources": [
+            "teams/aston_martin.md",
+            "drivers/alonso.md",
+            "drivers/stroll.md",
+            "teams/aston_martin.md",
+            "teams/aston_martin.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.169
+        },
+        "vector": {
+          "sources": [
+            "teams/aston_martin.md",
+            "teams/mercedes.md",
+            "teams/ferrari.md",
+            "teams/mclaren.md",
+            "teams/rb.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 1.683
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "teams/aston_martin.md",
+            "teams/aston_martin.md",
+            "drivers/alonso.md",
+            "drivers/stroll.md",
+            "teams/aston_martin.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.41
+        },
+        "vector+intent": {
+          "sources": [
+            "teams/aston_martin.md",
+            "teams/aston_martin.md",
+            "drivers/alonso.md",
+            "drivers/stroll.md",
+            "teams/aston_martin.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.506
+        },
+        "vector+scan": {
+          "sources": [
+            "teams/aston_martin.md",
+            "teams/aston_martin.md",
+            "drivers/alonso.md",
+            "drivers/stroll.md",
+            "teams/aston_martin.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.425
+        },
+        "full": {
+          "sources": [
+            "drivers/alonso.md",
+            "teams/aston_martin.md",
+            "drivers/stroll.md",
+            "teams/aston_martin.md",
+            "drivers/alonso.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.5,
+          "seconds": 2.055
+        }
+      }
+    },
+    {
+      "id": "ho-10",
+      "kind": "team",
+      "question": "Who are Haas's drivers?",
+      "expected": [
+        "teams/haas.md"
+      ],
+      "raw_filter": {
+        "constructor_ref": "haas"
+      },
+      "intent_filter": {
+        "constructor_ref": "haas"
+      },
+      "scan_filter": {
+        "constructor_ref": "haas"
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "drivers/ryo_hirakawa.md",
+            "drivers/rafael_camara.md",
+            "drivers/bearman.md",
+            "drivers/ocon.md",
+            "teams/haas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.2,
+          "seconds": 0.183
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "drivers/bearman.md",
+            "drivers/ocon.md",
+            "drivers/rafael_camara.md",
+            "drivers/ryo_hirakawa.md",
+            "teams/haas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.2,
+          "seconds": 0.106
+        },
+        "fulltext+intent": {
+          "sources": [
+            "drivers/bearman.md",
+            "drivers/ocon.md",
+            "drivers/rafael_camara.md",
+            "drivers/ryo_hirakawa.md",
+            "teams/haas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.2,
+          "seconds": 0.112
+        },
+        "vector": {
+          "sources": [
+            "teams/haas.md",
+            "drivers/ryo_hirakawa.md",
+            "drivers/bearman.md",
+            "drivers/rafael_camara.md",
+            "drivers/ocon.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 1.472
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "teams/haas.md",
+            "drivers/ryo_hirakawa.md",
+            "drivers/bearman.md",
+            "drivers/rafael_camara.md",
+            "drivers/ocon.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.424
+        },
+        "vector+intent": {
+          "sources": [
+            "teams/haas.md",
+            "drivers/ryo_hirakawa.md",
+            "drivers/bearman.md",
+            "drivers/rafael_camara.md",
+            "drivers/ocon.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.388
+        },
+        "vector+scan": {
+          "sources": [
+            "teams/haas.md",
+            "drivers/ryo_hirakawa.md",
+            "drivers/bearman.md",
+            "drivers/rafael_camara.md",
+            "drivers/ocon.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.371
+        },
+        "full": {
+          "sources": [
+            "teams/haas.md",
+            "drivers/rafael_camara.md",
+            "drivers/ryo_hirakawa.md",
+            "drivers/bearman.md",
+            "drivers/ocon.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 10.802
+        }
+      }
+    },
+    {
+      "id": "ho-11",
+      "kind": "team",
+      "question": "how's alpine doing in 2026",
+      "expected": [
+        "teams/alpine.md"
+      ],
+      "raw_filter": {
+        "constructor_ref": "alpine"
+      },
+      "intent_filter": {
+        "constructor_ref": "alpine"
+      },
+      "scan_filter": {
+        "constructor_ref": "alpine"
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "teams/alpine.md",
+            "drivers/gasly.md",
+            "drivers/colapinto.md",
+            "explainers/drs-explained.md",
+            "races/2026-r11-hungaroring.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.462
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "teams/alpine.md",
+            "drivers/colapinto.md",
+            "drivers/gasly.md",
+            "teams/alpine.md",
+            "drivers/gasly.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.335
+        },
+        "fulltext+intent": {
+          "sources": [
+            "teams/alpine.md",
+            "drivers/colapinto.md",
+            "drivers/gasly.md",
+            "teams/alpine.md",
+            "drivers/gasly.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.141
+        },
+        "vector": {
+          "sources": [
+            "teams/alpine.md",
+            "teams/alpine.md",
+            "teams/mercedes.md",
+            "teams/audi.md",
+            "drivers/hamilton.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 3.882
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "teams/alpine.md",
+            "teams/alpine.md",
+            "drivers/gasly.md",
+            "drivers/colapinto.md",
+            "teams/alpine.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.874
+        },
+        "vector+intent": {
+          "sources": [
+            "teams/alpine.md",
+            "teams/alpine.md",
+            "drivers/gasly.md",
+            "drivers/colapinto.md",
+            "teams/alpine.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.684
+        },
+        "vector+scan": {
+          "sources": [
+            "teams/alpine.md",
+            "teams/alpine.md",
+            "drivers/gasly.md",
+            "drivers/colapinto.md",
+            "teams/alpine.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.499
+        },
+        "full": {
+          "sources": [
+            "teams/alpine.md",
+            "teams/alpine.md",
+            "drivers/colapinto.md",
+            "drivers/gasly.md",
+            "drivers/gasly.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 5.424
+        }
+      }
+    },
+    {
+      "id": "ho-12",
+      "kind": "team",
+      "question": "How is Racing Bulls doing in the 2026 season?",
+      "expected": [
+        "teams/rb.md"
+      ],
+      "raw_filter": {},
+      "intent_filter": {
+        "constructor_ref": "rb"
+      },
+      "scan_filter": {
+        "constructor_ref": "rb"
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "teams/red_bull.md",
+            "drivers/arvid_lindblad.md",
+            "drivers/alonso.md",
+            "drivers/albon.md",
+            "drivers/antonelli.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 1.145
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "teams/red_bull.md",
+            "drivers/arvid_lindblad.md",
+            "drivers/alonso.md",
+            "drivers/albon.md",
+            "drivers/antonelli.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.669
+        },
+        "fulltext+intent": {
+          "sources": [
+            "drivers/lawson.md",
+            "drivers/arvid_lindblad.md",
+            "drivers/tsunoda.md",
+            "teams/rb.md",
+            "teams/rb.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.25,
+          "seconds": 0.461
+        },
+        "vector": {
+          "sources": [
+            "teams/alpine.md",
+            "teams/mercedes.md",
+            "teams/rb.md",
+            "teams/audi.md",
+            "teams/mclaren.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.3333333333333333,
+          "seconds": 6.104
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "teams/alpine.md",
+            "teams/mercedes.md",
+            "teams/rb.md",
+            "teams/audi.md",
+            "teams/mclaren.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.3333333333333333,
+          "seconds": 6.055
+        },
+        "vector+intent": {
+          "sources": [
+            "teams/rb.md",
+            "drivers/arvid_lindblad.md",
+            "drivers/lawson.md",
+            "drivers/tsunoda.md",
+            "teams/rb.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.672
+        },
+        "vector+scan": {
+          "sources": [
+            "teams/rb.md",
+            "drivers/arvid_lindblad.md",
+            "drivers/lawson.md",
+            "drivers/tsunoda.md",
+            "teams/rb.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.944
+        },
+        "full": {
+          "sources": [
+            "drivers/lawson.md",
+            "drivers/arvid_lindblad.md",
+            "drivers/tsunoda.md",
+            "drivers/tsunoda.md",
+            "teams/rb.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.2,
+          "seconds": 8.945
+        }
+      }
+    },
+    {
+      "id": "ho-13",
+      "kind": "team",
+      "question": "How many points has Red Bull scored since 2018?",
+      "expected": [
+        "teams/red_bull.md"
+      ],
+      "raw_filter": {
+        "constructor_ref": "red_bull"
+      },
+      "intent_filter": {
+        "constructor_ref": "red_bull"
+      },
+      "scan_filter": {
+        "constructor_ref": "red_bull"
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "races/2018-r09-red_bull_ring.md",
+            "drivers/arvid_lindblad.md",
+            "drivers/alonso.md",
+            "drivers/albon.md",
+            "drivers/antonelli.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 1.02
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "drivers/max_verstappen.md",
+            "drivers/hadjar.md",
+            "teams/red_bull.md",
+            "teams/red_bull.md",
+            "drivers/hadjar.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.3333333333333333,
+          "seconds": 0.472
+        },
+        "fulltext+intent": {
+          "sources": [
+            "drivers/max_verstappen.md",
+            "drivers/hadjar.md",
+            "teams/red_bull.md",
+            "teams/red_bull.md",
+            "drivers/hadjar.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.3333333333333333,
+          "seconds": 0.277
+        },
+        "vector": {
+          "sources": [
+            "teams/red_bull.md",
+            "teams/mercedes.md",
+            "teams/ferrari.md",
+            "teams/mclaren.md",
+            "teams/williams.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 6.223
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "teams/red_bull.md",
+            "drivers/max_verstappen.md",
+            "drivers/hadjar.md",
+            "teams/red_bull.md",
+            "drivers/hadjar.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 1.73
+        },
+        "vector+intent": {
+          "sources": [
+            "teams/red_bull.md",
+            "drivers/max_verstappen.md",
+            "drivers/hadjar.md",
+            "teams/red_bull.md",
+            "drivers/hadjar.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 1.803
+        },
+        "vector+scan": {
+          "sources": [
+            "teams/red_bull.md",
+            "drivers/max_verstappen.md",
+            "drivers/hadjar.md",
+            "teams/red_bull.md",
+            "drivers/hadjar.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 3.746
+        },
+        "full": {
+          "sources": [
+            "drivers/max_verstappen.md",
+            "drivers/hadjar.md",
+            "teams/red_bull.md",
+            "teams/red_bull.md",
+            "drivers/hadjar.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.3333333333333333,
+          "seconds": 9.344
+        }
+      }
+    },
+    {
+      "id": "ho-14",
+      "kind": "race",
+      "question": "Who won in Las Vegas in 2026?",
+      "expected": [
+        "races/2026-r21-vegas.md"
+      ],
+      "raw_filter": {
+        "circuit_ref": "las_vegas",
+        "season": 2026
+      },
+      "intent_filter": {
+        "circuit_ref": "vegas",
+        "season": 2026
+      },
+      "scan_filter": {
+        "circuit_ref": "vegas",
+        "season": 2026
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "races/2026-r21-vegas.md",
+            "drivers/rafael_camara.md",
+            "races/2026-r21-vegas.md",
+            "drivers/bottas.md",
+            "drivers/albon.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.265
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "races/2026-r21-vegas.md",
+            "drivers/rafael_camara.md",
+            "races/2026-r21-vegas.md",
+            "drivers/bottas.md",
+            "drivers/albon.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.393
+        },
+        "fulltext+intent": {
+          "sources": [
+            "races/2026-r21-vegas.md",
+            "races/2026-r21-vegas.md",
+            "drivers/rafael_camara.md",
+            "drivers/bottas.md",
+            "drivers/albon.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.398
+        },
+        "vector": {
+          "sources": [
+            "races/2026-r21-vegas.md",
+            "races/2025-r22-vegas.md",
+            "races/2026-r18-americas.md",
+            "races/2024-r22-vegas.md",
+            "races/2023-r21-vegas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 2.842
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "races/2026-r21-vegas.md",
+            "races/2026-r18-americas.md",
+            "races/2026-r02-shanghai.md",
+            "races/2026-r06-monaco.md",
+            "races/2026-r21-vegas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.603
+        },
+        "vector+intent": {
+          "sources": [
+            "races/2026-r21-vegas.md",
+            "races/2026-r21-vegas.md",
+            "races/2026-r21-vegas.md",
+            "races/2026-r21-vegas.md",
+            "races/2026-r21-vegas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.548
+        },
+        "vector+scan": {
+          "sources": [
+            "races/2026-r21-vegas.md",
+            "races/2026-r21-vegas.md",
+            "races/2026-r21-vegas.md",
+            "races/2026-r21-vegas.md",
+            "races/2026-r21-vegas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.583
+        },
+        "full": {
+          "sources": [
+            "races/2026-r21-vegas.md",
+            "races/2026-r21-vegas.md",
+            "races/2026-r21-vegas.md",
+            "races/2024-r22-vegas.md",
+            "races/2023-r21-vegas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 3.354
+        }
+      }
+    },
+    {
+      "id": "ho-15",
+      "kind": "race",
+      "question": "Who won the 2026 Brazilian Grand Prix at Interlagos?",
+      "expected": [
+        "races/2026-r20-interlagos.md"
+      ],
+      "raw_filter": {
+        "circuit_ref": "interlagos",
+        "season": 2026
+      },
+      "intent_filter": {
+        "circuit_ref": "interlagos",
+        "season": 2026
+      },
+      "scan_filter": {
+        "circuit_ref": "interlagos",
+        "season": 2026
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "drivers/rafael_camara.md",
+            "drivers/bottas.md",
+            "drivers/albon.md",
+            "races/2026-r20-interlagos.md",
+            "drivers/alonso.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.25,
+          "seconds": 0.284
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "races/2026-r20-interlagos.md",
+            "races/2026-r20-interlagos.md",
+            "drivers/rafael_camara.md",
+            "drivers/bottas.md",
+            "drivers/albon.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.347
+        },
+        "fulltext+intent": {
+          "sources": [
+            "races/2026-r20-interlagos.md",
+            "races/2026-r20-interlagos.md",
+            "drivers/rafael_camara.md",
+            "drivers/bottas.md",
+            "drivers/albon.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.435
+        },
+        "vector": {
+          "sources": [
+            "races/2026-r20-interlagos.md",
+            "races/2026-r07-catalunya.md",
+            "races/2020-r12-portimao.md",
+            "races/2026-r19-rodriguez.md",
+            "races/2026-r08-red_bull_ring.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 2.811
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "races/2026-r20-interlagos.md",
+            "races/2026-r20-interlagos.md",
+            "races/2026-r20-interlagos.md",
+            "races/2026-r20-interlagos.md",
+            "races/2026-r20-interlagos.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.75
+        },
+        "vector+intent": {
+          "sources": [
+            "races/2026-r20-interlagos.md",
+            "races/2026-r20-interlagos.md",
+            "races/2026-r20-interlagos.md",
+            "races/2026-r20-interlagos.md",
+            "races/2026-r20-interlagos.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.548
+        },
+        "vector+scan": {
+          "sources": [
+            "races/2026-r20-interlagos.md",
+            "races/2026-r20-interlagos.md",
+            "races/2026-r20-interlagos.md",
+            "races/2026-r20-interlagos.md",
+            "races/2026-r20-interlagos.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.749
+        },
+        "full": {
+          "sources": [
+            "races/2018-r20-interlagos.md",
+            "races/2026-r20-interlagos.md",
+            "races/2026-r20-interlagos.md",
+            "races/2019-r20-interlagos.md",
+            "races/2026-r20-interlagos.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.5,
+          "seconds": 3.283
+        }
+      }
+    },
+    {
+      "id": "ho-16",
+      "kind": "race",
+      "question": "Who was disqualified from the 2025 Las Vegas Grand Prix?",
+      "expected": [
+        "races/2025-r22-vegas.md"
+      ],
+      "raw_filter": {},
+      "intent_filter": {
+        "circuit_ref": "vegas",
+        "season": 2025
+      },
+      "scan_filter": {
+        "circuit_ref": "vegas",
+        "season": 2025
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "races/2025-r22-vegas.md",
+            "races/2025-r22-vegas.md",
+            "races/2026-r21-vegas.md",
+            "races/2024-r22-vegas.md",
+            "races/2023-r21-vegas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.434
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "races/2025-r22-vegas.md",
+            "races/2025-r22-vegas.md",
+            "races/2026-r21-vegas.md",
+            "races/2024-r22-vegas.md",
+            "races/2023-r21-vegas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.353
+        },
+        "fulltext+intent": {
+          "sources": [
+            "races/2025-r22-vegas.md",
+            "races/2025-r22-vegas.md",
+            "races/2026-r21-vegas.md",
+            "races/2024-r22-vegas.md",
+            "races/2023-r21-vegas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.486
+        },
+        "vector": {
+          "sources": [
+            "races/2025-r22-vegas.md",
+            "races/2025-r22-vegas.md",
+            "races/2023-r21-vegas.md",
+            "races/2025-r02-shanghai.md",
+            "races/2025-r04-bahrain.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.551
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "races/2025-r22-vegas.md",
+            "races/2025-r22-vegas.md",
+            "races/2023-r21-vegas.md",
+            "races/2025-r02-shanghai.md",
+            "races/2025-r04-bahrain.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 1.166
+        },
+        "vector+intent": {
+          "sources": [
+            "races/2025-r22-vegas.md",
+            "races/2025-r22-vegas.md",
+            "races/2025-r22-vegas.md",
+            "races/2025-r22-vegas.md",
+            "races/2025-r22-vegas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 4.015
+        },
+        "vector+scan": {
+          "sources": [
+            "races/2025-r22-vegas.md",
+            "races/2025-r22-vegas.md",
+            "races/2025-r22-vegas.md",
+            "races/2025-r22-vegas.md",
+            "races/2025-r22-vegas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 2.644
+        },
+        "full": {
+          "sources": [
+            "races/2025-r22-vegas.md",
+            "races/2025-r22-vegas.md",
+            "races/2023-r21-vegas.md",
+            "races/2025-r22-vegas.md",
+            "races/2026-r21-vegas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 4.492
+        }
+      }
+    },
+    {
+      "id": "ho-17",
+      "kind": "race",
+      "question": "Who didn't start the 2026 Chinese Grand Prix?",
+      "expected": [
+        "races/2026-r02-shanghai.md"
+      ],
+      "raw_filter": {
+        "circuit_ref": "shanghai",
+        "season": 2026
+      },
+      "intent_filter": {
+        "circuit_ref": "shanghai",
+        "season": 2026
+      },
+      "scan_filter": {},
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "races/2026-r02-shanghai.md",
+            "races/2018-r03-shanghai.md",
+            "races/2026-r20-interlagos.md",
+            "races/2026-r09-silverstone.md",
+            "races/2026-r10-spa.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.519
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "races/2026-r02-shanghai.md",
+            "races/2026-r02-shanghai.md",
+            "races/2026-r02-shanghai.md",
+            "races/2018-r03-shanghai.md",
+            "races/2026-r20-interlagos.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.474
+        },
+        "fulltext+intent": {
+          "sources": [
+            "races/2026-r02-shanghai.md",
+            "races/2026-r02-shanghai.md",
+            "races/2026-r02-shanghai.md",
+            "races/2018-r03-shanghai.md",
+            "races/2026-r20-interlagos.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.704
+        },
+        "vector": {
+          "sources": [
+            "races/2026-r02-shanghai.md",
+            "races/2026-r02-shanghai.md",
+            "races/2026-r17-marina_bay.md",
+            "races/2026-r21-vegas.md",
+            "races/2026-r09-silverstone.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 1.725
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "races/2026-r02-shanghai.md",
+            "races/2026-r02-shanghai.md",
+            "races/2026-r02-shanghai.md",
+            "races/2026-r02-shanghai.md",
+            "races/2026-r02-shanghai.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 1.608
+        },
+        "vector+intent": {
+          "sources": [
+            "races/2026-r02-shanghai.md",
+            "races/2026-r02-shanghai.md",
+            "races/2026-r02-shanghai.md",
+            "races/2026-r02-shanghai.md",
+            "races/2026-r02-shanghai.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 1.175
+        },
+        "vector+scan": {
+          "sources": [
+            "races/2026-r02-shanghai.md",
+            "races/2026-r02-shanghai.md",
+            "races/2026-r17-marina_bay.md",
+            "races/2026-r21-vegas.md",
+            "races/2026-r09-silverstone.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.614
+        },
+        "full": {
+          "sources": [
+            "races/2026-r02-shanghai.md",
+            "races/2025-r02-shanghai.md",
+            "races/2026-r02-shanghai.md",
+            "races/2026-r02-shanghai.md",
+            "races/2026-r02-shanghai.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 6.211
+        }
+      }
+    },
+    {
+      "id": "ho-18",
+      "kind": "race",
+      "question": "How many stops did most drivers make at the 2025 Chinese Grand Prix?",
+      "expected": [
+        "races/2025-r02-shanghai.md"
+      ],
+      "raw_filter": {
+        "circuit_ref": "shanghai",
+        "season": 2025
+      },
+      "intent_filter": {
+        "circuit_ref": "shanghai",
+        "season": 2025
+      },
+      "scan_filter": {},
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "races/2025-r02-shanghai.md",
+            "races/2025-r17-baku.md",
+            "races/2025-r14-hungaroring.md",
+            "races/2025-r19-americas.md",
+            "races/2025-r16-monza.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.434
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "races/2025-r02-shanghai.md",
+            "races/2025-r02-shanghai.md",
+            "races/2025-r17-baku.md",
+            "races/2025-r14-hungaroring.md",
+            "races/2025-r19-americas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.367
+        },
+        "fulltext+intent": {
+          "sources": [
+            "races/2025-r02-shanghai.md",
+            "races/2025-r02-shanghai.md",
+            "races/2025-r17-baku.md",
+            "races/2025-r14-hungaroring.md",
+            "races/2025-r19-americas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.621
+        },
+        "vector": {
+          "sources": [
+            "races/2025-r02-shanghai.md",
+            "races/2025-r02-shanghai.md",
+            "races/2026-r02-shanghai.md",
+            "races/2024-r05-shanghai.md",
+            "races/2018-r03-shanghai.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 1.029
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "races/2025-r02-shanghai.md",
+            "races/2025-r02-shanghai.md",
+            "races/2025-r02-shanghai.md",
+            "races/2025-r02-shanghai.md",
+            "races/2025-r02-shanghai.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 1.517
+        },
+        "vector+intent": {
+          "sources": [
+            "races/2025-r02-shanghai.md",
+            "races/2025-r02-shanghai.md",
+            "races/2025-r02-shanghai.md",
+            "races/2025-r02-shanghai.md",
+            "races/2025-r02-shanghai.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 2.471
+        },
+        "vector+scan": {
+          "sources": [
+            "races/2025-r02-shanghai.md",
+            "races/2025-r02-shanghai.md",
+            "races/2026-r02-shanghai.md",
+            "races/2024-r05-shanghai.md",
+            "races/2018-r03-shanghai.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.356
+        },
+        "full": {
+          "sources": [
+            "races/2025-r02-shanghai.md",
+            "races/2024-r05-shanghai.md",
+            "races/2025-r02-shanghai.md",
+            "races/2025-r02-shanghai.md",
+            "races/2025-r02-shanghai.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 3.258
+        }
+      }
+    },
+    {
+      "id": "ho-19",
+      "kind": "race",
+      "question": "Who won at Zandvoort in 2025?",
+      "expected": [
+        "races/2025-r15-zandvoort.md"
+      ],
+      "raw_filter": {
+        "circuit_ref": "zandvoort",
+        "season": 2025
+      },
+      "intent_filter": {
+        "circuit_ref": "zandvoort",
+        "season": 2025
+      },
+      "scan_filter": {
+        "circuit_ref": "zandvoort",
+        "season": 2025
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "races/2025-r15-zandvoort.md",
+            "regulations/points-system.md",
+            "races/2025-r14-hungaroring.md",
+            "races/2025-r12-silverstone.md",
+            "races/2025-r02-shanghai.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.331
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "races/2025-r15-zandvoort.md",
+            "races/2025-r15-zandvoort.md",
+            "regulations/points-system.md",
+            "races/2025-r14-hungaroring.md",
+            "races/2025-r12-silverstone.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.262
+        },
+        "fulltext+intent": {
+          "sources": [
+            "races/2025-r15-zandvoort.md",
+            "races/2025-r15-zandvoort.md",
+            "regulations/points-system.md",
+            "races/2025-r14-hungaroring.md",
+            "races/2025-r12-silverstone.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.514
+        },
+        "vector": {
+          "sources": [
+            "races/2025-r15-zandvoort.md",
+            "races/2022-r15-zandvoort.md",
+            "races/2025-r19-americas.md",
+            "races/2025-r23-losail.md",
+            "races/2025-r22-vegas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 2.095
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "races/2025-r15-zandvoort.md",
+            "races/2025-r15-zandvoort.md",
+            "races/2025-r15-zandvoort.md",
+            "races/2025-r15-zandvoort.md",
+            "races/2025-r15-zandvoort.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.438
+        },
+        "vector+intent": {
+          "sources": [
+            "races/2025-r15-zandvoort.md",
+            "races/2025-r15-zandvoort.md",
+            "races/2025-r15-zandvoort.md",
+            "races/2025-r15-zandvoort.md",
+            "races/2025-r15-zandvoort.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.752
+        },
+        "vector+scan": {
+          "sources": [
+            "races/2025-r15-zandvoort.md",
+            "races/2025-r15-zandvoort.md",
+            "races/2025-r15-zandvoort.md",
+            "races/2025-r15-zandvoort.md",
+            "races/2025-r15-zandvoort.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 2.761
+        },
+        "full": {
+          "sources": [
+            "races/2021-r13-zandvoort.md",
+            "races/2023-r13-zandvoort.md",
+            "races/2025-r15-zandvoort.md",
+            "races/2025-r15-zandvoort.md",
+            "races/2024-r15-zandvoort.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.3333333333333333,
+          "seconds": 4.023
+        }
+      }
+    },
+    {
+      "id": "ho-20",
+      "kind": "race",
+      "question": "Who won the 2023 Mexico City Grand Prix?",
+      "expected": [
+        "races/2023-r19-rodriguez.md"
+      ],
+      "raw_filter": {
+        "circuit_ref": "mexico_city",
+        "season": 2023
+      },
+      "intent_filter": {
+        "circuit_ref": "rodriguez",
+        "season": 2023
+      },
+      "scan_filter": {
+        "circuit_ref": "rodriguez",
+        "season": 2023
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "races/2023-r19-rodriguez.md",
+            "races/2023-r19-rodriguez.md",
+            "drivers/albon.md",
+            "drivers/bottas.md",
+            "drivers/arvid_lindblad.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.241
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "races/2023-r19-rodriguez.md",
+            "races/2023-r19-rodriguez.md",
+            "drivers/albon.md",
+            "drivers/bottas.md",
+            "drivers/arvid_lindblad.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.339
+        },
+        "fulltext+intent": {
+          "sources": [
+            "races/2023-r19-rodriguez.md",
+            "races/2023-r19-rodriguez.md",
+            "drivers/albon.md",
+            "drivers/bottas.md",
+            "drivers/arvid_lindblad.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.297
+        },
+        "vector": {
+          "sources": [
+            "races/2023-r19-rodriguez.md",
+            "races/2026-r19-rodriguez.md",
+            "races/2022-r20-rodriguez.md",
+            "races/2024-r20-rodriguez.md",
+            "races/2021-r18-rodriguez.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.812
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "races/2023-r19-rodriguez.md",
+            "races/2023-r18-americas.md",
+            "races/2023-r21-vegas.md",
+            "races/2023-r05-miami.md",
+            "races/2023-r20-interlagos.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.698
+        },
+        "vector+intent": {
+          "sources": [
+            "races/2023-r19-rodriguez.md",
+            "races/2023-r19-rodriguez.md",
+            "races/2023-r19-rodriguez.md",
+            "races/2023-r19-rodriguez.md",
+            "races/2023-r19-rodriguez.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.403
+        },
+        "vector+scan": {
+          "sources": [
+            "races/2023-r19-rodriguez.md",
+            "races/2023-r19-rodriguez.md",
+            "races/2023-r19-rodriguez.md",
+            "races/2023-r19-rodriguez.md",
+            "races/2023-r19-rodriguez.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.745
+        },
+        "full": {
+          "sources": [
+            "races/2023-r19-rodriguez.md",
+            "races/2023-r19-rodriguez.md",
+            "races/2023-r19-rodriguez.md",
+            "races/2023-r19-rodriguez.md",
+            "races/2026-r19-rodriguez.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 2.91
+        }
+      }
+    },
+    {
+      "id": "ho-21",
+      "kind": "race",
+      "question": "Who won the 2022 Saudi Arabian Grand Prix in Jeddah?",
+      "expected": [
+        "races/2022-r02-jeddah.md"
+      ],
+      "raw_filter": {
+        "circuit_ref": "jeddah",
+        "season": 2022
+      },
+      "intent_filter": {
+        "circuit_ref": "jeddah",
+        "season": 2022
+      },
+      "scan_filter": {
+        "circuit_ref": "jeddah",
+        "season": 2022
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "races/2022-r02-jeddah.md",
+            "races/2021-r21-jeddah.md",
+            "races/2025-r05-jeddah.md",
+            "races/2024-r02-jeddah.md",
+            "races/2023-r02-jeddah.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.786
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "races/2022-r02-jeddah.md",
+            "races/2022-r02-jeddah.md",
+            "races/2021-r21-jeddah.md",
+            "races/2025-r05-jeddah.md",
+            "races/2024-r02-jeddah.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.972
+        },
+        "fulltext+intent": {
+          "sources": [
+            "races/2022-r02-jeddah.md",
+            "races/2022-r02-jeddah.md",
+            "races/2021-r21-jeddah.md",
+            "races/2025-r05-jeddah.md",
+            "races/2024-r02-jeddah.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.71
+        },
+        "vector": {
+          "sources": [
+            "races/2022-r02-jeddah.md",
+            "races/2021-r21-jeddah.md",
+            "races/2025-r05-jeddah.md",
+            "races/2024-r02-jeddah.md",
+            "races/2023-r02-jeddah.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 5.703
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "races/2022-r02-jeddah.md",
+            "races/2022-r02-jeddah.md",
+            "races/2022-r02-jeddah.md",
+            "races/2022-r02-jeddah.md",
+            "races/2022-r02-jeddah.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 1.744
+        },
+        "vector+intent": {
+          "sources": [
+            "races/2022-r02-jeddah.md",
+            "races/2022-r02-jeddah.md",
+            "races/2022-r02-jeddah.md",
+            "races/2022-r02-jeddah.md",
+            "races/2022-r02-jeddah.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 1.292
+        },
+        "vector+scan": {
+          "sources": [
+            "races/2022-r02-jeddah.md",
+            "races/2022-r02-jeddah.md",
+            "races/2022-r02-jeddah.md",
+            "races/2022-r02-jeddah.md",
+            "races/2022-r02-jeddah.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 2.305
+        },
+        "full": {
+          "sources": [
+            "races/2022-r02-jeddah.md",
+            "races/2022-r02-jeddah.md",
+            "races/2021-r21-jeddah.md",
+            "races/2025-r05-jeddah.md",
+            "races/2023-r02-jeddah.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 5.511
+        }
+      }
+    },
+    {
+      "id": "ho-22",
+      "kind": "race",
+      "question": "Who was on the podium at the 2018 German Grand Prix?",
+      "expected": [
+        "races/2018-r11-hockenheimring.md"
+      ],
+      "raw_filter": {
+        "circuit_ref": "nurburgring",
+        "season": 2018
+      },
+      "intent_filter": {
+        "circuit_ref": "nurburgring",
+        "season": 2018
+      },
+      "scan_filter": {},
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "races/2018-r11-hockenheimring.md",
+            "races/2018-r11-hockenheimring.md",
+            "races/2018-r01-albert_park.md",
+            "races/2018-r15-marina_bay.md",
+            "races/2018-r03-shanghai.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.456
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "races/2018-r11-hockenheimring.md",
+            "races/2018-r11-hockenheimring.md",
+            "races/2018-r01-albert_park.md",
+            "races/2018-r15-marina_bay.md",
+            "races/2018-r03-shanghai.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.799
+        },
+        "fulltext+intent": {
+          "sources": [
+            "races/2018-r11-hockenheimring.md",
+            "races/2018-r11-hockenheimring.md",
+            "races/2018-r01-albert_park.md",
+            "races/2018-r15-marina_bay.md",
+            "races/2018-r03-shanghai.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.357
+        },
+        "vector": {
+          "sources": [
+            "races/2019-r11-hockenheimring.md",
+            "races/2018-r11-hockenheimring.md",
+            "races/2019-r12-hungaroring.md",
+            "races/2020-r15-bahrain.md",
+            "races/2018-r15-marina_bay.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.5,
+          "seconds": 1.062
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "races/2018-r11-hockenheimring.md",
+            "races/2018-r15-marina_bay.md",
+            "races/2018-r13-spa.md",
+            "races/2018-r05-catalunya.md",
+            "races/2020-r11-nurburgring.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 1.138
+        },
+        "vector+intent": {
+          "sources": [
+            "races/2018-r11-hockenheimring.md",
+            "races/2018-r15-marina_bay.md",
+            "races/2018-r13-spa.md",
+            "races/2018-r05-catalunya.md",
+            "races/2020-r11-nurburgring.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 4.721
+        },
+        "vector+scan": {
+          "sources": [
+            "races/2019-r11-hockenheimring.md",
+            "races/2018-r11-hockenheimring.md",
+            "races/2019-r12-hungaroring.md",
+            "races/2020-r15-bahrain.md",
+            "races/2018-r15-marina_bay.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.5,
+          "seconds": 8.49
+        },
+        "full": {
+          "sources": [
+            "races/2018-r06-monaco.md",
+            "races/2018-r15-marina_bay.md",
+            "races/2018-r19-rodriguez.md",
+            "races/2018-r09-red_bull_ring.md",
+            "races/2020-r11-nurburgring.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 22.93
+        }
+      }
+    },
+    {
+      "id": "ho-23",
+      "kind": "circuit",
+      "question": "What is the Parabolica?",
+      "expected": [
+        "circuits/monza.md"
+      ],
+      "raw_filter": {
+        "circuit_ref": "parabolica"
+      },
+      "intent_filter": {
+        "circuit_ref": "monza"
+      },
+      "scan_filter": {
+        "circuit_ref": "monza"
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "circuits/monza.md",
+            "history/iconic-races.md",
+            "circuits/monza.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.261
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "circuits/monza.md",
+            "history/iconic-races.md",
+            "circuits/monza.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.49
+        },
+        "fulltext+intent": {
+          "sources": [
+            "circuits/monza.md",
+            "circuits/monza.md",
+            "history/iconic-races.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.338
+        },
+        "vector": {
+          "sources": [
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 12.918
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 3.014
+        },
+        "vector+intent": {
+          "sources": [
+            "circuits/monza.md",
+            "circuits/monza.md",
+            "circuits/monza.md",
+            "races/2024-r16-monza.md",
+            "races/2026-r13-monza.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.393
+        },
+        "vector+scan": {
+          "sources": [
+            "circuits/monza.md",
+            "circuits/monza.md",
+            "circuits/monza.md",
+            "races/2024-r16-monza.md",
+            "races/2026-r13-monza.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.407
+        },
+        "full": {
+          "sources": [
+            "circuits/monza.md",
+            "circuits/monza.md",
+            "circuits/monza.md",
+            "circuits/monza.md",
+            "races/2020-r08-monza.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 45.122
+        }
+      }
+    },
+    {
+      "id": "ho-24",
+      "kind": "circuit",
+      "question": "Why is the weather at Spa so hard to predict?",
+      "expected": [
+        "circuits/spa.md"
+      ],
+      "raw_filter": {
+        "circuit_ref": "spa"
+      },
+      "intent_filter": {
+        "circuit_ref": "spa"
+      },
+      "scan_filter": {
+        "circuit_ref": "spa"
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "circuits/spa.md",
+            "circuits/spa.md",
+            "history/iconic-races.md",
+            "explainers/race-strategy-101.md",
+            "explainers/glossary.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.613
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "circuits/spa.md",
+            "circuits/spa.md",
+            "circuits/spa.md",
+            "races/2021-r12-spa.md",
+            "races/2018-r13-spa.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.214
+        },
+        "fulltext+intent": {
+          "sources": [
+            "circuits/spa.md",
+            "circuits/spa.md",
+            "circuits/spa.md",
+            "races/2021-r12-spa.md",
+            "races/2018-r13-spa.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.524
+        },
+        "vector": {
+          "sources": [
+            "circuits/spa.md",
+            "circuits/silverstone.md",
+            "circuits/spa.md",
+            "circuits/monaco.md",
+            "circuits/spa.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 5.499
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "circuits/spa.md",
+            "circuits/spa.md",
+            "circuits/spa.md",
+            "circuits/spa.md",
+            "circuits/spa.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 1.156
+        },
+        "vector+intent": {
+          "sources": [
+            "circuits/spa.md",
+            "circuits/spa.md",
+            "circuits/spa.md",
+            "circuits/spa.md",
+            "circuits/spa.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.744
+        },
+        "vector+scan": {
+          "sources": [
+            "circuits/spa.md",
+            "circuits/spa.md",
+            "circuits/spa.md",
+            "circuits/spa.md",
+            "circuits/spa.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.672
+        },
+        "full": {
+          "sources": [
+            "circuits/spa.md",
+            "circuits/spa.md",
+            "circuits/spa.md",
+            "circuits/spa.md",
+            "races/2018-r13-spa.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 34.425
+        }
+      }
+    },
+    {
+      "id": "ho-25",
+      "kind": "circuit",
+      "question": "What is 130R?",
+      "expected": [
+        "circuits/suzuka.md"
+      ],
+      "raw_filter": {
+        "category": "explainers"
+      },
+      "intent_filter": {
+        "circuit_ref": "suzuka"
+      },
+      "scan_filter": {
+        "circuit_ref": "suzuka"
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "circuits/suzuka.md",
+            "circuits/suzuka.md",
+            "circuits/suzuka.md",
+            "circuits/suzuka.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.886
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "circuits/suzuka.md",
+            "circuits/suzuka.md",
+            "circuits/suzuka.md",
+            "circuits/suzuka.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.635
+        },
+        "fulltext+intent": {
+          "sources": [
+            "circuits/suzuka.md",
+            "circuits/suzuka.md",
+            "circuits/suzuka.md",
+            "circuits/suzuka.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.319
+        },
+        "vector": {
+          "sources": [
+            "circuits/suzuka.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "circuits/suzuka.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 3.665
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/drs-explained.md",
+            "explainers/drs-explained.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.567
+        },
+        "vector+intent": {
+          "sources": [
+            "circuits/suzuka.md",
+            "circuits/suzuka.md",
+            "circuits/suzuka.md",
+            "races/2024-r04-suzuka.md",
+            "races/2023-r16-suzuka.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.515
+        },
+        "vector+scan": {
+          "sources": [
+            "circuits/suzuka.md",
+            "circuits/suzuka.md",
+            "circuits/suzuka.md",
+            "races/2024-r04-suzuka.md",
+            "races/2023-r16-suzuka.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.67
+        },
+        "full": {
+          "sources": [
+            "circuits/suzuka.md",
+            "circuits/suzuka.md",
+            "circuits/suzuka.md",
+            "circuits/suzuka.md",
+            "circuits/suzuka.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 21.92
+        }
+      }
+    },
+    {
+      "id": "ho-26",
+      "kind": "regulation",
+      "question": "What does a yellow flag mean?",
+      "expected": [
+        "regulations/flags-and-penalties.md"
+      ],
+      "raw_filter": {
+        "category": "explainers"
+      },
+      "intent_filter": {},
+      "scan_filter": {},
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "regulations/flags-and-penalties.md",
+            "regulations/race-format.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.229
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.123
+        },
+        "fulltext+intent": {
+          "sources": [
+            "regulations/flags-and-penalties.md",
+            "regulations/race-format.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.177
+        },
+        "vector": {
+          "sources": [
+            "regulations/flags-and-penalties.md",
+            "regulations/flags-and-penalties.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 2.446
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.216
+        },
+        "vector+intent": {
+          "sources": [
+            "regulations/flags-and-penalties.md",
+            "regulations/flags-and-penalties.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.248
+        },
+        "vector+scan": {
+          "sources": [
+            "regulations/flags-and-penalties.md",
+            "regulations/flags-and-penalties.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.542
+        },
+        "full": {
+          "sources": [
+            "regulations/flags-and-penalties.md",
+            "regulations/flags-and-penalties.md",
+            "explainers/glossary.md",
+            "regulations/flags-and-penalties.md",
+            "explainers/glossary.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 7.32
+        }
+      }
+    },
+    {
+      "id": "ho-27",
+      "kind": "regulation",
+      "question": "Do drivers still get a point for the fastest lap?",
+      "expected": [
+        "regulations/points-system.md"
+      ],
+      "raw_filter": {
+        "category": "explainers"
+      },
+      "intent_filter": {},
+      "scan_filter": {},
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "regulations/points-system.md",
+            "circuits/monaco.md",
+            "regulations/points-system.md",
+            "regulations/points-system.md",
+            "regulations/race-format.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.31
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "explainers/race-strategy-101.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.135
+        },
+        "fulltext+intent": {
+          "sources": [
+            "regulations/points-system.md",
+            "circuits/monaco.md",
+            "regulations/points-system.md",
+            "regulations/points-system.md",
+            "regulations/race-format.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.25
+        },
+        "vector": {
+          "sources": [
+            "regulations/points-system.md",
+            "regulations/points-system.md",
+            "regulations/points-system.md",
+            "regulations/points-system.md",
+            "regulations/points-system.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 2.26
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "explainers/race-strategy-101.md",
+            "explainers/race-strategy-101.md",
+            "explainers/glossary.md",
+            "explainers/race-strategy-101.md",
+            "explainers/drs-explained.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.503
+        },
+        "vector+intent": {
+          "sources": [
+            "regulations/points-system.md",
+            "regulations/points-system.md",
+            "regulations/points-system.md",
+            "regulations/points-system.md",
+            "regulations/points-system.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.323
+        },
+        "vector+scan": {
+          "sources": [
+            "regulations/points-system.md",
+            "regulations/points-system.md",
+            "regulations/points-system.md",
+            "regulations/points-system.md",
+            "regulations/points-system.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.243
+        },
+        "full": {
+          "sources": [
+            "regulations/points-system.md",
+            "regulations/points-system.md",
+            "regulations/points-system.md",
+            "regulations/race-format.md",
+            "explainers/race-strategy-101.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 16.335
+        }
+      }
+    },
+    {
+      "id": "ho-28",
+      "kind": "explainer",
+      "question": "What is an overcut?",
+      "expected": [
+        "explainers/race-strategy-101.md",
+        "explainers/glossary.md"
+      ],
+      "raw_filter": {
+        "category": "explainers"
+      },
+      "intent_filter": {},
+      "scan_filter": {},
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/race-strategy-101.md",
+            "explainers/race-strategy-101.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.257
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/race-strategy-101.md",
+            "explainers/race-strategy-101.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.34
+        },
+        "fulltext+intent": {
+          "sources": [
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/race-strategy-101.md",
+            "explainers/race-strategy-101.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.267
+        },
+        "vector": {
+          "sources": [
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/race-strategy-101.md",
+            "explainers/glossary.md",
+            "explainers/race-strategy-101.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 3.024
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/race-strategy-101.md",
+            "explainers/glossary.md",
+            "explainers/race-strategy-101.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.431
+        },
+        "vector+intent": {
+          "sources": [
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/race-strategy-101.md",
+            "explainers/glossary.md",
+            "explainers/race-strategy-101.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.54
+        },
+        "vector+scan": {
+          "sources": [
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/race-strategy-101.md",
+            "explainers/glossary.md",
+            "explainers/race-strategy-101.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.237
+        },
+        "full": {
+          "sources": [
+            "explainers/race-strategy-101.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 8.55
+        }
+      }
+    },
+    {
+      "id": "ho-29",
+      "kind": "explainer",
+      "question": "What's the difference between the hard and soft tyres?",
+      "expected": [
+        "explainers/race-strategy-101.md",
+        "explainers/glossary.md"
+      ],
+      "raw_filter": {
+        "category": "explainers"
+      },
+      "intent_filter": {},
+      "scan_filter": {},
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "explainers/race-strategy-101.md",
+            "regulations/race-format.md",
+            "explainers/race-strategy-101.md",
+            "regulations/race-format.md",
+            "history/iconic-races.md"
+          ],
+          "hit": true,
+          "recall": 0.5,
+          "rr": 1.0,
+          "seconds": 0.222
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "explainers/race-strategy-101.md",
+            "explainers/race-strategy-101.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.127
+        },
+        "fulltext+intent": {
+          "sources": [
+            "explainers/race-strategy-101.md",
+            "regulations/race-format.md",
+            "explainers/race-strategy-101.md",
+            "regulations/race-format.md",
+            "history/iconic-races.md"
+          ],
+          "hit": true,
+          "recall": 0.5,
+          "rr": 1.0,
+          "seconds": 0.162
+        },
+        "vector": {
+          "sources": [
+            "explainers/glossary.md",
+            "circuits/monza.md",
+            "circuits/silverstone.md",
+            "explainers/race-strategy-101.md",
+            "circuits/suzuka.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 1.216
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "explainers/glossary.md",
+            "explainers/race-strategy-101.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/race-strategy-101.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.279
+        },
+        "vector+intent": {
+          "sources": [
+            "explainers/glossary.md",
+            "circuits/monza.md",
+            "circuits/silverstone.md",
+            "explainers/race-strategy-101.md",
+            "circuits/suzuka.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.413
+        },
+        "vector+scan": {
+          "sources": [
+            "explainers/glossary.md",
+            "circuits/monza.md",
+            "circuits/silverstone.md",
+            "explainers/race-strategy-101.md",
+            "circuits/suzuka.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.4
+        },
+        "full": {
+          "sources": [
+            "explainers/glossary.md",
+            "explainers/race-strategy-101.md",
+            "explainers/glossary.md",
+            "circuits/monza.md",
+            "regulations/race-format.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 8.605
+        }
+      }
+    },
+    {
+      "id": "ho-30",
+      "kind": "regulation",
+      "question": "How long is a sprint race?",
+      "expected": [
+        "regulations/race-format.md",
+        "regulations/points-system.md"
+      ],
+      "raw_filter": {
+        "category": "explainers"
+      },
+      "intent_filter": {},
+      "scan_filter": {},
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "teams/cadillac.md",
+            "teams/ferrari.md",
+            "teams/aston_martin.md",
+            "teams/audi.md",
+            "teams/mclaren.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.291
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "explainers/race-strategy-101.md",
+            "explainers/drs-explained.md",
+            "explainers/race-strategy-101.md",
+            "explainers/race-strategy-101.md",
+            "explainers/glossary.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.15
+        },
+        "fulltext+intent": {
+          "sources": [
+            "teams/cadillac.md",
+            "teams/ferrari.md",
+            "teams/aston_martin.md",
+            "teams/audi.md",
+            "teams/mclaren.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.199
+        },
+        "vector": {
+          "sources": [
+            "regulations/points-system.md",
+            "regulations/race-format.md",
+            "regulations/race-format.md",
+            "regulations/points-system.md",
+            "regulations/race-format.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.882
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "explainers/glossary.md",
+            "explainers/glossary.md",
+            "explainers/race-strategy-101.md",
+            "explainers/glossary.md",
+            "explainers/glossary.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.174
+        },
+        "vector+intent": {
+          "sources": [
+            "regulations/points-system.md",
+            "regulations/race-format.md",
+            "regulations/race-format.md",
+            "regulations/points-system.md",
+            "regulations/race-format.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.271
+        },
+        "vector+scan": {
+          "sources": [
+            "regulations/points-system.md",
+            "regulations/race-format.md",
+            "regulations/race-format.md",
+            "regulations/points-system.md",
+            "regulations/race-format.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.199
+        },
+        "full": {
+          "sources": [
+            "regulations/points-system.md",
+            "regulations/race-format.md",
+            "regulations/race-format.md",
+            "regulations/race-format.md",
+            "circuits/spa.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 18.921
+        }
+      }
+    },
+    {
+      "id": "ho-31",
+      "kind": "history",
+      "question": "How did Pierre Gasly win at Monza in 2020?",
+      "expected": [
+        "history/iconic-races.md",
+        "races/2020-r08-monza.md"
+      ],
+      "raw_filter": {
+        "driver_ref": "pierre_gasly",
+        "circuit_ref": "monza",
+        "season": 2020
+      },
+      "intent_filter": {
+        "circuit_ref": "monza",
+        "season": 2020
+      },
+      "scan_filter": {
+        "circuit_ref": "monza",
+        "season": 2020
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "history/iconic-races.md",
+            "circuits/monza.md",
+            "races/2020-r08-monza.md",
+            "races/2020-r03-hungaroring.md",
+            "races/2020-r13-imola.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.373
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "history/iconic-races.md",
+            "circuits/monza.md",
+            "races/2020-r08-monza.md",
+            "races/2020-r03-hungaroring.md",
+            "races/2020-r13-imola.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.372
+        },
+        "fulltext+intent": {
+          "sources": [
+            "races/2020-r08-monza.md",
+            "races/2020-r08-monza.md",
+            "races/2020-r08-monza.md",
+            "races/2020-r08-monza.md",
+            "races/2020-r08-monza.md"
+          ],
+          "hit": true,
+          "recall": 0.5,
+          "rr": 1.0,
+          "seconds": 0.172
+        },
+        "vector": {
+          "sources": [
+            "history/iconic-races.md",
+            "races/2020-r08-monza.md",
+            "drivers/gasly.md",
+            "teams/alpine.md",
+            "races/2019-r06-monaco.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 2.171
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "races/2020-r08-monza.md",
+            "races/2020-r02-red_bull_ring.md",
+            "races/2020-r03-hungaroring.md",
+            "races/2020-r09-mugello.md",
+            "races/2020-r01-red_bull_ring.md"
+          ],
+          "hit": true,
+          "recall": 0.5,
+          "rr": 1.0,
+          "seconds": 1.096
+        },
+        "vector+intent": {
+          "sources": [
+            "races/2020-r08-monza.md",
+            "races/2020-r08-monza.md",
+            "races/2020-r08-monza.md",
+            "races/2020-r08-monza.md",
+            "drivers/gasly.md"
+          ],
+          "hit": true,
+          "recall": 0.5,
+          "rr": 1.0,
+          "seconds": 0.503
+        },
+        "vector+scan": {
+          "sources": [
+            "races/2020-r08-monza.md",
+            "races/2020-r08-monza.md",
+            "races/2020-r08-monza.md",
+            "circuits/monza.md",
+            "drivers/gasly.md"
+          ],
+          "hit": true,
+          "recall": 0.5,
+          "rr": 1.0,
+          "seconds": 0.894
+        },
+        "full": {
+          "sources": [
+            "circuits/monza.md",
+            "races/2020-r08-monza.md",
+            "races/2020-r08-monza.md",
+            "races/2020-r08-monza.md",
+            "drivers/gasly.md"
+          ],
+          "hit": true,
+          "recall": 0.5,
+          "rr": 0.5,
+          "seconds": 4.835
+        }
+      }
+    },
+    {
+      "id": "ho-32",
+      "kind": "history",
+      "question": "How did Sergio Perez go from last to first at the 2020 Sakhir Grand Prix?",
+      "expected": [
+        "history/iconic-races.md",
+        "races/2020-r16-bahrain.md"
+      ],
+      "raw_filter": {
+        "circuit_ref": "sakhir",
+        "season": 2020
+      },
+      "intent_filter": {
+        "circuit_ref": "bahrain",
+        "season": 2020
+      },
+      "scan_filter": {
+        "circuit_ref": "bahrain",
+        "season": 2020
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "history/iconic-races.md",
+            "races/2020-r16-bahrain.md",
+            "history/iconic-races.md",
+            "races/2020-r15-bahrain.md",
+            "races/2020-r16-bahrain.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.3
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "history/iconic-races.md",
+            "races/2020-r16-bahrain.md",
+            "history/iconic-races.md",
+            "races/2020-r15-bahrain.md",
+            "races/2020-r16-bahrain.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 0.39
+        },
+        "fulltext+intent": {
+          "sources": [
+            "races/2020-r16-bahrain.md",
+            "races/2020-r16-bahrain.md",
+            "races/2020-r15-bahrain.md",
+            "races/2020-r15-bahrain.md",
+            "races/2020-r16-bahrain.md"
+          ],
+          "hit": true,
+          "recall": 0.5,
+          "rr": 1.0,
+          "seconds": 0.146
+        },
+        "vector": {
+          "sources": [
+            "history/iconic-races.md",
+            "races/2020-r16-bahrain.md",
+            "races/2019-r03-shanghai.md",
+            "races/2023-r22-yas_marina.md",
+            "races/2020-r02-red_bull_ring.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 1.013
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "races/2020-r16-bahrain.md",
+            "races/2020-r02-red_bull_ring.md",
+            "races/2020-r15-bahrain.md",
+            "races/2020-r13-imola.md",
+            "races/2020-r11-nurburgring.md"
+          ],
+          "hit": true,
+          "recall": 0.5,
+          "rr": 1.0,
+          "seconds": 0.852
+        },
+        "vector+intent": {
+          "sources": [
+            "races/2020-r16-bahrain.md",
+            "races/2020-r15-bahrain.md",
+            "races/2020-r16-bahrain.md",
+            "races/2020-r16-bahrain.md",
+            "drivers/perez.md"
+          ],
+          "hit": true,
+          "recall": 0.5,
+          "rr": 1.0,
+          "seconds": 0.868
+        },
+        "vector+scan": {
+          "sources": [
+            "races/2020-r16-bahrain.md",
+            "races/2020-r15-bahrain.md",
+            "races/2020-r16-bahrain.md",
+            "races/2020-r16-bahrain.md",
+            "drivers/perez.md"
+          ],
+          "hit": true,
+          "recall": 0.5,
+          "rr": 1.0,
+          "seconds": 1.111
+        },
+        "full": {
+          "sources": [
+            "races/2020-r16-bahrain.md",
+            "races/2020-r15-bahrain.md",
+            "races/2020-r16-bahrain.md",
+            "races/2020-r16-bahrain.md",
+            "drivers/perez.md"
+          ],
+          "hit": true,
+          "recall": 0.5,
+          "rr": 1.0,
+          "seconds": 5.14
+        }
+      }
+    },
+    {
+      "id": "ho-33",
+      "kind": "race-page",
+      "question": "Who finished second?",
+      "expected": [
+        "races/2026-r21-vegas.md"
+      ],
+      "raw_filter": {},
+      "intent_filter": {},
+      "scan_filter": {},
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "circuits/silverstone.md",
+            "circuits/monza.md",
+            "regulations/flags-and-penalties.md",
+            "regulations/points-system.md",
+            "regulations/flags-and-penalties.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.367
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "circuits/silverstone.md",
+            "circuits/monza.md",
+            "regulations/flags-and-penalties.md",
+            "regulations/points-system.md",
+            "regulations/flags-and-penalties.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.165
+        },
+        "fulltext+intent": {
+          "sources": [
+            "circuits/silverstone.md",
+            "circuits/monza.md",
+            "regulations/flags-and-penalties.md",
+            "regulations/points-system.md",
+            "regulations/flags-and-penalties.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.179
+        },
+        "vector": {
+          "sources": [
+            "races/2026-r01-albert_park.md",
+            "races/2025-r10-villeneuve.md",
+            "races/2021-r10-silverstone.md",
+            "races/2026-r15-baku.md",
+            "races/2023-r07-catalunya.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 1.144
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "races/2026-r01-albert_park.md",
+            "races/2025-r10-villeneuve.md",
+            "races/2021-r10-silverstone.md",
+            "races/2026-r15-baku.md",
+            "races/2026-r21-vegas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.2,
+          "seconds": 0.404
+        },
+        "vector+intent": {
+          "sources": [
+            "races/2026-r01-albert_park.md",
+            "races/2025-r10-villeneuve.md",
+            "races/2021-r10-silverstone.md",
+            "races/2026-r15-baku.md",
+            "races/2026-r21-vegas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.2,
+          "seconds": 0.627
+        },
+        "vector+scan": {
+          "sources": [
+            "races/2026-r01-albert_park.md",
+            "races/2025-r10-villeneuve.md",
+            "races/2021-r10-silverstone.md",
+            "races/2026-r15-baku.md",
+            "races/2026-r21-vegas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.2,
+          "seconds": 0.759
+        },
+        "full": {
+          "sources": [
+            "races/2022-r13-hungaroring.md",
+            "races/2026-r01-albert_park.md",
+            "races/2026-r02-shanghai.md",
+            "races/2026-r09-silverstone.md",
+            "races/2026-r21-vegas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.2,
+          "seconds": 6.838
+        }
+      }
+    },
+    {
+      "id": "ho-34",
+      "kind": "race-page",
+      "question": "Which McLaren drivers got disqualified?",
+      "expected": [
+        "races/2025-r22-vegas.md"
+      ],
+      "raw_filter": {},
+      "intent_filter": {
+        "constructor_ref": "mclaren"
+      },
+      "scan_filter": {
+        "constructor_ref": "mclaren"
+      },
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "history/iconic-races.md",
+            "teams/mclaren.md",
+            "drivers/norris.md",
+            "drivers/piastri.md",
+            "races/2024-r14-spa.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.274
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "history/iconic-races.md",
+            "teams/mclaren.md",
+            "drivers/norris.md",
+            "drivers/piastri.md",
+            "races/2024-r14-spa.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.213
+        },
+        "fulltext+intent": {
+          "sources": [
+            "teams/mclaren.md",
+            "drivers/norris.md",
+            "drivers/piastri.md",
+            "teams/mclaren.md",
+            "history/iconic-races.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.381
+        },
+        "vector": {
+          "sources": [
+            "races/2020-r10-sochi.md",
+            "races/2019-r07-villeneuve.md",
+            "races/2018-r07-villeneuve.md",
+            "races/2019-r02-bahrain.md",
+            "races/2020-r14-istanbul.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.766
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "races/2020-r10-sochi.md",
+            "races/2019-r07-villeneuve.md",
+            "races/2018-r07-villeneuve.md",
+            "races/2019-r02-bahrain.md",
+            "races/2025-r22-vegas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.2,
+          "seconds": 0.662
+        },
+        "vector+intent": {
+          "sources": [
+            "teams/mclaren.md",
+            "drivers/piastri.md",
+            "drivers/norris.md",
+            "teams/mclaren.md",
+            "races/2025-r22-vegas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.2,
+          "seconds": 0.6
+        },
+        "vector+scan": {
+          "sources": [
+            "teams/mclaren.md",
+            "drivers/piastri.md",
+            "drivers/norris.md",
+            "teams/mclaren.md",
+            "races/2025-r22-vegas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.2,
+          "seconds": 6.077
+        },
+        "full": {
+          "sources": [
+            "races/2025-r22-vegas.md",
+            "teams/mclaren.md",
+            "races/2025-r22-vegas.md",
+            "drivers/norris.md",
+            "races/2025-r22-vegas.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 1.0,
+          "seconds": 5.417
+        }
+      }
+    },
+    {
+      "id": "ho-35",
+      "kind": "comparison",
+      "question": "Russell vs Antonelli this year?",
+      "expected": [
+        "drivers/russell.md",
+        "drivers/antonelli.md"
+      ],
+      "raw_filter": {},
+      "intent_filter": {},
+      "scan_filter": {},
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "teams/mercedes.md",
+            "teams/mercedes.md",
+            "races/2026-r02-shanghai.md",
+            "races/2026-r14-madring.md",
+            "races/2026-r01-albert_park.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 0.716
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "teams/mercedes.md",
+            "teams/mercedes.md",
+            "races/2026-r02-shanghai.md",
+            "races/2026-r14-madring.md",
+            "races/2026-r01-albert_park.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 1.457
+        },
+        "fulltext+intent": {
+          "sources": [
+            "teams/mercedes.md",
+            "teams/mercedes.md",
+            "races/2026-r02-shanghai.md",
+            "races/2026-r14-madring.md",
+            "races/2026-r01-albert_park.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 1.422
+        },
+        "vector": {
+          "sources": [
+            "teams/mercedes.md",
+            "races/2025-r08-monaco.md",
+            "races/2020-r04-silverstone.md",
+            "races/2026-r11-hungaroring.md",
+            "races/2026-r13-monza.md"
+          ],
+          "hit": false,
+          "recall": 0.0,
+          "rr": 0.0,
+          "seconds": 6.663
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "teams/mercedes.md",
+            "races/2025-r08-monaco.md",
+            "races/2020-r04-silverstone.md",
+            "drivers/russell.md",
+            "drivers/antonelli.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.25,
+          "seconds": 8.467
+        },
+        "vector+intent": {
+          "sources": [
+            "teams/mercedes.md",
+            "races/2025-r08-monaco.md",
+            "races/2020-r04-silverstone.md",
+            "drivers/russell.md",
+            "drivers/antonelli.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.25,
+          "seconds": 7.163
+        },
+        "vector+scan": {
+          "sources": [
+            "teams/mercedes.md",
+            "races/2025-r08-monaco.md",
+            "races/2020-r04-silverstone.md",
+            "drivers/antonelli.md",
+            "drivers/russell.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.25,
+          "seconds": 2.697
+        },
+        "full": {
+          "sources": [
+            "teams/mercedes.md",
+            "races/2022-r04-imola.md",
+            "races/2026-r11-hungaroring.md",
+            "drivers/russell.md",
+            "drivers/antonelli.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.25,
+          "seconds": 5.087
+        }
+      }
+    },
+    {
+      "id": "ho-36",
+      "kind": "comparison",
+      "question": "Ferrari or Red Bull, who's ahead in 2026?",
+      "expected": [
+        "teams/ferrari.md",
+        "teams/red_bull.md"
+      ],
+      "raw_filter": {},
+      "intent_filter": {},
+      "scan_filter": {},
+      "modes": {
+        "fulltext": {
+          "sources": [
+            "teams/red_bull.md",
+            "races/2024-r04-suzuka.md",
+            "races/2023-r09-red_bull_ring.md",
+            "races/2022-r07-monaco.md",
+            "races/2022-r18-suzuka.md"
+          ],
+          "hit": true,
+          "recall": 0.5,
+          "rr": 1.0,
+          "seconds": 0.482
+        },
+        "fulltext+intent(raw)": {
+          "sources": [
+            "teams/red_bull.md",
+            "races/2024-r04-suzuka.md",
+            "races/2023-r09-red_bull_ring.md",
+            "races/2022-r07-monaco.md",
+            "races/2022-r18-suzuka.md"
+          ],
+          "hit": true,
+          "recall": 0.5,
+          "rr": 1.0,
+          "seconds": 0.439
+        },
+        "fulltext+intent": {
+          "sources": [
+            "teams/red_bull.md",
+            "races/2024-r04-suzuka.md",
+            "races/2023-r09-red_bull_ring.md",
+            "races/2022-r07-monaco.md",
+            "races/2022-r18-suzuka.md"
+          ],
+          "hit": true,
+          "recall": 0.5,
+          "rr": 1.0,
+          "seconds": 0.269
+        },
+        "vector": {
+          "sources": [
+            "races/2026-r08-red_bull_ring.md",
+            "history/iconic-races.md",
+            "races/2026-r21-vegas.md",
+            "teams/ferrari.md",
+            "regulations/2026-regulation-changes.md"
+          ],
+          "hit": true,
+          "recall": 0.5,
+          "rr": 0.25,
+          "seconds": 1.519
+        },
+        "vector+intent(raw)": {
+          "sources": [
+            "races/2026-r08-red_bull_ring.md",
+            "history/iconic-races.md",
+            "races/2026-r21-vegas.md",
+            "teams/ferrari.md",
+            "teams/red_bull.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.25,
+          "seconds": 1.496
+        },
+        "vector+intent": {
+          "sources": [
+            "races/2026-r08-red_bull_ring.md",
+            "history/iconic-races.md",
+            "races/2026-r21-vegas.md",
+            "teams/ferrari.md",
+            "teams/red_bull.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.25,
+          "seconds": 1.086
+        },
+        "vector+scan": {
+          "sources": [
+            "races/2026-r08-red_bull_ring.md",
+            "history/iconic-races.md",
+            "races/2026-r21-vegas.md",
+            "teams/ferrari.md",
+            "teams/red_bull.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.25,
+          "seconds": 1.24
+        },
+        "full": {
+          "sources": [
+            "history/iconic-races.md",
+            "teams/ferrari.md",
+            "races/2026-r21-vegas.md",
+            "teams/red_bull.md",
+            "teams/red_bull.md"
+          ],
+          "hit": true,
+          "recall": 1.0,
+          "rr": 0.5,
+          "seconds": 13.049
+        }
+      }
+    }
+  ]
+}
