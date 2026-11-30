@@ -61,6 +61,29 @@ test("the off-season shows the title fight", async ({ page }) => {
   await openBriefing(page, "off-season-2026", "2026-12-09T13:00:00Z");
   await expect(picture(page)).toContainText("After round 23");
   await expect(picture(page).locator("svg").first()).toBeVisible();
+  // Each driver's points carry their chart line's legend mark, so a number matches its line (DESIGN.md: team
+  // colour wherever a driver appears): a team-colour square, or a dashed bar for a teammate's dashed line
+  const marks = await picture(page)
+    .getByRole("listitem")
+    .evaluateAll((items) =>
+      items.map((item) => {
+        const mark = item.querySelector<HTMLElement>('[aria-hidden="true"]');
+        const style = mark ? getComputedStyle(mark) : null;
+        return { text: item.textContent?.trim(), colour: style?.backgroundColor, dashes: style?.backgroundImage };
+      }),
+    );
+  const mercedes = "rgb(39, 244, 210)";
+  expect(marks).toEqual([
+    { text: "ANT 445", colour: mercedes, dashes: "none" },
+    { text: "VER 347", colour: "rgb(54, 113, 198)", dashes: "none" },
+    { text: "NOR 291", colour: "rgb(255, 128, 0)", dashes: "none" },
+    {
+      text: "RUS 286",
+      colour: "rgba(0, 0, 0, 0)",
+      dashes: expect.stringMatching(new RegExp(`^repeating-linear-gradient\\(90deg, ${mercedes.replace(/[()]/g, "\\$&")}`)),
+    },
+    { text: "HAM 285", colour: "rgb(232, 0, 45)", dashes: "none" },
+  ]);
 });
 
 test("a line opens its detail and closes it again", async ({ page }) => {

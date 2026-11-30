@@ -4,7 +4,7 @@ import { useRef } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { DrawPath } from "@/components/ui/draw-path";
-import { ChampionshipChart } from "@/components/championship-chart";
+import { ChampionshipChart, LineSwatch, dashedDriverRefs } from "@/components/championship-chart";
 import { getCircuitMeta, circuitPaths } from "@/lib/constants/circuits";
 import { useCountdown } from "@/lib/hooks/use-countdown";
 import { gsap, useGSAP, respectsReducedMotion } from "@/lib/gsap";
@@ -238,17 +238,21 @@ function toProgressions(picture: TitleFightPicture): DriverProgression[] {
 }
 
 function TitleFight({ picture }: { picture: TitleFightPicture }) {
+  const progressions = toProgressions(picture);
+  const dashed = dashedDriverRefs(progressions);
   return (
     <>
       {/* The lines draw in 2.4 s; the points below are there from the start (DESIGN.md, Motion) */}
-      <ChampionshipChart progressions={toProgressions(picture)} compact drawSeconds={2.4} />
+      <ChampionshipChart progressions={progressions} compact drawSeconds={2.4} />
       <div className="flex flex-col gap-2">
         <h3 className="font-data text-[11px] uppercase tracking-widest text-f1-muted">
           After round {picture.afterRound}
         </h3>
         <ol className="flex flex-wrap gap-x-5 gap-y-1">
+          {/* Each driver's points carry their line's legend mark, so a number matches its line (his pick, Nov 29) */}
           {picture.drivers.map((d) => (
-            <li key={d.driverRef} className="font-data text-xs text-f1-text">
+            <li key={d.driverRef} className="flex items-center gap-1.5 font-data text-xs text-f1-text">
+              <LineSwatch teamRef={d.constructorRef ?? ""} dash={dashed.has(d.driverRef)} />
               {d.code ?? d.surname.slice(0, 3).toUpperCase()} {d.points.at(-1) ?? 0}
             </li>
           ))}

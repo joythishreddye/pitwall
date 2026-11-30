@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useCallback, useEffect } from "react";
+import { useRef, useState, useCallback, useEffect, type CSSProperties } from "react";
 import { gsap, useGSAP, DrawSVGPlugin, respectsReducedMotion } from "@/lib/gsap";
 import { getTeamHexColor } from "@/lib/constants/teams";
 import { cn } from "@/lib/utils";
@@ -88,6 +88,35 @@ function toDriverLines(progressions: DriverProgression[]): ChartLine[] {
     });
   }
   return lines;
+}
+
+/** The drivers whose lines are dashed: everyone but the top scorer of each team. */
+export function dashedDriverRefs(progressions: DriverProgression[]): Set<string> {
+  return new Set(toDriverLines(progressions).filter((l) => l.dash).map((l) => l.id));
+}
+
+/** A line's mark in the legend: a team-colour square, or a dashed bar for a dashed line. */
+function swatchStyle(hex: string, dash: boolean): CSSProperties {
+  return dash
+    ? {
+        display: "inline-block",
+        width: 16,
+        height: 2,
+        marginBottom: 1,
+        background: `repeating-linear-gradient(90deg, ${hex} 0 4px, transparent 4px 8px)`,
+      }
+    : {
+        display: "inline-block",
+        width: 8,
+        height: 8,
+        backgroundColor: hex,
+        boxShadow: `0 0 5px ${hex}88`,
+      };
+}
+
+/** A driver's legend mark, for a list beside the chart: the homepage's points under the title fight. */
+export function LineSwatch({ teamRef, dash }: { teamRef: string; dash: boolean }) {
+  return <span aria-hidden="true" className="shrink-0" style={swatchStyle(getTeamHexColor(teamRef), dash)} />;
 }
 
 /** One line per team, from the team progression: summing the drivers' lines left out every driver outside the
@@ -559,21 +588,7 @@ export function ChampionshipChart({
               {lines.map((l) => {
                 const hex = getTeamHexColor(l.teamRef);
                 const hidden = hiddenIds.has(l.id);
-                const swatch = l.dash
-                  ? {
-                      display: "inline-block" as const,
-                      width: 16,
-                      height: 2,
-                      marginBottom: 1,
-                      background: `repeating-linear-gradient(90deg, ${hex} 0 4px, transparent 4px 8px)`,
-                    }
-                  : {
-                      display: "inline-block" as const,
-                      width: 8,
-                      height: 8,
-                      backgroundColor: hex,
-                      boxShadow: `0 0 5px ${hex}88`,
-                    };
+                const swatch = swatchStyle(hex, l.dash);
 
                 if (compact) {
                   return (
