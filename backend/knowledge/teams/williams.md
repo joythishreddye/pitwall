@@ -22,16 +22,16 @@ tags:
 - **Points:** 16
 - **Wins:** 0
 - **Podiums:** 0
-- **DNFs:** 11
+- **DNFs:** 9
 
-## 2026 Driver Breakdown
+## 2026 Driver Breakdown (points include sprints)
 
-- **Carlos Sainz:** 11 pts, best P8 in 21 races
-- **Alexander Albon:** 5 pts, best P8 in 21 races
+- **Carlos Sainz:** 11 pts, best P8 in 22 races
+- **Alexander Albon:** 5 pts, best P8 in 22 races
 
 ## Statistics since 2018 (not full team history)
 
-- **Race Entries:** 387
+- **Race Entries:** 389
 - **Wins:** 0
 - **Podiums:** 3
-- **Total Points:** 222.0
+- **Total Points (including sprints):** 237.0

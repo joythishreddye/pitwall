@@ -40,7 +40,18 @@ export const DriverProgressionSchema = z.object({
   points: z.array(z.number()),
 });
 
+// Every team's points after each round (GET /standings/{year}/constructor-progression): from the constructor
+// standings, sprints included, or summed from all its drivers' Grand Prix results when a season has no round-by-round
+// standings.
+export const ConstructorProgressionSchema = z.object({
+  constructor_ref: z.string(),
+  name: z.string(),
+  rounds: z.array(z.number()),
+  points: z.array(z.number()),
+});
+
 export type DriverStanding = z.infer<typeof DriverStandingSchema>;
 export type ConstructorStanding = z.infer<typeof ConstructorStandingSchema>;
 export type StandingsResponse = z.infer<typeof StandingsResponseSchema>;
 export type DriverProgression = z.infer<typeof DriverProgressionSchema>;
+export type ConstructorProgression = z.infer<typeof ConstructorProgressionSchema>;

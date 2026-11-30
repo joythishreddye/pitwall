@@ -1,0 +1,9 @@
+{
+  "_source": "Races whose start Jolpica stores wrong, by season and round, as Jolpica writes a time, with the UTC date in front when Jolpica's date is wrong too. 2026 round 4 (Miami): Jolpica says 20:00 UTC; OpenF1's race session starts at 17:00 UTC and lights out came at 17:04 by the lap data (checked 2026-11-27). 2024 round 22 (Las Vegas): Jolpica says 2024-11-23 06:00 UTC, the local date paired with the UTC time; the race started Saturday 22:00 local, 2024-11-24 06:00 UTC by OpenF1's race session (checked 2026-11-28).",
+  "2024": {
+    "22": "2024-11-24T06:00:00Z"
+  },
+  "2026": {
+    "4": "17:00:00Z"
+  }
+}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { z } from "zod/v4";
 import { API_BASE } from "@/lib/api-client";
+import { readerTimeZone } from "@/lib/time-zone";
 
 const OFFLINE_MESSAGE =
   "Can't reach PitWall's race engineer right now. Try again in a minute.";
@@ -153,7 +154,14 @@ export function useChat({ storageKey = SESSION_KEY }: UseChatOptions = {}) {
         const response = await fetch(`${API_BASE}/api/v1/chat`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(chip ? { message: content.trim(), history, chip } : { message: content.trim(), history }),
+          // The reader's time zone lets the race calendar give times on their clock; left out when unknown.
+          // A chip is flagged only when it is one (an API that doesn't reuse chip answers ignores the flag).
+          body: JSON.stringify({
+            message: content.trim(),
+            history,
+            time_zone: readerTimeZone() ?? undefined,
+            ...(chip ? { chip } : {}),
+          }),
           signal: controller.signal,
         });
 

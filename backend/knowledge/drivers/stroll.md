@@ -20,11 +20,11 @@ tags:
 
 ## Statistics since 2018 (not full career totals)
 
-- **Races:** 192
+- **Races:** 193
 - **Wins:** 0
 - **Podiums:** 2
 - **Pole Positions:** 1
-- **Points:** 275.0
+- **Points (including sprints):** 285.0
 - **World Championships since 2018:** 0
 
 ## 2026 Season Performance
@@ -33,13 +33,13 @@ tags:
 - **Wins:** 0
 - **Podiums:** 0
 - **Best Finish:** P12
-- **DNFs:** 13
-- **Races Completed:** 21
+- **DNFs:** 14
+- **Races Entered:** 22
 
 ## Recent Results (2026)
 
-- Round 17 Singapore Grand Prix: PR (started P21)
 - Round 18 United States Grand Prix: P15 (started P22)
-- Round 19 Mexico City Grand Prix: PR (started P19)
-- Round 20 Brazilian Grand Prix: PR (started P16)
+- Round 19 Mexico City Grand Prix: retired (started P19)
+- Round 20 Brazilian Grand Prix: retired (started P16)
 - Round 21 Las Vegas Grand Prix: P17 (started P21)
+- Round 22 Qatar Grand Prix: retired (started P20)

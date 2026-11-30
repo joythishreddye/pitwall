@@ -6,13 +6,21 @@ Usage (from backend/):
     python scripts/eval_rag.py --embedder hf      # production HF path (uses budget)
     python scripts/eval_rag.py --limit 10         # quick smoke run
 
-Each question runs through five retrieval modes (top 5 chunks each):
+Each question runs through these retrieval modes (top 5 chunks each):
 
     fulltext          Postgres full-text search, no filter
     fulltext+intent   full text with the intent filter (production without embeddings)
     vector            pgvector search, no filter
-    vector+intent     intent filter + entity searches, no rerank
-    full              vector+intent, then cross-encoder rerank (production)
+    vector+intent     intent filter + entity searches, no rerank (production)
+    vector+scan       vector+intent with the intent model down: the linker
+                      builds the filter from the question's names alone
+                      (with --no-linker: no filter, but a question's race
+                      still gets its own search and slot)
+    full              vector+intent, then cross-encoder rerank
+
+A question with a "race" (asked from a race page: season and round) passes it
+to the modes that run the whole pipeline (vector+intent, vector+scan and full,
+raw or not), as the chat does. The other modes search the question alone.
 
 Metrics:
     hit@5     any expected doc appears in the top 5
@@ -39,11 +47,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from intent_cache import IntentCache, PatientLLM
+
 from app.config import settings
 from app.db.supabase import get_supabase
+from app.llm.base import LLMError
 from app.llm.factory import create_llm
 from app.rag.entities import EntityLinker
-from app.rag.retriever import RetrievedChunk, Retriever
+from app.rag.prompt import INTENT_CLASSIFICATION_PROMPT
+from app.rag.retriever import RaceRef, RetrievedChunk, Retriever
 
 ROOT = Path(__file__).resolve().parents[1]
 GOLD_PATH = ROOT / "evals" / "rag_gold.json"
@@ -59,6 +71,7 @@ MODES = (
     "vector",
     "vector+intent(raw)",
     "vector+intent",
+    "vector+scan",
     "full",
 )
 TOP_K = 5
@@ -66,6 +79,7 @@ TOP_K = 5
 _SECONDS_BETWEEN_INTENT_CALLS = 2.1
 
 logger = logging.getLogger("eval_rag")
+_OUTAGE = "intent model down (eval_rag vector+scan)"
 
 
 @dataclass
@@ -85,7 +99,24 @@ class QuestionResult:
     expected: list[str]
     intent: dict
     raw_filter: dict = field(default_factory=dict)
+    scan_filter: dict = field(default_factory=dict)
     modes: dict[str, ModeResult] = field(default_factory=dict)
+
+
+class DownLLM:
+    """The intent model in an outage: every call fails as Groq's would."""
+
+    model = "down"
+
+    async def generate(self, *_args, **_kwargs) -> str:
+        raise LLMError(_OUTAGE)
+
+
+class _HideOutageWarnings(logging.Filter):
+    """vector+scan fails the model on purpose: one warning per question is noise."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return _OUTAGE not in record.getMessage()
 
 
 def score(sources: list[str], expected: list[str]) -> tuple[bool, float, float]:
@@ -112,7 +143,11 @@ def make_local_reranker():
     """bge-reranker-base on CPU, matching the hosted reranker's model."""
     from sentence_transformers import CrossEncoder
 
-    model = CrossEncoder("BAAI/bge-reranker-base", cache_folder=str(MODELS_DIR))
+    # On the Mac's GPU (sentence-transformers' default there) the reranker ran
+    # out of memory at question 43 of 63, twice
+    model = CrossEncoder(
+        "BAAI/bge-reranker-base", cache_folder=str(MODELS_DIR), device="cpu"
+    )
 
     async def rerank(query: str, chunks: list[RetrievedChunk]) -> list[float]:
         pairs = [(query, c.content) for c in chunks]
@@ -129,11 +164,29 @@ async def run_question(
     embedder,
     reranker,
     linker: EntityLinker | None,
+    cache: IntentCache | None = None,
 ) -> QuestionResult:
     question = item["question"]
-    base = Retriever(db=db, llm=intent_llm, embedder=embedder)
-    intent = await base.classify_intent(question)
+    race = RaceRef(**item["race"]) if item.get("race") else None
+    # No time limit: the eval waits out Groq's rate limits (PatientLLM), where
+    # production would go on without the intent model
+    base = Retriever(db=db, llm=intent_llm, embedder=embedder, intent_timeout=0)
+    intent = cache.get(question) if cache else None
+    if intent is None:
+        intent = await base.classify_intent(question)
+        if cache:
+            cache.record(question, intent, getattr(intent_llm, "failed", False))
     linked = linker.link(intent, question) if linker else intent
+    down = Retriever(
+        db=db,
+        llm=DownLLM(),
+        embedder=embedder,
+        linker=linker,
+        rerank_enabled=False,
+    )
+    # The retriever's own fallback when the model fails, linked as it would be
+    outage = await down.classify_intent(question)
+    scanned = linker.link(outage, question) if linker else outage
     result = QuestionResult(
         id=item["id"],
         kind=item["kind"],
@@ -141,6 +194,7 @@ async def run_question(
         expected=item["expected"],
         intent=linked,
         raw_filter=intent.get("metadata_filter", {}) or {},
+        scan_filter=scanned.get("metadata_filter", {}) or {},
     )
     intent_filter = linked.get("metadata_filter", {}) or {}
 
@@ -179,10 +233,11 @@ async def run_question(
         "fulltext+intent": base.fulltext_search(question, TOP_K, intent_filter),
         "vector": base.vector_search(question, {}, top_k=TOP_K),
         "vector+intent(raw)": pipeline(rerank=False, use_linker=False).retrieve(
-            question
+            question, race=race
         ),
-        "vector+intent": pipeline(rerank=False).retrieve(question),
-        "full": pipeline(rerank=True).retrieve(question),
+        "vector+intent": pipeline(rerank=False).retrieve(question, race=race),
+        "vector+scan": down.retrieve(question, race=race),
+        "full": pipeline(rerank=True).retrieve(question, race=race),
     }
     for mode, coro in runs.items():
         chunks, seconds = await timed(coro)
@@ -228,6 +283,12 @@ async def main() -> None:
         "--limit", type=int, default=0, help="Only the first N questions"
     )
     parser.add_argument(
+        "--intent-cache",
+        type=Path,
+        help="Replay the intent model's answers recorded in this JSON file, "
+        "recording new ones (a rate limit is waited out, not failed)",
+    )
+    parser.add_argument(
         "--no-linker",
         action="store_true",
         help="Use the classifier's raw filters (reproduces the first baseline)",
@@ -237,6 +298,7 @@ async def main() -> None:
     logging.basicConfig(
         level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s"
     )
+    logging.getLogger("app.rag.retriever").addFilter(_HideOutageWarnings())
 
     gold = json.loads(GOLD_PATH.read_text())["questions"]
     if args.limit:
@@ -244,6 +306,12 @@ async def main() -> None:
 
     db = get_supabase()
     intent_llm = create_llm(settings.llm_intent_model)
+    cache = None
+    if args.intent_cache:
+        cache = IntentCache(
+            args.intent_cache, settings.llm_intent_model, INTENT_CLASSIFICATION_PROMPT
+        )
+        intent_llm = PatientLLM(intent_llm)
     if args.embedder == "local":
         embedder = LocalEmbedder()
     else:
@@ -271,15 +339,20 @@ async def main() -> None:
 
     results: list[QuestionResult] = []
     for i, item in enumerate(gold, start=1):
-        if i > 1:
+        replayed = cache is not None and cache.has(item["question"])
+        if i > 1 and not replayed:
             await asyncio.sleep(_SECONDS_BETWEEN_INTENT_CALLS)
-        result = await run_question(item, db, intent_llm, embedder, reranker, linker)
+        result = await run_question(
+            item, db, intent_llm, embedder, reranker, linker, cache
+        )
         results.append(result)
         verdict = "hit" if result.modes["full"].hit else "MISS"
         print(f"[{i:>2}/{len(gold)}] {item['id']:<8} full={verdict}", flush=True)
 
     summary = summarize(results)
     print_table(summary, results)
+    if cache:
+        print("\n" + "\n".join(cache.summary_lines()))
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H%MZ")
@@ -293,6 +366,18 @@ async def main() -> None:
                 "reranker": args.reranker,
                 "intent_model": settings.llm_intent_model,
                 "linker": not args.no_linker,
+                "intent_cache": (
+                    {
+                        "file": args.intent_cache.name,
+                        "replayed": cache.hits,
+                        "asked": cache.misses,
+                        # Asked but not recorded: production mode scored the
+                        # stand-in for these
+                        "failed": cache.failed,
+                    }
+                    if cache
+                    else None
+                ),
                 "gold_version": json.loads(GOLD_PATH.read_text())["version"],
                 "summary": summary,
                 "questions": [
@@ -303,6 +388,7 @@ async def main() -> None:
                         "expected": r.expected,
                         "raw_filter": r.raw_filter,
                         "intent_filter": r.intent.get("metadata_filter", {}),
+                        "scan_filter": r.scan_filter,
                         "modes": {
                             mode: {
                                 "sources": m.sources,

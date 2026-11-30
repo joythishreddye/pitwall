@@ -1,6 +1,7 @@
 """The briefing endpoint's answer (plan U4): the view's header, the engineer's
 lines and chips from part 2, and the picture's data, with times in the
-reader's zone.
+reader's zone, except a finished race's day: the day it ran at its circuit, as
+every other page gives it.
 
 Pure: the clock, the photo links and the title fight come in as arguments, so
 the e2e fixtures come out the same on every run.
@@ -12,6 +13,7 @@ import logging
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Annotated, Literal
+from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
@@ -19,6 +21,7 @@ from pydantic.alias_generators import to_camel
 from app.briefing.clock import View, next_session_change, session_states
 from app.briefing.lines import INTRO, RaceInfo, build_briefing, day, reader_zone, when
 from app.briefing.snapshot import Moment
+from app.race_days import CIRCUIT_ZONES
 
 logger = logging.getLogger(__name__)
 
@@ -149,6 +152,14 @@ def _in(race: RaceInfo) -> str:
     return f"in {race.locality}" if race.locality else f"at the {race.name}"
 
 
+def circuit_day(race: RaceInfo) -> str:
+    """'Sat 21 Nov': the day a race ran at its circuit, as the races list, race
+    and driver pages give it (app/race_days.py), whatever the reader's zone. A
+    circuit not yet in CIRCUIT_ZONES gives the UTC day, as its pages do."""
+    zone = CIRCUIT_ZONES.get(race.circuit_ref)
+    return day(race.start, ZoneInfo(zone) if zone else UTC)
+
+
 def briefing_page(
     moment: Moment,
     now: datetime,
@@ -212,9 +223,7 @@ def briefing_page(
         winner = latest.podium[0]
         eyebrow = f"AFTER THE RACE · {rounds.format(race.round)}"
         title = f"{winner.last} wins {_in(race)}"
-        meta = " · ".join(
-            p for p in (race.name, race.circuit, day(race.start, tz)) if p
-        )
+        meta = " · ".join(p for p in (race.name, race.circuit, circuit_day(race)) if p)
         picture = PodiumPicture(
             title=f"LAST RACE · {rounds.format(race.round)}",
             race_id=moment.race_id,

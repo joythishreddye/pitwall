@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
+import { isRaceId } from "@/lib/race-id";
 import {
   RaceCalendarSchema,
   RaceDetailSchema,
@@ -31,14 +32,15 @@ export function useRaceCalendar(year: number) {
   });
 }
 
-export function useRaceDetail(raceId: number) {
+/** `fetch: false` only reads what another caller has fetched (the topbar names the race the page loaded). */
+export function useRaceDetail(raceId: number, fetch = true) {
   return useQuery<RaceDetail>({
     queryKey: ["race", raceId],
     queryFn: async () => {
       const data = await api.get(`/api/v1/races/${raceId}`);
       return RaceDetailSchema.parse(data);
     },
-    enabled: raceId > 0,
+    enabled: fetch && isRaceId(raceId),
   });
 }
 
@@ -49,6 +51,6 @@ export function useRaceStrategy(raceId: number) {
       const data = await api.get(`/api/v1/races/${raceId}/strategy`);
       return StrategyResponseSchema.parse(data);
     },
-    enabled: raceId > 0,
+    enabled: isRaceId(raceId),
   });
 }

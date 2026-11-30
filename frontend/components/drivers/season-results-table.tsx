@@ -4,10 +4,18 @@ import { useRef } from "react";
 import Link from "next/link";
 import { gsap, useGSAP, ScrollTrigger, respectsReducedMotion } from "@/lib/gsap";
 import { cn } from "@/lib/utils";
-import { positionColor } from "@/lib/format";
+import { formatPoints, formatRaceDate, isClassified, positionColor, raceDay, unclassifiedLabel } from "@/lib/format";
+import { useSeasons } from "@/lib/hooks/use-races";
 import type { DriverResult } from "@/lib/schemas/drivers";
 
 void ScrollTrigger;
+
+// One column layout for the header and the rows. Below 1024 px (a phone, or 768 beside the sidebar) five columns
+// with narrow gaps: the date moves under the race's name, so the name keeps room. From 1024 px, the full six.
+// Before, the six columns needed about 440 px, so on a 390 px phone the names shrank to nothing and the points
+// ran off the screen.
+const COLUMNS =
+  "grid grid-cols-[2rem_minmax(0,1fr)_2.25rem_3rem_2.5rem] gap-x-2 px-3 lg:grid-cols-[3rem_minmax(0,1fr)_7rem_3.5rem_3rem_4rem] lg:gap-x-4 lg:px-4";
 
 interface SeasonResultsTableProps {
   results: DriverResult[];
@@ -16,6 +24,9 @@ interface SeasonResultsTableProps {
 
 export function SeasonResultsTable({ results, season }: SeasonResultsTableProps) {
   const tableRef = useRef<HTMLDivElement>(null);
+  // the season picker's list (the same cached call), so the empty state points to it only when it offers a choice
+  const { data: seasons } = useSeasons();
+  const canPickAnother = (seasons?.length ?? 0) > 1;
 
   useGSAP(
     () => {
@@ -36,21 +47,32 @@ export function SeasonResultsTable({ results, season }: SeasonResultsTableProps)
     { scope: tableRef, dependencies: [results] }
   );
 
+  // An empty season says why (DESIGN.md), and what to do when the picker offers another season, and only what the
+  // data shows: the page opens at this season even for a driver who no longer races, and the site moves to a new
+  // season only once its first results are in, so no empty season here is one whose results are still coming
   if (results.length === 0) {
     return (
-      <p className="text-f1-muted text-sm py-8 text-center font-mono">
-        NO RESULTS FOR {season} SEASON
-      </p>
+      <div className="py-8 text-center">
+        <p className="text-f1-muted text-sm font-mono">NO RESULTS FOR {season} SEASON</p>
+        <p className="mt-1 text-f1-muted text-sm">
+          PitWall has no {season} race results for this driver.{canPickAnother && " Pick another season above."}
+        </p>
+      </div>
     );
   }
 
   return (
     <div ref={tableRef} className="w-full">
       {/* Header */}
-      <div className="sticky top-0 z-10 grid grid-cols-[3rem_1fr_7rem_3.5rem_3rem_4rem] gap-x-4 px-4 py-2 text-[10px] text-f1-muted uppercase tracking-widest border-b border-f1-grid bg-f1-dark font-mono">
+      <div
+        className={cn(
+          COLUMNS,
+          "sticky top-0 z-10 py-2 text-[10px] text-f1-muted uppercase tracking-widest border-b border-f1-grid bg-f1-dark font-mono"
+        )}
+      >
         <span>RND</span>
         <span>RACE</span>
-        <span>DATE</span>
+        <span className="hidden lg:block">DATE</span>
         <span className="text-right">GRID</span>
         <span className="text-right">POS</span>
         <span className="text-right">PTS</span>
@@ -60,29 +82,29 @@ export function SeasonResultsTable({ results, season }: SeasonResultsTableProps)
         const grid = r.grid ?? 0;
         const pos = r.position ?? 0;
         const gridDelta = pos > 0 && grid > 0 ? grid - pos : 0;
-        const isDnf = r.position == null;
+        // a retirement has a position too (it read P21, with a lost-places number): only a numeric position text
+        // is a finishing place. Rows saved without one fall back to the position.
+        const isDnf = r.position_text != null ? !isClassified(r.position_text) : r.position == null;
+        const date = formatRaceDate(raceDay(r));
 
         return (
           <Link
             key={r.race_id}
             href={`/races/${r.race_id}`}
             className={cn(
-              "result-row grid grid-cols-[3rem_1fr_7rem_3.5rem_3rem_4rem] gap-x-4",
-              "items-center px-4 h-11 text-sm border-b border-f1-grid/40",
+              "result-row",
+              COLUMNS,
+              "items-center h-11 text-sm border-b border-f1-grid/40",
               "transition-colors duration-100 hover:bg-f1-dark-3 cursor-pointer",
               i % 2 === 0 ? "bg-f1-dark-2" : "bg-f1-dark-3/50"
             )}
           >
             <span className="font-mono text-f1-muted tabular-nums">{r.round}</span>
-            <span className="font-medium truncate">{r.race_name}</span>
-            <span className="font-mono text-xs text-f1-muted">
-              {r.date
-                ? new Date(r.date + "T00:00:00").toLocaleDateString("en-GB", {
-                    day: "2-digit",
-                    month: "short",
-                  })
-                : "\u2014"}
-            </span>
+            <div className="min-w-0">
+              <span className="result-race block font-medium truncate">{r.race_name}</span>
+              <span className="block lg:hidden font-mono text-xs text-f1-muted">{date}</span>
+            </div>
+            <span className="hidden lg:block font-mono text-xs text-f1-muted">{date}</span>
             <span className="text-right font-mono text-f1-muted tabular-nums">
               {r.grid ?? "\u2014"}
             </span>
@@ -90,16 +112,17 @@ export function SeasonResultsTable({ results, season }: SeasonResultsTableProps)
               <span
                 className={cn(
                   "font-mono font-semibold tabular-nums",
-                  isDnf ? "text-f1-red" : positionColor(r.position)
+                  // small red text in the brighter red (DESIGN.md); f1-red is 3.69:1 on f1-dark, less on the dark-2 rows
+                  isDnf ? "text-f1-red-text" : positionColor(r.position)
                 )}
               >
-                {isDnf ? "DNF" : r.position}
+                {isDnf ? unclassifiedLabel(r.position_text) : r.position}
               </span>
               {gridDelta !== 0 && !isDnf && (
                 <span
                   className={cn(
                     "text-[10px] font-mono tabular-nums",
-                    gridDelta > 0 ? "text-f1-green" : "text-f1-red"
+                    gridDelta > 0 ? "text-f1-green" : "text-f1-red-text"
                   )}
                 >
                   {gridDelta > 0 ? `+${gridDelta}` : gridDelta}
@@ -107,7 +130,7 @@ export function SeasonResultsTable({ results, season }: SeasonResultsTableProps)
               )}
             </div>
             <span className="text-right font-mono font-semibold tabular-nums">
-              {(r.points ?? 0) > 0 ? Math.floor(r.points!) : "\u2014"}
+              {(r.points ?? 0) > 0 ? formatPoints(r.points!) : "\u2014"}
             </span>
           </Link>
         );

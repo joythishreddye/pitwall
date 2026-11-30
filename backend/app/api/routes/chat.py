@@ -5,12 +5,13 @@ import json
 import logging
 import math
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+from starlette.datastructures import State
 from supabase import Client
 
 from app.api.rate_limit import SlidingWindowLimiter, client_ip
@@ -21,7 +22,9 @@ from app.rag.budget import ApiBudget, DailyBudget, seconds_to_next_day
 from app.rag.entities import EntityLinker
 from app.rag.prompt import build_rag_prompt
 from app.rag.query_embedder import QueryEmbedder
-from app.rag.retriever import Retriever
+from app.rag.race_calendar import race_calendar_note, reader_zone, season_rounds
+from app.rag.retriever import RaceRef, Retriever
+from app.rag.title_note import title_note
 
 logger = logging.getLogger(__name__)
 
@@ -74,30 +77,81 @@ Budget = Annotated[ApiBudget | None, Depends(get_budget)]
 
 
 _LINKER_RETRY_SECONDS = 300.0
+# A rebuild holds up the request that triggers it, so it gets less time than
+# the startup build's 20 s
+_LINKER_BUILD_SECONDS = 10.0
 
 
-def get_linker(request: Request) -> EntityLinker | None:
+def _keep_when_built(state: State) -> Callable[[asyncio.Future], None]:
+    """A rebuild's done-callback: log how it ended and keep a non-empty
+    linker, even one that finished after its request stopped waiting."""
+
+    def done(build: asyncio.Future) -> None:
+        if build.cancelled():
+            return
+        error = build.exception()
+        if error is not None:
+            logger.error("Entity linker still unavailable", exc_info=error)
+            return
+        linker = build.result()
+        if linker.is_empty:
+            logger.warning("Entity linker built empty; trying again in 5 minutes")
+        elif getattr(state, "linker", None) is None:
+            state.linker = linker
+
+    return done
+
+
+def _build_linker() -> EntityLinker:
+    return EntityLinker.from_db(get_supabase())
+
+
+async def get_linker(request: Request) -> EntityLinker | None:
     """Return the entity linker, rebuilding it if startup couldn't.
 
     A database blip at boot would otherwise leave raw classifier filters in
-    place until the next restart. Rebuilds are tried at most every 5 minutes.
+    place until the next restart. Rebuilds are tried at most every 5 minutes,
+    each waited on for 10 s, and a linker built from empty tables isn't kept,
+    so the next try can build a real one. A build that outlives its 10 s keeps
+    running in its thread and is kept if it finishes; no new one starts
+    beside it.
     """
     state = request.app.state
     linker = getattr(state, "linker", None)
     if linker is not None:
         return linker
+    building = getattr(state, "linker_build", None)
+    if building is not None and not building.done():
+        return None
     now = time.monotonic()
     if now - getattr(state, "linker_attempted_at", -_LINKER_RETRY_SECONDS) < (
         _LINKER_RETRY_SECONDS
     ):
         return None
     state.linker_attempted_at = now
+    # A task the timeout can't cancel, so it stays not done while its thread
+    # runs and its callback still sees the result. The client is made in the
+    # thread too, so its errors reach the fallback below.
+    build = asyncio.ensure_future(asyncio.to_thread(_build_linker))
+    build.add_done_callback(_keep_when_built(state))
+    state.linker_build = build
     try:
-        state.linker = EntityLinker.from_db(get_supabase())
+        linker = await asyncio.wait_for(
+            asyncio.shield(build), timeout=_LINKER_BUILD_SECONDS
+        )
     except Exception:
-        logger.exception("Entity linker still unavailable")
+        # The build's own errors are logged by its done-callback; a timeout
+        # with the build still going is the wait's
+        if not build.done():
+            logger.warning(
+                "Entity linker rebuild still running after %.0f s; kept if it finishes",
+                _LINKER_BUILD_SECONDS,
+            )
         return None
-    return state.linker
+    if linker.is_empty:
+        return None
+    state.linker = linker
+    return linker
 
 
 Linker = Annotated[EntityLinker | None, Depends(get_linker)]
@@ -178,6 +232,18 @@ class HistoryMessage(BaseModel):
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=2000)
     history: list[HistoryMessage] = Field(default_factory=list, max_length=6)
+    # Set when the question is asked from a race page; never part of the text
+    race: RaceRef | None = None
+    # The reader's IANA time zone, from the browser, so the race calendar gives
+    # times on the reader's clock too. Anything that isn't one is dropped, never
+    # refused: an odd browser still gets its answer, in UTC
+    time_zone: str | None = None
+
+    @field_validator("time_zone", mode="before")
+    @classmethod
+    def _known_zone(cls, value: object) -> str | None:
+        zone = reader_zone(value)
+        return zone.key if zone else None
 
 
 # ---------------------------------------------------------------------------
@@ -185,8 +251,91 @@ class ChatRequest(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+def _race_name_sync(db: Client, race: RaceRef) -> str | None:
+    """The race's name from the races table, or None if it can't be read."""
+    try:
+        result = (
+            db.table("races")
+            .select("name")
+            .eq("season", race.season)
+            .eq("round", race.round)
+            .limit(1)
+            .execute()
+        )
+    except Exception:
+        logger.warning("Couldn't read the race's name", exc_info=True)
+        return None
+    rows = result.data
+    if not isinstance(rows, list) or not rows or not isinstance(rows[0], dict):
+        return None
+    name = rows[0].get("name")
+    if not isinstance(name, str) or not name.strip():
+        return None
+    return name.strip()[:80]
+
+
+def _race_note(race: RaceRef, name: str | None) -> str:
+    """Tells the model which race page the question came from."""
+    which = (
+        f"the {race.season} {name} (round {race.round})"
+        if name
+        else f"round {race.round} of the {race.season} season"
+    )
+    return (
+        f"The reader is asking from the race page of {which}. "
+        "A question that names no race is about this race."
+    )
+
+
+def _season_rounds_run(db: Client, season: int) -> tuple[set[int], set[int]]:
+    """The season's rounds in the races table, and those whose Grand Prix result
+    is stored, read from its winner's row (race_results holds Grand Prix results
+    only). A season has at most about 24 of each, well under PostgREST's cap."""
+    races = db.table("races").select("id, round").eq("season", season).execute().data
+    round_of = {row["id"]: row["round"] for row in races}
+    if not round_of:
+        return set(), set()
+    winners = (
+        db.table("race_results")
+        .select("race_id")
+        .in_("race_id", list(round_of))
+        .eq("position", 1)
+        .execute()
+    ).data
+    return set(round_of.values()), {round_of[row["race_id"]] for row in winners}
+
+
+def _title_line(
+    db: Client,
+    season: int,
+    rnd: int,
+    ranked: list[tuple[str, float]],
+    wins: int,
+) -> str | None:
+    """The title note for the standings after round ``rnd``, or None. A failure
+    here skips only the note, never the standings."""
+    try:
+        schedule = season_rounds(season)
+        if not schedule:
+            return None
+        rounds, with_results = _season_rounds_run(db, season)
+        if rounds - {r.round for r in schedule}:
+            return None  # the races table lists a round the file doesn't: stale
+        done = {r for r in with_results if r <= rnd}
+        # Standings stored after round rnd's sprint carry its number, and stay
+        # one win short of the Grands Prix stored if its result came in first
+        # (the ingest's _has_its_grand_prix check)
+        if rnd in done and wins < len(done):
+            done.discard(rnd)
+        return title_note(season, rnd, ranked, schedule, done)
+    except Exception:
+        logger.warning("Title note skipped for %s round %s", season, rnd, exc_info=True)
+        return None
+
+
 def _fetch_current_standings_sync(db: Client) -> str | None:
-    """Fetch latest driver standings for context injection (sync)."""
+    """Fetch latest driver standings for context injection (sync): every
+    driver with standings, then whether the title is decided."""
     try:
         result = (
             db.table("standings")
@@ -211,7 +360,6 @@ def _fetch_current_standings_sync(db: Client) -> str | None:
             .eq("season", season)
             .eq("round", rnd)
             .order("position")
-            .limit(20)
             .execute()
         )
         if not standings.data:
@@ -228,12 +376,18 @@ def _fetch_current_standings_sync(db: Client) -> str | None:
         driver_map = {d["id"]: d for d in drivers.data}
 
         lines = [f"Season {season}, Round {rnd}:"]
+        ranked: list[tuple[str, float]] = []
         for row in standings.data:
             d = driver_map.get(row["entity_id"], {})
             name = f"{d.get('forename', '?')} {d.get('surname', '?')}"
             lines.append(
                 f"P{row['position']}. {name} — {row['points']} pts ({row['wins']} wins)"
             )
+            ranked.append((name, float(row["points"] or 0)))
+        wins = sum(int(row.get("wins") or 0) for row in standings.data)
+        note = _title_line(db, season, rnd, ranked, wins)
+        if note:
+            lines.append(note)
         return "\n".join(lines)
     except Exception:
         logger.exception("Failed to fetch standings for chat context")
@@ -392,7 +546,7 @@ async def chat(
     # 1. Retrieve relevant context via 3-stage RAG. The retriever already
     # degrades on its own (full-text fallback); this guard catches the rest.
     try:
-        chunks = await retriever.retrieve(body.message)
+        chunks = await retriever.retrieve(body.message, race=body.race)
     except Exception:
         logger.exception("Retrieval failed, answering without knowledge context")
         chunks = []
@@ -403,6 +557,16 @@ async def chat(
         _fetch_current_standings_sync,
         db,
     )
+
+    # The weekend's session times, for "When does the race start?" (brief 001's
+    # chips): read from the schedule files, so no wait and no database call;
+    # on the reader's clock too when the browser sent its time zone
+    calendar_context = race_calendar_note(reader=reader_zone(body.time_zone))
+
+    race_note = None
+    if body.race is not None:
+        name = await asyncio.to_thread(_race_name_sync, db, body.race)
+        race_note = _race_note(body.race, name)
 
     # 3. Build conversation history (Pydantic enforces max_length=6)
     history_messages = [Message(role=h.role, content=h.content) for h in body.history]
@@ -417,6 +581,8 @@ async def chat(
         chunks=chunk_dicts,
         standings_context=standings_context,
         history=history_messages,
+        race_note=race_note,
+        calendar_context=calendar_context,
     )
 
     # 5. Detect knowledge level

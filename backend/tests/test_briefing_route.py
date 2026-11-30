@@ -1,6 +1,7 @@
 """GET /api/v1/briefing on the nine examples of brief 001, through the app."""
 
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -8,7 +9,8 @@ from httpx import ASGITransport, AsyncClient, Response
 
 from app.api.routes import briefing
 from app.briefing.clock import View
-from app.briefing.page import TitleFightPicture, briefing_page
+from app.briefing.lines import RaceInfo
+from app.briefing.page import TitleFightPicture, briefing_page, circuit_day
 from app.briefing.snapshot import assemble, load_rows
 from app.main import app
 from tests.briefing_data import (
@@ -405,3 +407,42 @@ async def test_the_title_fight_gives_each_drivers_code_for_its_end_label(
     drivers = response.json()["picture"]["drivers"]
     assert drivers[0]["code"] == "ANT"
     assert all(d["code"] for d in drivers)
+
+
+# A finished race keeps the day it ran at its circuit, as the races list, race
+# and driver pages show it (app/race_days.py): Las Vegas's Saturday night race
+# is a Sunday in UTC and in Tokyo, and Qatar's evening race is a Monday in Tokyo
+@pytest.mark.parametrize(
+    ("slug", "tz", "race_day"),
+    [
+        ("after-race-las-vegas", "Asia/Tokyo", "Sat 21 Nov"),
+        ("after-race-las-vegas", None, "Sat 21 Nov"),
+        ("after-race-las-vegas", "America/Los_Angeles", "Sat 21 Nov"),
+        ("after-race-qatar", "Asia/Tokyo", "Sun 29 Nov"),
+        ("after-race-qatar", "Pacific/Auckland", "Sun 29 Nov"),
+    ],
+)
+async def test_a_finished_race_gives_the_day_it_ran_at_its_circuit(
+    monkeypatch: pytest.MonkeyPatch, slug: str, tz: str | None, race_day: str
+) -> None:
+    example = BY_SLUG[slug]
+    response = await _get(
+        monkeypatch, FakeSupabase(example_tables(example)), example.now, tz=tz
+    )
+
+    assert response.json()["meta"].endswith(f" · {race_day}")
+
+
+def test_a_circuit_without_a_known_zone_gives_the_utc_day() -> None:
+    vegas = RaceInfo(
+        season=2026,
+        round=21,
+        name="Las Vegas Grand Prix",
+        start=datetime(2026, 11, 22, 4, tzinfo=UTC),
+        circuit_ref="vegas",
+    )
+
+    assert circuit_day(vegas) == "Sat 21 Nov"
+    # A circuit not yet in CIRCUIT_ZONES shows the UTC day, as its pages do
+    assert circuit_day(replace(vegas, circuit_ref="")) == "Sun 22 Nov"
+    assert circuit_day(replace(vegas, circuit_ref="new_street_track")) == "Sun 22 Nov"
