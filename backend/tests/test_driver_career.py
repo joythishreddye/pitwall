@@ -23,6 +23,9 @@ class _Query:
     def order(self, column: str, desc: bool = False) -> "_Query":
         return _Query(sorted(self.rows, key=lambda r: r[column], reverse=desc))
 
+    def range(self, start: int, end: int) -> "_Query":
+        return _Query(self.rows[start : end + 1])
+
     def execute(self) -> MagicMock:
         return MagicMock(data=self.rows, count=len(self.rows))
 
