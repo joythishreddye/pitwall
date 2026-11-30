@@ -4,6 +4,11 @@
   below has a recommended option, and the build starts on those unless he changes one (a change gets a follow-up PR).
   Open call 1's milestone moves happen on GitHub only with his OK. Round 2's review notes were folded in on
   2026-11-29 with his OK: the blend's rules, the CI split for lightgbm, the passing feature and the `.txt` model file.
+  The build notes' second review was folded in with his Q14 OK (written 2026-11-29, merged 2026-11-30): points before
+  the race for drivers with no qualifying row, the fresh-process lightgbm test and the non-finish rule's scope. The
+  passing feature counts finishers only, with their places renumbered among them, which goes past that review's fix:
+  his pick, Nov 30. That PR's own reviews added the ML tests' folder, their ruff codes and how they block a merge
+  (Claude's call, so the build's CI holds).
 - **Dates (D16 step 5):** Dec 21 to Jan 3.
 - **Sources:** decisions D4, D9 and D16 live in the local project notes, which a cloud session can't read; what this
   brief needs from them is written out below. So are the one-off research scripts behind its numbers, which is why
@@ -68,9 +73,12 @@ script, run 2026-11-29 02:56):
   (2018 warms it up). A driver with no earlier race uses his qualifying place for form. The weight was picked on
   NDCG@3 plus Spearman.
 - **Drivers with no qualifying row** go to the back of the qualifying order, for the baseline and the blend alike.
-  Both research scripts ordered those few by their finish, a small leak: the scorer orders them by championship
-  position before the race instead (a driver with none last), which is stored before lights out, so a live
-  prediction can use the same rule. They sit at the back, so NDCG@3 and Top-1 don't move.
+  Both research scripts ordered those few by their finish, a small leak: the scorer orders them by points before the
+  race instead, most first, then by driver id, so every run gives the same order. Points before the race are as the
+  Landmines define them: his points from the season's earlier races in `race_results`, 0 if he has none (so round 1
+  goes by driver id). Never the stored standings: they hold every round only for 2026, and an earlier season has only
+  its final round, which already includes this race. Earlier races' results are stored before lights out, so a live
+  prediction can use the same rule. These drivers sit at the back, so NDCG@3 and Top-1 don't move.
 
 ## Goal
 1. A model that ranks a race's drivers after qualifying, trained only on races before the one it predicts.
@@ -87,8 +95,12 @@ script, run 2026-11-29 02:56):
   gap to the teammate in qualifying; the driver's average finish and retirement rate over the last 5 races; the
   team's points over its last 5 races; championship position and points before the race; the driver's average finish
   at this circuit in earlier seasons; how much the order changes at this circuit in earlier seasons, the mean of
-  |grid − finish| per driver (how hard passing is; a signed average sums to about zero in every race, and a grid of 0
-  is a pit-lane start, counted as the back of the grid). Missing values stay missing (LightGBM handles them): rookies, new teams and new circuits have no history.
+  |grid − finish| per driver (how hard passing is; a signed average sums to zero in every race). It counts only cars
+  with a finishing status ("Finished", "Lapped", "+1 Lap", "+2 Laps" and so on) and a stored grid (not NULL), with
+  both places renumbered 1, 2, 3 among them: a retirement isn't a pass, and neither is the place a car gains when one
+  ahead retires. A grid of 0 is a pit-lane start, ranked behind every grid slot (two or more pit-lane starters share
+  the average of their places). Missing values stay missing (LightGBM handles them): rookies, new teams and new
+  circuits have no history.
 - **The model:** LightGBM's ranker (lambdarank), one group per race, trained on 2018 up to the season before the test
   season. Fixed, modest settings, with early stopping on the last training season. No tuning search in v1 (open
   call 5).
@@ -100,7 +112,12 @@ script, run 2026-11-29 02:56):
   new, so 512 MB isn't touched. LightGBM, pandas and numpy go in a new `backend/requirements-ml.txt` for local runs and
   an ML job in CI, never in `requirements.txt` (which Render installs). The backend CI job keeps installing
   `requirements.txt` alone, as Render does, so an `import lightgbm` the API can reach fails CI instead of crashing
-  Render.
+  Render. The ML job installs both files. Tests that need lightgbm, pandas or numpy live in `backend/tests_ml/` (with
+  its own `conftest.py` setting the same placeholder env as `tests/conftest.py`), which the ML job runs; the backend
+  job's `pytest -q` collects only `tests/` (`testpaths` in `pyproject.toml`), so it never imports them. Ruff's
+  `per-file-ignores` gives `tests_ml/**/*.py` the same codes as `tests/**/*.py` (asserts and fake credentials). A
+  failing ML test must block a merge: the ML job joins main's required checks (a GitHub ruleset change, his OK at the
+  build), and the project gates in CLAUDE.md add its test run.
 - **Every prediction says how it was made:** `"made": "backtest"` (after the fact, for the report) or `"made":
   "before the race"` (written before lights out), plus the model version, the training seasons and the time.
 
@@ -149,7 +166,10 @@ script, run 2026-11-29 02:56):
    training seasons, features, git commit, backtest file.
 5. The two endpoints read stored rows only (`model_predictions`, plus `races` and `race_results` for the next race and
    the result) and never load a model, with tests (database mocked); `requirements.txt` is unchanged, and a test
-   shows that importing `app.main` doesn't load `lightgbm`.
+   shows that importing `app.main` doesn't load `lightgbm`. That test imports `app.main` in a fresh Python process (a
+   subprocess, since pytest may already have loaded lightgbm for another test) and checks that the child exits 0 (so
+   `app.main` really imported) and that `lightgbm` isn't in its `sys.modules`. It lives in `backend/tests_ml/` and
+   runs in the ML job, where lightgbm is installed, so the check can fail.
 6. No migration. Writing stored predictions to production is a data write: his OK until the automatic refresh does it.
 7. A model change reruns the backtest and must not drop the pooled NDCG@3 or Spearman of the latest recorded run (a
    CLAUDE.md rule added at merge, like the retrieval eval's).
@@ -177,7 +197,8 @@ script, run 2026-11-29 02:56):
   test fixtures (`tests/test_ingestion.py`, `tests/test_races_route.py`) show an older shape: don't build to them.
   Tell a non-finish from `status`, as `_is_dnf` and `_did_not_start` in `generate_knowledge.py` do; that also catches
   a classified retirement (a numbered place with status "Retired"). Keep non-finishes out of "average finish" or
-  count them as a set value, but the same way every time.
+  count them as a set value, but the same way every time. That's for the model's features: the blend's form keeps
+  classified places, non-finishes included (its rules above), so it reproduces its table.
 - **Rebrands break team history:** Toro Rosso, AlphaTauri, RB and Racing Bulls; Force India, Racing Point and Aston
   Martin; Renault and Alpine; Sauber, Alfa Romeo and Audi. Team form needs a lineage map, or it restarts at each
   name. 2026's new teams (Cadillac) have none.
