@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Flag } from "lucide-react";
 import { getTeamHexColor } from "@/lib/constants/teams";
 import { useRaceDetail } from "@/lib/hooks/use-races";
+import { raceDay } from "@/lib/format";
 import type { RaceCalendarItem } from "@/lib/schemas/races";
 import { ScannerLine } from "@/components/ui/scanner-line";
 
@@ -24,15 +25,15 @@ export function RecentResultsTimeline({ races }: RecentResultsTimelineProps) {
 
       {/* Horizontal scroll timeline */}
       <div className="flex overflow-x-auto scrollbar-thin divide-x divide-f1-grid">
-        {last3.map((race, i) => (
-          <RecentRaceCard key={race.id} race={race} rank={i} />
+        {last3.map((race) => (
+          <RecentRaceCard key={race.id} race={race} />
         ))}
       </div>
     </div>
   );
 }
 
-function RecentRaceCard({ race, rank }: { race: RaceCalendarItem; rank: number }) {
+function RecentRaceCard({ race }: { race: RaceCalendarItem }) {
   const { data, isLoading } = useRaceDetail(race.id);
   const winner = data?.results[0];
   const teamHex = winner ? getTeamHexColor(winner.constructor.ref) : undefined;
@@ -47,7 +48,7 @@ function RecentRaceCard({ race, rank }: { race: RaceCalendarItem; rank: number }
         <span className="font-data text-[11px] text-f1-muted uppercase tracking-widest">
           RD {race.round}
         </span>
-        <span className="font-data text-[11px] text-f1-muted">{race.date}</span>
+        <span className="font-data text-[11px] text-f1-muted">{raceDay(race)}</span>
       </div>
 
       {/* Race name */}

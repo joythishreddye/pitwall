@@ -55,6 +55,22 @@ export function formatPitDuration(ms: number | null | undefined): string {
 }
 
 /**
+ * Decimal places for championship points: none for whole points, one for a half point (a shortened race, like Spa
+ * 2021), two for the 1950s' shared drives and fastest laps (a seventh of a point is 0.14). Rounded to hundredths
+ * first, so a float sum like 25.000000001 still reads 25.
+ */
+export function pointsDecimals(points: number): number {
+  const hundredths = Math.round(points * 100);
+  if (hundredths % 100 === 0) return 0;
+  return hundredths % 10 === 0 ? 1 : 2;
+}
+
+/** Format championship points: 25, 12.5 or 0.14. Rounding down hid the half (Spa 2021's 12.5 read 12) */
+export function formatPoints(points: number): string {
+  return points.toFixed(pointsDecimals(points));
+}
+
+/**
  * Strip common LLM markdown syntax so AI responses render as clean prose.
  * Handles bold, italic, headers, inline code, and horizontal rules.
  * Preserves newlines and list numbering — just removes the decoration.
@@ -97,4 +113,47 @@ export function formatLapsDown(
   const diff = winnerLaps - driverLaps;
   if (diff <= 0) return "\u2014";
   return diff === 1 ? "+1 Lap" : `+${diff} Laps`;
+}
+
+/** True when a result has a finishing place: Jolpica's positionText is a number for every classified driver, a
+ *  letter otherwise. Its `position` is set for everyone (a retirement can read 21), so it can't tell. */
+export function isClassified(positionText: string | null | undefined): boolean {
+  return positionText != null && /^\d+$/.test(positionText);
+}
+
+const UNCLASSIFIED: Record<string, string> = {
+  R: "DNF", // retired
+  W: "DNS", // withdrew: did not start
+  D: "DSQ", // disqualified
+  E: "DSQ", // excluded
+  N: "NC", // not classified
+  F: "DNQ", // failed to qualify
+};
+
+/** The position cell's word for a driver with no finishing place, from Jolpica's positionText (R, W, D, E, N, F).
+ *  Any other letter reads DNF, as every unclassified result did before. */
+export function unclassifiedLabel(positionText: string | null | undefined): string {
+  // its own codes only: a lookup of "__proto__" would return an object, and rendering that throws
+  const code = positionText ?? "";
+  return Object.hasOwn(UNCLASSIFIED, code) ? UNCLASSIFIED[code] : "DNF";
+}
+
+/** The day a race ran at its circuit, for showing: the API's `local_date`, else its stored UTC `date`. `date` and
+ *  `time` stay the UTC start that countdowns and past-or-next checks read. */
+export function raceDay(race: { date: string | null; local_date?: string | null }): string | null {
+  return race.local_date ?? race.date;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** A race's calendar date (YYYY-MM-DD) as "06 Sep", or "06 Sep 2026" with the year. The day is the API's, never
+ *  shifted by the reader's time zone. Intl's en-GB short month is "Sept" for September, the only four-letter one. */
+export function formatRaceDate(date: string | null | undefined, withYear = false): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? "");
+  const month = m ? MONTHS[Number(m[2]) - 1] : undefined;
+  // the day exists in that month ("2026-02-31" doesn't): day 0 of the next month is this month's last day
+  const lastDay = m ? new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).getUTCDate() : 0;
+  const day = m ? Number(m[3]) : 0;
+  if (!m || !month || day < 1 || day > lastDay) return "—";
+  return withYear ? `${m[3]} ${month} ${m[1]}` : `${m[3]} ${month}`;
 }

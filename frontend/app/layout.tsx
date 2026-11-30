@@ -35,8 +35,11 @@ const jetbrainsMono = localFont({
   variable: "--font-jetbrains",
 });
 
+// Section layouts (and /dashboard's page) name their tab ("Standings · PitWall"),
+// and a page inside a section inherits its title (a race page reads "Races ·
+// PitWall"). Only pages outside a titled section, like home, keep the default.
 export const metadata: Metadata = {
-  title: "PitWall — AI Race Engineer",
+  title: { default: "PitWall — AI Race Engineer", template: "%s · PitWall" },
   description:
     "AI-powered Formula 1 intelligence platform with predictions, live data, and race companion.",
 };

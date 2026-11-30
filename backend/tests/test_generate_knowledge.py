@@ -277,3 +277,62 @@ def test_all_races_read_past_the_row_cap() -> None:
     rows = [{"id": i, **_round(i)} for i in range(1150)]
 
     assert gk._all_races(_capped_client(rows)) == rows
+
+
+def _vegas(rid: int, season: int, rnd: int, day: str, start: str) -> dict:
+    return {
+        "id": rid,
+        "season": season,
+        "round": rnd,
+        "name": "Las Vegas Grand Prix",
+        "date": day,
+        "time": start,
+        "circuits": {"name": "Las Vegas Strip Circuit", "ref": "vegas"},
+    }
+
+
+def _winner(race_id: int) -> dict:
+    return {
+        "id": race_id,
+        "race_id": race_id,
+        "driver_id": 1,
+        "constructor_id": 1,
+        "grid": 1,
+        "position": 1,
+        "position_text": "1",
+        "points": 25,
+        "laps": 50,
+        "status": "Finished",
+        "time_millis": 5_000_000,
+        "fastest_lap_rank": 1,
+        "drivers": {
+            "ref": "russell",
+            "forename": "George",
+            "surname": "Russell",
+            "code": "RUS",
+        },
+        "constructors": {"ref": "mercedes", "name": "Mercedes"},
+    }
+
+
+def test_a_race_doc_gives_the_day_at_the_circuit(tmp_path, monkeypatch) -> None:
+    # Stored in UTC, Las Vegas reads Sunday; it ran Saturday night local. The
+    # 2024 row is Jolpica's, before its override: the local date with the UTC time
+    tables = {
+        "races": [
+            _vegas(1, 2023, 21, "2023-11-19", "06:00:00"),
+            _vegas(2, 2024, 22, "2024-11-23", "06:00:00"),
+        ],
+        "race_results": [_winner(1), _winner(2)],
+        "pit_stops": [],
+    }
+    client = MagicMock(table=lambda name: _CappedTable(tables[name]))
+    monkeypatch.setattr(gk, "KNOWLEDGE_DIR", tmp_path)
+
+    assert gk.generate_race_summaries(client) == 2
+    for name, day in (
+        ("2023-r21-vegas", "2023-11-18"),
+        ("2024-r22-vegas", "2024-11-23"),
+    ):
+        doc = (tmp_path / "races" / f"{name}.md").read_text(encoding="utf-8")
+        assert f"**Date:** {day}\n" in doc, name

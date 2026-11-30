@@ -32,14 +32,15 @@ export function useRaceCalendar(year: number) {
   });
 }
 
-export function useRaceDetail(raceId: number) {
+/** `fetch: false` only reads what another caller has fetched (the topbar names the race the page loaded). */
+export function useRaceDetail(raceId: number, fetch = true) {
   return useQuery<RaceDetail>({
     queryKey: ["race", raceId],
     queryFn: async () => {
       const data = await api.get(`/api/v1/races/${raceId}`);
       return RaceDetailSchema.parse(data);
     },
-    enabled: isRaceId(raceId),
+    enabled: fetch && isRaceId(raceId),
   });
 }
 

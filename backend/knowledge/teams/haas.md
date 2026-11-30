@@ -26,14 +26,14 @@ tags:
 
 ## 2026 Driver Breakdown (points include sprints)
 
-- **Oliver Bearman:** 23 pts, best P5 in 21 races
+- **Oliver Bearman:** 23 pts, best P5 in 22 races
 - **Esteban Ocon:** 7 pts, best P8 in 18 races
 - **Ryo Hirakawa:** 1 pts, best P10 in 1 races
-- **Rafael Camara:** 0 pts, best P16 in 2 races
+- **Rafael Camara:** 0 pts, best P16 in 3 races
 
 ## Statistics since 2018 (not full team history)
 
-- **Race Entries:** 388
+- **Race Entries:** 390
 - **Wins:** 0
 - **Podiums:** 0
 - **Total Points (including sprints):** 341.0

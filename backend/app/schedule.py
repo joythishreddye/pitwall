@@ -15,7 +15,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-from app.race_starts import race_time
+from app.race_starts import race_date, race_time
 
 DATA_DIR = Path(__file__).resolve().parent / "data" / "schedule"
 SOURCE = "Jolpica F1 API (api.jolpi.ca), CC BY-NC-SA 4.0"
@@ -81,7 +81,8 @@ def round_from_jolpica(race: dict[str, Any]) -> dict[str, Any]:
     # The race always comes last: its date and time sit at the top level, and a
     # start Jolpica stores wrong is fixed (app/race_starts.py)
     time = race_time(race["season"], race["round"], race.get("time"))
-    sessions.append(_session("race", {**race, "time": time}))
+    day = race_date(race["season"], race["round"], race.get("date"))
+    sessions.append(_session("race", {**race, "date": day, "time": time}))
     return {
         "round": int(race["round"]),
         "race_name": race["raceName"],

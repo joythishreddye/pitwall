@@ -11,6 +11,7 @@ from supabase import Client
 
 from app.briefing.title import Standing, points_left, title_decided
 from app.db.supabase import fetch_all, get_supabase
+from app.race_days import local_date
 from app.schedule import RoundSchedule, load_schedule
 
 logger = logging.getLogger(__name__)
@@ -80,6 +81,9 @@ class RaceResultEntry(BaseModel):
     season: int
     round: int
     date: str | None = None
+    # The day at the circuit: ``date`` is the UTC day, a Sunday for Las Vegas's
+    # Saturday night race (app/race_days.py)
+    local_date: str | None = None
     constructor_name: str | None = None
     grid: int | None = None
     position: int | None = None
@@ -217,8 +221,10 @@ def _compute_career_stats(
 ) -> tuple[CareerStats, list[SeasonStat]]:
     """Aggregate career stats and per-season breakdown for a driver.
 
-    Fetches race_results once (with races.season join) and computes both
-    career totals and a chronological per-season summary in a single pass.
+    Fetches race_results once (with the race's season and round) for races,
+    wins and podiums, and the driver's standings rows for each season's points
+    (sprints included). Returns career totals and a chronological per-season
+    summary.
 
     Args:
         db:        Supabase client.
@@ -230,7 +236,7 @@ def _compute_career_stats(
     # Single query — join races to get season for per-season breakdown
     results = (
         db.table("race_results")
-        .select("position, points, races(season)")
+        .select("position, points, races(season, round)")
         .eq("driver_id", driver_id)
         .execute()
     )
@@ -239,7 +245,6 @@ def _compute_career_stats(
     total_races = 0
     wins = 0
     podiums = 0
-    total_points = 0.0
 
     # Per-season accumulators: {season: {points, wins, races}}
     season_agg: dict[int, dict[str, float | int]] = {}
@@ -250,7 +255,6 @@ def _compute_career_stats(
         season = (r.get("races") or {}).get("season")
 
         total_races += 1
-        total_points += pts
         if pos == 1:
             wins += 1
         if pos in (1, 2, 3):
@@ -263,6 +267,47 @@ def _compute_career_stats(
             season_agg[season]["points"] = float(season_agg[season]["points"]) + pts
             if pos == 1:
                 season_agg[season]["wins"] = int(season_agg[season]["wins"]) + 1
+
+    # race_results hold Grand Prix points only, so a season with sprints came up
+    # short (Antonelli's 2026 read 371 where the standings say 402). A season's
+    # points come from the driver's latest standings in it, sprints included,
+    # plus any Grand Prix points from later rounds (standings stored before the
+    # latest results); race_results alone for a season with no stored standings.
+    standings_rows = (
+        db.table("standings")
+        .select("season, round, points")
+        .eq("entity_id", driver_id)
+        .eq("type", "driver")
+        .execute()
+    )
+    latest_standing: dict[int, tuple[int, float]] = {}
+    for row in standings_rows.data or []:
+        s, rnd = row.get("season"), row.get("round")
+        if s is None or rnd is None or row.get("points") is None:
+            continue
+        if s not in latest_standing or rnd > latest_standing[s][0]:
+            latest_standing[s] = (rnd, float(row["points"]))
+    for season, agg in season_agg.items():
+        if season not in latest_standing:
+            continue
+        standing_round, standing_points = latest_standing[season]
+        later = sum(
+            float(r["points"])
+            for r in rows
+            if r.get("points") is not None
+            and (r.get("races") or {}).get("season") == season
+            and ((r.get("races") or {}).get("round") or 0) > standing_round
+        )
+        agg["points"] = standing_points + later
+    # A row with no season can't be matched to standings; it keeps its own points.
+    no_season_points = sum(
+        float(r["points"])
+        for r in rows
+        if r.get("points") is not None and (r.get("races") or {}).get("season") is None
+    )
+    total_points = no_season_points + sum(
+        float(d["points"]) for d in season_agg.values()
+    )
 
     career_seasons = [
         SeasonStat(
@@ -452,7 +497,7 @@ def get_driver_results(
         .select(
             "race_id, grid, position, position_text, points, laps, status, "
             "time_millis, fastest_lap_rank, "
-            "races(id, name, season, round, date), "
+            "races(id, name, season, round, date, time, circuits(ref)), "
             "constructors(name)"
         )
         .eq("driver_id", driver_id)
@@ -492,6 +537,13 @@ def get_driver_results(
                 season=race.get("season", 0),
                 round=race.get("round", 0),
                 date=race.get("date"),
+                local_date=local_date(
+                    race.get("season", 0),
+                    race.get("round", 0),
+                    race.get("date"),
+                    race.get("time"),
+                    (race.get("circuits") or {}).get("ref"),
+                ),
                 constructor_name=constructor.get("name"),
                 grid=row.get("grid"),
                 position=row.get("position"),

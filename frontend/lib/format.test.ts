@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { formatGap, formatLapTime, formatLapsDown, formatPitDuration, formatRaceTime, stripMarkdown } from "@/lib/format";
+import {
+  formatGap,
+  formatLapTime,
+  formatLapsDown,
+  formatPitDuration,
+  formatPoints,
+  formatRaceDate,
+  formatRaceTime,
+  isClassified,
+  pointsDecimals,
+  raceDay,
+  stripMarkdown,
+  unclassifiedLabel,
+} from "@/lib/format";
 
 describe("formatLapTime", () => {
   it("shows minutes, seconds and thousandths", () => {
@@ -87,6 +100,37 @@ describe("formatPitDuration", () => {
   });
 });
 
+describe("formatPoints", () => {
+  it("shows whole points as they are", () => {
+    expect(formatPoints(25)).toBe("25");
+    expect(formatPoints(0)).toBe("0");
+    expect(formatPoints(506)).toBe("506");
+  });
+
+  it("keeps a half point instead of rounding it away", () => {
+    expect(formatPoints(12.5)).toBe("12.5");
+    expect(formatPoints(4639.5)).toBe("4639.5");
+  });
+
+  it("shows a shared point to the hundredth", () => {
+    expect(formatPoints(1 / 7)).toBe("0.14");
+    expect(formatPoints(8 / 3)).toBe("2.67");
+  });
+
+  it("hides float noise from a sum", () => {
+    expect(formatPoints(0.1 + 0.2)).toBe("0.3");
+    expect(formatPoints(25.000000001)).toBe("25");
+  });
+});
+
+describe("pointsDecimals", () => {
+  it("gives the counter the same places as formatPoints", () => {
+    expect(pointsDecimals(371)).toBe(0);
+    expect(pointsDecimals(12.5)).toBe(1);
+    expect(pointsDecimals(1 / 7)).toBe(2);
+  });
+});
+
 describe("stripMarkdown", () => {
   it("removes the decoration and keeps the words and numbered lists", () => {
     expect(stripMarkdown("## Pace\n**Norris** led *by far* today.\n1. `SOFT`\n- done")).toBe(
@@ -110,5 +154,85 @@ describe("stripMarkdown", () => {
 
   it("removes italics that follow each other", () => {
     expect(stripMarkdown("*soft* *medium* *hard*")).toBe("soft medium hard");
+  });
+});
+
+describe("isClassified", () => {
+  it("is true for a finishing place and false for a letter or nothing", () => {
+    expect(isClassified("1")).toBe(true);
+    expect(isClassified("21")).toBe(true);
+    expect(isClassified("R")).toBe(false);
+    expect(isClassified("W")).toBe(false);
+    expect(isClassified("")).toBe(false);
+    expect(isClassified(null)).toBe(false);
+    expect(isClassified(undefined)).toBe(false);
+  });
+});
+
+describe("unclassifiedLabel", () => {
+  it("names each kind of result with no finishing place", () => {
+    expect(unclassifiedLabel("R")).toBe("DNF");
+    expect(unclassifiedLabel("W")).toBe("DNS");
+    expect(unclassifiedLabel("D")).toBe("DSQ");
+    expect(unclassifiedLabel("E")).toBe("DSQ");
+    expect(unclassifiedLabel("N")).toBe("NC");
+    expect(unclassifiedLabel("F")).toBe("DNQ");
+  });
+
+  it("reads DNF for anything else", () => {
+    expect(unclassifiedLabel("X")).toBe("DNF");
+    expect(unclassifiedLabel(null)).toBe("DNF");
+    expect(unclassifiedLabel(undefined)).toBe("DNF");
+  });
+
+  it("never reads a property every object has", () => {
+    expect(unclassifiedLabel("__proto__")).toBe("DNF");
+    expect(unclassifiedLabel("constructor")).toBe("DNF");
+    expect(unclassifiedLabel("toString")).toBe("DNF");
+  });
+});
+
+describe("raceDay", () => {
+  it("shows the day at the circuit when the API gives it", () => {
+    // Las Vegas 2026: Saturday night local, Sunday in UTC
+    expect(raceDay({ date: "2026-11-22", local_date: "2026-11-21" })).toBe("2026-11-21");
+  });
+
+  it("falls back to the stored date", () => {
+    expect(raceDay({ date: "2026-11-29" })).toBe("2026-11-29");
+    expect(raceDay({ date: "2026-11-29", local_date: null })).toBe("2026-11-29");
+    expect(raceDay({ date: null, local_date: null })).toBeNull();
+  });
+});
+
+describe("formatRaceDate", () => {
+  it("gives every month three letters, September included", () => {
+    expect(formatRaceDate("2026-09-06")).toBe("06 Sep");
+    expect(formatRaceDate("2026-03-08")).toBe("08 Mar");
+    expect(formatRaceDate("2026-12-06")).toBe("06 Dec");
+  });
+
+  it("adds the year when asked", () => {
+    expect(formatRaceDate("2026-09-06", true)).toBe("06 Sep 2026");
+  });
+
+  it("keeps the API's day whatever the reader's time zone", () => {
+    // parsing "2026-01-01" as a Date is midnight UTC, the evening before in the Americas
+    expect(formatRaceDate("2026-01-01")).toBe("01 Jan");
+  });
+
+  it("shows a dash for a missing or malformed date", () => {
+    expect(formatRaceDate(null)).toBe("\u2014");
+    expect(formatRaceDate("")).toBe("\u2014");
+    expect(formatRaceDate("2026-13-01")).toBe("\u2014");
+    expect(formatRaceDate("6 Sep 2026")).toBe("\u2014");
+  });
+
+  it("shows a dash for a day the month doesn't have", () => {
+    expect(formatRaceDate("2026-02-31")).toBe("\u2014");
+    expect(formatRaceDate("2026-09-00")).toBe("\u2014");
+    expect(formatRaceDate("2026-02-29")).toBe("\u2014");
+    expect(formatRaceDate("2028-02-29")).toBe("29 Feb"); // a leap year
+    expect(formatRaceDate("2026-04-30")).toBe("30 Apr");
   });
 });

@@ -4,7 +4,7 @@ import { useRef } from "react";
 import Link from "next/link";
 import { gsap, useGSAP, ScrollTrigger, respectsReducedMotion } from "@/lib/gsap";
 import { cn } from "@/lib/utils";
-import { positionColor } from "@/lib/format";
+import { formatPoints, positionColor } from "@/lib/format";
 import { getTeamColor, getTeamHexColor } from "@/lib/constants/teams";
 import type { DriverStanding } from "@/lib/schemas/standings";
 
@@ -63,7 +63,6 @@ export function DriversTable({
         const teamColor = getTeamColor(d.constructor_name ?? d.constructor_ref ?? "");
         const hexColor = getTeamHexColor(d.constructor_ref ?? d.constructor_name ?? "");
         const barWidth = maxPoints > 0 ? (d.points / maxPoints) * 100 : 0;
-        const isLeader = d.position === 1;
 
         return (
           <Link
@@ -114,7 +113,7 @@ export function DriversTable({
 
             {/* Points */}
             <span className="standings-pts text-right font-data tabular-nums font-semibold">
-              {Math.floor(d.points)}
+              {formatPoints(d.points)}
             </span>
 
             {/* Win bar */}
