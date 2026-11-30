@@ -1,7 +1,9 @@
-"""A driver's championships on GET /api/v1/drivers/{ref}: a season counts once
-it's over, or once his lead can't be caught, never just for leading it."""
+"""A driver's championships on GET /api/v1/drivers/{ref}. A past season counts
+when he leads its latest stored standings. This season's counts only with its
+schedule file and every run round's result, once his lead can't be caught:
+whatever the data can't settle isn't a title yet."""
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from unittest.mock import MagicMock
 
 import pytest
@@ -12,154 +14,144 @@ from app.main import app
 from app.schedule import RoundSchedule
 
 ME, RIVAL = 1, 2
+THIS_YEAR = 2026
+SPRINTS_2026 = frozenset({2, 4, 5, 9, 12, 17})
 
 
-def _standing(season: int, rnd: int, driver: int, position: int, points: float):
-    return {
-        "season": season,
-        "round": rnd,
-        "entity_id": driver,
-        "position": position,
-        "points": points,
-    }
+def _row(driver: int, position: int, points: float, wins: int) -> dict:
+    """One driver's standings row after a round."""
+    return {"entity_id": driver, "position": position, "points": points, "wins": wins}
 
 
-def _schedule(last_round: int, sprints: set[int]) -> list[RoundSchedule]:
+def _table(mine: float, rivals: float, wins: int) -> list[dict]:
+    """The standings after a round: him first, the rival second, ``wins``
+    Grands Prix won between them."""
+    return [_row(ME, 1, mine, wins - wins // 2), _row(RIVAL, 2, rivals, wins // 2)]
+
+
+def _schedule(last_round: int, sprints: Iterable[int] = ()) -> list[RoundSchedule]:
+    """A schedule file of rounds 1 to ``last_round``."""
+    marked = set(sprints)
     return [
-        RoundSchedule(2026, rnd, f"Round {rnd}", "ref", rnd in sprints, ())
+        RoundSchedule(THIS_YEAR, rnd, f"Round {rnd}", "ref", rnd in marked, ())
         for rnd in range(1, last_round + 1)
     ]
 
 
-def _won(
-    top_two: list[dict],
-    last_round: int,
-    schedule: list[RoundSchedule] | None = None,
-    latest_raced: bool = True,
-    past_season: bool = False,
+def _decided(
+    latest: int,
+    table: list[dict],
+    schedule: list[RoundSchedule],
+    races: int,
+    results: Iterable[int],
 ) -> bool:
-    """A season still running with no schedule file, unless told otherwise; the
-    races table holds rounds 1 to ``last_round``."""
-    return drivers_route._won_title(
-        ME,
-        top_two,
-        list(range(1, last_round + 1)),
-        schedule or [],
-        latest_raced,
-        past_season,
+    """This season's title after round ``latest``. The races table holds
+    rounds 1 to ``races``; ``results`` are the rounds with their Grand Prix
+    result stored."""
+    return drivers_route._title_decided(
+        ME, latest, table, schedule, set(range(1, races + 1)), set(results)
     )
 
 
-def test_leading_the_final_round_wins_the_title() -> None:
-    top_two = [_standing(2025, 24, ME, 1, 423), _standing(2025, 24, RIVAL, 2, 421)]
+def test_a_season_over_with_its_schedule_and_every_result_is_his() -> None:
+    # All 23 rounds run, every result stored, and the standings after the
+    # last hold all 23 Grands Prix
+    schedule = _schedule(23, SPRINTS_2026)
+    every = range(1, 24)
 
-    assert _won(top_two, last_round=24, past_season=True)
-    # This season's: its schedule file lists the last round
-    assert _won(top_two, last_round=24, schedule=_schedule(24, sprints=set()))
-
-
-def test_a_calendar_of_only_the_rounds_run_is_no_proof_the_season_is_over() -> None:
-    # This season, no schedule file, and the races table holds only round 1
-    top_two = [_standing(2027, 1, ME, 1, 25), _standing(2027, 1, RIVAL, 2, 18)]
-
-    assert not _won(top_two, last_round=1)
-    # Nor is a schedule file that stops before the standings' round (stale)
-    late = [_standing(2026, 24, ME, 1, 400), _standing(2026, 24, RIVAL, 2, 399)]
-    assert not _won(late, last_round=24, schedule=_schedule(23, sprints=set()))
-    # A past season is over, whatever was stored
-    assert _won(top_two, last_round=1, past_season=True)
+    assert _decided(23, _table(420, 418, wins=23), schedule, races=23, results=every)
+    # Level on points: the final order has countback in it
+    assert _decided(23, _table(420, 420, wins=23), schedule, races=23, results=every)
+    # A round's result not stored, though the standings hold every win
+    no_round_5 = set(every) - {5}
+    assert not _decided(
+        23, _table(420, 418, wins=23), schedule, races=23, results=no_round_5
+    )
 
 
-def test_leading_after_round_one_is_not_a_title() -> None:
-    top_two = [_standing(2027, 1, ME, 1, 25), _standing(2027, 1, RIVAL, 2, 18)]
+def test_a_lead_the_last_race_cant_close_is_his() -> None:
+    # Codex round 1: 30 ahead with one race left and no sprint there (25
+    # points) is decided
+    table = _table(400, 370, wins=22)
+    run = range(1, 23)
 
-    assert not _won(top_two, last_round=24)
-
-
-def test_a_lead_bigger_than_the_points_left_is_a_title() -> None:
-    # 2026 after Las Vegas: 98 ahead with Qatar and Abu Dhabi left. Sprints
-    # aren't in the races table, so both count as sprint weekends: 2 x 33 = 66
-    top_two = [_standing(2026, 21, ME, 1, 402), _standing(2026, 21, RIVAL, 2, 304)]
-
-    assert _won(top_two, last_round=23)
+    assert _decided(22, table, _schedule(23, SPRINTS_2026), races=23, results=run)
+    # With a sprint there too, 33 points are left: not yet
+    assert not _decided(22, table, _schedule(23, {23}), races=23, results=run)
 
 
-def test_a_lead_equal_to_the_points_left_is_not_yet_a_title() -> None:
-    # A tie at the end goes to countback, which he could lose
-    top_two = [_standing(2026, 21, ME, 1, 370), _standing(2026, 21, RIVAL, 2, 304)]
-
-    assert not _won(top_two, last_round=23)
-
-
-def test_leading_earlier_but_not_the_latest_round_is_not_a_title() -> None:
-    top_two = [
-        _standing(2026, 20, ME, 1, 390),
-        _standing(2026, 20, RIVAL, 2, 380),
-        _standing(2026, 21, RIVAL, 1, 405),
-        _standing(2026, 21, ME, 2, 390),
-    ]
-
-    assert not _won(top_two, last_round=21)
+def test_no_schedule_file_is_no_title() -> None:
+    # Codex round 2: no schedule file, a races table holding only the round
+    # run, and a 25-18 lead after round 1
+    assert not _decided(1, _table(25, 18, wins=1), [], races=1, results=[1])
 
 
-def test_no_second_place_stored_is_not_a_decided_title() -> None:
-    # A partial seed: without second place the lead isn't known
-    assert not _won([_standing(2026, 21, ME, 1, 402)], last_round=23)
+def test_a_part_calendar_with_no_schedule_file_is_no_title() -> None:
+    # Codex round 3: standings after round 10, the races table through round
+    # 12, no schedule file, 100 ahead
+    table = _table(300, 200, wins=10)
+    run = range(1, 11)
+
+    assert not _decided(10, table, [], races=12, results=run)
+    # With the season's 24-round file, the 14 rounds left hold 350 points
+    assert not _decided(10, table, _schedule(24), races=12, results=run)
 
 
-def test_a_lead_the_last_race_cant_close_is_a_title() -> None:
-    # 30 ahead with one race left and no sprint there: 25 points left
-    top_two = [_standing(2026, 22, ME, 1, 400), _standing(2026, 22, RIVAL, 2, 370)]
+def test_a_missing_result_or_standings_before_a_grand_prix_is_no_title() -> None:
+    # Codex round 3: standings stored after round 23's sprint hold 22 Grand
+    # Prix wins; round 23's result came in before them and round 1's is
+    # missing; 30 ahead with round 24 (no sprint) left
+    schedule = _schedule(24, {23})
+    after_sprint = _table(400, 370, wins=22)
 
-    assert _won(top_two, 23, _schedule(23, sprints={2, 4, 5, 9, 12, 17}))
-
-
-def test_a_sprint_weekend_left_keeps_its_points_in_play() -> None:
-    # The same lead with a sprint at the last race: 33 points left
-    top_two = [_standing(2026, 22, ME, 1, 400), _standing(2026, 22, RIVAL, 2, 370)]
-
-    assert not _won(top_two, 23, _schedule(23, sprints={23}))
-
-
-def test_without_a_schedule_every_race_left_counts_as_a_sprint() -> None:
-    # The same lead, no schedule file: 33 points left, so not yet
-    top_two = [_standing(2026, 22, ME, 1, 400), _standing(2026, 22, RIVAL, 2, 370)]
-
-    assert not _won(top_two, 23)
+    assert not _decided(23, after_sprint, schedule, races=24, results=range(2, 24))
+    # With round 1's result stored, they still lack round 23's Grand Prix
+    assert not _decided(23, after_sprint, schedule, races=24, results=range(1, 24))
+    # Standings that hold it: 30 ahead with 25 points left
+    after_race = _table(400, 370, wins=23)
+    assert _decided(23, after_race, schedule, races=24, results=range(1, 24))
 
 
-def test_a_round_only_the_schedule_lists_is_still_to_come() -> None:
-    # The races table stops at round 22; the schedule has a round 23
-    top_two = [_standing(2026, 22, ME, 1, 400), _standing(2026, 22, RIVAL, 2, 390)]
-
-    assert not _won(top_two, 22, _schedule(23, sprints=set()))
-
-
-def test_the_last_rounds_sprint_alone_is_not_a_title() -> None:
-    # Standings stored after the last round's sprint, before its Grand Prix
-    top_two = [_standing(2026, 23, ME, 1, 400), _standing(2026, 23, RIVAL, 2, 399)]
-
-    assert not _won(top_two, 23, _schedule(23, sprints={23}), latest_raced=False)
-    assert _won(top_two, 23, _schedule(23, sprints={23}), latest_raced=True)
-    # A past season is over (a Grand Prix called off after its sprint has none)
-    assert _won(top_two, 23, latest_raced=False, past_season=True)
+def test_a_schedule_file_missing_a_round_is_no_title() -> None:
+    # The races table has a round 24 the 23-round file doesn't, so the
+    # points left would miss it
+    assert not _decided(
+        22, _table(400, 340, wins=22), _schedule(23), races=24, results=range(1, 23)
+    )
+    # Standings after round 24's sprint, a round neither lists yet
+    assert not _decided(
+        24, _table(400, 340, wins=23), _schedule(23), races=23, results=range(1, 24)
+    )
 
 
-def test_a_grand_prix_still_to_run_after_its_sprint_counts_as_left() -> None:
-    # Stored after round 22's sprint: its Grand Prix and round 23 are left, 50
-    # points (22's sprint is in the points already)
-    top_two = [_standing(2026, 22, ME, 1, 400), _standing(2026, 22, RIVAL, 2, 360)]
-    schedule = _schedule(23, sprints={22})
+def test_a_lead_no_bigger_than_the_points_left_is_no_title() -> None:
+    # 50 ahead with two sprint-free rounds (50 points) left: a tie at the end
+    # goes on countback, which he could lose
+    schedule = _schedule(23)
+    run = range(1, 22)
 
-    assert not _won(top_two, 23, schedule, latest_raced=False)
-    assert _won(top_two, 23, schedule, latest_raced=True)
+    assert not _decided(21, _table(400, 350, wins=21), schedule, races=23, results=run)
+    assert _decided(21, _table(401, 350, wins=21), schedule, races=23, results=run)
 
 
+def test_only_the_leader_with_a_known_lead_has_it() -> None:
+    schedule = _schedule(23)
+    rival_first = [_row(RIVAL, 1, 420, 12), _row(ME, 2, 418, 11)]
+
+    assert not _decided(23, rival_first, schedule, races=23, results=range(1, 24))
+    # No second place stored mid-season (a partial seed): the lead isn't known
+    alone = [_row(ME, 1, 400, 21)]
+    assert not _decided(21, alone, schedule, races=23, results=range(1, 22))
+
+
+@pytest.mark.parametrize("error", [ValueError("not json"), AttributeError("no str")])
 def test_an_unreadable_schedule_counts_as_none(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    error: Exception,
 ) -> None:
     def broken(_season: int) -> list[RoundSchedule]:
-        raise ValueError("not json")
+        raise error
 
     monkeypatch.setattr(drivers_route, "load_schedule", broken)
 
@@ -219,96 +211,92 @@ class FakeDB:
         return FakeTable(self.tables[name])
 
 
-def _gp_db(results_through: int, wins_at_latest: int) -> FakeDB:
-    """2026, rounds 1 to 23 (race id = round); Grand Prix results stored for
-    rounds 1 to ``results_through``; standings after round 21."""
-    return FakeDB(
-        {
-            "race_results": [
-                {"id": rnd, "race_id": rnd} for rnd in range(1, results_through + 1)
-            ],
-            "standings": [
-                {
-                    "id": 1,
-                    "type": "driver",
-                    "season": 2026,
-                    "round": 21,
-                    "wins": wins_at_latest,
-                }
-            ],
-        }
-    )
+def _standings(season: int, rnd: int, rows: list[dict]) -> list[dict]:
+    return [{"type": "driver", "season": season, "round": rnd, **row} for row in rows]
 
 
-RACE_IDS = {rnd: rnd for rnd in range(1, 24)}
+def _race(rnd: int) -> dict:
+    """This season's round ``rnd`` in the races table; its id is its round."""
+    return {"id": rnd, "season": THIS_YEAR, "round": rnd}
 
 
-def test_a_round_with_its_grand_prix_in_counts_as_run() -> None:
-    db = _gp_db(results_through=21, wins_at_latest=21)
+def _winner(rnd: int, driver: int) -> dict:
+    """The winner's row of this season's round ``rnd`` in race_results."""
+    return {
+        "id": rnd,
+        "race_id": rnd,
+        "driver_id": driver,
+        "position": 1,
+        "points": 25,
+        "races": {"season": THIS_YEAR, "round": rnd},
+        "constructors": None,
+    }
 
-    assert drivers_route._grand_prix_in(db, 2026, 21, RACE_IDS)
 
-
-def test_standings_a_win_short_of_the_results_are_from_before_the_grand_prix() -> None:
-    # Round 21's result is in, but its standings were stored after its sprint
-    db = _gp_db(results_through=21, wins_at_latest=20)
-
-    assert not drivers_route._grand_prix_in(db, 2026, 21, RACE_IDS)
-
-
-def test_a_round_with_no_grand_prix_result_is_not_run() -> None:
-    db = _gp_db(results_through=20, wins_at_latest=20)
-
-    assert not drivers_route._grand_prix_in(db, 2026, 21, RACE_IDS)
-    assert not drivers_route._grand_prix_in(db, 2026, 30, RACE_IDS)
+def _tables(
+    standings: list[dict], results: list[dict], races: list[dict]
+) -> dict[str, list[dict]]:
+    return {
+        "drivers": [{"id": ME, "ref": "me", "forename": "Test", "surname": "Me"}],
+        "race_results": results,
+        "qualifying_results": [],
+        "standings": [{"id": i, **row} for i, row in enumerate(standings)],
+        "races": races,
+    }
 
 
 @pytest.fixture
-def champion_db() -> Iterator[None]:
-    """He won 2025 at its last round; 2027 has one round run, and he leads it."""
-    standings = [
-        _standing(2025, 24, ME, 1, 423),
-        _standing(2025, 24, RIVAL, 2, 421),
-        _standing(2027, 1, ME, 1, 25),
-        _standing(2027, 1, RIVAL, 2, 18),
-    ]
-    races = [
-        {"season": season, "round": rnd}
-        for season in (2025, 2027)
-        for rnd in range(1, 25)
-    ]
-    tables = {
-        "drivers": [{"id": ME, "ref": "me", "forename": "Test", "surname": "Me"}],
-        # Race ids follow the races list below: 2025's round 24 is 23, 2027's
-        # round 1 is 24
-        "race_results": [
-            {
-                "id": race_id,
-                "driver_id": ME,
-                "race_id": race_id,
-                "position": 1,
-                "points": 25,
-                "races": {"season": season, "round": rnd},
-                "constructors": None,
-            }
-            for race_id, season, rnd in ((23, 2025, 24), (24, 2027, 1))
-        ],
-        "qualifying_results": [],
-        "standings": [
-            {"id": i, "type": "driver", **row} for i, row in enumerate(standings)
-        ],
-        "races": [{"id": i, **row} for i, row in enumerate(races)],
-    }
-    app.dependency_overrides[drivers_route.get_db] = lambda: FakeDB(tables)
+def this_season(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """This year is 2026, whose schedule file has its 23 rounds and six
+    sprints; no other season has one."""
+    monkeypatch.setattr(drivers_route, "_this_year", lambda: THIS_YEAR)
+    monkeypatch.setattr(
+        drivers_route,
+        "load_schedule",
+        lambda season: _schedule(23, SPRINTS_2026) if season == THIS_YEAR else [],
+    )
     yield
     app.dependency_overrides.clear()
 
 
-async def test_the_profile_counts_won_titles_not_a_lead(champion_db: None) -> None:
+async def _championships(tables: dict[str, list[dict]]) -> int:
+    app.dependency_overrides[drivers_route.get_db] = lambda: FakeDB(tables)
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
     ) as client:
         resp = await client.get("/api/v1/drivers/me")
-
     assert resp.status_code == 200
-    assert resp.json()["career_stats"]["championships"] == 1
+    return resp.json()["career_stats"]["championships"]
+
+
+async def test_the_profile_counts_past_titles_not_a_lead(this_season: None) -> None:
+    standings = [
+        # 2024: he led after round 20, not after its last stored round
+        *_standings(2024, 20, [_row(ME, 1, 300, 8), _row(RIVAL, 2, 290, 7)]),
+        *_standings(2024, 24, [_row(RIVAL, 1, 400, 10), _row(ME, 2, 390, 9)]),
+        # 2025: he led after its last stored round
+        *_standings(2025, 24, [_row(ME, 1, 423, 8), _row(RIVAL, 2, 421, 7)]),
+        # This season: he leads after round 1 of 23
+        *_standings(THIS_YEAR, 1, _table(25, 18, wins=1)),
+    ]
+    tables = _tables(
+        standings, results=[_winner(1, ME)], races=[_race(r) for r in range(1, 24)]
+    )
+
+    assert await _championships(tables) == 1
+
+
+async def test_the_profile_counts_this_season_once_over_with_every_result(
+    this_season: None,
+) -> None:
+    winners = [_winner(rnd, ME if rnd % 2 else RIVAL) for rnd in range(1, 24)]
+    tables = _tables(
+        _standings(THIS_YEAR, 23, _table(420, 418, wins=23)),
+        results=winners,
+        races=[_race(r) for r in range(1, 24)],
+    )
+
+    assert await _championships(tables) == 1
+    # Round 5's result not stored: not yet
+    tables["race_results"] = [w for w in winners if w["race_id"] != 5]
+    assert await _championships(tables) == 0

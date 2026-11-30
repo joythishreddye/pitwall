@@ -1,7 +1,7 @@
 """Drivers router — driver profiles and paginated race results."""
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Sequence, Set
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -107,113 +107,123 @@ class PaginatedDriverResults(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+def _this_year() -> int:
+    """This year: a season before it is over. Tests pin it."""
+    return datetime.now(UTC).year
+
+
 def _season_schedule(season: int) -> list[RoundSchedule]:
     """The season's schedule file, or [] when there's none or it can't be read."""
     try:
         return load_schedule(season)
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         logger.warning("Schedule file for %s unreadable", season, exc_info=True)
         return []
 
 
-def _won_title(
+def _title_decided(
     driver_id: int,
-    top_two: list[dict],
-    rounds: list[int],
+    latest: int,
+    table: list[dict],
     schedule: Sequence[RoundSchedule],
-    latest_raced: bool,
-    past_season: bool,
+    rounds: Set[int],
+    with_results: Set[int],
 ) -> bool:
-    """Whether one season's title is his.
+    """Whether this season's title is already his. It counts only with the
+    season's schedule file and every run round's result; whatever the data
+    can't settle isn't a title yet.
 
-    He must lead the season's latest stored standings. A past season is then his,
-    as the chat's driver docs count it. One still running is his once it's over
-    (its schedule file lists that round and none after it), or once his lead is
-    bigger than the points still on offer (brief 001's title maths,
-    app/briefing/title.py, with today's points: 25 a race, 8 a sprint).
+    - He leads the standings after ``latest``, the season's latest stored round.
+    - The schedule file lists that round and every round in the races table.
+      Without the file, or with one that misses a round, the rounds still to
+      come aren't known.
+    - Every round it lists up to ``latest`` has its Grand Prix result. A round
+      without one is a Grand Prix cancelled or one not stored yet, and the data
+      can't tell which (the briefing's rule, app/briefing/snapshot.py).
+    - The standings' wins add up to those rounds. Jolpica counts Grand Prix
+      wins only, so standings stored after a round's sprint, before its Grand
+      Prix, fall one short.
+    - The rounds after ``latest`` are still to come, with the sprints the file
+      marks. With none left, the final order names the champion (countback
+      settles a tie on points), as the briefing's does. Otherwise his lead
+      must be bigger than the points they hold (brief 001's maths,
+      app/briefing/title.py).
 
     Args:
         driver_id:    The driver.
-        top_two:      The season's P1 and P2 driver standings rows, every round
-                      stored.
-        rounds:       The season's rounds in the races table, run or not.
-        schedule:     The season's schedule file (app/data/schedule), or []: its
-                      rounds count as still to come too, and it marks sprints.
-        latest_raced: Whether the latest standings round includes its Grand
-                      Prix. Standings stored after a round's sprint and before
-                      its Grand Prix carry that round's number.
-        past_season:  Whether the season is before this year's.
+        latest:       The season's latest stored standings round.
+        table:        Every driver's standings row after ``latest``.
+        schedule:     The season's schedule file (load_schedule), or [].
+        rounds:       The season's rounds in the races table.
+        with_results: The rounds whose Grand Prix result is stored.
     """
-    if not top_two:
-        return False
-    latest = max(row["round"] for row in top_two)
-    at_latest = sorted(
-        (row for row in top_two if row["round"] == latest),
-        key=lambda row: row["position"],
+    order = sorted(
+        table, key=lambda row: (row["position"] is None, row["position"] or 0)
     )
-    leader = at_latest[0]
-    if leader["position"] != 1 or leader["entity_id"] != driver_id:
+    if not order or order[0]["position"] != 1 or order[0]["entity_id"] != driver_id:
         return False
-    if past_season:
+    calendar = {r.round for r in schedule}
+    if not (rounds | {latest}) <= calendar:
+        return False
+    run = {rnd for rnd in calendar if rnd <= latest}
+    if not run <= with_results:
+        return False
+    if sum(row.get("wins") or 0 for row in order) != len(run):
+        return False
+    left = [r for r in schedule if r.round > latest]
+    if not left:
         return True
-    left_rounds = {rnd for rnd in rounds if rnd > latest}
-    left_rounds |= {r.round for r in schedule if r.round > latest}
-    if not latest_raced:
-        left_rounds.add(latest)  # its sprint's points are in, its Grand Prix's not
-    if not left_rounds:
-        # Over only on evidence: a races table holding just the rounds run so
-        # far can't tell, a schedule file that lists this round can
-        return any(r.round == latest for r in schedule)
-    if len(at_latest) < 2:
-        # No second place stored (a partial seed): the lead isn't known
-        return False
-    # A round the schedule doesn't mark as a sprint-free weekend counts as a
-    # sprint one, so a title may show a round late, never early
-    flat = {r.round for r in schedule if not r.sprint}
-    sprints_left = sum(1 for rnd in left_rounds if rnd != latest and rnd not in flat)
-    return title_decided(
-        [Standing(str(row["entity_id"]), float(row["points"])) for row in at_latest],
-        points_left("driver", len(left_rounds), sprints_left),
+    return len(order) > 1 and title_decided(
+        [
+            Standing(str(row["entity_id"]), float(row["points"] or 0))
+            for row in order[:2]
+        ],
+        points_left("driver", len(left), sum(1 for r in left if r.sprint)),
     )
 
 
-def _grand_prix_in(
-    db: Client, season: int, latest: int, race_ids: dict[int, int]
-) -> bool:
-    """Whether the season's standings after round ``latest`` include its Grand
-    Prix, as the standings route checks it: its result is stored, and the
-    standings' wins (Jolpica counts Grand Prix wins only) add up to every Grand
-    Prix with a result so far. Standings stored after a sprint fall one short.
+def _this_season_decided(db: Client, driver_id: int, season: int, latest: int) -> bool:
+    """_title_decided on the season's rows: its standings after ``latest``, its
+    schedule file, its races and their Grand Prix winners (race_results holds
+    Grand Prix results only).
 
     Args:
-        db:       Supabase client.
-        season:   The season.
-        latest:   Its latest standings round.
-        race_ids: {round: race id} from the races table.
+        db:        Supabase client.
+        driver_id: The driver.
+        season:    This season.
+        latest:    Its latest stored standings round.
     """
-    if latest not in race_ids:
-        return False
-    run_ids = [race_id for rnd, race_id in race_ids.items() if rnd <= latest]
-    with_results = {
-        row["race_id"]
-        for row in fetch_all(
-            lambda: db.table("race_results")
-            .select("id, race_id")
-            .in_("race_id", run_ids)
-            .order("id")
-        )
-    }
-    if race_ids[latest] not in with_results:
-        return False
-    wins = fetch_all(
+    table = fetch_all(
         lambda: db.table("standings")
-        .select("id, wins")
+        .select("entity_id, position, points, wins")
         .eq("type", "driver")
         .eq("season", season)
         .eq("round", latest)
         .order("id")
     )
-    return sum(row.get("wins") or 0 for row in wins) >= len(with_results)
+    races = fetch_all(
+        lambda: db.table("races").select("id, round").eq("season", season).order("id")
+    )
+    round_of = {row["id"]: row["round"] for row in races}
+    winners = (
+        fetch_all(
+            lambda: db.table("race_results")
+            .select("race_id")
+            .in_("race_id", list(round_of))
+            .eq("position", 1)
+            .order("id")
+        )
+        if round_of
+        else []
+    )
+    return _title_decided(
+        driver_id,
+        latest,
+        table,
+        _season_schedule(season),
+        set(round_of.values()),
+        {round_of[row["race_id"]] for row in winners},
+    )
 
 
 def _compute_career_stats(
@@ -329,8 +339,9 @@ def _compute_career_stats(
     )
     poles = poles_result.count or 0
 
-    # Championships: a season counts once it's over, or once his lead can't be
-    # caught. Leading a season in progress isn't a title yet.
+    # Championships: a season he leads after its latest stored round. A past
+    # season counts then, as it always has; this season's only once it's
+    # decided (_title_decided). Leading a season still running isn't a title.
     led = fetch_all(
         lambda: db.table("standings")
         .select("season")
@@ -340,45 +351,31 @@ def _compute_career_stats(
         .order("id")
     )
     seasons = sorted({row["season"] for row in led})
-    championships = 0
-    if seasons:
-        top_two = fetch_all(
+    leaders = (
+        fetch_all(
             lambda: db.table("standings")
-            .select("season, round, entity_id, position, points")
+            .select("season, round, entity_id")
             .eq("type", "driver")
-            .in_("season", seasons)
-            .in_("position", [1, 2])
-            .order("id")
-        )
-        races = fetch_all(
-            lambda: db.table("races")
-            .select("id, season, round")
+            .eq("position", 1)
             .in_("season", seasons)
             .order("id")
         )
-        this_year = datetime.now(UTC).year
-        for season in seasons:
-            season_top = [row for row in top_two if row["season"] == season]
-            race_ids = {
-                row["round"]: row["id"] for row in races if row["season"] == season
-            }
-            past = season < this_year
-            raced = (
-                past
-                or not season_top
-                or _grand_prix_in(
-                    db, season, max(row["round"] for row in season_top), race_ids
-                )
-            )
-            if _won_title(
-                driver_id,
-                season_top,
-                sorted(race_ids),
-                [] if past else _season_schedule(season),
-                raced,
-                past,
-            ):
-                championships += 1
+        if seasons
+        else []
+    )
+    final: dict[int, dict] = {}
+    for row in sorted(leaders, key=lambda row: row["round"]):
+        final[row["season"]] = row  # the season's latest round comes last
+    this_year = _this_year()
+    championships = sum(
+        1
+        for season, row in final.items()
+        if row["entity_id"] == driver_id
+        and (
+            season < this_year
+            or _this_season_decided(db, driver_id, season, row["round"])
+        )
+    )
 
     career_stats = CareerStats(
         races=total_races,
