@@ -9,7 +9,7 @@ from typing import Annotated, Any
 
 from fastapi import FastAPI, Header, HTTPException, Request, Response, status
 
-from app.api.routes import chat, drivers, notify, races, seasons, standings
+from app.api.routes import briefing, chat, drivers, notify, races, seasons, standings
 from app.api.traffic import TrafficBudget, protect
 from app.config import settings
 from app.db.redis import get_redis
@@ -92,6 +92,7 @@ app.include_router(standings.router, prefix=API_PREFIX)
 app.include_router(drivers.router, prefix=API_PREFIX)
 app.include_router(chat.router, prefix=API_PREFIX)
 app.include_router(notify.router, prefix=API_PREFIX)
+app.include_router(briefing.router, prefix=API_PREFIX)
 
 
 @app.get("/health")
