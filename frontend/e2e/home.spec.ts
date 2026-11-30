@@ -745,21 +745,27 @@ test.describe("with motion", () => {
   });
 
   // A change of width (a window resized, a phone turned, a scrollbar coming or going) redraws the lines at the new
-  // size, but doesn't play their 2.4 s draw again
+  // size, but doesn't play their 2.4 s draw again. Widening is the hard case: a line drawn to its old length would
+  // stop short of the end. Turning the window crosses a layout (390 to 900 wide gets the sidebar, 1440 to 900 puts
+  // the picture under the briefing), and the chart keeps its lines drawn through that too.
   test("a change of width doesn't draw the title fight's lines in again", async ({ page }) => {
     await openOffSeasonPaused(page);
     const chart = picture(page).locator('svg[aria-label="Championship points progression"]');
     await stepUntil(page, chart.locator("path.chart-line-dash"), 1);
     await page.clock.runFor(2600);
-    const before = await chart.getAttribute("viewBox");
     const size = page.viewportSize() ?? { width: 1440, height: 900 };
-    // Wider, so 768 stays in its layout: crossing a breakpoint builds the page afresh, and a new chart draws in
-    await page.setViewportSize({ width: size.width + 30, height: size.height });
-    await expect.poll(() => chart.getAttribute("viewBox")).not.toBe(before);
-    for (let i = 0; i < 10; i++) await page.clock.runFor(16);
-    const after = await lineEnds(chart);
-    expect(after.dashed.x).toBeCloseTo(after.dashed.end, 0);
-    for (const line of after.solid) expect(line.x).toBeCloseTo(after.dashed.end, 0);
+    for (const next of [
+      { width: size.width + 30, height: size.height },
+      { width: size.height, height: size.width + 30 },
+    ]) {
+      const before = await chart.getAttribute("viewBox");
+      await page.setViewportSize(next);
+      await expect.poll(() => chart.getAttribute("viewBox")).not.toBe(before);
+      for (let i = 0; i < 10; i++) await page.clock.runFor(16);
+      const after = await lineEnds(chart);
+      expect(after.dashed.x, `${next.width} wide`).toBeCloseTo(after.dashed.end, 0);
+      for (const line of after.solid) expect(line.x, `${next.width} wide`).toBeCloseTo(after.dashed.end, 0);
+    }
   });
 
   // The status beside the briefing's title holds the longer label's width from the first paint, so its switch from
