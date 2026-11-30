@@ -188,33 +188,150 @@ function lineEnds(chart: Locator) {
   });
 }
 
+/**
+ * Open the off-season briefing with the clock paused before the briefing arrives, so its motion runs only as far
+ * as the test moves the clock (page.clock.runFor).
+ */
+async function openOffSeasonPaused(page: Page) {
+  const file = path.join(test.info().project.testDir, "fixtures/api/briefing", "off-season-2026.json");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v1/briefing**", async (route) => {
+    await held;
+    await route.fulfill({ path: file });
+  });
+  await page.clock.install({ time: new Date("2026-12-09T13:00:00Z") });
+  await page.goto("/");
+  await page.clock.pauseAt(new Date("2026-12-09T13:01:00Z"));
+  release();
+}
+
+/** Step the paused clock a frame at a time until `ready` has `count` elements: the page's timers run only when it moves. */
+async function stepUntil(page: Page, ready: Locator, count: number) {
+  await expect(async () => {
+    await page.clock.runFor(16);
+    await expect(ready).toHaveCount(count, { timeout: 250 });
+  }).toPass({ timeout: 10_000 });
+}
+
+/**
+ * What each briefing call paints, character by character in reading order: whether it shows (its own visibility,
+ * and any clip-path on the call), whether a cyan cursor follows it, and the call's height. A visually hidden copy
+ * for screen readers is skipped.
+ */
+function callStates(page: Page) {
+  return page.locator('section[aria-labelledby="briefing-heading"]').evaluate((panel) =>
+    [...panel.querySelectorAll<HTMLElement>("[data-call]")].map((call) => {
+      const box = call.getBoundingClientRect();
+      const sides = /^inset\(([^)]*)\)/.exec(getComputedStyle(call).clipPath)?.[1].trim().split(/\s+/) ?? ["0px"];
+      const right = sides[1] ?? sides[0];
+      const edge = box.right - (right.endsWith("%") ? (parseFloat(right) / 100) * box.width : parseFloat(right));
+      const letters: { ch: string; shown: boolean; cursor: boolean }[] = [];
+      const range = document.createRange();
+      const walker = document.createTreeWalker(call, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const parent = node.parentElement;
+        if (!parent) continue;
+        const style = getComputedStyle(parent);
+        if (style.position === "absolute" && parent.getBoundingClientRect().width <= 1) continue;
+        const after = getComputedStyle(parent, "::after");
+        const cursor = !["none", "normal"].includes(after.content) && after.backgroundColor === "rgb(0, 192, 255)";
+        const text = node.textContent ?? "";
+        for (let i = 0; i < text.length; i++) {
+          range.setStart(node, i);
+          range.setEnd(node, i + 1);
+          const r = range.getBoundingClientRect();
+          letters.push({
+            ch: text[i],
+            shown: style.visibility === "visible" && r.left + r.width / 2 < edge,
+            cursor: cursor && i === text.length - 1,
+          });
+        }
+      }
+      return { letters, height: box.height };
+    }),
+  );
+}
+
+type CallState = Awaited<ReturnType<typeof callStates>>[number];
+/** A call's letters without its spaces: a space at a line break can hang past the call's edge. */
+const glyphs = (call: CallState) => call.letters.filter((l) => l.ch.trim() !== "");
+
 test.describe("with motion", () => {
   test.use({ reducedMotion: "no-preference" });
+
+  // DESIGN.md, Motion, and his pick on Nov 29 (B, after the side-by-side page): the calls type in letter by letter
+  // in reading order, one after another, all four in about 1 s, with the engineer's cyan cursor after the letter
+  // just typed. The first build uncovered each call across its whole column instead: a call wrapped onto two lines
+  // showed the start of its second line before its first was done, and a short call finished early.
+  test("the calls type in letter by letter, in reading order, with a cursor, in about 1 s", async ({ page }) => {
+    await openOffSeasonPaused(page);
+    await stepUntil(page, page.locator("[data-call]"), 4);
+
+    const complete = (frame: CallState[]) => frame.every((call) => glyphs(call).every((l) => l.shown));
+    let frame = await callStates(page);
+    const frames = [frame];
+    let nameChecked = false;
+    while (frames.length < 120 && !complete(frame)) {
+      await page.clock.runFor(16);
+      frame = await callStates(page);
+      frames.push(frame);
+      const teams = glyphs(frame[2]).filter((l) => l.shown).length;
+      if (!nameChecked && teams > 0 && teams < glyphs(frame[2]).length) {
+        // Halfway through typing, a screen reader still gets the whole call
+        await expect(page.getByRole("button", { name: /Mercedes won the teams' title: 731 points\./ })).toHaveCount(1);
+        nameChecked = true;
+      }
+    }
+    expect(complete(frame)).toBe(true);
+    expect(nameChecked).toBe(true);
+
+    const sizes = frames[0].map((call) => glyphs(call).length);
+    const counts = frames.map((f) => f.map((call) => glyphs(call).filter((l) => l.shown).length));
+    frames.forEach((f, n) => {
+      f.forEach((call, i) => {
+        const shown = glyphs(call).map((l) => l.shown);
+        const k = counts[n][i];
+        // Reading order: what shows is the start of the call
+        expect(shown, `frame ${n}, call ${i}`).toEqual(shown.map((_, j) => j < k));
+        // One after another: a call starts once the one before it is done
+        if (i > 0 && k > 0) expect(counts[n][i - 1], `frame ${n}, call ${i}`).toBe(sizes[i - 1]);
+        // While a call types, one cursor follows its last letter shown (or a space after it); otherwise none
+        const cursors = call.letters.flatMap((l, j) => (l.cursor ? [j] : []));
+        if (k > 0 && k < sizes[i]) {
+          const letters = call.letters.map((l, j) => ({ ...l, j })).filter((l) => l.ch.trim() !== "");
+          expect(cursors, `frame ${n}, call ${i}`).toHaveLength(1);
+          expect(cursors[0], `frame ${n}, call ${i}`).toBeGreaterThanOrEqual(letters[k - 1].j);
+          expect(cursors[0], `frame ${n}, call ${i}`).toBeLessThan(letters[k].j);
+        } else {
+          expect(cursors, `frame ${n}, call ${i}`).toEqual([]);
+        }
+      });
+    });
+
+    // Each call takes all of its share of the time: its last letter comes just before the next call's first
+    const first = (i: number) => counts.findIndex((c) => c[i] > 0);
+    const done = (i: number) => counts.findIndex((c) => c[i] === sizes[i]);
+    for (let i = 0; i + 1 < sizes.length; i++) expect(first(i + 1) - done(i), `call ${i}`).toBeLessThanOrEqual(2);
+    // All four in about 1 s, at 16 ms a frame
+    const seconds = ((done(sizes.length - 1) - first(0)) * 16) / 1000;
+    expect(seconds).toBeGreaterThan(0.7);
+    expect(seconds).toBeLessThan(1.2);
+
+    // Nothing moves while typing: every call keeps the height it has once the typing is over
+    await expect(page.getByText("Tap a line for details", { exact: true })).toBeVisible();
+    const after = await callStates(page);
+    for (const f of frames) expect(f.map((call) => call.height)).toEqual(after.map((call) => call.height));
+  });
 
   // DESIGN.md, Motion: the off-season title fight's lines draw in over 2.4 s. The teammate's dashed line used to
   // fade in at full length, so for about a second it reached further than the champion's.
   test("the title fight's dashed line draws in left to right with the solid ones", async ({ page }) => {
-    const file = path.join(test.info().project.testDir, "fixtures/api/briefing", "off-season-2026.json");
-    // The briefing waits until the clock is paused, so the lines draw only as far as the test moves the clock
-    let release = () => {};
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await page.route("**/api/v1/briefing**", async (route) => {
-      await held;
-      await route.fulfill({ path: file });
-    });
-    await page.clock.install({ time: new Date("2026-12-09T13:00:00Z") });
-    await page.goto("/");
-    await page.clock.pauseAt(new Date("2026-12-09T13:01:00Z"));
-    release();
-
+    await openOffSeasonPaused(page);
     const chart = picture(page).locator('svg[aria-label="Championship points progression"]');
-    // The page's timers run only when the clock moves: step it a frame at a time until the chart is up
-    await expect(async () => {
-      await page.clock.runFor(16);
-      await expect(chart.locator("path.chart-line-dash")).toHaveCount(1, { timeout: 250 });
-    }).toPass({ timeout: 10_000 });
+    await stepUntil(page, chart.locator("path.chart-line-dash"), 1);
 
     await page.clock.runFor(300);
     const mid = await lineEnds(chart);

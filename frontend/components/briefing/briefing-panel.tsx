@@ -19,10 +19,32 @@ interface BriefingPanelProps {
   lines: BriefingLine[];
 }
 
-// The calls type in one after another, at full contrast, all of them in about 1 s: each takes its share of
-// TYPE_SECONDS by its length, with a short gap before the next (his pick B on Nov 27; DESIGN.md, Motion)
+// The calls type in letter by letter, in reading order, one after another, at full contrast, all of them in about
+// 1 s: each takes its share of TYPE_SECONDS by its length, with a short gap before the next. The engineer's cyan
+// cursor follows the letter just typed (his pick B on Nov 27, and B again on Nov 29; DESIGN.md, Motion).
 const TYPE_SECONDS = 0.95;
 const GAP_SECONDS = 0.01;
+
+// The cursor: a cyan block just after the letter marked data-cursor. It's absolutely placed, so it takes no room
+// and nothing moves while a call types.
+const CURSOR = [
+  "[&>[data-cursor]]:relative",
+  "[&>[data-cursor]]:after:absolute",
+  "[&>[data-cursor]]:after:top-[0.2em]",
+  "[&>[data-cursor]]:after:left-full",
+  "[&>[data-cursor]]:after:h-[1em]",
+  "[&>[data-cursor]]:after:w-[7px]",
+  "[&>[data-cursor]]:after:bg-f1-cyan",
+].join(" ");
+
+/** Show a call's first `k` letters, with the cursor after the last of them until the call is done. */
+function reveal(letters: HTMLElement[], k: number) {
+  letters.forEach((letter, j) => {
+    letter.style.visibility = j < k ? "visible" : "";
+    if (j === k - 1 && k < letters.length) letter.dataset.cursor = "";
+    else delete letter.dataset.cursor;
+  });
+}
 
 /**
  * The engineer's briefing: the intro, then one line per call. The calls type in, all within about 1 s; each
@@ -37,19 +59,21 @@ export function BriefingPanel({ intro, lines }: BriefingPanelProps) {
   useGSAP(
     () => {
       if (typed || !scope.current) return;
-      const calls = [...scope.current.querySelectorAll<HTMLElement>("[data-call]")];
-      const length = (el: HTMLElement) => Math.max(1, el.textContent?.length ?? 0);
-      const total = calls.reduce((n, el) => n + length(el), 0);
+      const calls = [...scope.current.querySelectorAll<HTMLElement>("[data-call]")].map((call) => [
+        ...call.querySelectorAll<HTMLElement>("[data-letter]"),
+      ]);
+      const total = calls.reduce((n, letters) => n + Math.max(1, letters.length), 0);
       const timeline = gsap.timeline({ onComplete: () => setTyped(true) });
-      calls.forEach((el, i) => {
-        timeline.fromTo(
-          el,
-          { clipPath: "inset(0 100% 0 0)" },
+      calls.forEach((letters, i) => {
+        const shown = { count: 0 };
+        timeline.to(
+          shown,
           {
-            clipPath: "inset(0 0% 0 0)",
-            duration: (TYPE_SECONDS * length(el)) / total,
-            // one step a character, so it reads as typing
-            ease: `steps(${length(el)})`,
+            count: letters.length,
+            duration: (TYPE_SECONDS * Math.max(1, letters.length)) / total,
+            ease: "none",
+            // one more letter at a time, so it reads as typing
+            onUpdate: () => reveal(letters, Math.floor(shown.count)),
           },
           i === 0 ? 0 : `+=${GAP_SECONDS}`,
         );
@@ -75,14 +99,33 @@ export function BriefingPanel({ intro, lines }: BriefingPanelProps) {
       <p className="px-4 pt-3 text-sm leading-relaxed text-f1-muted">{intro}</p>
       <ul className="flex flex-col py-2">
         {lines.map((line, i) => (
-          <Line key={`${line.tag}-${i}`} line={line} />
+          <Line key={`${line.tag}-${i}`} line={line} typing={!typed} />
         ))}
       </ul>
     </section>
   );
 }
 
-function Line({ line }: { line: BriefingLine }) {
+/**
+ * A call while it types: each letter in its own hidden span, shown in turn by the panel's timeline, plus the whole
+ * call for screen readers, since hidden letters drop out of the button's name.
+ */
+function TypingCall({ text }: { text: string }) {
+  return (
+    <>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden="true" className={CURSOR}>
+        {Array.from(text, (letter, i) => (
+          <span key={i} data-letter className="invisible">
+            {letter}
+          </span>
+        ))}
+      </span>
+    </>
+  );
+}
+
+function Line({ line, typing }: { line: BriefingLine; typing: boolean }) {
   const [open, setOpen] = useState(false);
   const detailId = useId();
   const Icon = line.icon ? ICONS[line.icon] : undefined;
@@ -103,7 +146,7 @@ function Line({ line }: { line: BriefingLine }) {
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="font-data text-[11px] uppercase tracking-widest text-f1-muted">{line.tag}</span>
           <span data-call className="text-sm font-medium leading-snug text-f1-text">
-            {line.call}
+            {typing ? <TypingCall text={line.call} /> : line.call}
           </span>
         </span>
         {open ? (

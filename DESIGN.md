@@ -113,8 +113,9 @@ Tokens live in `frontend/app/globals.css` (`@theme`); use the Tailwind classes (
 - Durations: entrance 300ms, hover and focus 100ms (CSS), data update 150ms, a circuit outline drawing in 1.8 to
   3.5s (a line, not text). Stagger at most 50ms per item.
 - **Two homepage exceptions** (Joythish's picks on Nov 27, from two demo pages):
-  - The briefing's calls type in one after another, at full contrast, all done in about 1 s
-    (`components/briefing/briefing-panel.tsx`).
+  - The briefing's calls type in letter by letter, one after another, at full contrast, all done in about 1 s,
+    with the engineer's cyan cursor after the letter just typed (letters and cursor confirmed Nov 29;
+    `components/briefing/briefing-panel.tsx`).
   - The off-season title fight's lines draw in 2.4 s. Its legend and the points under it are there from the start
     (`components/briefing/picture-panel.tsx`).
   - Neither runs under reduced motion. Everywhere else the 300ms rule holds: /standings draws the same chart in 0.3 s.
