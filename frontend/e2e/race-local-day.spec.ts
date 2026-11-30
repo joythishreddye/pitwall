@@ -1,9 +1,11 @@
 import { expect, test } from "@playwright/test";
 
 // A race shows the day it ran at its circuit. The API stores the UTC date, so Las Vegas 2026 (race 194), which
-// started Saturday 21 Nov at 20:00 local (04:00 UTC on the 22nd), read Sunday 22 Nov on the races list, its race page
-// and the homepage. The API's local_date gives the circuit's day (e2e/fixtures/api: every race's local_date is its
-// date except Las Vegas's). Countdowns still count to the UTC start (countdown.spec.ts).
+// started Saturday 21 Nov at 20:00 local (04:00 UTC on the 22nd), read Sunday 22 Nov on the races list and its race
+// page. The API's local_date gives the circuit's day (e2e/fixtures/api: every race's local_date is its date except
+// Las Vegas's). Countdowns still count to the UTC start (countdown.spec.ts). The homepage's after-race line gets the
+// circuit's day from the briefing endpoint (backend/tests/test_briefing_route.py); its recent-results tile, tested
+// here before, went with the old homepage (docs/briefs/001-briefing-homepage.md).
 
 let errors: string[] = [];
 test.beforeEach(async ({ context, baseURL, page }) => {
@@ -16,7 +18,7 @@ test.beforeEach(async ({ context, baseURL, page }) => {
     (url) => /^https?:$/.test(url.protocol) && url.hostname !== host,
     (route) => route.abort("blockedbyclient"),
   );
-  // Wednesday after Las Vegas, before Qatar: Las Vegas is a recent result on the homepage
+  // Wednesday after Las Vegas, before Qatar
   await page.clock.setFixedTime(new Date("2026-11-25T18:00:00Z"));
 });
 test.afterEach(() => {
@@ -37,11 +39,4 @@ test("the race page's header shows the day at the circuit", async ({ page }) => 
   const line = page.getByRole("heading", { level: 1 }).locator("xpath=following-sibling::div[1]");
   await expect(line).toContainText("2026-11-21");
   await expect(line).not.toContainText("2026-11-22");
-});
-
-test("the homepage's recent results show the day at the circuit", async ({ page }) => {
-  await page.goto("/");
-  const card = page.locator('a[href="/races/194"]');
-  await expect(card).toContainText("2026-11-21");
-  await expect(card).not.toContainText("2026-11-22");
 });
