@@ -153,8 +153,12 @@ the teams' title?".
 **TRY ASKING chips** (four per view; tapping one sends it):
 - **Race week:** When does the race start? · Can anyone catch {leader}? · Who's fighting for second? · Who won here
   last year?
-- **After a race:** Who won in {race}? · How did {P2} get to second? · one question about the race's biggest moment
-  (rain, a safety car, a red flag) when the data has one, else Who gained the most places? · When's the next race?
+- **After a race:** Who won in {race}? · Who scored points in the {season} {race} ("the 2026 Qatar Grand Prix")? · one question
+  about the race's biggest moment (rain, a safety car, a red flag) when the data has one, else Who gained the most
+  places? · When's the next race?
+  (Nov 30, 2026: "Who scored points" replaced "How did {P2} get to second?", which asked for the race's story. The
+  data has no story: the engineer couldn't say that Russell lost Qatar's win to floor damage from debris. It names the
+  season and the race, since "in Lusail" alone fetched five Lusail races and only the top of 2026's notes.)
 - **Off-season:** How did {champion} win it? · Who's second overall? · Who won the teams' title? · When does {next
   season} start?
 

@@ -359,7 +359,7 @@ def test_after_a_race_reads_the_result_title_and_next_race() -> None:
     )
     assert b.chips == (
         "Who won in Las Vegas?",
-        "How did Verstappen get to second?",
+        "Who scored points in the 2026 Las Vegas Grand Prix?",
         "Who gained the most places?",
         "When's the next race?",
     )
@@ -387,7 +387,7 @@ def test_after_a_race_asks_about_its_biggest_moment_when_the_data_has_one() -> N
     b = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, latest=latest), "UTC")
     assert b.chips == (
         "Who won in Las Vegas?",
-        "How did Verstappen get to second?",
+        "Who scored points in the 2026 Las Vegas Grand Prix?",
         moment,
         "When's the next race?",
     )
@@ -484,7 +484,7 @@ def test_after_the_last_race_with_no_later_race_in_the_data() -> None:
     ]
     assert b.chips == (
         "Who won in Abu Dhabi?",
-        "How did Verstappen get to second?",
+        "Who scored points in the 2026 Abu Dhabi Grand Prix?",
         "Who gained the most places?",
         "When's the next race?",
     )

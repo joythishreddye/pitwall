@@ -678,9 +678,14 @@ def _after_race(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[
             )
         lines.append(Line("NEXT RACE", call, detail, icon="calendar"))
 
+    # Every race doc lists the top 10 with their points, so the engineer can always
+    # answer the second chip. It names the season and the race: "in Lusail" alone
+    # fetched five Lusail races and only the top of this one's doc (live, Nov 30).
+    # "How did {P2} get to second?" asked for the race's story, which the data
+    # doesn't hold (Russell's lap 2 floor damage in Qatar)
     chips = [
         f"Who won {at}?",
-        f"How did {p2.last} get to second?",
+        f"Who scored points in the {race.season} {race.name}?",
         latest.biggest_moment or "Who gained the most places?",
         "When's the next race?",
     ]
