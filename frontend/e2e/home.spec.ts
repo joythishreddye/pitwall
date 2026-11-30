@@ -1,5 +1,5 @@
 import path from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // The briefing homepage (docs/briefs/001-briefing-homepage.md). The endpoint picks the view, so each test
 // serves one saved example from e2e/fixtures/api/briefing/ (backend/scripts/write_briefing_fixtures.py) and
@@ -156,4 +156,80 @@ test("a briefing that doesn't arrive says so, keeps its notice through a failed 
   await expect(page.getByTestId("data-link-down")).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Qatar Grand Prix");
   expect(errors).toEqual([]);
+});
+
+/**
+ * How far right each of the title fight's lines shows, in px from the chart's left. A solid line draws with
+ * DrawSVG, so its stroke shows from -dashoffset for the dash's length. The dashed line keeps its own dash
+ * pattern, so only a clip-path inset can hide its right part.
+ */
+function lineEnds(chart: Locator) {
+  return chart.evaluate((svg) => {
+    const solid = [...svg.querySelectorAll<SVGPathElement>("path.chart-line")].map((line) => {
+      const style = getComputedStyle(line);
+      const total = line.getTotalLength();
+      const from = -parseFloat(style.strokeDashoffset) || 0;
+      const shown = style.strokeDasharray === "none" ? total : parseFloat(style.strokeDasharray);
+      return { x: line.getPointAtLength(Math.min(total, from + shown)).x, opacity: style.opacity };
+    });
+    const dashed = svg.querySelector<SVGPathElement>("path.chart-line-dash");
+    if (!dashed) throw new Error("the title fight has no dashed line");
+    const style = getComputedStyle(dashed);
+    const box = dashed.getBBox();
+    // inset(top right bottom left), shortened when sides match: the right side is the second value, or the only one
+    const sides = /^inset\(([^)]*)\)/.exec(style.clipPath)?.[1].trim().split(/\s+/) ?? ["0px"];
+    const right = sides[1] ?? sides[0];
+    const hidden = right.endsWith("%") ? (parseFloat(right) / 100) * box.width : parseFloat(right);
+    return {
+      solid,
+      dashed: { x: box.x + box.width - hidden, end: box.x + box.width, opacity: style.opacity },
+      width: svg.getBoundingClientRect().width,
+    };
+  });
+}
+
+test.describe("with motion", () => {
+  test.use({ reducedMotion: "no-preference" });
+
+  // DESIGN.md, Motion: the off-season title fight's lines draw in over 2.4 s. The teammate's dashed line used to
+  // fade in at full length, so for about a second it reached further than the champion's.
+  test("the title fight's dashed line draws in left to right with the solid ones", async ({ page }) => {
+    const file = path.join(test.info().project.testDir, "fixtures/api/briefing", "off-season-2026.json");
+    // The briefing waits until the clock is paused, so the lines draw only as far as the test moves the clock
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/v1/briefing**", async (route) => {
+      await held;
+      await route.fulfill({ path: file });
+    });
+    await page.clock.install({ time: new Date("2026-12-09T13:00:00Z") });
+    await page.goto("/");
+    await page.clock.pauseAt(new Date("2026-12-09T13:01:00Z"));
+    release();
+
+    const chart = picture(page).locator('svg[aria-label="Championship points progression"]');
+    // The page's timers run only when the clock moves: step it a frame at a time until the chart is up
+    await expect(async () => {
+      await page.clock.runFor(16);
+      await expect(chart.locator("path.chart-line-dash")).toHaveCount(1, { timeout: 250 });
+    }).toPass({ timeout: 10_000 });
+
+    await page.clock.runFor(300);
+    const mid = await lineEnds(chart);
+    const ends = mid.solid.map((line) => line.x);
+    const slack = 0.05 * mid.width;
+    // Still drawing: no solid line is near the end yet
+    expect(Math.max(...ends)).toBeLessThan(mid.dashed.end - 2 * slack);
+    // The dashed line shows as far as the solid ones have drawn, not to its end, and at their strength
+    expect(mid.dashed.x).toBeLessThanOrEqual(Math.max(...ends) + slack);
+    expect(mid.dashed.x).toBeGreaterThanOrEqual(Math.min(...ends) - slack);
+    expect(mid.dashed.opacity).toBe(mid.solid[0].opacity);
+
+    // Once drawn, all of it shows
+    await page.clock.runFor(2500);
+    const done = await lineEnds(chart);
+    expect(done.dashed.x).toBeCloseTo(done.dashed.end, 0);
+  });
 });

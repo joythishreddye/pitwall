@@ -204,8 +204,9 @@ export function ChampionshipChart({
 
   // ── GSAP animation ────────────────────────────────────────────────────────
   // Solid lines: DrawSVG left-to-right draw.
-  // Dashed lines: opacity fade-in — DrawSVG overwrites strokeDasharray so we
-  //   cannot use it on dashed paths.
+  // Dashed lines: DrawSVG overwrites strokeDasharray, so we cannot use it on dashed paths. A clip-path wipe
+  //   uncovers them left to right instead, with the same duration and ease: a fade-in at full length showed the
+  //   teammate's line ahead of the leader's while the solid lines were still drawing.
   //   Each kind is animated only if the chart has some: the constructors chart has no dashed lines, and GSAP
   //   logs a warning for a selector that matches nothing.
   const { contextSafe } = useGSAP(
@@ -227,11 +228,17 @@ export function ChampionshipChart({
         });
       }
       if (dashed.length) {
-        gsap.from(dashed, {
-          opacity: 0,
-          duration: drawSeconds,
-          ease: "pitwall-accel",
-        });
+        gsap.fromTo(
+          dashed,
+          { clipPath: "inset(0 100% 0 0)" },
+          {
+            clipPath: "inset(0 0% 0 0)",
+            duration: drawSeconds,
+            ease: "pitwall-accel",
+            // a drawn line keeps no clip
+            clearProps: "clipPath",
+          }
+        );
       }
     },
     // only the shown mode's data: the other tab's data landing mustn't replay this one's lines
