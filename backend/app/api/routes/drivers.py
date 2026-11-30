@@ -108,17 +108,18 @@ class PaginatedDriverResults(BaseModel):
 
 
 def _this_year() -> int:
-    """This year: a season before it is over. Tests pin it."""
+    """This year: a season that may not be over. Tests pin it."""
     return datetime.now(UTC).year
 
 
-def _season_schedule(season: int) -> list[RoundSchedule]:
-    """The season's schedule file, or [] when there's none or it can't be read."""
+def _season_schedule(season: int) -> list[RoundSchedule] | None:
+    """The season's schedule file: [] when it has none, None when it can't be
+    read (a file that's there but unreadable isn't the same as no file)."""
     try:
         return load_schedule(season)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         logger.warning("Schedule file for %s unreadable", season, exc_info=True)
-        return []
+        return None
 
 
 def _title_decided(
@@ -129,7 +130,7 @@ def _title_decided(
     rounds: Set[int],
     with_results: Set[int],
 ) -> bool:
-    """Whether this season's title is already his. It counts only with the
+    """Whether a season's title is already his. It counts only with the
     season's schedule file and every run round's result; whatever the data
     can't settle isn't a title yet.
 
@@ -146,8 +147,10 @@ def _title_decided(
     - The rounds after ``latest`` are still to come, with the sprints the file
       marks. With none left, the final order names the champion (countback
       settles a tie on points), as the briefing's does. Otherwise his lead
-      must be bigger than the points they hold (brief 001's maths,
-      app/briefing/title.py).
+      over second place must be bigger than the points they hold (brief 001's
+      maths, app/briefing/title.py), so it needs a second place stored with
+      its points, and his: a lead over third, or over points not stored,
+      isn't known.
 
     Args:
         driver_id:    The driver.
@@ -173,25 +176,36 @@ def _title_decided(
     left = [r for r in schedule if r.round > latest]
     if not left:
         return True
-    return len(order) > 1 and title_decided(
-        [
-            Standing(str(row["entity_id"]), float(row["points"] or 0))
-            for row in order[:2]
-        ],
+    top = order[:2]
+    if (
+        len(top) < 2
+        or top[1]["position"] != 2
+        or any(row["points"] is None for row in top)
+    ):
+        return False
+    return title_decided(
+        [Standing(str(row["entity_id"]), float(row["points"])) for row in top],
         points_left("driver", len(left), sum(1 for r in left if r.sprint)),
     )
 
 
-def _this_season_decided(db: Client, driver_id: int, season: int, latest: int) -> bool:
+def _season_decided(
+    db: Client,
+    driver_id: int,
+    season: int,
+    latest: int,
+    schedule: Sequence[RoundSchedule],
+) -> bool:
     """_title_decided on the season's rows: its standings after ``latest``, its
-    schedule file, its races and their Grand Prix winners (race_results holds
-    Grand Prix results only).
+    races and their Grand Prix winners (race_results holds Grand Prix results
+    only).
 
     Args:
         db:        Supabase client.
         driver_id: The driver.
-        season:    This season.
+        season:    A season with a schedule file.
         latest:    Its latest stored standings round.
+        schedule:  Its schedule file (load_schedule).
     """
     table = fetch_all(
         lambda: db.table("standings")
@@ -220,10 +234,38 @@ def _this_season_decided(db: Client, driver_id: int, season: int, latest: int) -
         driver_id,
         latest,
         table,
-        _season_schedule(season),
+        schedule,
         set(round_of.values()),
         {round_of[row["race_id"]] for row in winners},
     )
+
+
+def _season_won(
+    db: Client, driver_id: int, season: int, latest: int, this_year: int
+) -> bool:
+    """Whether a season he leads after ``latest``, its latest stored standings
+    round, is his title.
+
+    A season with a schedule file is one run here round by round, so it
+    counts only once its rows settle it (_title_decided), in any year: on
+    Jan 1 an unfinished season doesn't turn into a title. A season with no
+    file was loaded whole after it ended, so leading its latest stored round
+    counts, as it always has, but this year's never does. A file that can't
+    be read is no title.
+
+    Args:
+        db:        Supabase client.
+        driver_id: The driver.
+        season:    The season.
+        latest:    Its latest stored standings round.
+        this_year: This year (_this_year).
+    """
+    schedule = _season_schedule(season)
+    if schedule is None:
+        return False
+    if not schedule:
+        return season < this_year
+    return _season_decided(db, driver_id, season, latest, schedule)
 
 
 def _compute_career_stats(
@@ -339,9 +381,8 @@ def _compute_career_stats(
     )
     poles = poles_result.count or 0
 
-    # Championships: a season he leads after its latest stored round. A past
-    # season counts then, as it always has; this season's only once it's
-    # decided (_title_decided). Leading a season still running isn't a title.
+    # Championships: a season he leads after its latest stored round, once
+    # that's his title (_season_won). Leading a season still running isn't.
     led = fetch_all(
         lambda: db.table("standings")
         .select("season")
@@ -371,10 +412,7 @@ def _compute_career_stats(
         1
         for season, row in final.items()
         if row["entity_id"] == driver_id
-        and (
-            season < this_year
-            or _this_season_decided(db, driver_id, season, row["round"])
-        )
+        and _season_won(db, driver_id, season, row["round"], this_year)
     )
 
     career_stats = CareerStats(

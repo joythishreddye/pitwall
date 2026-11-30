@@ -1,7 +1,8 @@
-"""A driver's championships on GET /api/v1/drivers/{ref}. A past season counts
-when he leads its latest stored standings. This season's counts only with its
-schedule file and every run round's result, once his lead can't be caught:
-whatever the data can't settle isn't a title yet."""
+"""A driver's championships on GET /api/v1/drivers/{ref}. A season with a
+schedule file counts, in any year, only with every run round's result, once his
+lead over second place can't be caught: whatever the data can't settle isn't a
+title yet. A season before this year with no file counts when he leads its
+latest stored standings."""
 
 from collections.abc import Iterable, Iterator
 from unittest.mock import MagicMock
@@ -18,7 +19,7 @@ THIS_YEAR = 2026
 SPRINTS_2026 = frozenset({2, 4, 5, 9, 12, 17})
 
 
-def _row(driver: int, position: int, points: float, wins: int) -> dict:
+def _row(driver: int, position: int, points: float | None, wins: int) -> dict:
     """One driver's standings row after a round."""
     return {"entity_id": driver, "position": position, "points": points, "wins": wins}
 
@@ -144,8 +145,26 @@ def test_only_the_leader_with_a_known_lead_has_it() -> None:
     assert not _decided(21, alone, schedule, races=23, results=range(1, 22))
 
 
+def test_a_lead_over_an_unknown_second_place_is_no_title() -> None:
+    # Codex round 4: one race left (25 points) and second's points not stored
+    schedule = _schedule(23)
+    run = range(1, 23)
+
+    unknown = [_row(ME, 1, 400, 11), _row(RIVAL, 2, None, 11)]
+    assert not _decided(22, unknown, schedule, races=23, results=run)
+    # His own points not stored
+    mine = [_row(ME, 1, None, 11), _row(RIVAL, 2, 300, 11)]
+    assert not _decided(22, mine, schedule, races=23, results=run)
+    # Second place missing, third stored: the lead over third isn't the lead
+    third = [_row(ME, 1, 400, 22), _row(RIVAL, 3, 300, 0)]
+    assert not _decided(22, third, schedule, races=23, results=run)
+    # With second place there, 100 ahead is decided
+    second = [_row(ME, 1, 400, 22), _row(RIVAL, 2, 300, 0)]
+    assert _decided(22, second, schedule, races=23, results=run)
+
+
 @pytest.mark.parametrize("error", [ValueError("not json"), AttributeError("no str")])
-def test_an_unreadable_schedule_counts_as_none(
+def test_an_unreadable_schedule_isnt_read_as_no_file(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
     error: Exception,
@@ -155,7 +174,7 @@ def test_an_unreadable_schedule_counts_as_none(
 
     monkeypatch.setattr(drivers_route, "load_schedule", broken)
 
-    assert drivers_route._season_schedule(2026) == []
+    assert drivers_route._season_schedule(2026) is None
     assert "2026" in caplog.text
 
 
@@ -215,22 +234,34 @@ def _standings(season: int, rnd: int, rows: list[dict]) -> list[dict]:
     return [{"type": "driver", "season": season, "round": rnd, **row} for row in rows]
 
 
-def _race(rnd: int) -> dict:
-    """This season's round ``rnd`` in the races table; its id is its round."""
-    return {"id": rnd, "season": THIS_YEAR, "round": rnd}
+def _race_id(rnd: int, season: int = THIS_YEAR) -> int:
+    """A race's id: a serial across seasons, as in the database, never its
+    round, so a test can tell the two apart."""
+    return season * 100 + rnd
 
 
-def _winner(rnd: int, driver: int) -> dict:
-    """The winner's row of this season's round ``rnd`` in race_results."""
+def _race(rnd: int, season: int = THIS_YEAR) -> dict:
+    """Round ``rnd`` of ``season`` in the races table."""
+    return {"id": _race_id(rnd, season), "season": season, "round": rnd}
+
+
+def _winner(rnd: int, driver: int, season: int = THIS_YEAR) -> dict:
+    """The winner's row of round ``rnd`` of ``season`` in race_results."""
     return {
-        "id": rnd,
-        "race_id": rnd,
+        "id": _race_id(rnd, season),
+        "race_id": _race_id(rnd, season),
         "driver_id": driver,
         "position": 1,
         "points": 25,
-        "races": {"season": THIS_YEAR, "round": rnd},
+        "races": {"season": season, "round": rnd},
         "constructors": None,
     }
+
+
+# Last season's round 24, which this season's 23-round file doesn't list: a
+# races query without its season, or a winner read by race id instead of
+# round, takes it in
+LAST_SEASON = [_race(24, THIS_YEAR - 1)], [_winner(24, RIVAL, THIS_YEAR - 1)]
 
 
 def _tables(
@@ -238,10 +269,10 @@ def _tables(
 ) -> dict[str, list[dict]]:
     return {
         "drivers": [{"id": ME, "ref": "me", "forename": "Test", "surname": "Me"}],
-        "race_results": results,
+        "race_results": [*LAST_SEASON[1], *results],
         "qualifying_results": [],
         "standings": [{"id": i, **row} for i, row in enumerate(standings)],
-        "races": races,
+        "races": [*LAST_SEASON[0], *races],
     }
 
 
@@ -298,5 +329,44 @@ async def test_the_profile_counts_this_season_once_over_with_every_result(
 
     assert await _championships(tables) == 1
     # Round 5's result not stored: not yet
-    tables["race_results"] = [w for w in winners if w["race_id"] != 5]
+    tables["race_results"] = [w for w in winners if w["race_id"] != _race_id(5)]
+    assert await _championships(tables) == 0
+
+
+async def test_a_season_with_its_file_isnt_a_title_on_jan_1_unfinished(
+    this_season: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Codex round 4: data stopped after round 1, and the year turns. The
+    # season's file still lists 22 rounds to come
+    monkeypatch.setattr(drivers_route, "_this_year", lambda: THIS_YEAR + 1)
+    tables = _tables(
+        _standings(THIS_YEAR, 1, _table(25, 18, wins=1)),
+        results=[_winner(1, ME)],
+        races=[_race(r) for r in range(1, 24)],
+    )
+
+    assert await _championships(tables) == 0
+    # The whole season stored: his
+    tables = _tables(
+        _standings(THIS_YEAR, 23, _table(420, 418, wins=23)),
+        results=[_winner(rnd, ME if rnd % 2 else RIVAL) for rnd in range(1, 24)],
+        races=[_race(r) for r in range(1, 24)],
+    )
+    assert await _championships(tables) == 1
+
+
+async def test_a_past_season_with_an_unreadable_file_is_no_title(
+    this_season: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(_season: int) -> list[RoundSchedule]:
+        raise ValueError("not json")
+
+    monkeypatch.setattr(drivers_route, "_this_year", lambda: THIS_YEAR + 1)
+    monkeypatch.setattr(drivers_route, "load_schedule", broken)
+    tables = _tables(
+        _standings(THIS_YEAR, 23, _table(420, 418, wins=23)),
+        results=[_winner(rnd, ME if rnd % 2 else RIVAL) for rnd in range(1, 24)],
+        races=[_race(r) for r in range(1, 24)],
+    )
+
     assert await _championships(tables) == 0
