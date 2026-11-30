@@ -124,6 +124,11 @@ export interface ChampionshipChartProps {
    * smaller card without interactive controls, not for stripping the chart.
    */
   compact?: boolean;
+  /**
+   * How long the lines take to draw: 0.3 s, settled before the UI check reads the page (DESIGN.md, Motion),
+   * or longer where DESIGN.md makes an exception (the homepage's title fight draws in 2.4 s).
+   */
+  drawSeconds?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -135,6 +140,7 @@ export function ChampionshipChart({
   roundLabels,
   mode = "drivers",
   compact = false,
+  drawSeconds = 0.3,
 }: ChampionshipChartProps) {
   // ── Refs ──────────────────────────────────────────────────────────────────
   // containerRef is on the permanent outermost wrapper and NEVER moves,
@@ -215,15 +221,15 @@ export function ChampionshipChart({
       if (solid.length) {
         gsap.from(solid, {
           drawSVG: "0%",
-          // Settled within 300ms, so the chart is complete when it's judged (DESIGN.md, Motion)
-          duration: 0.3,
+          // 0.3 s by default, so the chart is complete when it's judged (DESIGN.md, Motion)
+          duration: drawSeconds,
           ease: "pitwall-accel",
         });
       }
       if (dashed.length) {
         gsap.from(dashed, {
           opacity: 0,
-          duration: 0.3,
+          duration: drawSeconds,
           ease: "pitwall-accel",
         });
       }

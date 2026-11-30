@@ -19,9 +19,14 @@ interface BriefingPanelProps {
   lines: BriefingLine[];
 }
 
+// The calls type in one after another, at full contrast, all of them in about 1 s: each takes its share of
+// TYPE_SECONDS by its length, with a short gap before the next (his pick B on Nov 27; DESIGN.md, Motion)
+const TYPE_SECONDS = 0.95;
+const GAP_SECONDS = 0.01;
+
 /**
- * The engineer's briefing: the intro, then one line per call. The calls type in (within 300 ms, stagger
- * included); each opens its detail. With reduced motion nothing types.
+ * The engineer's briefing: the intro, then one line per call. The calls type in, all within about 1 s; each
+ * opens its detail. With reduced motion nothing types.
  */
 export function BriefingPanel({ intro, lines }: BriefingPanelProps) {
   const scope = useRef<HTMLElement>(null);
@@ -31,19 +36,24 @@ export function BriefingPanel({ intro, lines }: BriefingPanelProps) {
 
   useGSAP(
     () => {
-      if (typed) return;
-      gsap.fromTo(
-        "[data-call]",
-        { clipPath: "inset(0 100% 0 0)" },
-        {
-          clipPath: "inset(0 0% 0 0)",
-          duration: 0.2,
-          ease: "steps(24)",
-          // 25 ms apart, closer when there are more than 5 lines, so the last one still lands by 300 ms
-          stagger: lines.length > 1 ? Math.min(0.025, 0.1 / (lines.length - 1)) : 0,
-          onComplete: () => setTyped(true),
-        },
-      );
+      if (typed || !scope.current) return;
+      const calls = [...scope.current.querySelectorAll<HTMLElement>("[data-call]")];
+      const length = (el: HTMLElement) => Math.max(1, el.textContent?.length ?? 0);
+      const total = calls.reduce((n, el) => n + length(el), 0);
+      const timeline = gsap.timeline({ onComplete: () => setTyped(true) });
+      calls.forEach((el, i) => {
+        timeline.fromTo(
+          el,
+          { clipPath: "inset(0 100% 0 0)" },
+          {
+            clipPath: "inset(0 0% 0 0)",
+            duration: (TYPE_SECONDS * length(el)) / total,
+            // one step a character, so it reads as typing
+            ease: `steps(${length(el)})`,
+          },
+          i === 0 ? 0 : `+=${GAP_SECONDS}`,
+        );
+      });
     },
     { scope },
   );

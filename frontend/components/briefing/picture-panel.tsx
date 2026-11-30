@@ -240,7 +240,8 @@ function toProgressions(picture: TitleFightPicture): DriverProgression[] {
 function TitleFight({ picture }: { picture: TitleFightPicture }) {
   return (
     <>
-      <ChampionshipChart progressions={toProgressions(picture)} compact />
+      {/* The lines draw in 2.4 s; the points below are there from the start (DESIGN.md, Motion) */}
+      <ChampionshipChart progressions={toProgressions(picture)} compact drawSeconds={2.4} />
       <div className="flex flex-col gap-2">
         <h3 className="font-data text-[11px] uppercase tracking-widest text-f1-muted">
           After round {picture.afterRound}
