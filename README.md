@@ -13,7 +13,7 @@ In F1, the pit wall is where race engineers read the data and call the strategy.
 ## What works today
 
 ### Race Engineer chat
-Answers come from a retrieval pipeline over 243 knowledge documents (1,250 chunks): driver, team and race reports for 2018–2026, the 2026 regulations, and explainers.
+Answers come from a retrieval pipeline over 244 knowledge documents (1,255 chunks): driver, team and race reports for 2018–2026, the 2026 regulations, and explainers.
 
 1. **Intent:** `gpt-oss-20b` pulls out the drivers, teams, circuits and seasons a question is about, in JSON mode.
 2. **Entity linking:** a deterministic linker maps those names to the refs the knowledge base uses ("Lando Norris" becomes `norris`, "Singapore" becomes `marina_bay`). It also catches names the model missed and builds the metadata filter.
@@ -50,7 +50,7 @@ A held-out question set is next.
 Standings, results, qualifying and driver profiles for 2018–2026, with lap times, tyre stints and pit stops from 2022. Ingested from Jolpica and FastF1 into Supabase Postgres and served by FastAPI.
 
 ### Pit-wall interface
-Next.js 16 and GSAP: circuit outlines that draw themselves, chat shown as radio transmissions, a race-control home dashboard, team-color accents throughout.
+Next.js 16 and GSAP: circuit outlines that draw themselves, chat shown as radio transmissions, a homepage that briefs you like a race engineer (race week, after a race or the off-season, with questions to tap), team-color accents throughout.
 
 ## Engineering notes
 

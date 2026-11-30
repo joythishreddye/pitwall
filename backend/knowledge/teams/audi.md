@@ -19,19 +19,19 @@ tags:
 ## 2026 Season Performance
 
 - **Championship Position:** P8
-- **Points:** 28
+- **Points:** 29
 - **Wins:** 0
 - **Podiums:** 0
 - **DNFs:** 4
 
 ## 2026 Driver Breakdown (points include sprints)
 
-- **Gabriel Bortoleto:** 14 pts, best P8 in 21 races
-- **Nico Hülkenberg:** 14 pts, best P8 in 21 races
+- **Gabriel Bortoleto:** 15 pts, best P8 in 22 races
+- **Nico Hülkenberg:** 14 pts, best P8 in 22 races
 
 ## Statistics since 2018 (not full team history)
 
-- **Race Entries:** 42
+- **Race Entries:** 44
 - **Wins:** 0
 - **Podiums:** 0
-- **Total Points (including sprints):** 28.0
+- **Total Points (including sprints):** 29.0

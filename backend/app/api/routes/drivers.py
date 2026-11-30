@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from supabase import Client
 
 from app.db.supabase import get_supabase
+from app.race_days import local_date
 
 logger = logging.getLogger(__name__)
 
@@ -76,6 +77,9 @@ class RaceResultEntry(BaseModel):
     season: int
     round: int
     date: str | None = None
+    # The day at the circuit: ``date`` is the UTC day, a Sunday for Las Vegas's
+    # Saturday night race (app/race_days.py)
+    local_date: str | None = None
     constructor_name: str | None = None
     grid: int | None = None
     position: int | None = None
@@ -372,7 +376,7 @@ def get_driver_results(
         .select(
             "race_id, grid, position, position_text, points, laps, status, "
             "time_millis, fastest_lap_rank, "
-            "races(id, name, season, round, date), "
+            "races(id, name, season, round, date, time, circuits(ref)), "
             "constructors(name)"
         )
         .eq("driver_id", driver_id)
@@ -412,6 +416,13 @@ def get_driver_results(
                 season=race.get("season", 0),
                 round=race.get("round", 0),
                 date=race.get("date"),
+                local_date=local_date(
+                    race.get("season", 0),
+                    race.get("round", 0),
+                    race.get("date"),
+                    race.get("time"),
+                    (race.get("circuits") or {}).get("ref"),
+                ),
                 constructor_name=constructor.get("name"),
                 grid=row.get("grid"),
                 position=row.get("position"),

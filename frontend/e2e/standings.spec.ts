@@ -103,6 +103,8 @@ test.describe("with motion", () => {
     await expect(page.locator("a.standings-row-driver")).toHaveCount(25);
     await page.getByRole("tab", { name: "constructors" }).click();
     await expect(page.locator(".standings-row-constructor")).toHaveCount(11);
+    // the team lines load once the tab opens; switch back only once they're drawn
+    await expect(page.getByRole("button", { name: /^Hide / })).toHaveCount(11);
     await page.getByRole("tab", { name: "drivers" }).click();
     await expect(page.locator("a.standings-row-driver")).toHaveCount(25);
     // the chart's lines draw in 300 ms; give any warning from them time to arrive

@@ -1,0 +1,71 @@
+{
+  "view": "race_week",
+  "phase": "countdown",
+  "zone": "America/Los_Angeles",
+  "eyebrow": "RACE WEEK · ROUND 1 OF 23",
+  "title": "Australian Grand Prix",
+  "meta": "Albert Park Grand Prix Circuit · Lights out Sat 6 Mar, 8:00 pm PST",
+  "intro": "Radio check. I'm your AI race engineer: here's where Formula 1 stands right now. Tap a line for details, or ask me anything.",
+  "lines": [
+    {
+      "tag": "RACE WEEK",
+      "call": "Race week: Melbourne, round 1 of 23.",
+      "detail": "The Albert Park Grand Prix Circuit. Lights out Sat 6 Mar, 8:00 pm PST.",
+      "drivers": [],
+      "icon": "flag",
+      "teamId": null
+    },
+    {
+      "tag": "TITLE",
+      "call": "Antonelli is the reigning champion.",
+      "detail": "Antonelli won the 2026 title with 445 points and 10 wins. No 2027 race has a result yet.",
+      "drivers": [
+        {
+          "code": "ANT",
+          "headshotUrl": null,
+          "teamId": null
+        }
+      ],
+      "icon": null,
+      "teamId": null
+    },
+    {
+      "tag": "TEAMS",
+      "call": "Mercedes are the reigning team champions.",
+      "detail": "Mercedes won the 2026 constructors' title with 731 points.",
+      "drivers": [],
+      "icon": "shield",
+      "teamId": "mercedes"
+    },
+    {
+      "tag": "LAST YEAR",
+      "call": "Last year here: Russell won from pole.",
+      "detail": "Melbourne 2026, round 1: Russell won from pole, with Antonelli second and Leclerc third.",
+      "drivers": [
+        {
+          "code": "RUS",
+          "headshotUrl": null,
+          "teamId": null
+        }
+      ],
+      "icon": "history",
+      "teamId": null
+    }
+  ],
+  "chips": [
+    "When does the race start?",
+    "How did Antonelli win the 2026 title?",
+    "Who won the teams' title?",
+    "Who won here last year?"
+  ],
+  "picture": {
+    "kind": "sessions",
+    "title": "NEXT RACE · ROUND 1 OF 23",
+    "circuit": "Albert Park Grand Prix Circuit",
+    "raceStart": "2027-03-07T04:00:00Z",
+    "raceStartText": "Sat 6 Mar, 8:00 pm PST",
+    "sessions": []
+  },
+  "validUntil": "2027-03-07T04:00:00Z",
+  "generatedAt": "2027-02-22T04:00:00Z"
+}

@@ -15,7 +15,12 @@ const ROUTES = new Map([
   ["/api/v1/seasons", "api/seasons.json"],
   ["/api/v1/standings/2026", "api/standings-2026.json"],
   ["/api/v1/standings/2026/progression", "api/standings-2026-progression.json"],
+  // Every team's points round by round (saved 2026-11-28 from production, after round 21: each line ends on the
+  // constructors' table in standings-2026.json).
+  ["/api/v1/standings/2026/constructor-progression", "api/standings-2026-constructor-progression.json"],
   ["/api/v1/seasons/2026/races", "api/seasons-2026-races.json"],
+  // The off-season example (written by backend/scripts/write_briefing_fixtures.py); the reader's ?tz= is ignored.
+  ["/api/v1/briefing", "api/briefing.json"],
   // One driver's page (saved 2026-11-28, after round 21). The results ignore the query too, so every season
   // picked on his page answers with his 2026 results.
   ["/api/v1/drivers/antonelli", "api/drivers-antonelli.json"],
@@ -25,8 +30,9 @@ const ROUTES = new Map([
 ]);
 const RACE_IDS = new Set(["192", "193", "194", "195", "1388"]);
 // Pit-stop strategy for a race page: the races not yet run (Qatar 195, Abu Dhabi 1388) have none, and the API
-// answered none for Brazil 193 too (checked 2026-11-27: 2026's stops aren't in the database yet).
-const NO_STRATEGY = new Set(["193", "195", "1388"]);
+// answered none for Brazil 193 too (checked 2026-11-27: 2026's stops aren't in the database yet), and for Las Vegas
+// 194 (checked 2026-11-28).
+const NO_STRATEGY = new Set(["193", "194", "195", "1388"]);
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",

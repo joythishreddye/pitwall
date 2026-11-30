@@ -4,7 +4,7 @@ import { useRef } from "react";
 import Link from "next/link";
 import { gsap, useGSAP, ScrollTrigger, respectsReducedMotion } from "@/lib/gsap";
 import { cn } from "@/lib/utils";
-import { formatPoints, positionColor } from "@/lib/format";
+import { formatPoints, formatRaceDate, isClassified, positionColor, raceDay, unclassifiedLabel } from "@/lib/format";
 import { useSeasons } from "@/lib/hooks/use-races";
 import type { DriverResult } from "@/lib/schemas/drivers";
 
@@ -82,13 +82,10 @@ export function SeasonResultsTable({ results, season }: SeasonResultsTableProps)
         const grid = r.grid ?? 0;
         const pos = r.position ?? 0;
         const gridDelta = pos > 0 && grid > 0 ? grid - pos : 0;
-        const isDnf = r.position == null;
-        const date = r.date
-          ? new Date(r.date + "T00:00:00").toLocaleDateString("en-GB", {
-              day: "2-digit",
-              month: "short",
-            })
-          : "\u2014";
+        // a retirement has a position too (it read P21, with a lost-places number): only a numeric position text
+        // is a finishing place. Rows saved without one fall back to the position.
+        const isDnf = r.position_text != null ? !isClassified(r.position_text) : r.position == null;
+        const date = formatRaceDate(raceDay(r));
 
         return (
           <Link
@@ -115,16 +112,17 @@ export function SeasonResultsTable({ results, season }: SeasonResultsTableProps)
               <span
                 className={cn(
                   "font-mono font-semibold tabular-nums",
-                  isDnf ? "text-f1-red" : positionColor(r.position)
+                  // small red text in the brighter red (DESIGN.md); f1-red is 3.69:1 on f1-dark, less on the dark-2 rows
+                  isDnf ? "text-f1-red-text" : positionColor(r.position)
                 )}
               >
-                {isDnf ? "DNF" : r.position}
+                {isDnf ? unclassifiedLabel(r.position_text) : r.position}
               </span>
               {gridDelta !== 0 && !isDnf && (
                 <span
                   className={cn(
                     "text-[10px] font-mono tabular-nums",
-                    gridDelta > 0 ? "text-f1-green" : "text-f1-red"
+                    gridDelta > 0 ? "text-f1-green" : "text-f1-red-text"
                   )}
                 >
                   {gridDelta > 0 ? `+${gridDelta}` : gridDelta}

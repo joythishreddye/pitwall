@@ -1,0 +1,131 @@
+{
+  "view": "race_week",
+  "phase": "results_soon",
+  "zone": "America/Los_Angeles",
+  "eyebrow": "RACE WEEK · ROUND 21 OF 23",
+  "title": "Las Vegas Grand Prix",
+  "meta": "Las Vegas Strip Street Circuit · Lights out Sat 21 Nov, 8:00 pm PST",
+  "intro": "Radio check. I'm your AI race engineer: here's where Formula 1 stands right now. Tap a line for details, or ask me anything.",
+  "lines": [
+    {
+      "tag": "RACE WEEK",
+      "call": "Race week: Las Vegas, round 21 of 23.",
+      "detail": "The Las Vegas Strip Street Circuit. Practice 1 is Thu 19 Nov, 4:30 pm PST; qualifying Fri 20 Nov, 8:00 pm PST; lights out Sat 21 Nov, 8:00 pm PST.",
+      "drivers": [],
+      "icon": "flag",
+      "teamId": null
+    },
+    {
+      "tag": "TITLE",
+      "call": "Antonelli is champion: 111 points clear.",
+      "detail": "Three races are left, worth 75 points at most with no sprints, so the lead can't be caught. Antonelli has 9 wins this year.",
+      "drivers": [
+        {
+          "code": "ANT",
+          "headshotUrl": null,
+          "teamId": "mercedes"
+        }
+      ],
+      "icon": null,
+      "teamId": null
+    },
+    {
+      "tag": "SECOND PLACE",
+      "call": "Second is open: Verstappen 279, Russell 262.",
+      "detail": "Hamilton has 261, Leclerc 249 and Norris 246. With 75 points left, all five can still finish second.",
+      "drivers": [
+        {
+          "code": "VER",
+          "headshotUrl": null,
+          "teamId": "red_bull"
+        },
+        {
+          "code": "RUS",
+          "headshotUrl": null,
+          "teamId": "mercedes"
+        }
+      ],
+      "icon": null,
+      "teamId": null
+    },
+    {
+      "tag": "TEAMS",
+      "call": "Mercedes have the teams' title: 142 clear.",
+      "detail": "Constructors' points: Mercedes 652, Ferrari 510, Red Bull 415 and McLaren 398. With 129 left at most, Mercedes can't be caught; Ferrari, Red Bull and McLaren can all still finish second.",
+      "drivers": [],
+      "icon": "shield",
+      "teamId": "mercedes"
+    },
+    {
+      "tag": "LAST YEAR",
+      "call": "Last year here: Verstappen won from 2nd on the grid.",
+      "detail": "Las Vegas 2025, round 22: Verstappen won from 2nd on the grid, with Russell second and Antonelli third. Norris started on pole.",
+      "drivers": [
+        {
+          "code": "VER",
+          "headshotUrl": null,
+          "teamId": "red_bull"
+        }
+      ],
+      "icon": "history",
+      "teamId": null
+    }
+  ],
+  "chips": [
+    "When does the race start?",
+    "Can anyone catch Antonelli?",
+    "Who's fighting for second?",
+    "Who won here last year?"
+  ],
+  "picture": {
+    "kind": "sessions",
+    "title": "NEXT RACE · ROUND 21 OF 23",
+    "circuit": "Las Vegas Strip Street Circuit",
+    "raceStart": "2026-11-22T04:00:00Z",
+    "raceStartText": "Sat 21 Nov, 8:00 pm PST",
+    "sessions": [
+      {
+        "name": "practice_1",
+        "label": "Practice 1",
+        "date": "2026-11-20",
+        "start": "2026-11-20T00:30:00Z",
+        "startText": "Thu 19 Nov, 4:30 pm PST",
+        "state": "done"
+      },
+      {
+        "name": "practice_2",
+        "label": "Practice 2",
+        "date": "2026-11-20",
+        "start": "2026-11-20T04:00:00Z",
+        "startText": "Thu 19 Nov, 8:00 pm PST",
+        "state": "done"
+      },
+      {
+        "name": "practice_3",
+        "label": "Practice 3",
+        "date": "2026-11-21",
+        "start": "2026-11-21T00:30:00Z",
+        "startText": "Fri 20 Nov, 4:30 pm PST",
+        "state": "done"
+      },
+      {
+        "name": "qualifying",
+        "label": "Qualifying",
+        "date": "2026-11-21",
+        "start": "2026-11-21T04:00:00Z",
+        "startText": "Fri 20 Nov, 8:00 pm PST",
+        "state": "done"
+      },
+      {
+        "name": "race",
+        "label": "Race",
+        "date": "2026-11-22",
+        "start": "2026-11-22T04:00:00Z",
+        "startText": "Sat 21 Nov, 8:00 pm PST",
+        "state": "done"
+      }
+    ]
+  },
+  "validUntil": "2026-11-25T04:00:00Z",
+  "generatedAt": "2026-11-24T19:00:00Z"
+}

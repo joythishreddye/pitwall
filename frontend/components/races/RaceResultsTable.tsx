@@ -6,7 +6,14 @@ import { AlertTriangle } from "lucide-react";
 import { gsap, useGSAP, respectsReducedMotion } from "@/lib/gsap";
 import { cn } from "@/lib/utils";
 import { getTeamColor } from "@/lib/constants/teams";
-import { formatRaceTime, formatGap, formatLapsDown, formatPoints, positionColor } from "@/lib/format";
+import {
+  formatRaceTime,
+  formatGap,
+  formatLapsDown,
+  formatPoints,
+  positionColor,
+  unclassifiedLabel,
+} from "@/lib/format";
 import type { RaceResult } from "@/lib/schemas/races";
 
 // One column layout for the header and the rows. Phones get five columns (the team moves under the driver's
@@ -88,13 +95,16 @@ export function RaceResultsTable({ results, winnerMs }: RaceResultsTableProps) {
             <span
               className={cn(
                 "font-data text-base font-bold",
-                isDnf ? "text-f1-red" : positionColor(r.position)
+                // 16 px bold is small text by DESIGN.md's rule (large is 24 px, or 18.66 px bold): the brighter red
+                isDnf ? "text-f1-red-text" : positionColor(r.position)
               )}
             >
               {isDnf ? (
                 <span className="flex items-center gap-1">
-                  <AlertTriangle size={14} aria-hidden="true" className="hidden lg:block" />
-                  <span>DNF</span>
+                  {/* an icon keeps the brand red (DESIGN.md: icons f1-red); only the small label takes the brighter red */}
+                  <AlertTriangle size={14} aria-hidden="true" className="hidden lg:block text-f1-red" />
+                  {/* DNS, DSQ and NC said DNF too */}
+                  <span>{unclassifiedLabel(r.position_text)}</span>
                 </span>
               ) : (
                 r.position
