@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useCallback, useEffect } from "react";
+import { useRef, useState, useCallback, useEffect, type CSSProperties } from "react";
 import { gsap, useGSAP, DrawSVGPlugin, respectsReducedMotion } from "@/lib/gsap";
 import { getTeamHexColor } from "@/lib/constants/teams";
 import { cn } from "@/lib/utils";
@@ -12,13 +12,12 @@ void DrawSVGPlugin;
 // ---------------------------------------------------------------------------
 // SVG coordinate system
 //
-// SVG_H is fixed. svgW is measured at runtime via ResizeObserver so the
-// viewBox always matches the DOM element 1:1 — no preserveAspectRatio scaling,
-// no blank space, no centring artefacts.
+// The chart is SVG_H tall, or in fill mode as tall as its column leaves it (at least SVG_H). svgW, and svgH in
+// fill mode, are measured at runtime via ResizeObserver so the viewBox always matches the DOM element 1:1 — no
+// preserveAspectRatio scaling, no blank space, no centring artefacts.
 // ---------------------------------------------------------------------------
 const SVG_H = 240;
 const PAD = { t: 20, r: 24, b: 44, l: 48 };
-const INNER_H = SVG_H - PAD.t - PAD.b;
 // Axis labels: 11px is DESIGN.md's floor
 const AXIS_FONT_PX = 11;
 const TICK_LABEL_GAP_PX = 8;
@@ -26,24 +25,28 @@ const TICK_LABEL_GAP_PX = 8;
 function innerW(svgW: number) {
   return Math.max(0, svgW - PAD.l - PAD.r);
 }
+function innerH(svgH: number) {
+  return Math.max(0, svgH - PAD.t - PAD.b);
+}
 function xScale(round: number, maxRound: number, svgW: number): number {
   return PAD.l + ((round - 1) / Math.max(maxRound - 1, 1)) * innerW(svgW);
 }
-function yScale(pts: number, maxPts: number): number {
-  return PAD.t + INNER_H - (pts / Math.max(maxPts, 1)) * INNER_H;
+function yScale(pts: number, maxPts: number, svgH: number): number {
+  return PAD.t + innerH(svgH) - (pts / Math.max(maxPts, 1)) * innerH(svgH);
 }
 function buildPath(
   rounds: number[],
   points: number[],
   maxRound: number,
   maxPts: number,
-  svgW: number
+  svgW: number,
+  svgH: number
 ): string {
   if (!rounds.length || svgW <= 0) return "";
   return rounds
     .map(
       (r, i) =>
-        `${i === 0 ? "M" : "L"}${xScale(r, maxRound, svgW).toFixed(1)} ${yScale(points[i], maxPts).toFixed(1)}`
+        `${i === 0 ? "M" : "L"}${xScale(r, maxRound, svgW).toFixed(1)} ${yScale(points[i], maxPts, svgH).toFixed(1)}`
     )
     .join(" ");
 }
@@ -90,6 +93,38 @@ function toDriverLines(progressions: DriverProgression[]): ChartLine[] {
   return lines;
 }
 
+/** The drivers whose lines are dashed: everyone but the top scorer of each team. */
+export function dashedDriverRefs(progressions: DriverProgression[]): Set<string> {
+  return new Set(toDriverLines(progressions).filter((l) => l.dash).map((l) => l.id));
+}
+
+/**
+ * A line's mark in the legend: a team-colour square, or a dashed bar for a dashed line. Only /standings' legend
+ * squares glow, a departure DESIGN.md lists; the homepage's compact legend and its points list don't.
+ */
+function swatchStyle(hex: string, dash: boolean, glow: boolean): CSSProperties {
+  return dash
+    ? {
+        display: "inline-block",
+        width: 16,
+        height: 2,
+        marginBottom: 1,
+        background: `repeating-linear-gradient(90deg, ${hex} 0 4px, transparent 4px 8px)`,
+      }
+    : {
+        display: "inline-block",
+        width: 8,
+        height: 8,
+        backgroundColor: hex,
+        ...(glow ? { boxShadow: `0 0 5px ${hex}88` } : {}),
+      };
+}
+
+/** A driver's legend mark, for a list beside the compact chart: the homepage's points under the title fight. */
+export function LineSwatch({ teamRef, dash }: { teamRef: string; dash: boolean }) {
+  return <span aria-hidden="true" className="shrink-0" style={swatchStyle(getTeamHexColor(teamRef), dash, false)} />;
+}
+
 /** One line per team, from the team progression: summing the drivers' lines left out every driver outside the
  *  drivers' chart (its top 5), so most teams were missing and the rest short of their points. */
 function toTeamLines(teams: ConstructorProgression[]): ChartLine[] {
@@ -124,6 +159,17 @@ export interface ChampionshipChartProps {
    * smaller card without interactive controls, not for stripping the chart.
    */
   compact?: boolean;
+  /**
+   * How long the lines take to draw: 0.3 s, settled before the UI check reads the page (DESIGN.md, Motion),
+   * or longer where DESIGN.md makes an exception (the homepage's title fight draws in 2.4 s).
+   */
+  drawSeconds?: number;
+  /**
+   * Fill mode: the chart grows to the height its flex column leaves it, at least 240 px (the homepage's title
+   * fight beside the briefing). Its own height never sizes the column, and a change of height redraws the lines
+   * at the new scale without drawing them in again.
+   */
+  fillHeight?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -135,6 +181,8 @@ export function ChampionshipChart({
   roundLabels,
   mode = "drivers",
   compact = false,
+  drawSeconds = 0.3,
+  fillHeight = false,
 }: ChampionshipChartProps) {
   // ── Refs ──────────────────────────────────────────────────────────────────
   // containerRef is on the permanent outermost wrapper and NEVER moves,
@@ -143,12 +191,18 @@ export function ChampionshipChart({
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const scannerRef = useRef<SVGLineElement>(null);
+  // Fill mode only: the space the lines take, which the chart is drawn over
+  const areaRef = useRef<HTMLDivElement>(null);
+  // The data and mode whose lines last drew in: a change of width alone doesn't draw them in again
+  const drawnRef = useRef<{ data: unknown; mode: string } | null>(null);
 
   // ── State ─────────────────────────────────────────────────────────────────
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set());
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
   // Measured container width in CSS pixels. 0 = not yet measured.
   const [svgW, setSvgW] = useState(0);
+  // The chart's height: SVG_H, or in fill mode the measured height of its area
+  const [svgH, setSvgH] = useState(SVG_H);
 
   // ── ResizeObserver ────────────────────────────────────────────────────────
   // Runs once on mount. containerRef.current is always the permanent wrapper
@@ -174,6 +228,24 @@ export function ChampionshipChart({
   const maxRound = allRounds.length ? Math.max(...allRounds) : 20;
   const allPts = lines.flatMap((l) => l.points);
   const maxPts = allPts.length ? Math.max(...allPts) : 400;
+  const hasLines = lines.length > 0;
+
+  // ── Fill mode: the height left for the lines ─────────────────────────────
+  // Measured from the area, which is in the layout from the first render (with the legend under it), so the
+  // lines first draw at their final height. The chart sits over the area out of flow: its own height can't
+  // stretch the column it's measuring.
+  useEffect(() => {
+    const el = areaRef.current;
+    if (!fillHeight || !el) return;
+    const measure = () => {
+      const h = Math.floor(el.getBoundingClientRect().height);
+      if (h > 0) setSvgH(Math.max(SVG_H, h));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fillHeight, hasLines]);
 
   const tickStep = maxRound <= 10 ? 1 : maxRound <= 20 ? 2 : 5;
   const ticks = Array.from(
@@ -198,38 +270,66 @@ export function ChampionshipChart({
 
   // ── GSAP animation ────────────────────────────────────────────────────────
   // Solid lines: DrawSVG left-to-right draw.
-  // Dashed lines: opacity fade-in — DrawSVG overwrites strokeDasharray so we
-  //   cannot use it on dashed paths.
+  // Dashed lines: DrawSVG overwrites strokeDasharray, so we cannot use it on dashed paths. A clip-path wipe
+  //   uncovers them left to right instead, with the same duration and ease: a fade-in at full length showed the
+  //   teammate's line ahead of the leader's while the solid lines were still drawing.
   //   Each kind is animated only if the chart has some: the constructors chart has no dashed lines, and GSAP
   //   logs a warning for a selector that matches nothing.
+  // The lines draw in once for each set of data: the first measured width draws them, and a later change of width
+  //   (a resize, a phone turned, a scrollbar) only redraws their paths at the new size. A drawn line keeps no dash or
+  //   clip, so it shows whole at any width; one still drawing in fill mode follows its new length ("live").
+  const shownData = mode === "constructors" ? teams : progressions;
   const { contextSafe } = useGSAP(
     () => {
       if (!lines.length || svgW === 0 || !svgRef.current) return;
+      const drawn = drawnRef.current;
+      if (drawn && drawn.data === shownData && drawn.mode === mode) return;
+      drawnRef.current = { data: shownData, mode };
+      // Reverting the animations (on unmount, or React's second mount in development) forgets the draw, so the
+      // lines draw in again when they next mount
+      const forget = () => {
+        drawnRef.current = null;
+      };
       const solid = svgRef.current.querySelectorAll(".chart-line");
       const dashed = svgRef.current.querySelectorAll(".chart-line-dash");
       if (respectsReducedMotion()) {
         if (solid.length) gsap.set(solid, { opacity: 0.85 });
         if (dashed.length) gsap.set(dashed, { opacity: 0.85 });
-        return;
+        return forget;
       }
       if (solid.length) {
         gsap.from(solid, {
-          drawSVG: "0%",
-          // Settled within 300ms, so the chart is complete when it's judged (DESIGN.md, Motion)
-          duration: 0.3,
+          // live: in fill mode a line opened beside the chart can change its height, and so the lines' lengths,
+          // while they draw
+          drawSVG: fillHeight ? "0% live" : "0%",
+          // 0.3 s by default, so the chart is complete when it's judged (DESIGN.md, Motion)
+          duration: drawSeconds,
           ease: "pitwall-accel",
+          // A drawn line keeps no dash, so a later change of size can't cut it short or leave a gap in it. Cleared
+          // once the tween is done: DrawSVG writes its last dash after the tween's own clearProps, which left a dash
+          // the old length on the line
+          onComplete: () => {
+            gsap.set(solid, { clearProps: "strokeDasharray,strokeDashoffset" });
+          },
         });
       }
       if (dashed.length) {
-        gsap.from(dashed, {
-          opacity: 0,
-          duration: 0.3,
-          ease: "pitwall-accel",
-        });
+        gsap.fromTo(
+          dashed,
+          { clipPath: "inset(0 100% 0 0)" },
+          {
+            clipPath: "inset(0 0% 0 0)",
+            duration: drawSeconds,
+            ease: "pitwall-accel",
+            // a drawn line keeps no clip
+            clearProps: "clipPath",
+          }
+        );
       }
+      return forget;
     },
     // only the shown mode's data: the other tab's data landing mustn't replay this one's lines
-    { scope: svgRef, dependencies: [mode === "constructors" ? teams : progressions, mode, svgW] }
+    { scope: svgRef, dependencies: [shownData, mode, svgW] }
   );
 
   // ── Mouse handler ─────────────────────────────────────────────────────────
@@ -326,8 +426,9 @@ export function ChampionshipChart({
   // The permanent wrapper div is ALWAYS rendered first so containerRef is
   // always attached when useEffect fires. Loading state and width-pending
   // state are handled inside it, not via early returns.
+  const iH = innerH(svgH);
   return (
-    <div ref={containerRef} className="relative w-full select-none">
+    <div ref={containerRef} className={cn("relative w-full select-none", fillHeight && "flex flex-1 flex-col")}>
 
       {/* Loading state — shown while the mode's lines are empty */}
       {!lines.length && (
@@ -338,8 +439,11 @@ export function ChampionshipChart({
         </div>
       )}
 
+      {/* Fill mode: the space the lines take, at least 240 px; the chart is drawn over it, from the container's top */}
+      {hasLines && fillHeight && <div ref={areaRef} className="min-h-[240px] flex-1" />}
+
       {/* Width pending — shown on first render before ResizeObserver fires */}
-      {lines.length > 0 && svgW === 0 && (
+      {hasLines && !fillHeight && svgW === 0 && (
         <div style={{ height: SVG_H }} />
       )}
 
@@ -350,9 +454,10 @@ export function ChampionshipChart({
             ref={svgRef}
             // viewBox matches the SVG element dimensions exactly (1:1).
             // No preserveAspectRatio scaling → content always fills the element.
-            viewBox={`0 0 ${svgW} ${SVG_H}`}
+            viewBox={`0 0 ${svgW} ${svgH}`}
             width="100%"
-            height={SVG_H}
+            height={svgH}
+            className={fillHeight ? "absolute inset-x-0 top-0" : undefined}
             onMouseMove={handleMouseMove}
             onMouseLeave={handleMouseLeave}
             aria-label="Championship points progression"
@@ -360,7 +465,7 @@ export function ChampionshipChart({
           >
             {/* Grid lines — always shown (compact only hides controls) */}
             {[0.25, 0.5, 0.75, 1].map((frac) => {
-              const y = PAD.t + INNER_H * (1 - frac);
+              const y = PAD.t + iH * (1 - frac);
               return (
                 <g key={frac}>
                   <line
@@ -389,9 +494,9 @@ export function ChampionshipChart({
             {/* X-axis baseline */}
             <line
               x1={PAD.l}
-              y1={PAD.t + INNER_H}
+              y1={PAD.t + iH}
               x2={PAD.l + innerW(svgW)}
-              y2={PAD.t + INNER_H}
+              y2={PAD.t + iH}
               stroke="var(--color-f1-grid)"
               strokeWidth={0.5}
             />
@@ -403,16 +508,16 @@ export function ChampionshipChart({
                 <g key={r}>
                   <line
                     x1={x}
-                    y1={PAD.t + INNER_H}
+                    y1={PAD.t + iH}
                     x2={x}
-                    y2={PAD.t + INNER_H + 4}
+                    y2={PAD.t + iH + 4}
                     stroke="var(--color-f1-grid)"
                     strokeWidth={0.5}
                   />
                   {labeledTicks.has(r) && (
                     <text
                       x={x}
-                      y={PAD.t + INNER_H + 14}
+                      y={PAD.t + iH + 14}
                       fill="var(--color-f1-muted)"
                       fontSize={AXIS_FONT_PX}
                       textAnchor="middle"
@@ -428,7 +533,7 @@ export function ChampionshipChart({
             {/* Data lines */}
             {lines.map((l) => {
               const hex = getTeamHexColor(l.teamRef);
-              const d = buildPath(l.rounds, l.points, maxRound, maxPts, svgW);
+              const d = buildPath(l.rounds, l.points, maxRound, maxPts, svgW, svgH);
               if (!d) return null;
               return (
                 <path
@@ -454,7 +559,7 @@ export function ChampionshipChart({
                 x1={PAD.l}
                 y1={PAD.t}
                 x2={PAD.l}
-                y2={PAD.t + INNER_H}
+                y2={PAD.t + iH}
                 stroke="var(--color-f1-cyan)"
                 strokeWidth={1}
                 strokeDasharray="3 3"
@@ -539,70 +644,57 @@ export function ChampionshipChart({
               </div>
             </div>
           )}
-
-          {/* Legend — always shown. Compact = static labels; full = clickable toggles */}
-          {lines.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 px-1">
-              {lines.map((l) => {
-                const hex = getTeamHexColor(l.teamRef);
-                const hidden = hiddenIds.has(l.id);
-                const swatch = l.dash
-                  ? {
-                      display: "inline-block" as const,
-                      width: 16,
-                      height: 2,
-                      marginBottom: 1,
-                      background: `repeating-linear-gradient(90deg, ${hex} 0 4px, transparent 4px 8px)`,
-                    }
-                  : {
-                      display: "inline-block" as const,
-                      width: 8,
-                      height: 8,
-                      backgroundColor: hex,
-                      boxShadow: `0 0 5px ${hex}88`,
-                    };
-
-                if (compact) {
-                  return (
-                    <div
-                      key={l.id}
-                      className="flex items-center gap-1.5 text-[11px] font-semibold uppercase"
-                    >
-                      <span className="shrink-0" style={swatch} />
-                      <span className="text-f1-muted">{l.label}</span>
-                    </div>
-                  );
-                }
-
-                return (
-                  <button
-                    key={l.id}
-                    onClick={() => toggleLine(l.id)}
-                    className={cn(
-                      "flex items-center gap-1.5 text-[11px] font-semibold uppercase transition-opacity duration-150 cursor-pointer",
-                      hidden ? "opacity-30" : "opacity-100"
-                    )}
-                    aria-label={`${hidden ? "Show" : "Hide"} ${l.label}`}
-                  >
-                    <span
-                      className="shrink-0"
-                      style={
-                        hidden
-                          ? l.dash
-                            ? { ...swatch, background: `repeating-linear-gradient(90deg, var(--color-f1-muted) 0 4px, transparent 4px 8px)` }
-                            : { ...swatch, backgroundColor: "var(--color-f1-muted)", boxShadow: "none" }
-                          : swatch
-                      }
-                    />
-                    <span className={hidden ? "text-f1-muted" : "text-f1-text"}>
-                      {l.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
         </>
+      )}
+
+      {/* Legend — always shown, from the first render, so in fill mode the chart's height is settled before its
+          lines draw. Compact = static labels; full = clickable toggles */}
+      {lines.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 px-1">
+          {lines.map((l) => {
+            const hex = getTeamHexColor(l.teamRef);
+            const hidden = hiddenIds.has(l.id);
+            const swatch = swatchStyle(hex, l.dash, !compact);
+
+            if (compact) {
+              return (
+                <div
+                  key={l.id}
+                  className="flex items-center gap-1.5 text-[11px] font-semibold uppercase"
+                >
+                  <span className="shrink-0" style={swatch} />
+                  <span className="text-f1-muted">{l.label}</span>
+                </div>
+              );
+            }
+
+            return (
+              <button
+                key={l.id}
+                onClick={() => toggleLine(l.id)}
+                className={cn(
+                  "flex items-center gap-1.5 text-[11px] font-semibold uppercase transition-opacity duration-150 cursor-pointer",
+                  hidden ? "opacity-30" : "opacity-100"
+                )}
+                aria-label={`${hidden ? "Show" : "Hide"} ${l.label}`}
+              >
+                <span
+                  className="shrink-0"
+                  style={
+                    hidden
+                      ? l.dash
+                        ? { ...swatch, background: `repeating-linear-gradient(90deg, var(--color-f1-muted) 0 4px, transparent 4px 8px)` }
+                        : { ...swatch, backgroundColor: "var(--color-f1-muted)", boxShadow: "none" }
+                      : swatch
+                  }
+                />
+                <span className={hidden ? "text-f1-muted" : "text-f1-text"}>
+                  {l.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       )}
     </div>
   );

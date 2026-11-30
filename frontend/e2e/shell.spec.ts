@@ -98,7 +98,20 @@ test.describe("the shell", () => {
     if ((page.viewportSize()?.width ?? 0) >= 768) {
       await expect(page.locator("aside")).toHaveScreenshot("sidebar.png");
     } else {
-      await expect(page.getByRole("navigation", { name: "Mobile navigation" })).toHaveScreenshot("tab-bar.png");
+      // The fixed bar's top edge can fall on a half pixel (846.5 at 390 wide), and an element shot rounds outward,
+      // so its top row would hold whatever the page shows behind the bar. Clip to the bar's whole pixels instead
+      // (his OK, Nov 29: the baseline was retaken once for this).
+      const box = await page.getByRole("navigation", { name: "Mobile navigation" }).boundingBox();
+      if (!box) throw new Error("the phone tab bar has no box");
+      const left = Math.ceil(box.x);
+      const top = Math.ceil(box.y);
+      const clip = {
+        x: left,
+        y: top,
+        width: Math.floor(box.x + box.width) - left,
+        height: Math.floor(box.y + box.height) - top,
+      };
+      await expect(page).toHaveScreenshot("tab-bar.png", { clip });
     }
   });
 });
