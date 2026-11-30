@@ -19,6 +19,8 @@ const ROUTES = new Map([
   // constructors' table in standings-2026.json).
   ["/api/v1/standings/2026/constructor-progression", "api/standings-2026-constructor-progression.json"],
   ["/api/v1/seasons/2026/races", "api/seasons-2026-races.json"],
+  // The off-season example (written by backend/scripts/write_briefing_fixtures.py); the reader's ?tz= is ignored.
+  ["/api/v1/briefing", "api/briefing.json"],
   // One driver's page (saved 2026-11-28, after round 21). The results ignore the query too, so every season
   // picked on his page answers with his 2026 results.
   ["/api/v1/drivers/antonelli", "api/drivers-antonelli.json"],

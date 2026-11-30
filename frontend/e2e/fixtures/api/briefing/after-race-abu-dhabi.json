@@ -1,0 +1,120 @@
+{
+  "view": "after_race",
+  "phase": null,
+  "zone": "America/Los_Angeles",
+  "eyebrow": "AFTER THE RACE · ROUND 23 OF 23",
+  "title": "Verstappen wins in Abu Dhabi",
+  "meta": "Abu Dhabi Grand Prix · Yas Marina Circuit · Sun 6 Dec",
+  "intro": "Radio check. I'm your AI race engineer: here's where Formula 1 stands right now. Tap a line for details, or ask me anything.",
+  "lines": [
+    {
+      "tag": "RESULT",
+      "call": "Verstappen won in Abu Dhabi, from pole.",
+      "detail": "Verstappen won the Abu Dhabi Grand Prix for Red Bull, from pole.",
+      "drivers": [
+        {
+          "code": "VER",
+          "headshotUrl": null,
+          "teamId": "red_bull"
+        }
+      ],
+      "icon": null,
+      "teamId": null
+    },
+    {
+      "tag": "RESULT",
+      "call": "Antonelli second, from 3rd on the grid.",
+      "detail": "Antonelli finished second for Mercedes, from 3rd on the grid.",
+      "drivers": [
+        {
+          "code": "ANT",
+          "headshotUrl": null,
+          "teamId": "mercedes"
+        }
+      ],
+      "icon": null,
+      "teamId": null
+    },
+    {
+      "tag": "RESULT",
+      "call": "Leclerc third, from 2nd on the grid.",
+      "detail": "Leclerc finished third for Ferrari, from 2nd on the grid.",
+      "drivers": [
+        {
+          "code": "LEC",
+          "headshotUrl": null,
+          "teamId": "ferrari"
+        }
+      ],
+      "icon": null,
+      "teamId": null
+    },
+    {
+      "tag": "TITLE",
+      "call": "Antonelli is champion: 98 points clear.",
+      "detail": "Antonelli scored 18 points in Abu Dhabi and has 445. That was the season's last race.",
+      "drivers": [
+        {
+          "code": "ANT",
+          "headshotUrl": null,
+          "teamId": "mercedes"
+        }
+      ],
+      "icon": null,
+      "teamId": null
+    },
+    {
+      "tag": "NEXT RACE",
+      "call": "No 2027 dates yet.",
+      "detail": "There's no 2027 calendar in the data yet. When it's out, this line shows round 1.",
+      "drivers": [],
+      "icon": "calendar",
+      "teamId": null
+    }
+  ],
+  "chips": [
+    "Who won in Abu Dhabi?",
+    "How did Antonelli get to second?",
+    "Who gained the most places?",
+    "When's the next race?"
+  ],
+  "picture": {
+    "kind": "podium",
+    "title": "LAST RACE · ROUND 23 OF 23",
+    "raceId": 1388,
+    "podium": [
+      {
+        "position": 1,
+        "code": "VER",
+        "driverRef": "max_verstappen",
+        "name": "Max Verstappen",
+        "team": "Red Bull",
+        "teamId": "red_bull",
+        "grid": 1,
+        "headshotUrl": null
+      },
+      {
+        "position": 2,
+        "code": "ANT",
+        "driverRef": "antonelli",
+        "name": "Andrea Kimi Antonelli",
+        "team": "Mercedes",
+        "teamId": "mercedes",
+        "grid": 3,
+        "headshotUrl": null
+      },
+      {
+        "position": 3,
+        "code": "LEC",
+        "driverRef": "leclerc",
+        "name": "Charles Leclerc",
+        "team": "Ferrari",
+        "teamId": "ferrari",
+        "grid": 2,
+        "headshotUrl": null
+      }
+    ]
+  },
+  "validUntil": "2026-12-09T13:00:00Z",
+  "generatedAt": "2026-12-06T18:00:00Z"
+}
