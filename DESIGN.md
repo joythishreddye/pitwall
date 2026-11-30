@@ -97,6 +97,7 @@ Tokens live in `frontend/app/globals.css` (`@theme`); use the Tailwind classes (
   session times. Outside one, show the next session or nothing. The homepage's race week takes its tags from the
   briefing, which holds until its `validUntil`: from then until a newer briefing arrives, LIVE and NEXT drop out,
   "Race under way" or "Results soon" reads UPDATING, and so does THIS WEEKEND. DONE, the times and the countdown stay.
+  A briefing already past its `validUntil` when the page starts from it reads UPDATING from the first paint.
 - **No text still fading in or counting up 400ms after it appears.** Entrances (stagger included) finish within
   300ms; counters show the value on load and animate only when the value changes (150ms). The UI check reads
   contrast 400ms after load, and half-faded text fails it. The homepage has two exceptions (Motion).
@@ -119,7 +120,8 @@ Tokens live in `frontend/app/globals.css` (`@theme`); use the Tailwind classes (
     with the engineer's cyan cursor after the letter just typed (letters and cursor confirmed Nov 29;
     `components/briefing/briefing-panel.tsx`).
   - The off-season title fight's lines draw in 2.4 s. Its legend and the points under it are there from the start
-    (`components/briefing/picture-panel.tsx`).
+    (`components/briefing/picture-panel.tsx`). They draw in once per title fight: a resize or a turned phone
+    redraws them at the new size, already drawn.
   - Neither runs under reduced motion. Everywhere else the 300ms rule holds: /standings draws the same chart in 0.3 s.
   - The UI check's screenshots are taken about 0.5 s after load, so they catch both partway through.
 - **Motion (`motion/react`) is installed but unused.** `components/providers.tsx` wraps the app in `LazyMotion`;

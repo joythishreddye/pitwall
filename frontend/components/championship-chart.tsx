@@ -193,6 +193,8 @@ export function ChampionshipChart({
   const scannerRef = useRef<SVGLineElement>(null);
   // Fill mode only: the space the lines take, which the chart is drawn over
   const areaRef = useRef<HTMLDivElement>(null);
+  // The data and mode whose lines last drew in: a change of width alone doesn't draw them in again
+  const drawnRef = useRef<{ data: unknown; mode: string } | null>(null);
 
   // ── State ─────────────────────────────────────────────────────────────────
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set());
@@ -273,15 +275,27 @@ export function ChampionshipChart({
   //   teammate's line ahead of the leader's while the solid lines were still drawing.
   //   Each kind is animated only if the chart has some: the constructors chart has no dashed lines, and GSAP
   //   logs a warning for a selector that matches nothing.
+  // The lines draw in once for each set of data: the first measured width draws them, and a later change of width
+  //   (a resize, a phone turned, a scrollbar) only redraws their paths at the new size. A drawn line keeps no dash or
+  //   clip, so it shows whole at any width; one still drawing in fill mode follows its new length ("live").
+  const shownData = mode === "constructors" ? teams : progressions;
   const { contextSafe } = useGSAP(
     () => {
       if (!lines.length || svgW === 0 || !svgRef.current) return;
+      const drawn = drawnRef.current;
+      if (drawn && drawn.data === shownData && drawn.mode === mode) return;
+      drawnRef.current = { data: shownData, mode };
+      // Reverting the animations (on unmount, or React's second mount in development) forgets the draw, so the
+      // lines draw in again when they next mount
+      const forget = () => {
+        drawnRef.current = null;
+      };
       const solid = svgRef.current.querySelectorAll(".chart-line");
       const dashed = svgRef.current.querySelectorAll(".chart-line-dash");
       if (respectsReducedMotion()) {
         if (solid.length) gsap.set(solid, { opacity: 0.85 });
         if (dashed.length) gsap.set(dashed, { opacity: 0.85 });
-        return;
+        return forget;
       }
       if (solid.length) {
         gsap.from(solid, {
@@ -291,8 +305,12 @@ export function ChampionshipChart({
           // 0.3 s by default, so the chart is complete when it's judged (DESIGN.md, Motion)
           duration: drawSeconds,
           ease: "pitwall-accel",
-          // a drawn line keeps no dash, so a later change of height can't cut it short or leave a gap in it
-          clearProps: "strokeDasharray,strokeDashoffset",
+          // A drawn line keeps no dash, so a later change of size can't cut it short or leave a gap in it. Cleared
+          // once the tween is done: DrawSVG writes its last dash after the tween's own clearProps, which left a dash
+          // the old length on the line
+          onComplete: () => {
+            gsap.set(solid, { clearProps: "strokeDasharray,strokeDashoffset" });
+          },
         });
       }
       if (dashed.length) {
@@ -308,9 +326,10 @@ export function ChampionshipChart({
           }
         );
       }
+      return forget;
     },
     // only the shown mode's data: the other tab's data landing mustn't replay this one's lines
-    { scope: svgRef, dependencies: [mode === "constructors" ? teams : progressions, mode, svgW] }
+    { scope: svgRef, dependencies: [shownData, mode, svgW] }
   );
 
   // ── Mouse handler ─────────────────────────────────────────────────────────

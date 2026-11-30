@@ -417,6 +417,37 @@ test("past its validUntil, 'Race under way' gives way to 'Updating'", async ({ p
   await expect(text("Done")).toHaveCount(4);
 });
 
+// Back on the homepage from another page after a session ended, the page starts from the briefing it kept; or the
+// briefing arrives already past its validUntil. Either way LIVE and NEXT never reach the page, not even for a frame.
+test("a briefing already past its validUntil says it's updating from its first paint, with no Live or Next shown", async ({
+  page,
+}) => {
+  const briefing = await qatarAt("2026-11-27T17:59:30Z", ["done", "live", "next", "later", "later"], "2026-11-27T18:00:00Z");
+  // Counts every Live or Next tag and live dot ever added to the picture, however soon it goes again (the sidebar's
+  // Live link isn't one)
+  await page.addInitScript(() => {
+    const seen = { tags: 0 };
+    Object.assign(window, { seenTags: seen });
+    new MutationObserver((records) => {
+      for (const record of records)
+        for (const node of record.addedNodes) {
+          if (!(node instanceof Element)) continue;
+          for (const el of [node, ...node.querySelectorAll("*")]) {
+            if (!el.closest('section[aria-labelledby="picture-heading"]')) continue;
+            const text = el.childElementCount === 0 ? (el.textContent ?? "").trim() : "";
+            if (el.hasAttribute("data-dot") || text === "Live" || text === "Next") seen.tags += 1;
+          }
+        }
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.route("**/api/v1/briefing**", (route) => route.fulfill({ json: briefing }));
+  await page.clock.setFixedTime(new Date("2026-11-27T18:00:31Z"));
+  await page.goto("/");
+  await expect(picture(page).getByRole("heading", { level: 3, name: "This weekend · Updating", exact: true })).toBeVisible();
+  await expect(picture(page)).toContainText("Done");
+  expect(await page.evaluate(() => (window as unknown as { seenTags: { tags: number } }).seenTags.tags)).toBe(0);
+});
+
 /** The after-race example's fields the changed copies below touch. */
 interface AfterRace {
   validUntil: string | null;
@@ -711,6 +742,24 @@ test.describe("with motion", () => {
     await asked;
     for (let i = 0; i < 30; i++) await page.clock.runFor(16);
     expect(await lineEnds(chart)).toEqual(drawn);
+  });
+
+  // A change of width (a window resized, a phone turned, a scrollbar coming or going) redraws the lines at the new
+  // size, but doesn't play their 2.4 s draw again
+  test("a change of width doesn't draw the title fight's lines in again", async ({ page }) => {
+    await openOffSeasonPaused(page);
+    const chart = picture(page).locator('svg[aria-label="Championship points progression"]');
+    await stepUntil(page, chart.locator("path.chart-line-dash"), 1);
+    await page.clock.runFor(2600);
+    const before = await chart.getAttribute("viewBox");
+    const size = page.viewportSize() ?? { width: 1440, height: 900 };
+    // Wider, so 768 stays in its layout: crossing a breakpoint builds the page afresh, and a new chart draws in
+    await page.setViewportSize({ width: size.width + 30, height: size.height });
+    await expect.poll(() => chart.getAttribute("viewBox")).not.toBe(before);
+    for (let i = 0; i < 10; i++) await page.clock.runFor(16);
+    const after = await lineEnds(chart);
+    expect(after.dashed.x).toBeCloseTo(after.dashed.end, 0);
+    for (const line of after.solid) expect(line.x).toBeCloseTo(after.dashed.end, 0);
   });
 
   // The status beside the briefing's title holds the longer label's width from the first paint, so its switch from
