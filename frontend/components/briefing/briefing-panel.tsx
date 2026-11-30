@@ -25,6 +25,9 @@ interface BriefingPanelProps {
 const TYPE_SECONDS = 0.95;
 const GAP_SECONDS = 0.01;
 
+// The status beside the title once the calls are in: the longer of its two labels (brief 001)
+const READY = "Tap a line for details";
+
 // The cursor: a cyan block just after the letter marked data-cursor. It's absolutely placed, so it takes no room
 // and nothing moves while a call types.
 const CURSOR = [
@@ -89,11 +92,19 @@ export function BriefingPanel({ intro, lines }: BriefingPanelProps) {
       className="flex flex-col border border-f1-grid bg-f1-dark-2"
     >
       <div className="flex items-center justify-between gap-3 border-b border-f1-grid px-4 py-3">
-        <h2 id="briefing-heading" className="font-data text-[11px] uppercase tracking-widest text-f1-text">
+        <h2 id="briefing-heading" className="shrink-0 font-data text-[11px] uppercase tracking-widest text-f1-text">
           Engineer&apos;s briefing
         </h2>
-        <p aria-live="polite" className="font-data text-[11px] uppercase tracking-widest text-f1-muted">
-          {typed ? "Tap a line for details" : "Transmitting"}
+        {/* The status keeps the longer label's width from the first paint (an invisible copy of it shares the
+            label's cell), so the switch when the typing ends can't wrap the header on a phone and push the briefing
+            down: where it's too narrow, the status wraps from the start. Both labels sit at the right edge */}
+        <p
+          data-longest={READY}
+          className="grid text-right font-data text-[11px] uppercase tracking-widest text-f1-muted after:invisible after:col-start-1 after:row-start-1 after:content-[attr(data-longest)]"
+        >
+          <span aria-live="polite" className="col-start-1 row-start-1 self-center">
+            {typed ? READY : "Transmitting"}
+          </span>
         </p>
       </div>
       <p className="px-4 pt-3 text-sm leading-relaxed text-f1-muted">{intro}</p>

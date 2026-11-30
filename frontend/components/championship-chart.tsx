@@ -98,8 +98,11 @@ export function dashedDriverRefs(progressions: DriverProgression[]): Set<string>
   return new Set(toDriverLines(progressions).filter((l) => l.dash).map((l) => l.id));
 }
 
-/** A line's mark in the legend: a team-colour square, or a dashed bar for a dashed line. */
-function swatchStyle(hex: string, dash: boolean): CSSProperties {
+/**
+ * A line's mark in the legend: a team-colour square, or a dashed bar for a dashed line. Only /standings' legend
+ * squares glow, a departure DESIGN.md lists; the homepage's compact legend and its points list don't.
+ */
+function swatchStyle(hex: string, dash: boolean, glow: boolean): CSSProperties {
   return dash
     ? {
         display: "inline-block",
@@ -113,13 +116,13 @@ function swatchStyle(hex: string, dash: boolean): CSSProperties {
         width: 8,
         height: 8,
         backgroundColor: hex,
-        boxShadow: `0 0 5px ${hex}88`,
+        ...(glow ? { boxShadow: `0 0 5px ${hex}88` } : {}),
       };
 }
 
-/** A driver's legend mark, for a list beside the chart: the homepage's points under the title fight. */
+/** A driver's legend mark, for a list beside the compact chart: the homepage's points under the title fight. */
 export function LineSwatch({ teamRef, dash }: { teamRef: string; dash: boolean }) {
-  return <span aria-hidden="true" className="shrink-0" style={swatchStyle(getTeamHexColor(teamRef), dash)} />;
+  return <span aria-hidden="true" className="shrink-0" style={swatchStyle(getTeamHexColor(teamRef), dash, false)} />;
 }
 
 /** One line per team, from the team progression: summing the drivers' lines left out every driver outside the
@@ -632,7 +635,7 @@ export function ChampionshipChart({
           {lines.map((l) => {
             const hex = getTeamHexColor(l.teamRef);
             const hidden = hiddenIds.has(l.id);
-            const swatch = swatchStyle(hex, l.dash);
+            const swatch = swatchStyle(hex, l.dash, !compact);
 
             if (compact) {
               return (

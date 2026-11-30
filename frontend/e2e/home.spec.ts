@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
@@ -20,6 +21,26 @@ test.use({ timezoneId: "America/Los_Angeles" });
 async function openBriefing(page: Page, example: string, at: string) {
   const file = path.join(test.info().project.testDir, "fixtures/api/briefing", `${example}.json`);
   await page.route("**/api/v1/briefing**", (route) => route.fulfill({ path: file }));
+  await page.clock.setFixedTime(new Date(at));
+  await page.goto("/");
+}
+
+/** A saved example as JSON, to serve changed. */
+async function savedBriefing<T>(example: string): Promise<T> {
+  const file = path.join(test.info().project.testDir, "fixtures/api/briefing", `${example}.json`);
+  return JSON.parse(await readFile(file, "utf8")) as T;
+}
+
+/** The off-season example's fields the changed copies below touch. */
+interface OffSeason {
+  generatedAt: string;
+  picture: { afterRound: number; drivers: unknown[] };
+}
+
+/** Serve a saved example changed into a case none of them covers, and fix the clock to its moment. */
+async function openChangedBriefing<T>(page: Page, example: string, at: string, change: (briefing: T) => T) {
+  const briefing = change(await savedBriefing<T>(example));
+  await page.route("**/api/v1/briefing**", (route) => route.fulfill({ json: briefing }));
   await page.clock.setFixedTime(new Date(at));
   await page.goto("/");
 }
@@ -84,6 +105,11 @@ test("the off-season shows the title fight", async ({ page }) => {
     },
     { text: "HAM 285", colour: "rgb(232, 0, 45)", dashes: "none" },
   ]);
+  // Nothing in the picture glows (DESIGN.md: no shadows), so the chart's legend marks and the points' marks match
+  const glowing = await picture(page).evaluate(
+    (panel) => [...panel.querySelectorAll("*")].filter((el) => getComputedStyle(el).boxShadow !== "none").length,
+  );
+  expect(glowing).toBe(0);
 });
 
 test("a line opens its detail and closes it again", async ({ page }) => {
@@ -170,6 +196,40 @@ test("the title fight's chart takes the column's height beside the briefing, and
   const height = await chart.evaluate((svg) => svg.getBoundingClientRect().height);
   if (twoColumns(page)) expect(height).toBeGreaterThan(400);
   else expect(height).toBe(240);
+});
+
+// The API sends the title fight with no drivers when its chart can't be drawn true to the standings: a round-by-round
+// series that doesn't end on the totals, or none stored (backend/app/briefing/page.py). The picture says so in one
+// line and keeps to it: it used to say "Loading progression data" for good, over an empty "After round" list, in a
+// panel stretched to the column's foot.
+test("a title fight with no drivers says its chart isn't ready, and the picture keeps to that line", async ({
+  page,
+}) => {
+  await openChangedBriefing<OffSeason>(page, "off-season-2026", "2026-12-09T13:00:00Z", (briefing) => ({
+    ...briefing,
+    picture: { ...briefing.picture, drivers: [] },
+  }));
+  await expect(picture(page)).toContainText(
+    "The round-by-round chart isn't ready yet. It comes back once the data catches up.",
+  );
+  await expect(picture(page).getByText(/loading/i)).toHaveCount(0);
+  await expect(picture(page).getByText(/after round/i)).toHaveCount(0);
+  await expect(picture(page).locator("svg")).toHaveCount(0);
+  await expect(picture(page).getByRole("listitem")).toHaveCount(0);
+  const ends = await columnEnds(page);
+  expect(ends.empty).toBeLessThanOrEqual(18);
+  // Beside the briefing it ends well above the ask panel's foot, rather than stretching to it
+  if (twoColumns(page)) expect(ends.picture).toBeLessThan(ends.ask - 100);
+});
+
+test("before a season's first result, the title fight says when its chart starts", async ({ page }) => {
+  await openChangedBriefing<OffSeason>(page, "off-season-2026", "2026-12-09T13:00:00Z", (briefing) => ({
+    ...briefing,
+    picture: { ...briefing.picture, afterRound: 0, drivers: [] },
+  }));
+  await expect(picture(page)).toContainText("The chart starts once round 1 has a result.");
+  await expect(picture(page)).not.toContainText("isn't ready");
+  await expect(picture(page).getByText(/loading|after round/i)).toHaveCount(0);
 });
 
 test("race week's picture keeps to its content, even when open lines make the briefing taller", async ({ page }) => {
@@ -299,17 +359,19 @@ function lineEnds(chart: Locator) {
 
 /**
  * Open the off-season briefing with the clock paused before the briefing arrives, so its motion runs only as far
- * as the test moves the clock (page.clock.runFor).
+ * as the test moves the clock (page.clock.runFor). A later ask gets `laterAnswer` when given.
  */
-async function openOffSeasonPaused(page: Page) {
+async function openOffSeasonPaused(page: Page, laterAnswer?: OffSeason) {
   const file = path.join(test.info().project.testDir, "fixtures/api/briefing", "off-season-2026.json");
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
+  let asks = 0;
   await page.route("**/api/v1/briefing**", async (route) => {
+    asks += 1;
     await held;
-    await route.fulfill({ path: file });
+    await (asks > 1 && laterAnswer ? route.fulfill({ json: laterAnswer }) : route.fulfill({ path: file }));
   });
   await page.clock.install({ time: new Date("2026-12-09T13:00:00Z") });
   await page.goto("/");
@@ -457,5 +519,50 @@ test.describe("with motion", () => {
     await page.clock.runFor(2500);
     const done = await lineEnds(chart);
     expect(done.dashed.x).toBeCloseTo(done.dashed.end, 0);
+  });
+
+  // The page re-renders while it asks again in the background (hourly, on return to the tab, on reconnecting). An
+  // answer with the same title fight leaves its lines drawn: a fresh copy of the drivers on each render restarted
+  // the 2.4 s draw. The later answer is made at a later moment, as production's are, so only its picture is the same.
+  test("a background ask with the same title fight doesn't draw its lines in again", async ({ page }) => {
+    const example = await savedBriefing<OffSeason>("off-season-2026");
+    await openOffSeasonPaused(page, { ...example, generatedAt: "2026-12-09T14:02:00Z" });
+    const chart = picture(page).locator('svg[aria-label="Championship points progression"]');
+    await stepUntil(page, chart.locator("path.chart-line-dash"), 1);
+    await page.clock.runFor(2600);
+    const drawn = await lineEnds(chart);
+    expect(drawn.dashed.x).toBeCloseTo(drawn.dashed.end, 0);
+
+    // The hourly ask, then frames enough for its answer to land and the page to re-render
+    const asked = page.waitForResponse(/\/api\/v1\/briefing/);
+    await page.clock.fastForward("01:00:30");
+    await asked;
+    for (let i = 0; i < 30; i++) await page.clock.runFor(16);
+    expect(await lineEnds(chart)).toEqual(drawn);
+  });
+
+  // The status beside the briefing's title holds the longer label's width from the first paint, so its switch from
+  // TRANSMITTING to TAP A LINE FOR DETAILS can't wrap the header on a phone and push everything under it down. Both
+  // labels sit at the header's right edge.
+  test("the briefing's header doesn't move when the typing ends", async ({ page }) => {
+    await openOffSeasonPaused(page);
+    const panel = page.locator('section[aria-labelledby="briefing-heading"]');
+    await stepUntil(page, panel.getByText("Transmitting", { exact: true }), 1);
+    const layout = () =>
+      panel.evaluate((section) => {
+        const status = section.querySelector("[aria-live]");
+        const intro = section.querySelector(":scope > p");
+        if (!status || !intro) throw new Error("the briefing has no status or intro");
+        const text = document.createRange();
+        text.selectNodeContents(status);
+        return { introTop: intro.getBoundingClientRect().top, statusRight: text.getBoundingClientRect().right };
+      });
+    const typing = await layout();
+    // The typing takes about 1 s
+    await page.clock.runFor(1500);
+    await expect(panel.getByText("Tap a line for details", { exact: true })).toHaveCount(1);
+    const typed = await layout();
+    expect(typed.introTop).toBe(typing.introTop);
+    expect(typed.statusRight).toBeCloseTo(typing.statusRight, 0);
   });
 });

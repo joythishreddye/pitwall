@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { DrawPath } from "@/components/ui/draw-path";
@@ -26,18 +26,17 @@ interface PicturePanelProps {
 
 /**
  * The big picture: the next race's countdown and weekend, the latest podium, or the title fight. Beside the
- * briefing (from 1360 px) the podium and the title fight grow to the column's full height, following it as lines
- * open and close, so no empty page sits under them (brief 001; Joythish's pick, Nov 29). Race week's picture is
- * already the tallest, and keeps to its content when open lines carry the briefing past it.
+ * briefing (from 1360 px) the podium and the title fight's chart grow to the column's full height, following it as
+ * lines open and close, so no empty page sits under them (brief 001; Joythish's pick, Nov 29). Race week's picture
+ * is already the tallest, and keeps to its content when open lines carry the briefing past it, as a title fight
+ * with no chart keeps to its one line.
  */
 export function PicturePanel({ picture, phase }: PicturePanelProps) {
+  const grows = picture.kind === "podium" || (picture.kind === "title_fight" && hasChart(picture));
   return (
     <section
       aria-labelledby="picture-heading"
-      className={cn(
-        "flex flex-col border border-f1-grid bg-f1-dark-2",
-        picture.kind !== "sessions" && "min-[1360px]:flex-1",
-      )}
+      className={cn("flex flex-col border border-f1-grid bg-f1-dark-2", grows && "min-[1360px]:flex-1")}
     >
       <div className="border-b border-f1-grid px-4 py-3">
         <h2 id="picture-heading" className="font-data text-[11px] uppercase tracking-widest text-f1-text">
@@ -246,6 +245,15 @@ function Podium({ picture }: { picture: PodiumPicture }) {
 
 // ── Off-season ───────────────────────────────────────────────────────────────
 
+/**
+ * Whether the title fight has a chart to draw. The API sends no drivers before a season's first result, and when
+ * the chart can't be drawn true to the standings: a round-by-round series that doesn't end on the totals, or none
+ * stored (backend/app/briefing/page.py).
+ */
+function hasChart(picture: TitleFightPicture): boolean {
+  return picture.drivers.length > 0;
+}
+
 /** The briefing's drivers in the shape the standings chart reads. */
 function toProgressions(picture: TitleFightPicture): DriverProgression[] {
   return picture.drivers.map((d) => ({
@@ -258,7 +266,24 @@ function toProgressions(picture: TitleFightPicture): DriverProgression[] {
 }
 
 function TitleFight({ picture }: { picture: TitleFightPicture }) {
-  const progressions = toProgressions(picture);
+  if (!hasChart(picture)) {
+    // Why there's no chart, and when it comes (DESIGN.md: empty states say why and what's coming). Once a round has
+    // run, the line names no cause: the API leaves the drivers out for more than one reason
+    return (
+      <p className="text-sm text-f1-muted">
+        {picture.afterRound < 1
+          ? "The chart starts once round 1 has a result."
+          : "The round-by-round chart isn't ready yet. It comes back once the data catches up."}
+      </p>
+    );
+  }
+  return <TitleFightChart picture={picture} />;
+}
+
+function TitleFightChart({ picture }: { picture: TitleFightPicture }) {
+  // One copy per answer: the page re-renders while it asks again in the background, and a new copy each time
+  // would restart the lines' draw. An answer with the same title fight keeps its picture (TanStack's sharing).
+  const progressions = useMemo(() => toProgressions(picture), [picture]);
   const dashed = dashedDriverRefs(progressions);
   return (
     <>

@@ -157,8 +157,10 @@ Dated Nov 25, 2026, updated Nov 26. Each page is brought up to this file when it
   label with a pinging dot on Live while no session is running, and pulsing live dots in Chat.
 - The chart and the number counter are shared with the homepage and changed with it: the Standings chart draws
   in 300ms with 11px axis labels (labels that would overlap are dropped), and the driver stat tiles no longer
-  count up on load. Still open in both: a changed value counts for 0.8 to 1.05s, not 150ms; the chart's legend
-  toggles are about 17px tall, under the 44px touch target, and its legend swatches glow (`box-shadow`).
+  count up on load. Still open in both: a changed value counts for 0.8 to 1.05s, not 150ms; on Standings, the
+  chart's legend toggles are about 17px tall, under the 44px touch target, and its legend swatches glow
+  (`box-shadow`). The homepage's compact chart has a static legend, and neither its marks nor the points' marks
+  under it glow.
 - The homepage is the engineer's briefing (`docs/briefs/001-briefing-homepage.md`), built to this file with
   Motion's two exceptions; the tiles listed here before went with the old page. One departure stays: when the
   briefing can't be reached, its notice (`components/data-link-down.tsx`) is a `rounded-sm` panel with a retry
