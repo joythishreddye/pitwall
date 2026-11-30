@@ -107,6 +107,12 @@ class PaginatedDriverResults(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+# The first season stored here round by round, as it ran. Every season from it
+# on gets a schedule file (scripts/fetch_schedule.py); earlier ones were loaded
+# whole after they ended.
+FIRST_SEASON_RUN_HERE = 2026
+
+
 def _this_year() -> int:
     """This year: a season that may not be over. Tests pin it."""
     return datetime.now(UTC).year
@@ -246,12 +252,13 @@ def _season_won(
     """Whether a season he leads after ``latest``, its latest stored standings
     round, is his title.
 
-    A season with a schedule file is one run here round by round, so it
-    counts only once its rows settle it (_title_decided), in any year: on
-    Jan 1 an unfinished season doesn't turn into a title. A season with no
-    file was loaded whole after it ended, so leading its latest stored round
-    counts, as it always has, but this year's never does. A file that can't
-    be read is no title.
+    A season with a schedule file counts only once its rows settle it
+    (_title_decided), in any year: on Jan 1 an unfinished season doesn't turn
+    into a title. A season before FIRST_SEASON_RUN_HERE has no file and was
+    loaded whole after it ended, so leading its latest stored round counts,
+    as it always has (his call, Nov 30). A later season with no file, or a
+    file that can't be read, is no title: run round by round, its standings
+    may stop short of its last race.
 
     Args:
         db:        Supabase client.
@@ -264,7 +271,7 @@ def _season_won(
     if schedule is None:
         return False
     if not schedule:
-        return season < this_year
+        return season < min(this_year, FIRST_SEASON_RUN_HERE)
     return _season_decided(db, driver_id, season, latest, schedule)
 
 

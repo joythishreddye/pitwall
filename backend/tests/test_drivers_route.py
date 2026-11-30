@@ -345,6 +345,21 @@ async def test_this_year_with_no_schedule_file_is_no_title(
     assert await _championships(tables) == 0
 
 
+async def test_a_season_run_here_with_no_file_is_no_title_after_its_year(
+    this_season: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Blind round 7: next season is refreshed round by round but its schedule
+    # file is never written. A year on, its last stored leader isn't champion:
+    # its standings may stop short of its last race
+    later = THIS_YEAR + 1
+    monkeypatch.setattr(drivers_route, "_this_year", lambda: later + 1)
+    tables = _tables(
+        _standings(later, 23, _table(420, 418, wins=23)), results=[], races=[]
+    )
+
+    assert await _championships(tables) == 0
+
+
 async def test_the_profile_counts_this_season_once_over_with_every_result(
     this_season: None,
 ) -> None:
