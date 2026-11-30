@@ -8,6 +8,7 @@ import { ChampionshipChart, LineSwatch, dashedDriverRefs } from "@/components/ch
 import { getCircuitMeta, circuitPaths } from "@/lib/constants/circuits";
 import { useCountdown } from "@/lib/hooks/use-countdown";
 import { gsap, useGSAP, respectsReducedMotion } from "@/lib/gsap";
+import { cn } from "@/lib/utils";
 import type {
   Briefing,
   PodiumPicture,
@@ -23,12 +24,20 @@ interface PicturePanelProps {
   phase: Briefing["phase"];
 }
 
-/** The big picture: the next race's countdown and weekend, the latest podium, or the title fight. */
+/**
+ * The big picture: the next race's countdown and weekend, the latest podium, or the title fight. Beside the
+ * briefing (from 1360 px) the podium and the title fight grow to the column's full height, following it as lines
+ * open and close, so no empty page sits under them (brief 001; Joythish's pick, Nov 29). Race week's picture is
+ * already the tallest, and keeps to its content when open lines carry the briefing past it.
+ */
 export function PicturePanel({ picture, phase }: PicturePanelProps) {
   return (
     <section
       aria-labelledby="picture-heading"
-      className="flex flex-col border border-f1-grid bg-f1-dark-2"
+      className={cn(
+        "flex flex-col border border-f1-grid bg-f1-dark-2",
+        picture.kind !== "sessions" && "min-[1360px]:flex-1",
+      )}
     >
       <div className="border-b border-f1-grid px-4 py-3">
         <h2 id="picture-heading" className="font-data text-[11px] uppercase tracking-widest text-f1-text">
@@ -195,14 +204,25 @@ function LiveTag() {
 function Podium({ picture }: { picture: PodiumPicture }) {
   return (
     <>
-      <ol className="flex flex-col">
+      {/* Beside the briefing the three rows share the column's height, and the faces grow to 96 px to fill them */}
+      <ol className="flex flex-col min-[1360px]:flex-1">
         {picture.podium.map((p) => (
           <li
             key={p.driverRef}
-            className="flex items-center gap-3 border-t border-f1-grid py-3 first:border-t-0"
+            className="flex items-center gap-3 border-t border-f1-grid py-3 first:border-t-0 min-[1360px]:flex-1"
           >
             <span className="w-8 font-data text-lg font-bold text-f1-text">P{p.position}</span>
-            <FaceTile face={{ code: p.code, headshotUrl: p.headshotUrl, teamId: p.teamId }} size={48} />
+            <FaceTile
+              // F1's 2col photo (206 px) stays sharp at 96 px on a 2x screen, where the 1col one (93 px) blurs
+              face={{
+                code: p.code,
+                headshotUrl: p.headshotUrl?.replace("/1col/", "/2col/") ?? null,
+                teamId: p.teamId,
+              }}
+              size={48}
+              // !: the tile's side is an inline style, which only an important rule overrides
+              className="min-[1360px]:size-24!"
+            />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-sm font-medium text-f1-text">{p.name}</span>
               <span className="truncate text-xs text-f1-muted">{p.team}</span>
@@ -243,7 +263,7 @@ function TitleFight({ picture }: { picture: TitleFightPicture }) {
   return (
     <>
       {/* The lines draw in 2.4 s; the points below are there from the start (DESIGN.md, Motion) */}
-      <ChampionshipChart progressions={progressions} compact drawSeconds={2.4} />
+      <ChampionshipChart progressions={progressions} compact drawSeconds={2.4} fillHeight />
       <div className="flex flex-col gap-2">
         <h3 className="font-data text-[11px] uppercase tracking-widest text-f1-muted">
           After round {picture.afterRound}

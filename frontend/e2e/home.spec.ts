@@ -100,6 +100,92 @@ test("a line opens its detail and closes it again", async ({ page }) => {
   await expect(detail).toBeHidden();
 });
 
+/**
+ * Where the picture and the ask panel end, in px from the top, and the empty panel under the picture's content:
+ * the picture's bottom minus its last item's bottom: the content's 16 px padding and the 1 px border when
+ * nothing is empty.
+ */
+function columnEnds(page: Page) {
+  return page.evaluate(() => {
+    const pic = document.querySelector('section[aria-labelledby="picture-heading"]');
+    const ask = document.querySelector('section[aria-labelledby="ask-heading"]');
+    const last = pic?.lastElementChild?.lastElementChild;
+    if (!pic || !ask || !last) throw new Error("the page has no picture or ask panel");
+    const bottom = pic.getBoundingClientRect().bottom;
+    return { picture: bottom, ask: ask.getBoundingClientRect().bottom, empty: bottom - last.getBoundingClientRect().bottom };
+  });
+}
+
+/** Two columns from 1360 px: the briefing and the ask panel on the left, the picture beside them. */
+function twoColumns(page: Page) {
+  return (page.viewportSize()?.width ?? 0) >= 1360;
+}
+
+/** With two columns the picture ends with the ask panel; either way no empty panel sits under its content. */
+async function expectPictureFillsItsColumn(page: Page) {
+  const ends = await columnEnds(page);
+  expect(ends.empty).toBeLessThanOrEqual(18);
+  if (twoColumns(page)) expect(Math.abs(ends.picture - ends.ask)).toBeLessThanOrEqual(1);
+}
+
+// Brief 001: at 1440 the picture grows to its column's full height, with no empty panel under its content
+// (Joythish's pick on Nov 29: grown, with the podium's faces at 96 px). A line opened on the left makes the column
+// taller, and the picture follows it there and back.
+for (const [view, example, at] of [
+  ["after-race", "after-race-qatar", "2026-11-29T20:00:00Z"],
+  ["off-season", "off-season-2026", "2026-12-09T13:00:00Z"],
+] as const) {
+  test(`the ${view} picture fills its column, and follows a line opened and closed`, async ({ page }) => {
+    await openBriefing(page, example, at);
+    await expect(picture(page).getByRole("listitem").first()).toBeVisible();
+    await expectPictureFillsItsColumn(page);
+
+    const line = page.locator("button[aria-expanded]").nth(3);
+    await line.click();
+    await expect(line).toHaveAttribute("aria-expanded", "true");
+    await expectPictureFillsItsColumn(page);
+    await line.click();
+    await expect(line).toHaveAttribute("aria-expanded", "false");
+    await expectPictureFillsItsColumn(page);
+  });
+}
+
+test("the podium's faces are 96 px beside the briefing and 48 px under it", async ({ page }) => {
+  await openBriefing(page, "after-race-qatar", "2026-11-29T20:00:00Z");
+  const podium = picture(page).getByRole("listitem");
+  await expect(podium).toHaveCount(3);
+  const faces = await podium.evaluateAll((items) =>
+    items.map((item) => item.querySelector('[aria-hidden="true"]')?.getBoundingClientRect().height),
+  );
+  const side = twoColumns(page) ? 96 : 48;
+  expect(faces).toEqual([side, side, side]);
+});
+
+test("the title fight's chart takes the column's height beside the briefing, and is 240 px under it", async ({
+  page,
+}) => {
+  await openBriefing(page, "off-season-2026", "2026-12-09T13:00:00Z");
+  const chart = picture(page).locator('svg[aria-label="Championship points progression"]');
+  await expect(chart).toBeVisible();
+  const height = await chart.evaluate((svg) => svg.getBoundingClientRect().height);
+  if (twoColumns(page)) expect(height).toBeGreaterThan(400);
+  else expect(height).toBe(240);
+});
+
+test("race week's picture keeps to its content, even when open lines make the briefing taller", async ({ page }) => {
+  await openBriefing(page, "race-week-qatar", "2026-11-25T19:00:00Z");
+  await expect(page.getByRole("timer", { name: "Time to the race" })).toBeVisible();
+  const lines = page.locator("button[aria-expanded]");
+  await expect(lines).toHaveCount(5);
+  expect((await columnEnds(page)).empty).toBeLessThanOrEqual(18);
+  for (let i = 0; i < 5; i++) await lines.nth(i).click();
+  await expect(lines.nth(4)).toHaveAttribute("aria-expanded", "true");
+  const ends = await columnEnds(page);
+  expect(ends.empty).toBeLessThanOrEqual(18);
+  // the open lines carry the briefing past the picture, which stays its own height
+  if (twoColumns(page)) expect(ends.ask).toBeGreaterThan(ends.picture + 16);
+});
+
 test("the page asks the chat nothing until someone does, and a chip sends one question", async ({ page }) => {
   const asked: { message: string; history: unknown[]; time_zone?: string; chip?: boolean }[] = [];
   await page.route("**/api/v1/chat", (route) => {

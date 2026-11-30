@@ -47,7 +47,8 @@ export default function HomePage() {
         <div className="min-w-0 min-[1360px]:[grid-area:brief]">
           <BriefingPanel intro={data.intro} lines={data.lines} />
         </div>
-        <div className="min-w-0 min-[1360px]:[grid-area:pic]">
+        {/* A flex column, so the picture can take the whole height of its grid area (picture-panel.tsx) */}
+        <div className="min-w-0 min-[1360px]:flex min-[1360px]:flex-col min-[1360px]:[grid-area:pic]">
           <PicturePanel picture={data.picture} phase={data.phase} />
         </div>
         <div className="min-w-0 min-[1360px]:[grid-area:ask]">
