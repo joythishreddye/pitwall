@@ -317,6 +317,34 @@ async def test_the_profile_counts_past_titles_not_a_lead(this_season: None) -> N
     assert await _championships(tables) == 1
 
 
+async def test_a_past_season_counts_only_at_its_latest_stored_round(
+    this_season: None,
+) -> None:
+    # Codex round 5: 2025 has no schedule file; he led after round 23, and
+    # round 24's standings came in without their leader's row
+    standings = [
+        *_standings(2025, 23, [_row(ME, 1, 400, 12), _row(RIVAL, 2, 390, 11)]),
+        *_standings(2025, 24, [_row(ME, 2, 405, 12)]),
+    ]
+    tables = _tables(standings, results=[], races=[])
+
+    assert await _championships(tables) == 0
+
+
+async def test_this_year_with_no_schedule_file_is_no_title(
+    this_season: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # This season's file gone: a lead after its last round isn't a title
+    monkeypatch.setattr(drivers_route, "load_schedule", lambda _season: [])
+    tables = _tables(
+        _standings(THIS_YEAR, 23, _table(420, 418, wins=23)),
+        results=[_winner(rnd, ME if rnd % 2 else RIVAL) for rnd in range(1, 24)],
+        races=[_race(r) for r in range(1, 24)],
+    )
+
+    assert await _championships(tables) == 0
+
+
 async def test_the_profile_counts_this_season_once_over_with_every_result(
     this_season: None,
 ) -> None:

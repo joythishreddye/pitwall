@@ -383,36 +383,39 @@ def _compute_career_stats(
 
     # Championships: a season he leads after its latest stored round, once
     # that's his title (_season_won). Leading a season still running isn't.
+    # The latest round comes from every driver's rows, not the leaders' alone:
+    # standings stored without their leader's row (a driver not in the
+    # database yet) would otherwise leave an earlier round's leader standing.
     led = fetch_all(
         lambda: db.table("standings")
-        .select("season")
+        .select("season, round")
         .eq("entity_id", driver_id)
         .eq("type", "driver")
         .eq("position", 1)
         .order("id")
     )
-    seasons = sorted({row["season"] for row in led})
-    leaders = (
+    led_after = {(row["season"], row["round"]) for row in led}
+    seasons = sorted({season for season, _ in led_after})
+    stored = (
         fetch_all(
             lambda: db.table("standings")
-            .select("season, round, entity_id")
+            .select("season, round")
             .eq("type", "driver")
-            .eq("position", 1)
             .in_("season", seasons)
             .order("id")
         )
         if seasons
         else []
     )
-    final: dict[int, dict] = {}
-    for row in sorted(leaders, key=lambda row: row["round"]):
-        final[row["season"]] = row  # the season's latest round comes last
+    latest: dict[int, int] = {}
+    for row in stored:
+        latest[row["season"]] = max(row["round"], latest.get(row["season"], 0))
     this_year = _this_year()
     championships = sum(
         1
-        for season, row in final.items()
-        if row["entity_id"] == driver_id
-        and _season_won(db, driver_id, season, row["round"], this_year)
+        for season, rnd in latest.items()
+        if (season, rnd) in led_after
+        and _season_won(db, driver_id, season, rnd, this_year)
     )
 
     career_stats = CareerStats(
