@@ -349,11 +349,14 @@ async def test_the_profile_counts_this_season_once_over_with_every_result(
     this_season: None,
 ) -> None:
     winners = [_winner(rnd, ME if rnd % 2 else RIVAL) for rnd in range(1, 24)]
-    tables = _tables(
-        _standings(THIS_YEAR, 23, _table(420, 418, wins=23)),
-        results=winners,
-        races=[_race(r) for r in range(1, 24)],
-    )
+    standings = [
+        # The round before, and last season's round 23 (the rival's title): a
+        # standings query without its round or its season takes them in
+        *_standings(THIS_YEAR, 22, _table(400, 395, wins=22)),
+        *_standings(THIS_YEAR - 1, 23, [_row(RIVAL, 1, 410, 12), _row(ME, 2, 380, 9)]),
+        *_standings(THIS_YEAR, 23, _table(420, 418, wins=23)),
+    ]
+    tables = _tables(standings, results=winners, races=[_race(r) for r in range(1, 24)])
 
     assert await _championships(tables) == 1
     # Round 5's result not stored: not yet
