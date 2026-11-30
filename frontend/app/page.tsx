@@ -44,7 +44,7 @@ export default function HomePage() {
     <div className="mx-auto w-full max-w-[1400px] px-4 py-6 md:p-8">
       <div className="mb-5 flex flex-col gap-1">
         <p className="font-data text-[11px] uppercase tracking-widest text-f1-muted">{data.eyebrow}</p>
-        <h1 className="font-heading text-2xl font-semibold tracking-tight text-f1-text">{data.title}</h1>
+        <h1 className="font-heading text-2xl font-semibold text-f1-text">{data.title}</h1>
         <p className="text-sm text-f1-muted">{data.meta}</p>
       </div>
       <div className="grid grid-cols-1 gap-4 min-[1360px]:grid-cols-[520px_minmax(0,1fr)] min-[1360px]:grid-rows-[auto_1fr] min-[1360px]:[grid-template-areas:'brief_pic'_'ask_pic']">

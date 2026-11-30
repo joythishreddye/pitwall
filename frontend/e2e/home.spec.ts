@@ -52,6 +52,8 @@ function picture(page: Page) {
 test("race week in Qatar counts down to lights out", async ({ page }) => {
   await openBriefing(page, "race-week-qatar", "2026-11-25T19:00:00Z");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Qatar Grand Prix");
+  // The heading face's letter-spacing (DESIGN.md: -0.01em), so -0.24 px at the title's 24 px
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("letter-spacing", "-0.24px");
   await expect(page.getByText("RACE WEEK · ROUND 22 OF 23", { exact: true })).toBeVisible();
   await expect(page.getByRole("timer", { name: "Time to the race" })).toHaveText("03D:21H:00M:00S");
   await expect(picture(page)).toContainText("Lusail International Circuit");
@@ -246,7 +248,9 @@ test("race week's picture keeps to its content, even when open lines make the br
   if (twoColumns(page)) expect(ends.ask).toBeGreaterThan(ends.picture + 16);
 });
 
-test("the page asks the chat nothing until someone does, and a chip sends one question", async ({ page }) => {
+test("the page asks the chat nothing until someone does, and a chip goes alone, even after a typed question", async ({
+  page,
+}) => {
   const asked: { message: string; history: unknown[]; time_zone?: string; chip?: boolean }[] = [];
   await page.route("**/api/v1/chat", (route) => {
     asked.push(route.request().postDataJSON());
@@ -266,10 +270,15 @@ test("the page asks the chat nothing until someone does, and a chip sends one qu
   await page.waitForLoadState("networkidle");
   expect(asked).toEqual([]);
 
-  await page.getByRole("button", { name: "When does the race start?" }).click();
+  // A typed question first, so the thread holds an exchange a chip could carry
+  await page.getByRole("textbox", { name: "Ask the race engineer" }).fill("Who is on pole?");
+  await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByRole("log", { name: "Answers" })).toContainText("Lights out is at 8:00 am on Sunday.");
-  // Alone, flagged as a chip, and with the reader's zone, as every chat question carries (use-chat.ts)
+  await page.getByRole("button", { name: "When does the race start?" }).click();
+  await expect.poll(() => asked.length).toBe(2);
+  // The chip goes alone and flagged; both carry the reader's zone, as every chat question does (use-chat.ts)
   expect(asked).toEqual([
+    { message: "Who is on pole?", history: [], time_zone: "America/Los_Angeles" },
     { message: "When does the race start?", history: [], time_zone: "America/Los_Angeles", chip: true },
   ]);
 });
@@ -314,7 +323,7 @@ async function qatarAt(at: string, states: string[], validUntil: string, phase =
  * Open a briefing with the clock paused at `at` as it arrives, so the page's timers run only as far as the test
  * moves the clock. Each later ask gets `later(ask)`: a briefing, or "down" to fail it. Returns the asks so far.
  */
-async function openPausedAt(page: Page, at: string, first: RaceWeek, later: (ask: number) => RaceWeek | "down") {
+async function openPausedAt<T>(page: Page, at: string, first: T, later: (ask: number) => T | "down") {
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -406,6 +415,51 @@ test("past its validUntil, 'Race under way' gives way to 'Updating'", async ({ p
   await expect(text("Live")).toHaveCount(0);
   await expect(text("Lights out Sun 29 Nov, 8:00 am PST")).toBeVisible();
   await expect(text("Done")).toHaveCount(4);
+});
+
+/** The after-race example's fields the changed copies below touch. */
+interface AfterRace {
+  validUntil: string | null;
+  picture: { podium: { headshotUrl: string | null }[] };
+}
+
+// A 1×1 PNG: a photo link that loads
+const PHOTO = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+  "base64",
+);
+
+test("a face whose photo failed tries the newer link a later briefing brings", async ({ page }) => {
+  const at = "2026-11-29T20:00:00Z";
+  const saved = await savedBriefing<AfterRace>("after-race-qatar");
+  // The winner's photo link, and when the page may ask again
+  const withPhoto = (headshotUrl: string, validUntil: string): AfterRace => ({
+    ...saved,
+    validUntil,
+    picture: { ...saved.picture, podium: saved.picture.podium.map((p, i) => (i === 0 ? { ...p, headshotUrl } : p)) },
+  });
+  // Every other host is blocked (beforeEach), so the first link fails; the newer one is served here
+  const failing = "https://media.formula1.com/drivers/antonelli-old.png";
+  const newer = "https://media.formula1.com/drivers/antonelli-new.png";
+  await page.route(newer, (route) => route.fulfill({ contentType: "image/png", body: PHOTO }));
+  const asks = await openPausedAt(page, at, withPhoto(failing, "2026-11-29T20:00:30Z"), () =>
+    withPhoto(newer, "2026-12-02T16:00:00Z"),
+  );
+  const winner = picture(page).getByRole("listitem").first();
+  const code = winner.getByText("ANT", { exact: true });
+
+  await stepUntil(page, winner, 1);
+  // The photo loads lazily: bring it on screen, as it's below the fold at 390
+  await winner.scrollIntoViewIfNeeded();
+  await stepUntil(page, code, 1);
+  await expect(winner.locator("img")).toHaveCount(0);
+
+  // A later briefing brings a newer link, and the tile tries it
+  await pauseAfter(page, at, 61);
+  await expect.poll(asks).toBe(2);
+  await stepUntil(page, winner.locator(`img[src="${newer}"]`), 1);
+  await expect.poll(() => winner.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
+  await expect(code).toHaveCount(0);
 });
 
 // The page makes one request, so a failed one leaves nothing to show but the retry notice (the old homepage's

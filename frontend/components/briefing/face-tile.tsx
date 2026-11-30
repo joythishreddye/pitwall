@@ -14,12 +14,13 @@ interface FaceTileProps {
 
 /**
  * A driver's face: his photo on a team-colour gradient, or his code on it when there's no photo or the
- * photo fails to load (never a broken-image icon). Decorative: the text beside it names the driver.
+ * photo fails to load (never a broken-image icon). Only the link that failed is given up on, so a newer
+ * briefing's link for the same driver gets tried. Decorative: the text beside it names the driver.
  */
 export function FaceTile({ face, size = 40, className }: FaceTileProps) {
-  const [failed, setFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const team = face.teamId ? getTeamHexColor(face.teamId) : null;
-  const photo = face.headshotUrl && !failed ? face.headshotUrl : null;
+  const photo = face.headshotUrl && face.headshotUrl !== failedUrl ? face.headshotUrl : null;
 
   return (
     <span
@@ -43,7 +44,7 @@ export function FaceTile({ face, size = 40, className }: FaceTileProps) {
           height={size}
           loading="lazy"
           className="h-full w-full object-cover object-top"
-          onError={() => setFailed(true)}
+          onError={() => setFailedUrl(photo)}
         />
       ) : (
         <span className="mb-0.5 bg-f1-dark px-1 font-data text-[11px] font-semibold leading-4 text-f1-text">
