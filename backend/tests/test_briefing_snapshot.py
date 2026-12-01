@@ -525,6 +525,72 @@ def test_an_untimed_race_this_season_doesnt_open_the_next_one() -> None:
     build_briefing(View.OFF_SEASON, moment.snapshot, "UTC")
 
 
+# 2027's first race, timed, with nothing stored yet: its race week shows
+# last season's champions
+_OPENER_2027 = {
+    "id": 201,
+    "season": 2027,
+    "round": 1,
+    "name": "Round 1 Grand Prix",
+    "circuit_id": None,
+    "date": "2027-03-07",
+    "time": "14:00:00",
+}
+_RACE_WEEK_2027 = datetime(2027, 3, 3, 14, tzinfo=UTC)
+
+
+def _reigning_rows(*stored: tuple[str, int]) -> Rows:
+    """ROWS (2026 run to round 3, its rounds 4 and 5 never run) and 2027's
+    opener, with each (kind, round) in ``stored`` adding that table's top row
+    after that round of 2026."""
+    tops = {"driver": (_B, 27, 2), "constructor": (1, 60, 3)}
+    extra = tuple(
+        {
+            **_standing(kind, tops[kind][0], 1, tops[kind][1], tops[kind][2]),
+            "id": 500 + i,
+            "round": rnd,
+        }
+        for i, (kind, rnd) in enumerate(stored)
+    )
+    return replace(
+        ROWS,
+        races=(*_RACES, _OPENER_2027),
+        standings=(*ROWS.standings, *extra),
+    )
+
+
+def test_last_seasons_champions_need_standings_that_reach_its_last_result() -> None:
+    # 2026's last round with results is 3; both tables are stored after it
+    moment = assemble(
+        _reigning_rows(("driver", 3), ("constructor", 3)), _RACE_WEEK_2027
+    )
+    assert moment.choice.view is View.RACE_WEEK
+    reigning = moment.snapshot.reigning
+    assert reigning is not None
+    assert (reigning.season, reigning.champion.code, reigning.champion.points) == (
+        2026,
+        "BBB",
+        27,
+    )
+    assert reigning.team.points == 60
+
+
+def test_standings_that_stop_before_the_last_result_name_no_champion() -> None:
+    # Only round 1's standings are stored: round 3's results could have changed
+    # the leader (here they did, A to B), so no champion is named
+    moment = assemble(_reigning_rows(), _RACE_WEEK_2027)
+    assert moment.choice.view is View.RACE_WEEK
+    assert moment.snapshot.reigning is None
+    build_briefing(View.RACE_WEEK, moment.snapshot, "UTC")
+
+
+@pytest.mark.parametrize("short", ["driver", "constructor"])
+def test_one_table_short_of_the_last_result_names_no_champion(short: str) -> None:
+    other = "constructor" if short == "driver" else "driver"
+    moment = assemble(_reigning_rows((other, 3), (short, 2)), _RACE_WEEK_2027)
+    assert moment.snapshot.reigning is None
+
+
 def test_a_race_without_a_start_time_is_logged_once_per_load(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
