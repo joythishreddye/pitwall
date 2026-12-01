@@ -99,9 +99,10 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   letter spacing 0.06 to 0.14em, written in capitals in the source text (no `text-transform` on prose).
 - **Numbers in Barlow Condensed with tabular numerals,** everywhere a number sits in a column, counts down or
   can change: lap times, gaps, points, positions, countdowns, stats.
-- **Formats:** lap times to 3 decimals (`1:23.456`), race gaps with a sign (`+31.476s`), points behind with a
-  minus sign (`−111`, U+2212), points as integers (`427`), positions as `P1` in prose and as a bare numeral in a
-  position column.
+- **Formats:** lap times to 3 decimals (`1:23.456`), race gaps and deltas with a sign (`+31.476s`, `+0.123`),
+  points behind with a minus sign (`−111`, U+2212), points as integers (`427`), positions as `P1` in prose and as
+  a bare numeral in a position column.
+- **Deltas and position changes:** green when gaining, `red-text` when losing, with a sign or a triangle.
 - **Elevation by surface step and rule,** never shadows: `ground`, then `panel`, then `raised`, each edged with a
   1px `rule`. A section opens with a 1px top rule and its title (20px italic 700, letter spacing 0.06em) with a
   muted subtitle (14px 600) beside or under it.
@@ -138,7 +139,8 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   A briefing already past its `validUntil` when the page starts from it reads UPDATING from the first paint.
 - **No text still fading in or counting up 400ms after it appears.** Entrances (stagger included) finish within
   300ms; counters show the value on load and animate only when the value changes (150ms). The UI check reads
-  contrast 400ms after load, and half-faded text fails it.
+  contrast 400ms after load, and half-faded text fails it. (The homepage's two exceptions under Motion hold only
+  if Joythish re-confirms them at the build.)
 - No corner radius on panels, rows or tiles; controls get slanted ends, not rounded ones; `50%` only for dots,
   avatars and markers.
 - No shadows for elevation, no glassmorphism or `backdrop-blur`. Gradients only in three places: the hero's team
@@ -205,8 +207,8 @@ on file ahead and no fresh news, see open question 6.
   the question box.
 - **The championships:** the drivers' top 5 (and the constructors' in race week), each row a position numeral
   (26 to 28px 800 italic; the leader's in a filled tile), the face tile, the code, the full name, the gap to the
-  leader, the points (28px 700) and a CHAMPION badge (13px 700, `ground` text on `title`) once it's settled; FULL STANDINGS
-  links on.
+  leader, the points (28px 700) and a CHAMPION badge (13px 700, `ground` text on `title`) once it's settled (the
+  stored standings reach the season's last raced round, never a partial table); FULL STANDINGS links on.
 - **The next race:** ROUND n OF n, the name (48px 800 italic), the circuit line (15px 600 muted), LIGHTS OUT IN
   in `red-text` over the countdown (36 to 48px 800 digits, 13px labels), the local start time (16px 600) and the
   circuit's outline.
@@ -229,7 +231,18 @@ Every page but the homepage, until it's rebuilt: Standings, Races, a race, Drive
 Live, Academy, Dashboard (`/dashboard`), and the error, loading and 404 pages. They keep the old fonts (Inter,
 IBM Plex Sans, JetBrains Mono), the old greys and 11px text inside the new shell. Each page gets a board for
 Joythish's look before its rebuild, and leaves this list when it's rebuilt to this file. A route added to
-`verify.json` before the homepage build (brief 003's race page) stays on this list until then.
+`verify.json` before the homepage build (brief 003's race page) stays on this list until then. Still true from
+the old list, on those pages:
+- small `red` text, faded `muted/NN` text, `rounded-sm` on some panels, fade-ins longer than 300ms and
+  `box-shadow` glows;
+- a LIVE label with a pinging dot on Live while no session is running, and pulsing live dots in Chat;
+- the shared chart: a changed value counts for 0.8 to 1.05s, not 150ms, and on Standings its legend toggles are
+  about 17px tall and their swatches glow;
+- page titles at 24px (20px on the error page, 14px in Chat).
+
+The homepage build fixes what it reuses: the chart (the title fight shares it) and the notice shown when the
+briefing can't be reached (`components/data-link-down.tsx`: a `rounded-sm` panel, a retry button under 44px, a
+150ms hover).
 
 ## Draft notes (for the build; not rules)
 - **Landmine: this draft stays on its branch until the homepage build.** The UI check judges the live pages
@@ -242,7 +255,8 @@ Joythish's look before its rebuild, and leaves this list when it's rebuilt to th
   phone), private design canvases whose links are in the project's own notes, not in this public repo; Joythish's
   Nov 30 decisions; and the DESIGN.md this replaces (main at ba8c481). Sizes and colours were read from the
   boards' own styles; contrast was computed with the WCAG formula.
-- **Kept from the old file:** the formats, team colours and their text limits, the LIVE rule, the 300ms and
+- **Kept from the old file:** the formats (deltas now with `red-text`; points behind with U+2212 and the bare
+  numeral in position columns are new), team colours and their text limits, the LIVE rule, the 300ms and
   400ms motion rules, GSAP, empty states, the engineer's honesty rule, accessibility, the Academy name, no light
   mode, the checks.
 - **Retired:** Inter, IBM Plex Sans and JetBrains Mono; the grey ramp (#0F0F0F to #2B2B2B); red #DC0000 and red
@@ -261,5 +275,6 @@ Joythish's look before its rebuild, and leaves this list when it's rebuilt to th
      homepage hero, as a shape.
   5. *Focus ring:* the boards show none. Default: 2px white, chosen by Claude (cyan retires with the old look).
   6. *The off-season:* no board draws the weeks after the last race, when no race is on file ahead and the news
-     is quiet. Default: the hero holds the champion (a CHAMPION tag, the title's final points and margin), and
-     the next-race panel says when the next calendar is due instead of a countdown.
+     is quiet. Default: the hero holds the champion (a CHAMPION tag, the title's final points and margin, only
+     once the stored standings reach the season's last raced round), and the next-race panel says when the next
+     calendar is due instead of a countdown.
