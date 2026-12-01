@@ -1,52 +1,65 @@
 ---
 name: PitWall
-look: pit-wall HUD, dark only
-source_of_truth: frontend/app/globals.css (tokens); this file (rules)
+look: race broadcast (option A), dark only
+status: draft for the homepage build; stays on docs/design-option-a until then (see Draft notes)
+source_of_truth: frontend/app/globals.css (tokens, once the build moves them there); this file (rules)
 colors:
   surface:
-    f1-dark: "#0F0F0F"     # page background
-    f1-dark-2: "#1A1A1A"   # cards, sidebar, panels
-    f1-dark-3: "#252525"   # raised: hover, selected, zebra rows
-    f1-grid: "#2B2B2B"     # 1px borders, dividers, grid lines
-  text:
-    f1-text: "#E5E5E5"     # 15.22:1 on f1-dark, 13.82:1 on f1-dark-2
-    f1-muted: "#A3A3A3"    # 7.60:1 on f1-dark, 6.90:1 on f1-dark-2
-    f1-red-text: "#FF5C5C" # small red text: 6.33:1 on f1-dark, 5.75:1 on f1-dark-2
+    ground: "#0A0B0F"      # page background, the top bar
+    panel: "#13151B"       # panels: the engineer's, the standings, the next race
+    raised: "#1A1D25"      # raised rows, the open news line, selected
+    raised-2: "#1F232C"    # a row inside a raised panel
+    hover: "#181B22"       # a line's hover
+    chip-hover: "#2A2F3A"  # a chip's hover (its text turns white)
+    rule: "#272B35"        # 1px borders, dividers, section rules
+    control-rule: "#343946" # 1px border of outline buttons (the phone's Menu)
+  text:                    # contrast on ground, then on panel
+    strong: "#FFFFFF"      # hero names, the active nav item, text on red
+    text: "#F4F5F7"        # 18.03:1, 16.73:1
+    secondary: "#D5D8DE"   # standfirst, quotes, chips; 13.77:1, 12.78:1
+    meta: "#C9CDD5"        # the hero's meta line; 12.34:1
+    muted: "#A1A7B3"       # labels, captions, "via" lines; 8.14:1, 7.55:1, 5.55:1 on chip-hover
+    placeholder: "#8A909C" # input placeholders only; 6.13:1
+    red-text: "#FF5C6C"    # small red text (LIGHTS OUT IN); 6.56:1, 6.08:1
   signal:
-    f1-red: "#DC0000"      # brand, fills, bars, icons, borders; 3.69:1, never small text
-    f1-green: "#00FF00"    # personal best, gaining, positive delta
-    f1-yellow: "#FFED00"   # yellow flag, caution
-    f1-orange: "#FF6B00"   # safety car, pit stops, warnings
-    f1-cyan: "#00C0FF"     # the engineer, data highlights, focus ring
-    f1-purple: "#A855F7"   # overall fastest; 4.84:1 on f1-dark, 4.40:1 on f1-dark-2
-  position:
-    f1-gold: "#FFD700"
-    f1-silver: "#C0C0C0"
-    f1-bronze: "#CD7F32"
-  team:                    # contrast as text on f1-dark-2 in brackets
-    red-bull: "#3671C6"    # 3.59, large text only
-    mercedes: "#27F4D2"    # 12.40
-    ferrari: "#E8002D"     # 3.70, large text only
-    mclaren: "#FF8000"     # 6.91
-    aston-martin: "#229971" # 4.86
-    alpine: "#FF87BC"      # 7.83
-    williams: "#64C4FF"    # 9.02
-    rb: "#6692FF"          # 5.90
-    sauber: "#52E252"      # 10.24
-    haas: "#B6BABD"        # 8.91
-    audi: "#BB0022"        # 2.60, never text
-    cadillac: "#FFFFFF"    # 17.40
+    red: "#D9001B"         # brand: the ASK button, filled tags, the active nav underline; 3.71:1, never small text; white on it 5.29:1
+    news: "#F2B33D"        # NEWS labels, the news day's subline; 10.58:1
+    title: "#27F4D2"       # championship lines (TITLE, TEAMS, CONSTRUCTORS), the CHAMPION badge; 14.01:1 (open question 2)
+    timing:                # carried over unchanged: no board shows timing yet
+      purple: "#A855F7"    # overall fastest
+      green: "#00FF00"     # personal best, gaining
+      yellow: "#FFED00"    # yellow flag, caution
+      orange: "#FF6B00"    # safety car, pit stops
+  team:                    # unchanged values; contrast as text on panel in brackets
+    red-bull: "#3671C6"    # 3.77, large text only
+    mercedes: "#27F4D2"    # 13.00
+    ferrari: "#E8002D"     # 3.88, large text only
+    mclaren: "#FF8000"     # 7.25
+    aston-martin: "#229971"
+    alpine: "#FF87BC"
+    williams: "#64C4FF"
+    rb: "#6692FF"
+    sauber: "#52E252"
+    haas: "#B6BABD"
+    audi: "#BB0022"        # never text
+    cadillac: "#FFFFFF"
+  team-dark:               # the dark end of a team's face-tile gradient (the boards show four)
+    mercedes: "#0A6B5D"
+    mclaren: "#8A3D00"
+    ferrari: "#6E0016"
+    red-bull: "#1B3766"
 typography:
-  body: { family: Inter, utility: font-sans, size: 14px, line-height: 1.5 }
-  heading: { family: IBM Plex Sans, utility: font-heading, weights: [500, 600, 700], letter-spacing: -0.01em }
-  data: { family: JetBrains Mono, utility: font-data, numerals: tabular }
-  scale: { label: 11px, caption: 12px, body: 14px, subhead: 16px, h3: 20px, h2: 24px, h1: 32px }
-  minimum: 11px
-rounded:
-  panel: 0                 # cards, tiles, tables, panels
-  control: 4px             # rounded-sm: buttons, inputs, chips, badges
-  dot: 9999px              # rounded-full: status dots and avatars only
-spacing: { base: 4px, scale: [4, 8, 12, 16, 20, 24, 32, 40, 48, 64] }
+  display: { family: Barlow Condensed, weights: [500, 600, 700, 800], italic: [600, 700, 800] }
+  body: { family: Barlow, weights: [400, 500, 600, 700], italic: [500] }
+  numbers: { family: Barlow Condensed, numerals: tabular (font-variant-numeric: tabular-nums) }
+  desktop: { label: 13-14px, caption: 14px, body: 15-18px, section: 20px, row-name: 28px, title: 48px, hero: "clamp(72px, 10.8vw, 156px)", hero-sub: "clamp(40px, 5.6vw, 80px)" }
+  phone: { label: 12-13px, caption: 13px, body: 15-16px, section: 17px, title: 40px, hero: 58px, hero-sub: 38px }
+  minimum: { desktop-and-tablet: 13px, phone: 12px }
+shapes:
+  panel: square            # no radius on panels, rows, tables or tiles
+  control: slanted         # buttons, chips, tags: clip-path polygon(Npx 0, 100% 0, calc(100% - Npx) 100%, 0 100%), N = 6 to 10px by size
+  round: 50%               # dots, avatars and markers only
+spacing: { base: 4px, page-gutter: { desktop: 40px, phone: 16px }, panel-padding: 24px, max-width: 1440px }
 motion:
   library: GSAP (frontend/lib/gsap.ts), inside useGSAP with a scope ref
   settled_within: 400ms of the content appearing
@@ -55,44 +68,58 @@ motion:
 breakpoints: { phone: "< 768px", tablet: 768px, desktop: 1440px }
 ---
 
-# PitWall design
+# PitWall design (draft: option A, the race broadcast)
 
-PitWall looks like a race engineer's screen on the pit wall: near-black ground, dense data, monospace numbers,
-1px rules and team colour. It isn't a luxury SaaS page. The AI race engineer is the star and the visuals support
-it. When in doubt, ask "would this look at home on a Mercedes pit wall monitor?"
+PitWall looks like a race broadcast's graphics: a near-black ground, tall italic condensed type, team colour in big
+slanted slabs, driver photos, and numbers you can read from across the room. The AI race engineer is the voice of
+the page ("TEAM RADIO"), and every section answers one question a fan has today. It's still data first: a slab of
+team colour marks whose story it is, and a big number is a real result. When in doubt, ask "would this look at
+home in the graphics of a race broadcast, without copying anyone's?"
+
+One look for every page. The homepage is built to it first (Joythish's pick, Nov 30, from the option A canvas);
+the other pages move to it when each is rebuilt, and until then they're listed under Known departures.
 
 This file is the one design source. `frontend/design-system/MASTER.md` and `.claude/rules/design.md` point here.
-Tokens live in `frontend/app/globals.css` (`@theme`); use the Tailwind classes (`bg-f1-dark-2`,
-`text-f1-muted`), never raw hex in components. Team colours come from `lib/constants/teams.ts`.
+Tokens move to `frontend/app/globals.css` (`@theme`) in the homepage build; use the Tailwind classes made from
+them, never raw hex in components. Team colours come from `lib/constants/teams.ts`.
 
 ## Do
-- **Data over decoration.** Every colour has a data meaning (the tokens above). Density beats whitespace.
-- **Numbers in `font-data`** (JetBrains Mono, tabular): lap times, positions, points, gaps, speeds, counts, and
-  small uppercase labels and eyebrows. Names, prose and nav menu items use Inter (the phone tab bar is the one
-  nav menu in mono, and the breadcrumb counts as a small label; see The shell); headings use IBM Plex Sans.
-- **Formats:** lap times to 3 decimals (`1:23.456`), gaps and deltas with a sign (`+0.123`), points as integers
-  (`402`), positions as `P1`.
-- **Elevation by surface step and border,** never shadows: page `f1-dark`, card `f1-dark-2` with a 1px `f1-grid`
-  border, raised or selected `f1-dark-3`, active with a 1px or 2px red or team-colour accent.
-- **Team colour wherever a driver or team appears,** and beyond thin bars: a left accent bar on rows, and a
-  team-colour gradient on driver and team face tiles. Team colour as text only where it passes: Red Bull and Ferrari
-  only as large text (24px, or 18.66px bold); Audi never as text. Otherwise the number stays `f1-text` and the
-  team colour goes on a bar, a dot or the tile.
-- **Small red text uses `text-f1-red-text`** (#FF5C5C). `f1-red` (#DC0000) is for fills, bars, icons and borders.
-- **Timing colours follow the broadcast:** purple is the overall fastest, green a personal best, yellow a flag or
-  caution. Purple text sits on `f1-dark` only; on a card it's a purple badge with `f1-dark` text.
-- **Deltas and positions:** green when gaining, `f1-red-text` when losing, with a sign or a triangle.
-- **Tyres:** red soft, yellow medium, white hard, green intermediate, blue wet, as dots or badges.
-- **Tables:** sticky header, zebra rows (`f1-dark-2` / `f1-dark-3`), compact rows (40 to 48px), leader emphasis.
+- **One story per section, said once.** The hero holds the day's top story; no other section repeats it (the
+  podium sits in the hero after a race, so the engineer's lines say what no panel shows).
+- **Type does the work.** Headings, labels, buttons, nav and numbers in Barlow Condensed; prose, lines, names in
+  lists and captions in Barlow. Headings and buttons are italic 700 or 800; labels are upright 600 or 700 with
+  letter spacing 0.06 to 0.14em, written in capitals in the source text (no `text-transform` on prose).
+- **Numbers in Barlow Condensed with tabular numerals,** everywhere a number sits in a column, counts down or
+  can change: lap times, gaps, points, positions, countdowns, stats.
+- **Formats:** lap times to 3 decimals (`1:23.456`), race gaps with a sign (`+31.476s`), points behind with a
+  minus sign (`−111`, U+2212), points as integers (`427`), positions as `P1` in prose and as a bare numeral in a
+  position column.
+- **Elevation by surface step and rule,** never shadows: `ground`, then `panel`, then `raised`, each edged with a
+  1px `rule`. A section opens with a 1px top rule and its title (20px italic 700, letter spacing 0.06em) with a
+  muted subtitle (14px 600) beside or under it.
+- **Team colour carries the story's owner:** the hero's slab, the face tiles behind driver photos (a 160deg
+  gradient from the team colour to its `team-dark`), and a dot or bar on rows. Team colour as text only where it
+  passes: Red Bull and Ferrari only as large text (24px, or 18.66px bold); Audi never.
+- **The engineer's lines** each carry a category label (14px 700, letter spacing 0.14em): RESULT, LAST YEAR and
+  NEXT RACE in `muted`, championship lines in `title`, news in `news` with its age (NEWS · 2 H AGO). The line
+  itself is Barlow 18px 600 in `text`, one sentence. A news line names its outlet ("via Motorsport.com", 14px
+  muted) and opens to the outlet's summary in quotes, a filled READ AT button and "Ask about this".
+- **Small red text uses `red-text`** (#FF5C6C). `red` (#D9001B) is for fills, the active underline and tags.
+- **Timing colours follow the broadcast:** purple the overall fastest, green a personal best, yellow a flag.
+- **Tyres:** red soft, yellow medium, white hard, green intermediate, blue wet, as dots or tags.
+- **Tables:** sticky header, rows 48 to 64px with a 1px `rule` between them, the leader's position in a filled
+  tile (`ground` text on white), names as a 24px code over a 15px muted full name.
 - **Empty and error states say why and what's coming,** never just "No data".
-- **The engineer says only what the data shows.** No guessed reasons, no hype. If the data can't answer, say so.
-- **Accessibility:** text at least 4.5:1 (3:1 for large text), visible focus (`2px` cyan outline, `2px` offset),
-  touch targets at least 44px on coarse pointers, `cursor-pointer` on everything clickable, and
-  `prefers-reduced-motion` respected (`respectsReducedMotion()` in `lib/gsap.ts`; the CSS rule in globals.css
-  stops CSS animations).
+- **The engineer says only what the data shows.** No guessed reasons, no hype. A reason from the news names the
+  outlet. If the data can't answer, say so.
+- **Accessibility:** text at least 4.5:1 (3:1 for large text); a visible focus ring, 2px solid white with a 2px
+  offset (the boards turn off the browser's outline, so the build must add it); touch targets at least 44px on
+  every pointer (the boards size every control to 44px or more); `cursor-pointer` on everything clickable;
+  `prefers-reduced-motion` respected (`respectsReducedMotion()` in `lib/gsap.ts`).
 
 ## Don't
-- **No text under 11px,** anywhere, at 1440, 768 or 390.
+- **No text under 13px on desktop and tablet, or under 12px on a phone.** (Three 11px countdown labels on the
+  after-race phone board go up to 12px in the build.)
 - **No LIVE label or pulsing live dot outside a session.** "LIVE" means an F1 session is running now, from the
   session times. Outside one, show the next session or nothing. The homepage's race week takes its tags from the
   briefing, which holds until its `validUntil`: from then until a newer briefing arrives, LIVE and NEXT drop out,
@@ -100,14 +127,19 @@ Tokens live in `frontend/app/globals.css` (`@theme`); use the Tailwind classes (
   A briefing already past its `validUntil` when the page starts from it reads UPDATING from the first paint.
 - **No text still fading in or counting up 400ms after it appears.** Entrances (stagger included) finish within
   300ms; counters show the value on load and animate only when the value changes (150ms). The UI check reads
-  contrast 400ms after load, and half-faded text fails it. The homepage has two exceptions (Motion).
-- No corner radius on panels; `rounded-sm` at most on small controls; `rounded-full` only for dots and avatars.
-- No shadows for elevation, no glassmorphism or `backdrop-blur`, no decorative gradients (team-colour face tiles
-  and the photo fade into `f1-dark-2` are the exceptions), no carbon-fibre texture, no speed lines.
+  contrast 400ms after load, and half-faded text fails it.
+- No corner radius on panels, rows or tiles; controls get slanted ends, not rounded ones; `50%` only for dots,
+  avatars and markers.
+- No shadows for elevation, no glassmorphism or `backdrop-blur`. Gradients only in three places: the hero's team
+  slab (with its thin diagonal stripes), the face tiles, and the photo's fade into the ground.
+- **One outlined numeral at most per page, on the homepage hero only** (the winner's 1, or a quote mark on a news
+  day): 2px white stroke at 20 to 30% opacity, no fill, `aria-hidden`. It's a shape, not text, like a team slab.
+  No other faded or watermark text (open question 4).
 - No spring, bounce or overshoot; no hover scale on cards; never animate `width`, `height`, `top` or `left`.
-- No hero sections, splash screens or marketing copy; no emoji icons (Lucide, 16px, `currentColor`); no light mode.
-- No decorative text that fails contrast (for example a big faded driver code as a watermark).
-- No official F1 or FIA branding; the pillar is "Academy", never "F1 Academy".
+- No splash screens or marketing copy. One hero, the homepage's; other pages open with a page head (open
+  question 1). No emoji icons (Lucide-style line icons, 16 to 20px, stroke 2, `currentColor`); no light mode.
+- No official F1 or FIA branding, logos or broadcast graphics copied from anyone; the pillar is "Academy", never
+  "F1 Academy".
 
 ## Motion
 - **GSAP is the only animation library in use.** Import from `@/lib/gsap`; call it only inside
@@ -115,31 +147,57 @@ Tokens live in `frontend/app/globals.css` (`@theme`); use the Tailwind classes (
   `pitwall-pulse` (status).
 - Durations: entrance 300ms, hover and focus 100ms (CSS), data update 150ms, a circuit outline drawing in 1.8 to
   3.5s (a line, not text). Stagger at most 50ms per item.
-- **Two homepage exceptions** (Joythish's picks on Nov 27, from two demo pages):
-  - The briefing's calls type in letter by letter, one after another, at full contrast, all done in about 1 s,
-    with the engineer's cyan cursor after the letter just typed (letters and cursor confirmed Nov 29;
-    `components/briefing/briefing-panel.tsx`).
-  - The off-season title fight's lines draw in 2.4 s. Its legend and the points under it are there from the start
-    (`components/briefing/picture-panel.tsx`). They draw in once per title fight: a resize or a turned phone
-    redraws them at the new size, already drawn.
-  - Neither runs under reduced motion. Everywhere else the 300ms rule holds: /standings draws the same chart in 0.3 s.
-  - The UI check's screenshots are taken about 0.5 s after load, so they catch both partway through.
-- **Motion (`motion/react`) is installed but unused.** `components/providers.tsx` wraps the app in `LazyMotion`;
-  nothing renders an `m.*` component, `PageTransition` isn't rendered, and nothing provides `AnimatePresence`.
-  Card's hover is CSS (`components/ui/card.tsx`). Don't add page transitions or `whileHover` with it; new motion
-  goes in GSAP.
+- Hovers: a line's background to `hover`, a chip's to `chip-hover` with white text, a nav item's text to white.
+- The boards are still pictures. Today's two homepage exceptions (the engineer's calls typing in letter by
+  letter, about 1 s; the title fight's lines drawing in 2.4 s) carry over only if the build keeps those pieces:
+  re-confirm each with Joythish at the build. Neither runs under reduced motion.
+- **Motion (`motion/react`) is installed but unused.** Don't add page transitions or `whileHover` with it; new
+  motion goes in GSAP.
 
 ## The shell
-- **Desktop and tablet (768px and up):** a fixed 224px sidebar (`components/sidebar.tsx`) with the wordmark,
-  8 nav items and a season line, and a 40px breadcrumb top bar (`components/topbar.tsx`) with a solid background.
-- **Phone (under 768px):** a bottom tab bar with 5 items (Home, Standings, Races, Drivers, Chat); the sidebar is
-  hidden. Predictions, Live and Academy aren't on it yet.
-- The active item: red icon, a 2px red bar and a small static red dot (6px, `f1-red`, never pulsing) at the end
-  of the row on desktop; `f1-red-text` label on the phone tab bar.
-- Type: the wordmark in IBM Plex Sans, the sidebar's nav rows in Inter (14px), and the small labels in
-  `font-data`: the tagline, NAVIGATION, the season and version lines (11px), the breadcrumb (12px, in capitals)
-  and the phone tab bar's labels (11px). The tab bar is the one nav menu in mono, as in the approved screenshots;
-  the breadcrumb is a small label, not a menu.
+- **Desktop and tablet (768px and up):** a top bar, 64px tall, on `ground` with a 1px `rule` under it, inside the
+  1440px column with a 40px gutter:
+  - the wordmark: a red slanted tile (40 by 30px) holding a white radio icon, then PITWALL in Barlow Condensed
+    800 italic, 28px, letter spacing 0.02em;
+  - 7 nav items: HOME, STANDINGS, RACES, DRIVERS, PREDICTIONS, LIVE, ACADEMY, in Barlow Condensed 600, 17px,
+    letter spacing 0.07em, `muted`; the active one in white with a 3px `red` underline;
+  - the red ASK THE ENGINEER button at the right end (slanted, 18px 700 italic, white): it opens the engineer,
+    and replaces the old Chat nav item.
+- **Phone (under 768px):** a top bar with the wordmark (24px), a 44px Menu button (1px `control-rule` border)
+  and a 44px red ASK button. The menu holds the 7 items (its open state isn't drawn yet: the build's call).
+  There's no bottom tab bar (open question 3).
+- **Footer:** one line in Barlow 13px `muted`: "Unofficial fan project. Not affiliated with Formula 1, the FIA or
+  Formula One Management", then the data credits.
+- The sidebar, the breadcrumb bar and the phone tab bar retire with the old shell, on every page at once (the
+  shell is shared), so the shell moves in the homepage build.
+
+## The homepage (built first)
+The top story follows the calendar (Decisions, Nov 30): the last race for 3 days after the flag, the next race
+in its last 7 days, news on the other days; with no fresh news, the next race.
+- **The hero,** full width: a slanted tag (RACE RESULT, RACE WEEK or TOP STORY; 16px 700 italic), a meta line
+  (17px 600, `meta`, letter spacing 0.09em: "QATAR GRAND PRIX · ROUND 22 OF 23 · SUN 29 NOV"), the name in
+  capitals at hero size and a subline in the story's colour (the team's, `red-text` for the race week, `news`
+  for a top story), a one-paragraph standfirst (Barlow 21px 500, `secondary`, at most 760px wide), then either
+  three stats (38px 700 numbers over 14px labels) or the countdown, and two buttons: a filled white one (FULL
+  RESULT, RACE WEEKEND) and an outline one (ASK ABOUT THIS RACE). On the right: the team slab (52% wide, a
+  diagonal clip, the team colour fading to clear, thin white stripes at 7%), the driver photo fading into the
+  ground, and the outlined numeral.
+- **After a race,** the podium sits in the hero (P2 and P3 beside the winner: a 48px numeral, the face tile, the
+  name in 28px 800 italic, team and grid slot in 14px muted, the time or gap in 23px 700). Under it, the race in
+  four moments on a lap-by-lap leader bar, hidden until the race's lap and pit data is in.
+- **TEAM RADIO,** the engineer's panel: its title, "YOUR AI RACE ENGINEER" in muted, an italic 18px greeting,
+  then up to 5 lines (above) with the driver's face where one is named. After a race and in race week, news lines
+  sit under FROM THE PADDOCK; on a news day the top story leads and the lines carry the next 3. A story shows
+  once on the page. Under the lines, ASK THE ENGINEER and 4 question chips (Barlow 15px 500, `secondary`), then
+  the question box.
+- **The championships:** the drivers' top 5 (and the constructors' in race week), each row a position numeral
+  (26 to 28px 800 italic; the leader's in a filled tile), the face tile, the code, the full name, the gap to the
+  leader, the points (28px 700) and a CHAMPION badge (13px 700 on `title`) once it's settled; FULL STANDINGS
+  links on.
+- **The next race:** ROUND n OF n, the name (48px 800 italic), the circuit line (15px 600 muted), LIGHTS OUT IN
+  in `red-text` over the countdown (36 to 48px 800 digits, 13px labels), the local start time (16px 600) and the
+  circuit's outline.
+- On a phone the same sections stack in the same order, at the phone sizes above.
 
 ## Checks
 - `verify.json` (repo root) runs the UI check on every change under `frontend/`: the production build against the
@@ -147,25 +205,38 @@ Tokens live in `frontend/app/globals.css` (`@theme`); use the Tailwind classes (
   and 390, then overflow, contrast, fonts, console errors and reduced motion on each route in `routes`.
 - The e2e suite and the check never reach the production API, the chat or OpenF1: the e2e build points both at
   `e2e/fixture-api.mjs`, which serves saved JSON from `e2e/fixtures/` and answers 404 to anything else.
+- The homepage build updates the check with this file: the font check expects Barlow and Barlow Condensed, the
+  smallest-text check moves to 13px and 12px, and new baselines need Joythish's OK (CLAUDE.md, Gates).
 
-## Known departures (pages not yet brought up to this file)
-Dated Nov 25, 2026, updated Nov 26. Each page is brought up to this file when it's rebuilt or added to
-`verify.json`'s routes.
-- Page titles (h1) are 24px (`text-2xl`; 20px on the error page, 14px in Chat). None uses the scale's 32px.
-- The shell and the footer, on every page: the active item's red bar slides by animating `top` (250ms); touch
-  targets under 44px (the sidebar's nav rows, about 36px, which tablets get; the breadcrumb's links, about 16px;
-  the footer's credit links, about 18px); and a 150ms hover on the footer's links.
-- Standings, Races, a race, Drivers, a driver, Chat, Predictions, Live, Academy, Dashboard (`/dashboard`, not in
-  the nav), the error, loading and 404 pages: 77 texts under 11px in 17 files, small `text-f1-red` text, faded
-  `text-f1-muted/NN` text, `rounded-sm` on some panels, fade-ins longer than 300ms, `box-shadow` glows, a LIVE
-  label with a pinging dot on Live while no session is running, and pulsing live dots in Chat.
-- Two shared parts are partly brought to this file. The chart, which the homepage shares, draws in 300ms on
-  Standings with 11px axis labels (labels that would overlap are dropped), and the number counter's driver stat
-  tiles no longer count up on load. Still open in both: a changed value counts for 0.8 to 1.05s, not 150ms; on Standings, the
-  chart's legend toggles are about 17px tall, under the 44px touch target, and its legend swatches glow
-  (`box-shadow`). The homepage's compact chart has a static legend, and neither its marks nor the points' marks
-  under it glow.
-- The homepage is the engineer's briefing (`docs/briefs/001-briefing-homepage.md`), built to this file with
-  Motion's two exceptions; the tiles listed here before went with the old page. One departure stays: when the
-  briefing can't be reached, its notice (`components/data-link-down.tsx`) is a `rounded-sm` panel with a retry
-  button under 44px tall and a 150ms hover.
+## Known departures (once this file is live)
+Every page but the homepage, until it's rebuilt: Standings, Races, a race, Drivers, a driver, Chat, Predictions,
+Live, Academy, Dashboard (`/dashboard`), and the error, loading and 404 pages. They keep the old fonts (Inter,
+IBM Plex Sans, JetBrains Mono), the old greys and 11px text inside the new shell. Each page gets a board for
+Joythish's look before its rebuild, and leaves this list when it's added to `verify.json`'s routes.
+
+## Draft notes (for the build; not rules)
+- **Landmine: this draft stays on its branch until the homepage build.** The UI check judges the live pages
+  against DESIGN.md (`.claude/rules/design.md` sends every UI change here, and the screenshot judgment reads
+  this file). Merged before the build, it would fail today's homepage and every other page. It merges in the
+  same PR as the homepage build, with the new shell and the check's updates above.
+- **Sources:** option A, https://claude.ai/artifact/3ppNxowvZ6hhBzQi251FwU (#artboard-Main); the six boards
+  (news day, after a race and race week, each on desktop and phone), https://claude.ai/artifact/73NUAZNH1R7wAWSKyCjNGd;
+  the Nov 30 Decisions in `.brain/PLAN.md`; and the DESIGN.md this replaces (main at ba8c481). Sizes and colours
+  were read from the boards' own styles; contrast was computed with the WCAG formula.
+- **Kept from the old file:** the formats, team colours and their text limits, the LIVE rule, the 300ms and
+  400ms motion rules, GSAP, empty states, the engineer's honesty rule, accessibility, the Academy name, no light
+  mode, the checks.
+- **Retired:** Inter, IBM Plex Sans and JetBrains Mono; the grey ramp (#0F0F0F to #2B2B2B); red #DC0000 and red
+  text #FF5C5C; cyan as the engineer's colour and the focus ring; gold, silver and bronze; the 224px sidebar, the
+  breadcrumb bar and the phone tab bar; 11px text; "no hero sections".
+- **Open questions for Joythish** (each has a default the build uses unless he says otherwise):
+  1. *The other pages:* the boards draw only the homepage. Default: the same shell, colours, type and shapes,
+     with a page head (a slanted tag, a 48px title, a muted line) in place of a hero, and tables at today's
+     density. Each page gets a board before its rebuild.
+  2. *The championship colour* is #27F4D2, Mercedes' own teal, so in 2026 it reads as Mercedes. Default: keep it
+     fixed as the title colour (like `news`), whoever leads.
+  3. *The phone's nav:* the boards drop the bottom tab bar for a Menu button and an ASK button at the top.
+     Default: as drawn.
+  4. *The outlined numeral* reverses the old "no big faded watermark" rule. Default: allowed once, on the
+     homepage hero, as a shape.
+  5. *Focus ring:* the boards show none. Default: 2px white, chosen by Claude (cyan retires with the old look).
