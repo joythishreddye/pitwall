@@ -292,6 +292,10 @@ def _result_in(race: _Race, now: datetime) -> bool:
     return race.has_results and race.start <= now
 
 
+def _race_order(race: _Race) -> tuple[datetime, int, int]:
+    return (race.start, race.row["season"], race.row["round"])
+
+
 def _cancelled(race: _Race, now: datetime) -> bool:
     return not _result_in(race, now) and now >= race.start + CANCELLED_AFTER
 
@@ -632,7 +636,7 @@ def assemble(rows: Rows, now: datetime) -> Moment:
     def still_ahead(pool: Iterable[_Race]) -> list[_Race]:
         return sorted(
             (r for r in pool if not _result_in(r, now) and not _cancelled(r, now)),
-            key=lambda r: (r.start, r.row["season"], r.row["round"]),
+            key=_race_order,
         )
 
     ahead = still_ahead(races)
@@ -646,20 +650,25 @@ def assemble(rows: Rows, now: datetime) -> Moment:
         if next_race is None:
             next_race = _race_info(rows, view_race)
     elif choice.view is View.AFTER_RACE and view_race is not None:
-        later = next((r for r in ahead if r.start > view_race.start), None)
-        if later is None:
-            later = next((r for r in untimed_ahead if r.start > view_race.start), None)
+        # The earliest race after this one, timed or not: an untimed race's
+        # midday stand-in orders it by its date
+        later = min(
+            (r for r in (*ahead, *untimed_ahead) if r.start > view_race.start),
+            key=_race_order,
+            default=None,
+        )
         next_race = _race_info(rows, later) if later else None
         if later is not None and later.row["season"] == season_no:
             next_race = next(
                 (x for x in remaining if x.round == later.row["round"]), next_race
             )
     else:
-        # The off-season's next race opens a later season
-        opener = (
-            ahead[0]
-            if ahead
-            else next((r for r in untimed_ahead if r.row["season"] > season_no), None)
+        # The off-season's next race opens a later season: its earliest race,
+        # timed or not
+        opener = min(
+            (*ahead, *(r for r in untimed_ahead if r.row["season"] > season_no)),
+            key=_race_order,
+            default=None,
         )
         next_race = _race_info(rows, opener) if opener else None
 

@@ -335,9 +335,14 @@ def test_a_race_without_a_start_time_still_counts_as_left_to_run() -> None:
     untimed = moment.snapshot.remaining[0]
     # Its day stands in at midday UTC, so the date reads right
     assert untimed.start == datetime(2026, 3, 22, 12, tzinfo=UTC)
-    # It's never a view's race: the next race is round 5
+    # It's never a view's race, but it comes before round 5, so it's the next
+    # race, by its date
+    assert moment.choice.view is View.AFTER_RACE
     assert moment.snapshot.next_race is not None
-    assert moment.snapshot.next_race.round == 5
+    assert (moment.snapshot.next_race.round, moment.snapshot.next_race.timed) == (
+        4,
+        False,
+    )
 
 
 def test_standings_that_stop_before_a_sprint_weekend_refuse_rather_than_guess() -> None:
@@ -373,9 +378,9 @@ def test_an_earlier_race_without_a_result_still_counts_as_left_to_run() -> None:
     order = [(d.code, d.points, d.wins) for d in moment.snapshot.standings]
     assert order == [("AAA", 25, 1), ("BBB", 20, 1), ("CCC", 15, 0)]
     assert [r.round for r in moment.snapshot.remaining] == [2, 4, 5]
-    # Round 2 isn't the next race: it's behind the view
+    # Round 2 isn't the next race: it's behind the view. Round 4 is, by its date
     assert moment.snapshot.next_race is not None
-    assert moment.snapshot.next_race.round == 5
+    assert moment.snapshot.next_race.round == 4
 
 
 def test_a_race_without_a_start_time_counts_once_it_has_results() -> None:
@@ -473,6 +478,40 @@ def test_the_off_season_gives_next_seasons_first_date_before_its_start_times() -
     b = build_briefing(View.OFF_SEASON, moment.snapshot, "Pacific/Auckland")
     assert b.lines[-1].tag == "NEXT SEASON"
     assert b.lines[-1].call == "2027 starts Sun 7 Mar at the Round 1 Grand Prix."
+
+
+def test_the_off_season_opens_on_an_untimed_first_race_before_a_timed_second() -> None:
+    # 2027's round 1 has a date but no start time yet, round 2 has both: the
+    # season starts at round 1, not on round 2's date
+    next_season = (
+        {**_RACES[0], "id": 101, "season": 2027, "date": "2027-03-07", "time": None},
+        {**_RACES[1], "id": 102, "season": 2027, "date": "2027-03-14"},
+    )
+    rows = replace(ROWS, races=(*_RACES[:3], *next_season))
+    moment = assemble(rows, datetime(2026, 3, 20, 14, tzinfo=UTC))
+    assert moment.choice.view is View.OFF_SEASON
+    nx = moment.snapshot.next_race
+    assert nx is not None
+    assert (nx.season, nx.round, nx.timed) == (2027, 1, False)
+    b = build_briefing(View.OFF_SEASON, moment.snapshot, "UTC")
+    assert b.lines[-1].call == "2027 starts Sun 7 Mar at the Round 1 Grand Prix."
+
+
+def test_after_a_race_a_timed_race_before_an_untimed_one_stays_next() -> None:
+    # Round 4 timed after all, round 5 without a time: round 4 is next
+    rows = replace(
+        ROWS,
+        races=(
+            *_RACES[:3],
+            {**_RACES[3], "time": "14:00:00"},
+            {**_RACES[4], "time": None},
+        ),
+    )
+    moment = assemble(rows, NOW)
+    assert moment.choice.view is View.AFTER_RACE
+    nx = moment.snapshot.next_race
+    assert nx is not None
+    assert (nx.round, nx.timed) == (4, True)
 
 
 def test_an_untimed_race_this_season_doesnt_open_the_next_one() -> None:
