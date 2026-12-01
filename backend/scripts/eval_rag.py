@@ -5,7 +5,14 @@ Usage (from backend/):
     python scripts/eval_rag.py --reranker none    # skip the cross-encoder
     python scripts/eval_rag.py --embedder hf      # production HF path (uses budget)
     python scripts/eval_rag.py --limit 10         # quick smoke run
-    python scripts/eval_rag.py --gold evals/rag_heldout.json   # held-out set
+    python scripts/eval_rag.py --gold evals/rag_heldout.json \
+        --intent-cache evals/intent_cache_heldout.json        # held-out set
+
+Without --intent-cache every question asks Groq's intent model, whose free tier
+allows 100 requests a day from Dec 14, 2026, shared with production. Pass
+evals/intent_cache.json for the gold set and evals/intent_cache_heldout.json
+for the held-out set: recorded answers are replayed, and only a question with
+none asks Groq (and is recorded).
 
 Each question runs through these retrieval modes (top 5 chunks each):
 
