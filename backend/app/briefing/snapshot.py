@@ -90,7 +90,9 @@ class Rows:
     standings: tuple[dict, ...] = ()
     drivers: Mapping[int, dict] = field(default_factory=dict)
     constructors: Mapping[int, dict] = field(default_factory=dict)
-    # (season, round): that round in the session times file
+    # (season, round): that round in the session times file, when its circuit
+    # is the stored race's (load_rows); a scheduled season's round missing
+    # here counts as a sprint weekend
     schedules: Mapping[tuple[int, int], RoundSchedule] = field(default_factory=dict)
     # Seasons with a session times file, so their sprint weekends are known
     scheduled_seasons: frozenset[int] = frozenset()
@@ -175,14 +177,38 @@ def load_rows(
         )
         return {int(r["id"]): r for r in rows}
 
+    circuits = by_id("circuits", "id, ref, name, location", circuit_ids)
+    # Each race's circuit, to match the session times file's rounds on: a
+    # calendar renumbered after the file was written would otherwise give a
+    # round another race's sessions and sprint
+    circuit_at = {
+        (r["season"], r["round"]): circuits.get(r.get("circuit_id") or -1, {}).get(
+            "ref"
+        )
+        for r in races
+    }
     schedules: dict[tuple[int, int], RoundSchedule] = {}
     scheduled: set[int] = set()
+    unmatched: list[str] = []
     for season in range(first, top + 1):
         rounds = schedule(season)
         if rounds:
             scheduled.add(season)
         for rnd in rounds:
-            schedules[(rnd.season, rnd.round)] = rnd
+            key = (rnd.season, rnd.round)
+            if circuit_at.get(key) == rnd.circuit_ref:
+                schedules[key] = rnd
+            elif circuit_at.get(key):
+                unmatched.append(
+                    f"{rnd.season} round {rnd.round} ({rnd.circuit_ref} in the "
+                    f"file, {circuit_at[key]} stored)"
+                )
+    if unmatched:
+        logger.warning(
+            "The session times file doesn't match %s: the briefing counts each "
+            "as a sprint weekend, with no session times",
+            ", ".join(unmatched),
+        )
 
     untimed = [
         f"{r['season']} round {r['round']}"
@@ -199,7 +225,7 @@ def load_rows(
 
     return Rows(
         races=tuple(races),
-        circuits=by_id("circuits", "id, ref, name, location", circuit_ids),
+        circuits=circuits,
         results=tuple(unique_results.values()),
         standings=tuple(standing_rows),
         drivers=by_id("drivers", "id, ref, code, forename, surname", driver_ids),
@@ -322,11 +348,12 @@ class _Season:
 
     def sprint_weekend(self, rnd: int) -> bool:
         """Whether round ``rnd`` has a sprint; yes when the season has no
-        session times file, as in _race_info."""
+        session times file or the file doesn't match the round, as in
+        _race_info."""
         if self.season not in self.rows.scheduled_seasons:
             return True
         sched = self.rows.schedules.get((self.season, rnd))
-        return bool(sched and sched.sprint)
+        return sched is None or sched.sprint
 
     def latest_team(self) -> dict[int, int]:
         """Each driver's constructor in his latest race of the season."""
@@ -489,8 +516,8 @@ def _table(
 def _race_info(rows: Rows, race: _Race, sprint_run: bool = False) -> RaceInfo:
     sched = rows.schedules.get(race.key)
     circuit = rows.circuits.get(race.row.get("circuit_id") or -1, {})
-    if race.row["season"] in rows.scheduled_seasons:
-        sprint = bool(sched and sched.sprint)
+    if race.row["season"] in rows.scheduled_seasons and sched is not None:
+        sprint = sched.sprint
     else:
         sprint = True  # not known: count its sprint as still to win
     return RaceInfo(

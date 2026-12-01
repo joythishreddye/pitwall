@@ -87,7 +87,19 @@ ROWS = Rows(
         _C: {"code": "CCC", "surname": "Cruz", "forename": "Cy", "ref": "cruz"},
     },
     constructors={1: {"name": "Team One", "ref": "one"}},
-    # A session times file with no sprint weekend in it
+    # A session times file with every round and no sprint weekend in it; each
+    # race's day, and no start time (rounds 1 to 3 and 5 have theirs stored)
+    schedules={
+        (2026, r["round"]): RoundSchedule(
+            2026,
+            r["round"],
+            r["name"],
+            f"c{r['round']}",
+            False,
+            (Session("race", date.fromisoformat(r["date"]), None),),
+        )
+        for r in _RACES
+    },
     scheduled_seasons=frozenset({2026}),
 )
 # A day after round 3's start: the after-race view
@@ -178,7 +190,7 @@ def _sprint_saturday_round_3(results: Sequence[dict]) -> Rows:
             _stored("driver", 3, _C, 3, 20, 0),
             _stored("constructor", 3, 1, 1, 103, 2),
         ),
-        schedules={(2026, 3): sprint},
+        schedules={**ROWS.schedules, (2026, 3): sprint},
     )
 
 
@@ -297,7 +309,7 @@ def _cancelled_after_sprint(*later: dict) -> Rows:
         ROWS,
         results=tuple(x for x in _RESULTS if x["race_id"] != 2),
         standings=standings,
-        schedules={(2026, 2): sprint},
+        schedules={**ROWS.schedules, (2026, 2): sprint},
     )
 
 
@@ -348,9 +360,17 @@ def test_a_race_without_a_start_time_still_counts_as_left_to_run() -> None:
 def test_standings_that_stop_before_a_sprint_weekend_refuse_rather_than_guess() -> None:
     # The results hold Grands Prix only, so round 2's sprint points would be missing
     sprint = RoundSchedule(2026, 2, "Round 2 Grand Prix", "two", True, ())
-    rows = replace(ROWS, schedules={(2026, 2): sprint})
+    rows = replace(ROWS, schedules={**ROWS.schedules, (2026, 2): sprint})
     with pytest.raises(ValueError, match="before round 2's sprint"):
         assemble(rows, NOW)
+
+
+def test_a_round_the_session_times_file_doesnt_match_counts_as_a_sprint() -> None:
+    # load_rows leaves out a round whose circuit isn't the stored race's: the
+    # season has a file, so the round's sprint isn't known, as with no file
+    schedules = {k: v for k, v in ROWS.schedules.items() if k != (2026, 2)}
+    with pytest.raises(ValueError, match="before round 2's sprint"):
+        assemble(replace(ROWS, schedules=schedules), NOW)
 
 
 def test_a_season_with_no_session_times_file_counts_every_weekend_as_a_sprint() -> None:
@@ -422,7 +442,9 @@ def _after_round_4_sprint(kinds: set[str]) -> Rows:
     if "constructor" in kinds:
         stored.append({**_standing("constructor", 1, 1, 84, 3), "id": 44, "round": 4})
     return replace(
-        ROWS, schedules={(2026, 4): sprint}, standings=(*ROWS.standings, *stored)
+        ROWS,
+        schedules={**ROWS.schedules, (2026, 4): sprint},
+        standings=(*ROWS.standings, *stored),
     )
 
 
@@ -591,22 +613,61 @@ def test_one_table_short_of_the_last_result_names_no_champion(short: str) -> Non
     assert moment.snapshot.reigning is None
 
 
-def test_a_race_without_a_start_time_is_logged_once_per_load(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    db = FakeSupabase(
+def _fake_db() -> FakeSupabase:
+    """ROWS as database tables, each race at its own circuit (c1 to c5)."""
+    return FakeSupabase(
         {
-            "races": list(_RACES),
+            "races": [{**r, "circuit_id": r["round"]} for r in _RACES],
+            "circuits": [
+                {"id": r, "ref": f"c{r}", "name": f"Circuit {r}", "location": "X"}
+                for r in range(1, 6)
+            ],
             "race_results": list(_RESULTS),
             "standings": list(ROWS.standings),
             "drivers": [{"id": i, **d} for i, d in ROWS.drivers.items()],
             "constructors": [{"id": i, **c} for i, c in ROWS.constructors.items()],
         }
     )
-    race = Session("race", date(2026, 3, 1), None)
-    no_sprints = [RoundSchedule(2026, 1, "Round 1 Grand Prix", "one", False, (race,))]
+
+
+def test_a_session_times_round_at_another_circuit_isnt_used(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # The file's round 4 is at another circuit (a calendar renumbered after
+    # the file was written), with a start time: the stored round 4 doesn't
+    # take that time, and counts as a sprint weekend
+    elsewhere = RoundSchedule(
+        2026,
+        4,
+        "Another Grand Prix",
+        "elsewhere",
+        False,
+        (Session("race", date(2026, 3, 22), datetime(2026, 3, 22, 5, tzinfo=UTC)),),
+    )
+    file_rounds = [*(r for r in ROWS.schedules.values() if r.round != 4), elsewhere]
     with caplog.at_level(logging.WARNING, logger="app.briefing.snapshot"):
-        rows = load_rows(db, lambda season: no_sprints if season == 2026 else [])
+        rows = load_rows(
+            _fake_db(), lambda season: file_rounds if season == 2026 else []
+        )
+    assert (2026, 4) not in rows.schedules
+    assert (2026, 3) in rows.schedules
+    assert any(
+        "2026 round 4 (elsewhere in the file, c4 stored)" in r.getMessage()
+        for r in caplog.records
+    )
+    round_4 = assemble(rows, NOW).snapshot.remaining[0]
+    assert (round_4.round, round_4.timed, round_4.sprint) == (4, False, True)
+    assert round_4.sessions == ()
+
+
+def test_a_race_without_a_start_time_is_logged_once_per_load(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    no_sprints = list(ROWS.schedules.values())
+    with caplog.at_level(logging.WARNING, logger="app.briefing.snapshot"):
+        rows = load_rows(
+            _fake_db(), lambda season: no_sprints if season == 2026 else []
+        )
         for _ in range(3):
             assemble(rows, NOW)
     warnings = [
