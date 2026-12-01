@@ -115,6 +115,8 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   muted) and opens to the outlet's summary in quotes, a filled READ AT button and "Ask about this".
 - **Small red text uses `red-text`** (#FF5C6C). `red` (#D9001B) is for fills, the active underline and tags.
 - **Timing colours follow the broadcast:** purple the overall fastest, green a personal best, yellow a flag.
+  Purple text sits on `ground` or `panel` only (4.97:1 and 4.61:1; it's 4.26:1 on `raised`); elsewhere it's a
+  purple badge with `ground` text.
 - **Tyres:** red soft, yellow medium, white hard, green intermediate, blue wet, as dots or tags.
 - **Tables:** sticky header, rows 48 to 64px with a 1px `rule` between them, the leader's position in a filled
   tile (`ground` text on white), names as a 24px code over a 15px muted full name.
@@ -130,7 +132,7 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
 - **No text under 13px on desktop and tablet, or under 12px on a phone.** (Three 11px countdown labels on the
   after-race phone board go up to 12px in the build.)
 - **No LIVE label or pulsing live dot outside a session.** "LIVE" means an F1 session is running now, from the
-  session times. Outside one, show the next session or nothing. The homepage's race week takes its tags from the
+  session times (the LIVE nav item is a link to the Live page, not a status label). Outside one, show the next session or nothing. The homepage's race week takes its tags from the
   briefing, which holds until its `validUntil`: from then until a newer briefing arrives, LIVE and NEXT drop out,
   "Race under way" or "Results soon" reads UPDATING, and so does THIS WEEKEND. DONE, the times and the countdown stay.
   A briefing already past its `validUntil` when the page starts from it reads UPDATING from the first paint.
@@ -183,7 +185,8 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
 
 ## The homepage (built first)
 The top story follows the calendar (Decisions, Nov 30): the last race for 3 days after the flag, the next race
-in its last 7 days, news on the other days; with no fresh news, the next race.
+in its last 7 days, news on the other days; with no fresh news, the next race. In the off-season, with no race
+on file ahead and no fresh news, see open question 6.
 - **The hero,** full width: a slanted tag (RACE RESULT, RACE WEEK or TOP STORY; 16px 700 italic), a meta line
   (17px 600, `meta`, letter spacing 0.09em: "QATAR GRAND PRIX · ROUND 22 OF 23 · SUN 29 NOV"), the name in
   capitals at hero size and a subline in the story's colour (the team's, `red-text` for the race week, `news`
@@ -225,15 +228,16 @@ in its last 7 days, news on the other days; with no fresh news, the next race.
 Every page but the homepage, until it's rebuilt: Standings, Races, a race, Drivers, a driver, Chat, Predictions,
 Live, Academy, Dashboard (`/dashboard`), and the error, loading and 404 pages. They keep the old fonts (Inter,
 IBM Plex Sans, JetBrains Mono), the old greys and 11px text inside the new shell. Each page gets a board for
-Joythish's look before its rebuild, and leaves this list when it's added to `verify.json`'s routes.
+Joythish's look before its rebuild, and leaves this list when it's rebuilt to this file. A route added to
+`verify.json` before the homepage build (brief 003's race page) stays on this list until then.
 
 ## Draft notes (for the build; not rules)
 - **Landmine: this draft stays on its branch until the homepage build.** The UI check judges the live pages
   against DESIGN.md (`.claude/rules/design.md` sends every UI change here, and the screenshot judgment reads
   this file). Merged before the build, it would fail today's homepage and every other page, and contradict the
   approved phone tab-bar baseline (`frontend/e2e/shell.spec.ts-snapshots/tab-bar-w390-darwin.png`); docs-only
-  CI wouldn't stop that merge, so a review's PASS on this branch is never a merge OK. It merges in the same PR
-  as the homepage build, with the new shell and the check's updates above.
+  CI wouldn't stop that merge, so it merges only in the homepage build's PR, with the new shell and the check's
+  updates above.
 - **Sources:** option A's homepage board and six more (news day, after a race and race week, each on desktop and
   phone), private design canvases whose links are in the project's own notes, not in this public repo; Joythish's
   Nov 30 decisions; and the DESIGN.md this replaces (main at ba8c481). Sizes and colours were read from the
@@ -243,7 +247,8 @@ Joythish's look before its rebuild, and leaves this list when it's added to `ver
   mode, the checks.
 - **Retired:** Inter, IBM Plex Sans and JetBrains Mono; the grey ramp (#0F0F0F to #2B2B2B); red #DC0000 and red
   text #FF5C5C; cyan as the engineer's colour and the focus ring; gold, silver and bronze; the 224px sidebar, the
-  breadcrumb bar and the phone tab bar; 11px text; "no hero sections".
+  breadcrumb bar and the phone tab bar; 11px text; "no hero sections". The old fonts and greys stay in
+  `globals.css` until the last known departure is rebuilt.
 - **Open questions for Joythish** (each has a default the build uses unless he says otherwise):
   1. *The other pages:* the boards draw only the homepage. Default: the same shell, colours, type and shapes,
      with a page head (a slanted tag, a 48px title, a muted line) in place of a hero, and tables at today's
@@ -255,3 +260,6 @@ Joythish's look before its rebuild, and leaves this list when it's added to `ver
   4. *The outlined numeral* reverses the old "no big faded watermark" rule. Default: allowed once, on the
      homepage hero, as a shape.
   5. *Focus ring:* the boards show none. Default: 2px white, chosen by Claude (cyan retires with the old look).
+  6. *The off-season:* no board draws the weeks after the last race, when no race is on file ahead and the news
+     is quiet. Default: the hero holds the champion (a CHAMPION tag, the title's final points and margin), and
+     the next-race panel says when the next calendar is due instead of a countdown.
