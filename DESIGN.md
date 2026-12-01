@@ -43,15 +43,23 @@ colors:
     haas: "#B6BABD"
     audi: "#BB0022"        # never text
     cadillac: "#FFFFFF"
-  team-dark:               # the dark end of a team's face-tile gradient (the boards show four)
+  team-dark:               # the dark end of a team's face-tile gradient: four from the boards, the rest each channel at 48%
     mercedes: "#0A6B5D"
     mclaren: "#8A3D00"
     ferrari: "#6E0016"
     red-bull: "#1B3766"
+    aston-martin: "#104936"
+    alpine: "#7A415A"
+    williams: "#305E7A"
+    rb: "#31467A"
+    sauber: "#276C27"
+    haas: "#57595B"
+    audi: "#5A0010"
+    cadillac: "#7A7A7A"
 typography:
   display: { family: Barlow Condensed, weights: [500, 600, 700, 800], italic: [600, 700, 800] }
   body: { family: Barlow, weights: [400, 500, 600, 700], italic: [500] }
-  numbers: { family: Barlow Condensed, numerals: tabular (font-variant-numeric: tabular-nums) }
+  numbers: { family: Barlow Condensed, numerals: "tabular (font-variant-numeric: tabular-nums)" }
   desktop: { label: 13-14px, caption: 14px, body: 15-18px, section: 20px, row-name: 28px, title: 48px, hero: "clamp(72px, 10.8vw, 156px)", hero-sub: "clamp(40px, 5.6vw, 80px)" }
   phone: { label: 12-13px, caption: 13px, body: 15-16px, section: 17px, title: 40px, hero: 58px, hero-sub: 38px }
   minimum: { desktop-and-tablet: 13px, phone: 12px }
@@ -99,7 +107,8 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   muted subtitle (14px 600) beside or under it.
 - **Team colour carries the story's owner:** the hero's slab, the face tiles behind driver photos (a 160deg
   gradient from the team colour to its `team-dark`), and a dot or bar on rows. Team colour as text only where it
-  passes: Red Bull and Ferrari only as large text (24px, or 18.66px bold); Audi never.
+  passes: Red Bull and Ferrari only as large text (24px, or 18.66px bold); Audi never. Where a team's colour can't
+  be text at that size, the text takes `strong` and the colour goes on the slab, the tile or a bar.
 - **The engineer's lines** each carry a category label (14px 700, letter spacing 0.14em): RESULT, LAST YEAR and
   NEXT RACE in `muted`, championship lines in `title`, news in `news` with its age (NEWS · 2 H AGO). The line
   itself is Barlow 18px 600 in `text`, one sentence. A news line names its outlet ("via Motorsport.com", 14px
@@ -155,7 +164,7 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   motion goes in GSAP.
 
 ## The shell
-- **Desktop and tablet (768px and up):** a top bar, 64px tall, on `ground` with a 1px `rule` under it, inside the
+- **Desktop and tablet (from the width where it fits):** a top bar, 64px tall, on `ground` with a 1px `rule` under it, inside the
   1440px column with a 40px gutter:
   - the wordmark: a red slanted tile (40 by 30px) holding a white radio icon, then PITWALL in Barlow Condensed
     800 italic, 28px, letter spacing 0.02em;
@@ -163,11 +172,12 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
     letter spacing 0.07em, `muted`; the active one in white with a 3px `red` underline;
   - the red ASK THE ENGINEER button at the right end (slanted, 18px 700 italic, white): it opens the engineer,
     and replaces the old Chat nav item.
-- **Phone (under 768px):** a top bar with the wordmark (24px), a 44px Menu button (1px `control-rule` border)
-  and a 44px red ASK button. The menu holds the 7 items (its open state isn't drawn yet: the build's call).
+- **Phone, and any width where the full bar doesn't fit:** a top bar with the wordmark (24px), a 44px Menu button
+  (1px `control-rule` border) and a 44px red ASK button. No board shows a tablet: the full bar needs roughly 750 to
+  950px, more than 768px leaves inside its gutters, so the build measures it and the tablet likely takes this bar. The menu holds the 7 items (its open state isn't drawn yet: the build's call).
   There's no bottom tab bar (open question 3).
 - **Footer:** one line in Barlow 13px `muted`: "Unofficial fan project. Not affiliated with Formula 1, the FIA or
-  Formula One Management", then the data credits.
+  Formula One Management", then the data credits, whose links meet the 44px target (padding, not bigger text).
 - The sidebar, the breadcrumb bar and the phone tab bar retire with the old shell, on every page at once (the
   shell is shared), so the shell moves in the homepage build.
 
@@ -192,7 +202,7 @@ in its last 7 days, news on the other days; with no fresh news, the next race.
   the question box.
 - **The championships:** the drivers' top 5 (and the constructors' in race week), each row a position numeral
   (26 to 28px 800 italic; the leader's in a filled tile), the face tile, the code, the full name, the gap to the
-  leader, the points (28px 700) and a CHAMPION badge (13px 700 on `title`) once it's settled; FULL STANDINGS
+  leader, the points (28px 700) and a CHAMPION badge (13px 700, `ground` text on `title`) once it's settled; FULL STANDINGS
   links on.
 - **The next race:** ROUND n OF n, the name (48px 800 italic), the circuit line (15px 600 muted), LIGHTS OUT IN
   in `red-text` over the countdown (36 to 48px 800 digits, 13px labels), the local start time (16px 600) and the
@@ -206,7 +216,10 @@ in its last 7 days, news on the other days; with no fresh news, the next race.
 - The e2e suite and the check never reach the production API, the chat or OpenF1: the e2e build points both at
   `e2e/fixture-api.mjs`, which serves saved JSON from `e2e/fixtures/` and answers 404 to anything else.
 - The homepage build updates the check with this file: the font check expects Barlow and Barlow Condensed, the
-  smallest-text check moves to 13px and 12px, and new baselines need Joythish's OK (CLAUDE.md, Gates).
+  smallest-text check moves to 13px and 12px, and new baselines need Joythish's OK (CLAUDE.md, Gates). It also
+  updates `.claude/rules/design.md`, which auto-loads for every frontend file and restates the old rules (11px,
+  `text-f1-red-text`), and the comments and e2e notes that cite the old file (the 11px floor, #DC0000, the
+  sidebar and tab bar, the heading spacing, the two motion exceptions).
 
 ## Known departures (once this file is live)
 Every page but the homepage, until it's rebuilt: Standings, Races, a race, Drivers, a driver, Chat, Predictions,
@@ -217,12 +230,14 @@ Joythish's look before its rebuild, and leaves this list when it's added to `ver
 ## Draft notes (for the build; not rules)
 - **Landmine: this draft stays on its branch until the homepage build.** The UI check judges the live pages
   against DESIGN.md (`.claude/rules/design.md` sends every UI change here, and the screenshot judgment reads
-  this file). Merged before the build, it would fail today's homepage and every other page. It merges in the
-  same PR as the homepage build, with the new shell and the check's updates above.
-- **Sources:** option A, https://claude.ai/artifact/3ppNxowvZ6hhBzQi251FwU (#artboard-Main); the six boards
-  (news day, after a race and race week, each on desktop and phone), https://claude.ai/artifact/73NUAZNH1R7wAWSKyCjNGd;
-  the Nov 30 Decisions in `.brain/PLAN.md`; and the DESIGN.md this replaces (main at ba8c481). Sizes and colours
-  were read from the boards' own styles; contrast was computed with the WCAG formula.
+  this file). Merged before the build, it would fail today's homepage and every other page, and contradict the
+  approved phone tab-bar baseline (`frontend/e2e/shell.spec.ts-snapshots/tab-bar-w390-darwin.png`); docs-only
+  CI wouldn't stop that merge, so a review's PASS on this branch is never a merge OK. It merges in the same PR
+  as the homepage build, with the new shell and the check's updates above.
+- **Sources:** option A's homepage board and six more (news day, after a race and race week, each on desktop and
+  phone), private design canvases whose links are in the project's own notes, not in this public repo; Joythish's
+  Nov 30 decisions; and the DESIGN.md this replaces (main at ba8c481). Sizes and colours were read from the
+  boards' own styles; contrast was computed with the WCAG formula.
 - **Kept from the old file:** the formats, team colours and their text limits, the LIVE rule, the 300ms and
   400ms motion rules, GSAP, empty states, the engineer's honesty rule, accessibility, the Academy name, no light
   mode, the checks.
