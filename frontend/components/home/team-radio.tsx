@@ -244,9 +244,15 @@ function AskBox({ chips }: { chips: string[] }) {
           type="submit"
           disabled={isLoading || !draft.trim()}
           aria-label="Send"
-          className="flex h-[52px] w-14 shrink-0 cursor-pointer items-center justify-center bg-pw-red text-pw-strong transition-colors duration-100 ease-out hover:bg-pw-red-text disabled:cursor-not-allowed disabled:hover:bg-pw-red"
+          className="group flex h-[52px] w-14 shrink-0 cursor-pointer text-pw-strong [--slant:8px] disabled:cursor-not-allowed"
         >
-          <Send aria-hidden="true" className="h-5 w-5" />
+          {/* The red face carries the slant (the board's left end only), so the button keeps its focus ring */}
+          <SlantFace
+            start
+            className="justify-center bg-pw-red transition-colors duration-100 ease-out group-hover:bg-pw-red-text group-disabled:bg-pw-red"
+          >
+            <Send aria-hidden="true" className="h-5 w-5" />
+          </SlantFace>
         </button>
       </form>
     </div>

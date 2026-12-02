@@ -476,6 +476,19 @@ test("the top bar's ASK THE ENGINEER jumps to the question box", async ({ page }
   await expect(page.getByRole("textbox", { name: "Ask the race engineer" })).toBeInViewport();
 });
 
+// Option A's board slants the send button's left end only, so its right edge sits flush with the panel's; the
+// fill is on a face inside the button, which keeps the button's focus ring unclipped
+test("the send button's red face slants its left end only, as option A's board draws it", async ({ page }) => {
+  await openBriefing(page, "after-race-qatar", "2026-11-29T20:00:00Z");
+  const send = page.getByRole("button", { name: "Send" });
+  await expect(send).toBeVisible();
+  const clip = await send.evaluate((el) => ({
+    button: getComputedStyle(el).clipPath,
+    face: el.firstElementChild ? getComputedStyle(el.firstElementChild).clipPath : "none",
+  }));
+  expect(clip).toEqual({ button: "none", face: "polygon(8px 0px, 100% 0px, 100% 100%, 0px 100%)" });
+});
+
 // ── Asking again ─────────────────────────────────────────────────────────────
 
 test("an open page waiting on a result asks again within 5 minutes and shows the podium", async ({ page }) => {

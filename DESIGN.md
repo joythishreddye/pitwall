@@ -110,8 +110,9 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   gradient from the team colour to its `team-dark`), and a dot or bar on rows. Team colour as text only where it
   passes: Red Bull and Ferrari only as large text (24px, or 18.66px bold); Audi never. Where a team's colour can't
   be text at that size, the text takes `strong` and the colour goes on the slab, the tile or a bar.
-- **The engineer's lines** each carry a category label (14px 700, letter spacing 0.14em): RESULT, LAST YEAR and
-  NEXT RACE in `muted`, championship lines in `title`, news in `news` with its age (NEWS · 2 H AGO). The line
+- **The engineer's lines** each carry a category label (14px 700, letter spacing 0.14em): RESULT, LAST YEAR,
+  NEXT RACE, CLIMBER and OUT in `muted`, championship lines in `title`, news in `news` with its age (NEWS · 2 H
+  AGO). OUT's icon, where no driver's face leads the line, is `red-text`. The line
   itself is Barlow 18px 600 in `text`, one sentence. A news line names its outlet ("via Motorsport.com", 14px
   muted) and opens to the outlet's summary in quotes, a filled READ AT button and "Ask about this".
 - **Small red text uses `red-text`** (#FF5C6C). `red` (#D9001B) is for fills, the active underline and tags.
@@ -141,7 +142,8 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   300ms; counters show the value on load and animate only when the value changes (150ms). The UI check reads
   contrast 400ms after load, and half-faded text fails it. (The homepage's one exception, a chart's lines, is
   under Motion.)
-- No corner radius on panels, rows or tiles; controls get slanted ends, not rounded ones; `50%` only for dots,
+- No corner radius on panels, rows or tiles; controls get slanted ends, not rounded ones (the question box's send
+  button slants its left end only, flush with the panel's edge, as option A's board draws it); `50%` only for dots,
   avatars and markers.
 - No shadows for elevation, no glassmorphism or `backdrop-blur`. Gradients only in three places: the hero's team
   slab (with its thin diagonal stripes), the face tiles, and the photo's fade into the ground.

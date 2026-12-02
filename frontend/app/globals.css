@@ -154,6 +154,11 @@ button:focus {
   clip-path: polygon(var(--slant, 8px) 0, 100% 0, calc(100% - var(--slant, 8px)) 100%, 0 100%);
 }
 
+/* The left end only, for a control whose right edge sits flush with its panel's (the question box's send button) */
+@utility slant-start {
+  clip-path: polygon(var(--slant, 8px) 0, 100% 0, 100% 100%, 0 100%);
+}
+
 /* Numbers that sit in a column, count down or change: Barlow Condensed with tabular numerals */
 @utility font-num {
   font-family: var(--font-display);
