@@ -79,7 +79,7 @@ export function DataLinkDown({
         type="button"
         onClick={retryNow}
         disabled={isRetrying}
-        className="slant mt-5 inline-flex min-h-11 cursor-pointer items-center gap-2 bg-pw-raised px-5 font-display text-[16px] font-bold italic tracking-[0.06em] text-pw-strong transition-colors duration-100 ease-out [--slant:8px] hover:bg-pw-chip-hover disabled:cursor-not-allowed disabled:text-pw-muted"
+        className="slant-fill mt-5 inline-flex min-h-11 cursor-pointer items-center gap-2 px-5 font-display text-[16px] font-bold italic tracking-[0.06em] text-pw-strong [--slant-fill:var(--color-pw-raised)] [--slant:8px] hover:[--slant-fill:var(--color-pw-chip-hover)] disabled:cursor-not-allowed disabled:text-pw-muted disabled:hover:[--slant-fill:var(--color-pw-raised)]"
       >
         <RefreshCw className={`h-4 w-4 ${isRetrying ? "animate-spin" : ""}`} aria-hidden="true" />
         RETRY NOW

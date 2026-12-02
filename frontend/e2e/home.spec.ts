@@ -140,6 +140,12 @@ test("race week: the race's hero with its countdown and stakes, the sessions, th
   await expect(sessions.nth(4)).toContainText("RACE");
   await expect(weekend(page)).toContainText("ALL TIMES PST");
 
+  // The hero and the sessions tell the RACE WEEK line, so the engineer says the rest (a story is said once)
+  const lines = radio(page).getByRole("list", { name: "The briefing" }).getByRole("button");
+  await expect(lines).toHaveCount(3);
+  await expect(lines.nth(0)).toContainText("Antonelli is champion: 111 points clear.");
+  await expect(radio(page)).not.toContainText("Race week: Abu Dhabi");
+
   await expect(drivers(page).getByRole("listitem").first()).toContainText("CHAMPION");
   const teams = page.locator('section[aria-labelledby="constructors-heading"]');
   await expect(teams.getByRole("listitem").first()).toContainText("MERCEDES");
@@ -159,6 +165,20 @@ test("the off-season: the champion's hero, the final table and the title fight r
   ]);
   await expect(drivers(page)).toContainText("FINAL STANDINGS");
   await expect(drivers(page).getByRole("listitem").first()).toContainText("CHAMPION");
+  // The code over the full name, as the other views' tables show it
+  await expect(drivers(page).getByRole("listitem").first()).toContainText("Andrea Kimi Antonelli");
+  await expect(drivers(page).getByRole("listitem").nth(1)).toContainText("Max Verstappen");
+
+  // The hero tells the champion's line and the next-season panel the NEXT SEASON one (DESIGN.md call 6), so the
+  // engineer says the rest, and the greeting shows once
+  const lines = radio(page).getByRole("list", { name: "The briefing" }).getByRole("button");
+  await expect(lines).toHaveCount(2);
+  await expect(lines.nth(0)).toContainText("Verstappen is second, 49 ahead of Russell.");
+  await expect(lines.nth(1)).toContainText("Mercedes won the teams' title: 737 points.");
+  const next = page.locator('section[aria-labelledby="next-race-heading"]');
+  await expect(next).toContainText("NEXT SEASON");
+  await expect(next).toContainText("No 2027 dates yet. I'll brief you when there are.");
+  await expect(hero(page)).not.toContainText("Radio check");
 
   // Each driver's points carry their chart line's legend mark, so a number matches its line (DESIGN.md: team
   // colour wherever a driver appears): a team-colour square, or a dashed bar for a teammate's dashed line
@@ -248,6 +268,17 @@ test("an off-season whose standings stop short of the last round shows the seaso
   await expect(hero(page)).toContainText("OFF-SEASON");
   await expect(hero(page).getByText("CHAMPION", { exact: true })).toHaveCount(0);
   await expect(drivers(page).getByText("CHAMPION", { exact: true })).toHaveCount(0);
+  // The plain hero tells no line, so the engineer keeps the champion's; the greeting stays in TEAM RADIO
+  await expect(radio(page)).toContainText("Antonelli is the 2026 champion.");
+  await expect(hero(page)).not.toContainText("Radio check");
+});
+
+test("with next season's calendar in, the off-season's panel says when it starts", async ({ page }) => {
+  await openBriefing(page, "off-season-2027-calendar-in", "2027-01-10T13:00:00Z");
+  const next = page.locator('section[aria-labelledby="next-race-heading"]');
+  await expect(next).toContainText("2027 starts Sat 6 Mar in Melbourne.");
+  await expect(next).toContainText("Round 1 is the Australian Grand Prix");
+  await expect(radio(page)).not.toContainText("2027 starts");
 });
 
 test("a title fight with no drivers says its chart isn't ready", async ({ page }) => {
@@ -728,12 +759,10 @@ test.describe("with motion", () => {
   test("the engineer's calls show whole from the first frame, with no typing", async ({ page }) => {
     await openOffSeasonPaused(page);
     const calls = radio(page).locator("[data-call]");
-    await stepUntil(page, calls, 4);
+    await stepUntil(page, calls, 2);
     expect(await calls.allTextContents()).toEqual([
-      "Antonelli is the 2026 champion.",
       "Verstappen is second, 49 ahead of Russell.",
       "Mercedes won the teams' title: 737 points.",
-      "No 2027 dates yet. I'll brief you when there are.",
     ]);
     const hidden = await calls.evaluateAll((els) =>
       els.filter((el) => getComputedStyle(el).visibility !== "visible" || getComputedStyle(el).clipPath !== "none").length,

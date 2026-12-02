@@ -122,6 +122,33 @@ test.describe("the shell", () => {
     expect(small, "shell controls under 44 px").toEqual([]);
   });
 
+  // clip-path clips an outline too, so a clipped link or button would hide the 2px focus ring (DESIGN.md call 5):
+  // slanted controls paint their shape behind them instead (globals.css, slant-fill and slant-outline)
+  test("no link or button on the homepage is clipped, so each shows its focus ring", async ({ page }) => {
+    await openHome(page);
+    const clipped = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("header a, header button, main a, main button")]
+        .filter((el) => getComputedStyle(el).clipPath !== "none")
+        .map((el) => el.textContent?.trim() || el.getAttribute("aria-label")),
+    );
+    expect(clipped, "clipped controls").toEqual([]);
+    // The ring itself: a focused hero button draws its 2px white outline outside the button
+    const button = page.getByRole("link", { name: "FINAL STANDINGS" });
+    await button.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(button).toBeFocused();
+    // Polled: one run read the button's style before its ring applied
+    await expect
+      .poll(() =>
+        button.evaluate((el) => {
+          const style = getComputedStyle(el);
+          return { width: style.outlineWidth, style: style.outlineStyle, colour: style.outlineColor };
+        }),
+      )
+      .toEqual({ width: "2px", style: "solid", colour: "rgb(255, 255, 255)" });
+  });
+
   test("no text in the shell is under 13 px, or 12 px on a phone", async ({ page }) => {
     await openHome(page);
     const floor = (page.viewportSize()?.width ?? 0) < 768 ? 12 : 13;

@@ -7,10 +7,8 @@ import { formatGap, formatRaceTime } from "@/lib/format";
 import {
   afterRaceMeta,
   afterRaceStandfirst,
-  decidedChampion,
   formatPoints,
   hasSprint,
-  lineByTag,
   pointsAtStake,
   raceWeekName,
   roundOf,
@@ -19,7 +17,7 @@ import {
   standingsRound,
   weekendSpan,
 } from "@/lib/home";
-import type { Briefing, PodiumPicture, SessionsPicture, TitleFightPicture } from "@/lib/schemas/briefing";
+import type { Briefing, BriefingLine, PodiumPicture, SessionsPicture, TitleFightPicture } from "@/lib/schemas/briefing";
 import type { RaceDetail } from "@/lib/schemas/races";
 import type { StandingsResponse } from "@/lib/schemas/standings";
 import { cn } from "@/lib/utils";
@@ -299,22 +297,29 @@ export function RaceWeekHero({
 
 // ── The off-season ───────────────────────────────────────────────────────────
 
-export function OffSeasonHero({ briefing, picture }: { briefing: Briefing; picture: TitleFightPicture }) {
-  const champion = decidedChampion(briefing.lines);
-  const r = roundOf(briefing.meta);
-  // The champion's hero only once the standings are complete: the season's last round, never a partial table
-  const complete = !!r && r.round === r.of && picture.afterRound === r.of;
+/**
+ * The champion's hero once the standings are complete (`champion`, from offSeasonChampion: the season's last round,
+ * never a partial table); else the season's name. The briefing's intro is TEAM RADIO's greeting, so neither hero
+ * repeats it.
+ */
+export function OffSeasonHero({
+  briefing,
+  picture,
+  champion,
+}: {
+  briefing: Briefing;
+  picture: TitleFightPicture;
+  champion: { code: string; line: BriefingLine | undefined } | null;
+}) {
   const top = picture.drivers[0];
-  const line = lineByTag(briefing.lines, "CHAMPION") ?? lineByTag(briefing.lines, "TITLE");
-  const face = line?.drivers.find((d) => d.code === champion);
+  const r = roundOf(briefing.meta);
 
-  if (!champion || !complete || !top || top.code !== champion) {
+  if (!champion || !top || !r) {
     return (
       <HeroFrame labelledBy={HEADING} from="var(--color-pw-red)" to="var(--color-pw-red-dark)">
         <Tag>OFF-SEASON</Tag>
         <Meta>{briefing.meta}</Meta>
         <HeroTitle name={briefing.title} sub={null} />
-        <Standfirst>{briefing.intro}</Standfirst>
         <Buttons>
           <HeroButton href="/standings" filled>
             STANDINGS
@@ -325,6 +330,8 @@ export function OffSeasonHero({ briefing, picture }: { briefing: Briefing; pictu
     );
   }
 
+  const line = champion.line;
+  const face = line?.drivers.find((d) => d.code === champion.code);
   const teamId = top.constructorRef;
   const points = top.points.at(-1) ?? 0;
   const runnerUp = picture.drivers[1];

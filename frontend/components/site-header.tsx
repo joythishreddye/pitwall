@@ -63,7 +63,7 @@ function AskButton({ pathname, short }: { pathname: string; short?: boolean }) {
       href={askHref(pathname)}
       aria-label={short ? "Ask the engineer" : undefined}
       className={cn(
-        "slant flex h-11 shrink-0 cursor-pointer items-center gap-2.5 bg-pw-red font-display text-[18px] font-bold italic tracking-[0.05em] text-pw-strong",
+        "slant-fill flex h-11 shrink-0 cursor-pointer items-center gap-2.5 font-display text-[18px] font-bold italic tracking-[0.05em] text-pw-strong [--slant-fill:var(--color-pw-red)]",
         short ? "px-[18px] [--slant:9px]" : "px-6 [--slant:10px]",
       )}
     >

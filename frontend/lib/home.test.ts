@@ -8,11 +8,13 @@ import {
   gridWords,
   hasSprint,
   nextRace,
+  offSeasonChampion,
   ordinal,
   pointsAtStake,
   pointsBehind,
   raceStartInstant,
   raceWeekName,
+  radioLines,
   roundOf,
   splitStartText,
   splitWinTitle,
@@ -173,6 +175,30 @@ describe("the championships", () => {
     expect(decidedChampion([line("TITLE", "Antonelli leads by 98 with two races left.", ["ANT"])])).toBeNull();
     expect(decidedChampion([line("TITLE", "Antonelli is the reigning champion.", ["ANT"])])).toBeNull();
     expect(decidedChampion([line("RESULT", "Antonelli is champion.", ["ANT"])])).toBeNull();
+  });
+
+  it("names the off-season hero's champion only once the season's last round is in and he leads it", () => {
+    const champion = line("CHAMPION", "Antonelli is the 2026 champion.", ["ANT"]);
+    const lines = [champion, line("NEXT SEASON", "No 2027 dates yet.")];
+    const final = { meta: "Final standings after round 23 of 23", lines };
+    const fight = { afterRound: 23, drivers: [{ code: "ANT" }, { code: "VER" }] };
+    expect(offSeasonChampion(final, fight)).toEqual({ code: "ANT", line: champion });
+    // A title fight stopped short, a meta short of the last round, another leader, an open title: no champion
+    expect(offSeasonChampion(final, { ...fight, afterRound: 22 })).toBeNull();
+    expect(offSeasonChampion({ ...final, meta: "Standings after round 22 of 23" }, fight)).toBeNull();
+    expect(offSeasonChampion(final, { ...fight, drivers: [{ code: "VER" }] })).toBeNull();
+    expect(
+      offSeasonChampion({ ...final, lines: [line("TITLE", "Antonelli leads by 98.", ["ANT"])] }, fight),
+    ).toBeNull();
+    // Told by a TITLE line when there's no CHAMPION line
+    const title = line("TITLE", "Antonelli is champion: 104 points clear.", ["ANT"]);
+    expect(offSeasonChampion({ ...final, lines: [title] }, fight)).toEqual({ code: "ANT", line: title });
+  });
+
+  it("leaves out of TEAM RADIO the lines told elsewhere on the page", () => {
+    const lines = [line("RACE WEEK", "Race week: Abu Dhabi."), line("TITLE", "Antonelli is champion.")];
+    expect(radioLines(lines, ["RACE WEEK"]).map((l) => l.tag)).toEqual(["TITLE"]);
+    expect(radioLines(lines, [undefined]).map((l) => l.tag)).toEqual(["RACE WEEK", "TITLE"]);
   });
 
   it("writes points behind with a minus sign, and points as integers", () => {

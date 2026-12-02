@@ -157,6 +157,27 @@ export function lineByTag(lines: BriefingLine[], tag: string): BriefingLine | un
   return lines.find((l) => l.tag === tag);
 }
 
+/**
+ * The off-season hero's champion, the one rule for the hero and the page around it: the briefing calls the title
+ * decided, its meta and the title fight both reach the season's last round, and the fight's leader is that driver.
+ * `line` is the line the hero tells (CHAMPION, else TITLE). Null: the plain OFF-SEASON hero.
+ */
+export function offSeasonChampion(
+  briefing: Pick<Briefing, "meta" | "lines">,
+  picture: { afterRound: number; drivers: { code?: string | null }[] },
+): { code: string; line: BriefingLine | undefined } | null {
+  const code = decidedChampion(briefing.lines);
+  const r = roundOf(briefing.meta);
+  if (!code || !r || r.round !== r.of || picture.afterRound !== r.of) return null;
+  if (picture.drivers[0]?.code !== code) return null;
+  return { code, line: lineByTag(briefing.lines, "CHAMPION") ?? lineByTag(briefing.lines, "TITLE") };
+}
+
+/** TEAM RADIO's lines: the briefing's, less the ones the hero or a panel already tells (a story is said once). */
+export function radioLines(lines: BriefingLine[], toldElsewhere: (string | undefined)[]): BriefingLine[] {
+  return lines.filter((l) => !toldElsewhere.includes(l.tag));
+}
+
 /** Points behind the leader with a true minus sign, "−111"; the leader shows nothing. */
 export function pointsBehind(points: number, leader: number): string | null {
   const gap = Math.round(leader - points);

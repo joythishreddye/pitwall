@@ -191,7 +191,7 @@ function AskBox({ chips }: { chips: string[] }) {
               disabled={isLoading}
               onClick={() => void sendMessage(chip, { chip: true })}
               // Vertical padding, so a chip that wraps to two lines on a phone still reads (#142's note)
-              className="slant min-h-11 cursor-pointer bg-pw-raised-2 px-[18px] py-2 text-left font-body text-[15px] leading-snug font-medium text-pw-secondary transition-colors duration-100 ease-out [--slant:6px] hover:bg-pw-chip-hover hover:text-pw-strong disabled:cursor-not-allowed disabled:text-pw-muted disabled:hover:bg-pw-raised-2"
+              className="slant-fill min-h-11 cursor-pointer px-[18px] py-2 text-left font-body text-[15px] leading-snug font-medium text-pw-secondary transition-colors duration-100 ease-out [--slant-fill:var(--color-pw-raised-2)] [--slant:6px] hover:text-pw-strong hover:[--slant-fill:var(--color-pw-chip-hover)] disabled:cursor-not-allowed disabled:text-pw-muted disabled:hover:[--slant-fill:var(--color-pw-raised-2)]"
             >
               {chip}
             </button>

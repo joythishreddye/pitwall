@@ -75,7 +75,10 @@ export function PanelLink({ href, children }: { href: string; children: ReactNod
   );
 }
 
-/** The hero's buttons: a filled white one and an outline one, 48px tall with slanted ends. */
+/**
+ * The hero's buttons: a filled white one and an outline one (a 1px control-rule edge), 48px tall with slanted
+ * ends. The shape is painted behind the link (slant-fill, slant-outline), so its focus ring shows.
+ */
 export function HeroButton({
   href,
   children,
@@ -86,10 +89,10 @@ export function HeroButton({
   filled?: boolean;
 }) {
   const className = cn(
-    "slant inline-flex h-12 cursor-pointer items-center gap-2 px-6 font-display text-[17px] font-bold italic tracking-[0.06em] transition-colors duration-100 ease-out [--slant:10px]",
+    "inline-flex h-12 cursor-pointer items-center gap-2 px-6 font-display text-[17px] font-bold italic tracking-[0.06em] [--slant:10px]",
     filled
-      ? "bg-pw-strong text-pw-ground hover:bg-pw-secondary"
-      : "bg-pw-raised text-pw-strong hover:bg-pw-chip-hover",
+      ? "slant-fill text-pw-ground [--slant-fill:var(--color-pw-strong)] hover:[--slant-fill:var(--color-pw-secondary)]"
+      : "slant-outline text-pw-strong hover:[--slant-fill:var(--color-pw-raised)]",
   );
   // A jump within the page (#ask, #weekend) is a plain anchor; a page is a Link
   if (href.startsWith("#")) {

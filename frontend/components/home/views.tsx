@@ -3,8 +3,23 @@
 import type { ReactNode } from "react";
 import { useRaceCalendar, useRaceDetail } from "@/lib/hooks/use-races";
 import { useStandings } from "@/lib/hooks/use-standings";
-import { decidedChampion, lineByTag, nextRace, roundOf, standingsRound } from "@/lib/home";
-import type { Briefing, Face, PodiumPicture, SessionsPicture, TitleFightPicture } from "@/lib/schemas/briefing";
+import {
+  decidedChampion,
+  lineByTag,
+  nextRace,
+  offSeasonChampion,
+  radioLines,
+  roundOf,
+  standingsRound,
+} from "@/lib/home";
+import type {
+  Briefing,
+  BriefingLine,
+  Face,
+  PodiumPicture,
+  SessionsPicture,
+  TitleFightPicture,
+} from "@/lib/schemas/briefing";
 import type { StandingsResponse } from "@/lib/schemas/standings";
 import { ConstructorsTable, DriversTable, driverRow, TablePending, type DriverRow } from "./championships";
 import { AfterRaceHero, OffSeasonHero, RaceWeekHero } from "./heroes";
@@ -14,12 +29,15 @@ import { TeamRadio } from "./team-radio";
 // The homepage's three views (DESIGN.md, The homepage): the hero, then TEAM RADIO beside the championships and the
 // next race. The briefing picks the view; each view asks only for what its panels show.
 
-/** TEAM RADIO on the left (7 parts), the panels on the right (5); stacked in the same order below about 1080px. */
-function MainGrid({ briefing, children }: { briefing: Briefing; children: ReactNode }) {
+/**
+ * TEAM RADIO on the left (7 parts), the panels on the right (5); stacked in the same order below about 1080px.
+ * `lines` are the ones no hero or panel tells (radioLines).
+ */
+function MainGrid({ briefing, lines, children }: { briefing: Briefing; lines: BriefingLine[]; children: ReactNode }) {
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-start gap-6 px-4 py-8 md:px-10 md:py-10">
       <div className="min-w-0 flex-[7_1_560px]">
-        <TeamRadio intro={briefing.intro} lines={briefing.lines} chips={briefing.chips} />
+        <TeamRadio intro={briefing.intro} lines={lines} chips={briefing.chips} />
       </div>
       <div className="flex min-w-0 flex-[5_1_420px] flex-col gap-6">{children}</div>
     </div>
@@ -94,11 +112,13 @@ export function AfterRaceView({ briefing, picture }: { briefing: Briefing; pictu
   const calendar = useRaceCalendar(season ?? 0, season != null);
   // The next race from the briefing's own moment, so the page needs no clock of its own to pick it
   const next = calendar.data ? nextRace(calendar.data, Date.parse(briefing.generatedAt)) : null;
+  // With no race ahead, the next-season panel tells the NEXT SEASON line
+  const nextSeason = !next && (!!calendar.data || calendar.isError);
 
   return (
     <>
       <AfterRaceHero briefing={briefing} picture={picture} detail={detail.data} standings={standings.data} />
-      <MainGrid briefing={briefing}>
+      <MainGrid briefing={briefing} lines={radioLines(briefing.lines, nextSeason ? ["NEXT SEASON"] : [])}>
         {season != null ? (
           <DriversPanel briefing={briefing} standings={standings.data} season={season} failed={standings.isError} />
         ) : (
@@ -106,7 +126,7 @@ export function AfterRaceView({ briefing, picture }: { briefing: Briefing; pictu
         )}
         {next && calendar.data ? (
           <NextRacePanel race={next} total={calendar.data.length} />
-        ) : calendar.data || calendar.isError ? (
+        ) : nextSeason ? (
           <NextSeasonPanel line={lineByTag(briefing.lines, "NEXT SEASON")} />
         ) : null}
       </MainGrid>
@@ -137,7 +157,8 @@ export function RaceWeekView({
     <>
       <RaceWeekHero briefing={briefing} picture={picture} stale={stale} />
       <Weekend sessions={picture.sessions} stale={stale} />
-      <MainGrid briefing={briefing}>
+      {/* The hero and the sessions tell the RACE WEEK line: the race, its round, its circuit and its times */}
+      <MainGrid briefing={briefing} lines={radioLines(briefing.lines, ["RACE WEEK"])}>
         <DriversPanel briefing={briefing} standings={data} season={year} failed={standings.isError} />
         {data?.constructor_standings?.length ? (
           <ConstructorsTable
@@ -161,7 +182,7 @@ function finalRows(briefing: Briefing, picture: TitleFightPicture): DriverRow[] 
     return {
       position: i + 1,
       code,
-      name: d.surname,
+      name: d.name || d.surname,
       teamRef: d.constructorRef,
       points: d.points.at(-1) ?? 0,
       face: faces.find((f) => f.code === code) ?? null,
@@ -172,22 +193,26 @@ function finalRows(briefing: Briefing, picture: TitleFightPicture): DriverRow[] 
 export function OffSeasonView({ briefing, picture }: { briefing: Briefing; picture: TitleFightPicture }) {
   const r = roundOf(briefing.meta);
   const complete = !!r && r.round === r.of && picture.afterRound === r.of;
-  const champion = complete ? decidedChampion(briefing.lines) : null;
+  // One rule for the hero and the table's badge (lib/home.ts)
+  const champion = offSeasonChampion(briefing, picture);
   const rows = finalRows(briefing, picture);
+  // The champion's hero tells his line, the next-season panel the NEXT SEASON line
+  const lines = radioLines(briefing.lines, [champion?.line?.tag, "NEXT SEASON"]);
   return (
     <>
-      <OffSeasonHero briefing={briefing} picture={picture} />
-      <MainGrid briefing={briefing}>
+      <OffSeasonHero briefing={briefing} picture={picture} champion={champion} />
+      <MainGrid briefing={briefing} lines={lines}>
         {rows.length > 0 && (
           <DriversTable
             rows={rows}
             title={complete ? "FINAL STANDINGS" : "DRIVERS' CHAMPIONSHIP"}
             subtitle={`${picture.season} · AFTER ROUND ${picture.afterRound}${r ? ` OF ${r.of}` : ""}`}
-            champion={rows[0]?.code === champion ? champion : null}
+            champion={champion?.code ?? null}
           />
         )}
-        {/* No next-season panel: the engineer's NEXT SEASON line says it, and a story is said once (DESIGN.md) */}
         <TitleFightPanel picture={picture} />
+        {/* DESIGN.md call 6: the next-race panel says when the next season starts, or that its dates aren't in */}
+        <NextSeasonPanel line={lineByTag(briefing.lines, "NEXT SEASON")} />
       </MainGrid>
     </>
   );
