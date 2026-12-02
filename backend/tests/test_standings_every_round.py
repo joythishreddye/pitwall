@@ -347,13 +347,18 @@ def test_a_driver_who_changed_teams_shows_his_latest_one() -> None:
         "ferrari",
         "Ferrari",
     )
+    # Each response's own races read must ask for the round: the chart's
+    # would otherwise cover for the table's
+    table_races = list(selected["races"])
     progression = get_standings_progression(2026, db, top=3)
     teams = {p.driver_ref: p.constructor_ref for p in progression}
     assert teams["hamilton"] == "ferrari"
     team_reads = [c for c in selected["race_results"] if "constructors" in c]
     assert len(team_reads) == 2
     assert all("race_id" in c for c in team_reads)
-    assert any("round" in c for c in selected["races"])
+    chart_races = selected["races"][len(table_races) :]
+    assert table_races and all("round" in c for c in table_races)
+    assert chart_races and all("round" in c for c in chart_races)
 
 
 def _constructor(sid: int, rnd: int, points: float) -> dict:
