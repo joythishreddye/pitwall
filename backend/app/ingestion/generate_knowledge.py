@@ -315,6 +315,9 @@ def generate_driver_profiles(supabase: Client) -> int:
                 "season_results": [],
             }
         drivers[did]["season_results"].append(row)
+        # Rows go in round order, so a driver who moved mid-season ends on
+        # his latest team
+        drivers[did]["team"] = row["constructors"]
 
     # Fetch career stats for all grid drivers
     driver_ids = list(drivers.keys())
