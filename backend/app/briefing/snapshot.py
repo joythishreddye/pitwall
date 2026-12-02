@@ -513,6 +513,11 @@ def _race_info(rows: Rows, race: _Race, sprint_run: bool = False) -> RaceInfo:
     )
 
 
+def _full_name(driver: dict) -> str:
+    """'Andrea Kimi Antonelli': the forename and surname, either one if that's all."""
+    return " ".join(n for n in (driver.get("forename"), driver.get("surname")) if n)
+
+
 def _podium(rows: Rows, results: Iterable[dict]) -> tuple[PodiumPlace, ...]:
     top = sorted(
         (x for x in results if x.get("position") in (1, 2, 3)),
@@ -530,9 +535,7 @@ def _podium(rows: Rows, results: Iterable[dict]) -> tuple[PodiumPlace, ...]:
                 code=_code(driver),
                 driver_ref=driver.get("ref") or "",
                 last=driver.get("surname") or "",
-                name=" ".join(
-                    n for n in (driver.get("forename"), driver.get("surname")) if n
-                ),
+                name=_full_name(driver),
                 team=team.get("name") or "",
                 team_id=team.get("ref") or "",
                 grid=int(x["grid"]),
@@ -666,6 +669,7 @@ def assemble(rows: Rows, now: datetime) -> Moment:
             wins=wins,
             ref=rows.drivers.get(did, {}).get("ref") or "",
             team_id=rows.constructors.get(team_of.get(did, -1), {}).get("ref") or "",
+            name=_full_name(rows.drivers.get(did, {})),
         )
         for did, points, wins in drivers
     )

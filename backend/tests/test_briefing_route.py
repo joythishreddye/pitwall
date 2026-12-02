@@ -420,6 +420,22 @@ async def test_the_title_fight_gives_each_drivers_code_for_its_end_label(
     assert all(d["code"] for d in drivers)
 
 
+async def test_the_title_fight_gives_each_drivers_full_name_for_the_final_table(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The off-season's final table shows the code over the full name, as the
+    # standings do in the other views
+    example = BY_SLUG["off-season-2026"]
+    response = await _get(
+        monkeypatch, FakeSupabase(example_tables(example)), example.now
+    )
+
+    drivers = response.json()["picture"]["drivers"]
+    assert drivers[0]["name"] == "Andrea Kimi Antonelli"
+    assert drivers[1]["name"] == "Max Verstappen"
+    assert all(d["name"] for d in drivers)
+
+
 # A finished race keeps the day it ran at its circuit, as the races list, race
 # and driver pages show it (app/race_days.py): Las Vegas's Saturday night race
 # is a Sunday in UTC and in Tokyo, and Qatar's evening race is a Monday in Tokyo

@@ -68,6 +68,7 @@ class Driver:
     wins: int
     ref: str = ""  # "antonelli": the title fight's key
     team_id: str = ""  # "mercedes": his face tile's colour
+    name: str = ""  # "Andrea Kimi Antonelli": the off-season's final table
 
 
 @dataclass(frozen=True)

@@ -73,6 +73,7 @@
         "driverRef": "antonelli",
         "code": "ANT",
         "surname": "Antonelli",
+        "name": "Andrea Kimi Antonelli",
         "constructorRef": "mercedes",
         "rounds": [
           1,
@@ -129,6 +130,7 @@
         "driverRef": "max_verstappen",
         "code": "VER",
         "surname": "Verstappen",
+        "name": "Max Verstappen",
         "constructorRef": "red_bull",
         "rounds": [
           1,
@@ -185,6 +187,7 @@
         "driverRef": "russell",
         "code": "RUS",
         "surname": "Russell",
+        "name": "George Russell",
         "constructorRef": "mercedes",
         "rounds": [
           1,
@@ -241,6 +244,7 @@
         "driverRef": "norris",
         "code": "NOR",
         "surname": "Norris",
+        "name": "Lando Norris",
         "constructorRef": "mclaren",
         "rounds": [
           1,
@@ -297,6 +301,7 @@
         "driverRef": "hamilton",
         "code": "HAM",
         "surname": "Hamilton",
+        "name": "Lewis Hamilton",
         "constructorRef": "ferrari",
         "rounds": [
           1,
