@@ -5,31 +5,34 @@ const CREDITS = [
   { label: "CC BY-NC-SA 4.0", href: "https://creativecommons.org/licenses/by-nc-sa/4.0/" },
 ] as const;
 
-/** Disclaimer and data credits, required by the sources' licenses. */
+/** Disclaimer and data credits, required by the sources' licenses (DESIGN.md, The shell: Barlow 13px, muted). */
 export function SiteFooter() {
   return (
-    <footer className="border-t border-f1-grid px-6 py-4 text-[11px] leading-relaxed text-f1-muted md:px-8">
-      <p>
-        Unofficial fan project. Not affiliated with Formula 1, the FIA or Formula One
-        Management. F1 and related marks are trademarks of Formula One Licensing B.V.
-      </p>
-      <p className="mt-1">
-        Race data from Jolpica, OpenF1 and FastF1, used non-commercially under CC
-        BY-NC-SA 4.0. Circuit maps by julesr0y (CC BY 4.0) and bacinger (MIT). Driver photos © Formula 1.
-      </p>
-      <nav aria-label="Data sources" className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
-        {CREDITS.map(({ label, href }) => (
-          <a
-            key={href}
-            href={href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="underline decoration-f1-grid underline-offset-2 transition-colors duration-150 hover:text-f1-text"
-          >
-            {label}
-          </a>
-        ))}
-      </nav>
+    <footer className="border-t border-pw-rule font-body">
+      <div className="mx-auto w-full max-w-[1440px] px-4 pt-[22px] pb-4 text-[13px] leading-relaxed text-pw-muted md:px-10">
+        <p>
+          Unofficial fan project. Not affiliated with Formula 1, the FIA or Formula One Management. F1 and related
+          marks are trademarks of Formula One Licensing B.V.
+        </p>
+        <p className="mt-1">
+          Race data from Jolpica, OpenF1 and FastF1, used non-commercially under CC BY-NC-SA 4.0. Circuit maps by
+          julesr0y (CC BY 4.0) and bacinger (MIT). Driver photos © Formula 1.
+        </p>
+        {/* Each link's box is 44px tall for touch, by padding, not bigger text */}
+        <nav aria-label="Data sources" className="mt-1 flex flex-wrap gap-x-4">
+          {CREDITS.map(({ label, href }) => (
+            <a
+              key={href}
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 cursor-pointer items-center underline decoration-pw-rule underline-offset-2 transition-colors duration-100 ease-out hover:text-pw-strong"
+            >
+              {label}
+            </a>
+          ))}
+        </nav>
+      </div>
     </footer>
   );
 }

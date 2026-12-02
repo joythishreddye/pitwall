@@ -1,0 +1,166 @@
+"use client";
+
+import { useEffect, useId, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Menu, Mic, Radio, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+// The top bar (DESIGN.md, The shell): the wordmark, 7 items and the red ASK THE ENGINEER button, which replaces the
+// old Chat item. Where the full bar doesn't fit (phones and tablets, below 1200px: it needs about 1190px with its
+// gutters), a phone bar takes its place: the wordmark, a Menu button holding the 7 items, and a red ASK button.
+const NAV_ITEMS = [
+  { href: "/", label: "HOME" },
+  { href: "/standings", label: "STANDINGS" },
+  { href: "/races", label: "RACES" },
+  { href: "/drivers", label: "DRIVERS" },
+  { href: "/predictions", label: "PREDICTIONS" },
+  // A link to the Live page, not a status label (DESIGN.md, Don't)
+  { href: "/live", label: "LIVE" },
+  { href: "/academy", label: "ACADEMY" },
+] as const;
+
+function isActive(pathname: string, href: string): boolean {
+  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** The engineer: the question box on the homepage, the chat page anywhere else. */
+function askHref(pathname: string): string {
+  return pathname === "/" ? "#ask" : "/chat";
+}
+
+function Wordmark({ small }: { small?: boolean }) {
+  return (
+    <Link
+      href="/"
+      aria-label="PitWall home"
+      className="flex h-11 shrink-0 cursor-pointer items-center gap-3 text-pw-text"
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "slant flex items-center justify-center bg-pw-red",
+          small ? "h-[27px] w-9 [--slant:7px]" : "h-[30px] w-10 [--slant:8px]",
+        )}
+      >
+        <Radio className="h-[18px] w-[18px] text-pw-strong" strokeWidth={2.2} />
+      </span>
+      <span
+        className={cn(
+          "font-display font-extrabold italic tracking-[0.02em]",
+          small ? "text-[24px]" : "text-[28px]",
+        )}
+      >
+        PITWALL
+      </span>
+    </Link>
+  );
+}
+
+function AskButton({ pathname, short }: { pathname: string; short?: boolean }) {
+  return (
+    <a
+      href={askHref(pathname)}
+      aria-label={short ? "Ask the engineer" : undefined}
+      className={cn(
+        "slant flex h-11 shrink-0 cursor-pointer items-center gap-2.5 bg-pw-red font-display text-[18px] font-bold italic tracking-[0.05em] text-pw-strong",
+        short ? "px-[18px] [--slant:9px]" : "px-6 [--slant:10px]",
+      )}
+    >
+      <Mic className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden="true" />
+      {short ? "ASK" : "ASK THE ENGINEER"}
+    </a>
+  );
+}
+
+export function SiteHeader() {
+  const pathname = usePathname();
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const menuId = useId();
+  // The menu belongs to the page it was opened on, so moving to another page closes it without an effect
+  const open = menuFor === pathname;
+
+  // Escape closes the open menu
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuFor(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  return (
+    <header className="border-b border-pw-rule bg-pw-ground font-body">
+      {/* The full bar */}
+      <div className="mx-auto hidden h-16 w-full max-w-[1440px] items-center gap-10 px-10 min-[1200px]:flex">
+        <Wordmark />
+        <nav aria-label="Main" className="flex h-full items-stretch gap-7">
+          {NAV_ITEMS.map(({ href, label }) => {
+            const active = isActive(pathname, href);
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex cursor-pointer items-center border-b-[3px] pt-[3px] font-display text-[17px] font-semibold tracking-[0.07em] transition-colors duration-100 ease-out",
+                  active
+                    ? "border-pw-red text-pw-strong"
+                    : "border-transparent text-pw-muted hover:text-pw-strong",
+                )}
+              >
+                {label}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="ml-auto">
+          <AskButton pathname={pathname} />
+        </div>
+      </div>
+
+      {/* The phone bar: also tablets, where the full bar doesn't fit */}
+      <div className="flex h-[60px] items-center gap-2 px-4 min-[1200px]:hidden">
+        <Wordmark small />
+        <button
+          type="button"
+          aria-label={open ? "Close menu" : "Open menu"}
+          aria-expanded={open}
+          aria-controls={menuId}
+          onClick={() => setMenuFor(open ? null : pathname)}
+          className="ml-auto flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center border border-pw-control-rule bg-pw-panel text-pw-text transition-colors duration-100 ease-out hover:bg-pw-hover"
+        >
+          {open ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+        </button>
+        <AskButton pathname={pathname} short />
+      </div>
+      {open && (
+        <nav id={menuId} aria-label="Menu" className="border-t border-pw-rule bg-pw-ground min-[1200px]:hidden">
+          <ul className="flex flex-col py-2">
+            {NAV_ITEMS.map(({ href, label }) => {
+              const active = isActive(pathname, href);
+              return (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setMenuFor(null)}
+                    className={cn(
+                      "flex min-h-12 cursor-pointer items-center border-l-[3px] px-[13px] font-display text-[18px] font-semibold tracking-[0.07em] transition-colors duration-100 ease-out",
+                      active
+                        ? "border-pw-red text-pw-strong"
+                        : "border-transparent text-pw-muted hover:bg-pw-hover hover:text-pw-strong",
+                    )}
+                  >
+                    {label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      )}
+    </header>
+  );
+}
