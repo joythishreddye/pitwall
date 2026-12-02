@@ -203,6 +203,15 @@ def load_rows(
                     f"{rnd.season} round {rnd.round} ({rnd.circuit_ref} in the "
                     f"file, {circuit_at[key] or 'no circuit'} stored)"
                 )
+        # A stored round the file doesn't list (added after it was written)
+        # counts as a sprint weekend too, so name it as well
+        listed = {rnd.round for rnd in rounds}
+        if rounds:
+            unmatched += [
+                f"{season} round {r} (not in the file)"
+                for s, r in sorted(circuit_at)
+                if s == season and r not in listed
+            ]
     if unmatched:
         logger.warning(
             "The session times file doesn't match %s: the briefing counts each "
@@ -798,11 +807,12 @@ def _reigning(rows: Rows, season: int) -> Reigning | None:
     None unless both tables reach the season's last round with results:
     standings that stop before the finale could name the wrong champion. None
     too when that stored round is a sprint weekend and the table's wins fall
-    short of the Grands Prix run up to it: stored after the sprint, it lacks
-    the Grand Prix. Seasons further back load only each table's top row, whose
-    wins alone fall short, so a sprint finale there names none. Standings
-    stored after the sprint of a round with no results yet can't be told
-    apart.
+    short of the season's rounds up to it, with results or not (a round whose
+    results are missing would otherwise hide the gap): stored after the
+    sprint, it lacks the Grand Prix. Seasons further back load only each
+    table's top row, whose wins alone fall short, so a sprint finale there
+    names none. Standings stored after the sprint of a round with no results
+    yet can't be told apart.
     """
     round_of = {r["id"]: r["round"] for r in rows.races if r["season"] == season}
     run = {round_of[x["race_id"]] for x in rows.results if x["race_id"] in round_of}
@@ -820,7 +830,7 @@ def _reigning(rows: Rows, season: int) -> Reigning | None:
         if last < finale:
             return None
         table = [s for s in rows_ if s["round"] == last]
-        grands_prix = sum(1 for r in run if r <= last)
+        grands_prix = sum(1 for r in round_of.values() if r <= last)
         if _sprint_weekend(rows, season, last) and _wins(table) < grands_prix:
             return None
         return next((s for s in table if s["position"] == 1), None)

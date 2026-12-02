@@ -657,6 +657,18 @@ def test_a_sprint_finales_standings_with_its_grand_prix_name_their_leader() -> N
     assert reigning.team.points == 98
 
 
+def test_a_round_with_no_results_doesnt_hide_a_sprint_finales_grand_prix() -> None:
+    # Round 2's results are missing, so two rounds have results: round 3's
+    # tables, stored after its sprint, hold two wins, which match those two
+    # rounds but still lack round 3's Grand Prix
+    rows = _sprint_finale(_whole_tables(3, ((_A, 43, 1), (_B, 40, 1), (_C, 15, 0)), 98))
+    round_2 = {r["id"] for r in _RACES if r["round"] == 2}
+    rows = replace(
+        rows, results=tuple(x for x in rows.results if x["race_id"] not in round_2)
+    )
+    assert assemble(rows, _RACE_WEEK_2027).snapshot.reigning is None
+
+
 def test_a_season_with_only_top_rows_names_no_champion_on_a_sprint_finale() -> None:
     # Further back the briefing loads each table's top row only: on a sprint
     # finale its wins alone can't show the Grand Prix is in, so none is named
@@ -745,6 +757,22 @@ def test_a_stored_race_with_no_circuit_is_logged_too(
     assert any(
         "2026 round 4 (c4 in the file, no circuit stored)" in r.getMessage()
         for r in caplog.records
+    )
+
+
+def test_a_stored_round_the_file_doesnt_list_is_logged_too(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # The file stops at round 4 (written before round 5 joined the calendar):
+    # round 5 counts as a sprint weekend, and the warning names it
+    file_rounds = [r for r in ROWS.schedules.values() if r.round != 5]
+    with caplog.at_level(logging.WARNING, logger="app.briefing.snapshot"):
+        rows = load_rows(
+            _fake_db(), lambda season: file_rounds if season == 2026 else []
+        )
+    assert (2026, 5) not in rows.schedules
+    assert any(
+        "2026 round 5 (not in the file)" in r.getMessage() for r in caplog.records
     )
 
 
