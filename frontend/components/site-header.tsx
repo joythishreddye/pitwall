@@ -110,7 +110,7 @@ export function SiteHeader() {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex cursor-pointer items-center border-b-[3px] pt-[3px] font-display text-[17px] font-semibold tracking-[0.07em] transition-colors duration-100 ease-out",
+                  "flex min-w-11 cursor-pointer items-center justify-center border-b-[3px] pt-[3px] font-display text-[17px] font-semibold tracking-[0.07em] transition-colors duration-100 ease-out",
                   active
                     ? "border-pw-red text-pw-strong"
                     : "border-transparent text-pw-muted hover:text-pw-strong",
@@ -126,8 +126,8 @@ export function SiteHeader() {
         </div>
       </div>
 
-      {/* The phone bar: also tablets, where the full bar doesn't fit */}
-      <div className="flex h-[60px] items-center gap-2 px-4 min-[1100px]:hidden">
+      {/* The phone bar: also tablets, where the full bar doesn't fit; from 768px it takes the page's 40px gutter */}
+      <div className="flex h-[60px] items-center gap-2 px-4 md:px-10 min-[1100px]:hidden">
         <Wordmark small />
         <button
           type="button"
@@ -153,7 +153,7 @@ export function SiteHeader() {
                     aria-current={active ? "page" : undefined}
                     onClick={() => setMenuFor(null)}
                     className={cn(
-                      "flex min-h-12 cursor-pointer items-center border-l-[3px] px-[13px] font-display text-[18px] font-semibold tracking-[0.07em] transition-colors duration-100 ease-out",
+                      "flex min-h-12 cursor-pointer items-center border-l-[3px] px-[13px] md:px-[37px] font-display text-[18px] font-semibold tracking-[0.07em] transition-colors duration-100 ease-out",
                       active
                         ? "border-pw-red text-pw-strong"
                         : "border-transparent text-pw-muted hover:bg-pw-hover hover:text-pw-strong",

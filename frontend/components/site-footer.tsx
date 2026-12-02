@@ -18,7 +18,7 @@ export function SiteFooter() {
           Race data from Jolpica, OpenF1 and FastF1, used non-commercially under CC BY-NC-SA 4.0. Circuit maps by
           julesr0y (CC BY 4.0) and bacinger (MIT). Driver photos © Formula 1.
         </p>
-        {/* Each link's box is 44px tall for touch, by padding, not bigger text */}
+        {/* Each link's box is at least 44 by 44px for touch, by padding, not bigger text */}
         <nav aria-label="Data sources" className="mt-1 flex flex-wrap gap-x-4">
           {CREDITS.map(({ label, href }) => (
             <a
@@ -26,7 +26,7 @@ export function SiteFooter() {
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-11 cursor-pointer items-center underline decoration-pw-rule underline-offset-2 transition-colors duration-100 ease-out hover:text-pw-strong"
+              className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center underline decoration-pw-rule underline-offset-2 transition-colors duration-100 ease-out hover:text-pw-strong"
             >
               {label}
             </a>

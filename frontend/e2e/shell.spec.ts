@@ -120,7 +120,7 @@ test.describe("the shell", () => {
     expect(bar).toBe(said);
   });
 
-  test("every control in the shell is at least 44 px tall", async ({ page }) => {
+  test("every control in the shell is at least 44 by 44 px", async ({ page }) => {
     await openHome(page);
     const small = await page.evaluate((selector) => {
       const out: string[] = [];
@@ -128,11 +128,38 @@ test.describe("the shell", () => {
         for (const el of root.querySelectorAll<HTMLElement>("a, button")) {
           const box = el.getBoundingClientRect();
           if (box.width === 0) continue;
-          if (box.height < 44) out.push(`${box.height}px "${el.textContent?.trim() || el.getAttribute("aria-label")}"`);
+          if (box.height < 44 || box.width < 44)
+            out.push(`${box.width}x${box.height}px "${el.textContent?.trim() || el.getAttribute("aria-label")}"`);
         }
       return out;
     }, SHELL);
-    expect(small, "shell controls under 44 px").toEqual([]);
+    expect(small, "shell controls under 44 by 44 px").toEqual([]);
+  });
+
+  // The full bar needs about 1080px with its gutters (site-header.tsx), so at 1100 its 7 items stay clear of ASK
+  test("the full bar fits from 1100px, its items clear of ASK THE ENGINEER", async ({ page }) => {
+    await page.setViewportSize({ width: FULL_BAR, height: 800 });
+    await openHome(page);
+    const { navRight, askLeft, askRight } = await page.evaluate(() => {
+      const nav = document.querySelector('header nav[aria-label="Main"]')?.getBoundingClientRect();
+      const ask = [...document.querySelectorAll("header a")]
+        .find((a) => a.textContent?.includes("ASK THE ENGINEER"))
+        ?.getBoundingClientRect();
+      return { navRight: nav?.right ?? Infinity, askLeft: ask?.left ?? 0, askRight: ask?.right ?? Infinity };
+    });
+    expect(navRight).toBeLessThan(askLeft);
+    expect(askRight).toBeLessThanOrEqual(FULL_BAR - 40);
+  });
+
+  // DESIGN.md's gutters: 16px on a phone, 40px from 768px, as the page below the bar uses
+  test("the top bar's wordmark lines up with the page's column", async ({ page }) => {
+    await openHome(page);
+    const width = page.viewportSize()?.width ?? 0;
+    const left = await page
+      .getByRole("link", { name: "PitWall home", exact: true })
+      .filter({ visible: true })
+      .evaluate((el) => el.getBoundingClientRect().left);
+    expect(left).toBe(width >= 768 ? 40 : 16);
   });
 
   // clip-path clips an outline too, so a clipped link or button would hide the 2px focus ring (DESIGN.md call 5):
