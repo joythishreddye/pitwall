@@ -55,12 +55,14 @@ from app.briefing.clock import (
     pick_view,
 )
 from app.briefing.lines import (
+    Climber,
     Driver,
     LastYear,
     LatestRace,
     Placed,
     RaceInfo,
     Reigning,
+    Retired,
     Snapshot,
     Team,
 )
@@ -74,7 +76,12 @@ logger = logging.getLogger(__name__)
 SEASONS = 3
 
 _RACE_COLUMNS = "id, season, round, name, circuit_id, date, time"
-_RESULT_COLUMNS = "id, race_id, driver_id, constructor_id, position, grid, points"
+# position_text and laps: the after-race view's CLIMBER and OUT lines ("R" is a
+# retirement, and laps are the laps completed)
+_RESULT_COLUMNS = (
+    "id, race_id, driver_id, constructor_id, position, position_text, grid, "
+    "points, laps"
+)
 _STANDING_COLUMNS = "id, season, round, type, entity_id, position, points, wins"
 
 
@@ -539,6 +546,56 @@ def _placed(podium: Sequence[PodiumPlace]) -> tuple[Placed, Placed, Placed]:
     return (first, second, third)
 
 
+def _classified(x: Mapping) -> bool:
+    """A classified finisher: a numeric position text ("1", "18")."""
+    return str(x.get("position_text") or "").isdigit()
+
+
+def _climber(rows: Rows, results: Sequence[dict]) -> Climber | None:
+    """The classified finisher who gained the most places, the better finish on
+    a tie; None when nobody gained a place. A pit-lane start (grid 0) counts as
+    starting from the back of the field."""
+    best: Climber | None = None
+    for x in sorted(results, key=lambda r: r.get("position") or 99):
+        if not _classified(x) or x.get("grid") is None or x.get("position") is None:
+            continue
+        grid, position = int(x["grid"]), int(x["position"])
+        start = grid if grid > 0 else len(results)
+        gained = start - position
+        if gained > 0 and (best is None or gained > best.gained):
+            driver = rows.drivers.get(x["driver_id"], {})
+            best = Climber(
+                code=_code(driver),
+                last=driver.get("surname") or "",
+                team=rows.constructors.get(x["constructor_id"], {}).get("name") or "",
+                grid=grid,
+                position=position,
+                gained=gained,
+            )
+    return best
+
+
+def _retired(rows: Rows, results: Sequence[dict]) -> tuple[Retired, ...] | None:
+    """Who retired ("R"), first out first; None when no result has a position
+    text, so a retirement can't be told from a finish. A disqualification, a
+    non-start or an unclassified driver isn't a retirement."""
+    if not any(x.get("position_text") for x in results):
+        return None
+    out = sorted(
+        (x for x in results if x.get("position_text") == "R"),
+        key=lambda x: (x.get("laps") or 0, x.get("position") or 99),
+    )
+    return tuple(
+        Retired(
+            code=_code(rows.drivers.get(x["driver_id"], {})),
+            last=rows.drivers.get(x["driver_id"], {}).get("surname") or "",
+            team=rows.constructors.get(x["constructor_id"], {}).get("name") or "",
+            laps=int(x.get("laps") or 0),
+        )
+        for x in out
+    )
+
+
 def assemble(rows: Rows, now: datetime) -> Moment:
     """The view at ``now`` and its snapshot, from ``rows``.
 
@@ -684,10 +741,16 @@ def assemble(rows: Rows, now: datetime) -> Moment:
             scored[_code(rows.drivers.get(x["driver_id"], {}))] += float(
                 x.get("points") or 0
             )
+        winner_laps = next(
+            (x.get("laps") for x in race_results if x.get("position") == 1), None
+        )
         latest = LatestRace(
             race=_race_info(rows, view_race),
             podium=_placed(podium),
             points_this_round=dict(scored),
+            climber=_climber(rows, race_results),
+            retired=_retired(rows, race_results),
+            laps=int(winner_laps) if winner_laps else None,
         )
 
     snapshot = Snapshot(

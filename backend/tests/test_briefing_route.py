@@ -20,6 +20,8 @@ from tests.briefing_data import (
     Example,
     fixture_paths,
     fixture_text,
+    standings_path,
+    standings_text,
 )
 from tests.briefing_data import tables as example_tables
 from tests.fake_supabase import FakeSupabase
@@ -137,7 +139,11 @@ async def test_each_example_answers_its_view(
     assert body["zone"] == ZONE
     assert body["generatedAt"] == example.now.isoformat().replace("+00:00", "Z")
     assert body["lines"] and body["chips"]
-    assert all(len(line["call"]) <= 52 for line in body["lines"])
+    # CLIMBER and OUT sit in the new TEAM RADIO panel, which takes 72 (lines.py)
+    assert all(
+        len(line["call"]) <= (72 if line["tag"] in ("CLIMBER", "OUT") else 52)
+        for line in body["lines"]
+    )
 
 
 async def test_after_the_race_the_podium_carries_grid_slots_and_photo_links(
@@ -297,6 +303,11 @@ def test_the_e2e_fixtures_match_the_examples(slug: str) -> None:
         assert path.read_text(encoding="utf-8") == expected, (
             f"{path.name} is stale: run scripts/write_briefing_fixtures.py"
         )
+    # The homepage's tables at the same moment, so they agree with the lines
+    standings = standings_path(example)
+    assert standings.read_text(encoding="utf-8") == standings_text(example), (
+        f"standings/{standings.name} is stale: run scripts/write_briefing_fixtures.py"
+    )
 
 
 def test_a_race_whose_results_are_late_still_counts_for_the_title() -> None:

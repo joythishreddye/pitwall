@@ -8,6 +8,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
+from app.briefing import snapshot
 from app.briefing.clock import View
 from app.briefing.lines import build_briefing
 from app.briefing.snapshot import Rows, assemble, load_rows
@@ -447,14 +448,9 @@ def test_after_a_race_an_untimed_next_race_is_given_by_its_date() -> None:
     nx = moment.snapshot.next_race
     assert nx is not None
     assert (nx.round, nx.timed) == (4, False)
+    # The page's next-race panel gives it by its date; the lines name no race
     b = build_briefing(View.AFTER_RACE, moment.snapshot, "Pacific/Auckland")
-    line = b.lines[-1]
-    assert line.tag == "NEXT RACE"
-    assert line.call == "Next: Round 4 Grand Prix, Sun 22 Mar."
-    assert line.detail == (
-        "Round 4 of 5. It's on Sun 22 Mar; its start time isn't in the data yet. "
-        "Then Round 5 Grand Prix on Sun 29 Mar."
-    )
+    assert "NEXT RACE" not in [line.tag for line in b.lines]
 
 
 def test_the_off_season_gives_next_seasons_first_date_before_its_start_times() -> None:
@@ -509,3 +505,88 @@ def test_a_race_without_a_start_time_is_logged_once_per_load(
     ]
     assert len(warnings) == 1, warnings
     assert "2026 round 4" in warnings[0]
+
+
+# ── After a race: who gained the most places and who retired ──
+
+
+def test_the_results_query_reads_the_position_text_and_the_laps() -> None:
+    # The fake database ignores the column list, so only this sees a missing column
+    columns = {c.strip() for c in snapshot._RESULT_COLUMNS.split(",")}
+    assert {"position_text", "laps", "grid", "position"} <= columns
+
+
+_ROWS_OUT = Rows(
+    drivers={
+        1: {"code": "ANT", "surname": "Antonelli"},
+        2: {"code": "PER", "surname": "Pérez"},
+        3: {"code": "LEC", "surname": "Leclerc"},
+        4: {"code": "STR", "surname": "Stroll"},
+        5: {"code": "ALO", "surname": "Alonso"},
+        6: {"code": "OCO", "surname": "Ocon"},
+        7: {"code": "GAS", "surname": "Gasly"},
+    },
+    constructors={10: {"name": "Mercedes"}, 11: {"name": "Aston Martin"}},
+)
+
+
+def _row(driver: int, position: int, text: str, grid: int, laps: int) -> dict:
+    return {
+        "driver_id": driver,
+        "constructor_id": 10 if driver == 1 else 11,
+        "position": position,
+        "position_text": text,
+        "grid": grid,
+        "laps": laps,
+    }
+
+
+def test_a_retirement_is_an_r_and_the_first_out_comes_first() -> None:
+    results = [
+        _row(1, 1, "1", 2, 57),
+        _row(2, 2, "2", 7, 57),
+        _row(4, 3, "R", 3, 25),
+        _row(5, 4, "R", 4, 12),
+        # Disqualified, withdrawn and not classified: none of them retired
+        _row(6, 5, "D", 5, 57),
+        _row(7, 6, "W", 6, 0),
+        _row(3, 7, "N", 1, 40),
+    ]
+    out = snapshot._retired(_ROWS_OUT, results)
+    assert out is not None
+    assert [(r.last, r.laps, r.team) for r in out] == [
+        ("Alonso", 12, "Aston Martin"),
+        ("Stroll", 25, "Aston Martin"),
+    ]
+    # Results with no position text can't tell a retirement from a finish
+    bare = [{k: v for k, v in r.items() if k != "position_text"} for r in results]
+    assert snapshot._retired(_ROWS_OUT, bare) is None
+
+
+def test_the_climber_is_classified_and_a_pit_lane_start_is_the_back() -> None:
+    results = [
+        _row(1, 1, "1", 2, 57),
+        _row(2, 2, "2", 7, 57),
+        # From the pit lane: the back of the field (sixth of six, so up 3)
+        _row(3, 3, "3", 0, 57),
+        # Not classified, from the back: never the climber
+        _row(4, 4, "N", 6, 40),
+        _row(5, 5, "R", 5, 12),
+        _row(6, 6, "6", 1, 57),
+    ]
+    climber = snapshot._climber(_ROWS_OUT, results)
+    assert climber is not None
+    # Pérez gained 5, Leclerc 3: the most places wins
+    assert (climber.last, climber.grid, climber.position, climber.gained) == (
+        "Pérez",
+        7,
+        2,
+        5,
+    )
+    pit = [r for r in results if r["driver_id"] != 2]
+    climber = snapshot._climber(_ROWS_OUT, pit)
+    assert climber is not None
+    assert (climber.last, climber.grid, climber.gained) == ("Leclerc", 0, 2)
+    # Nobody gained a place: no climber
+    flat = [_row(1, 1, "1", 1, 57), _row(2, 2, "2", 2, 57)]
+    assert snapshot._climber(_ROWS_OUT, flat) is None

@@ -17,7 +17,7 @@
     },
     {
       "tag": "TITLE",
-      "call": "Antonelli is champion: 105 points clear.",
+      "call": "Antonelli is champion: 111 points clear.",
       "detail": "One race is left, worth 25 points at most with no sprints, so the lead can't be caught. Antonelli has 10 wins this year.",
       "drivers": [
         {
@@ -31,8 +31,8 @@
     },
     {
       "tag": "TEAMS",
-      "call": "Mercedes have the teams' title: 168 clear.",
-      "detail": "Constructors' points: Mercedes 703, Ferrari 535, Red Bull 462 and McLaren 452. With 43 left at most, Mercedes can't be caught.",
+      "call": "Mercedes have the teams' title: 178 clear.",
+      "detail": "Constructors' points: Mercedes 709, Ferrari 531, Red Bull 456 and McLaren 456. With 43 left at most, Mercedes can't be caught.",
       "drivers": [],
       "icon": "shield",
       "teamId": "mercedes"
