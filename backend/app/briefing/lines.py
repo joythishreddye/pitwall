@@ -550,7 +550,12 @@ def _race_week(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[s
         leader_name = f.leader.last if f.leader else "the leader"
         chips = [
             "When does the race start?",
-            f"Can anyone catch {leader_name}?",
+            # Once he can't be caught, the TITLE line says so: ask how he won
+            # the title, named in full (as the opener's chip names last
+            # season's), since the chat gets the chip's text alone
+            f"How did {leader_name} win the {s.season} title?"
+            if f.decided
+            else f"Can anyone catch {leader_name}?",
             "Who's fighting for second?",
             "Who won here last year?",
         ]

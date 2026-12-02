@@ -151,8 +151,8 @@ are the reigning team champions." (both last season's). SECOND PLACE drops. The 
 the teams' title?".
 
 **TRY ASKING chips** (four per view; tapping one sends it):
-- **Race week:** When does the race start? · Can anyone catch {leader}? · Who's fighting for second? · Who won here
-  last year?
+- **Race week:** When does the race start? · Can anyone catch {leader}? (once the title is decided: How did {champion}
+  win the {season} title?, since TITLE already says he can't be caught) · Who's fighting for second? · Who won here last year?
 - **After a race:** Who won in {race}? · Who scored points in the {season} {race} ("the 2026 Qatar Grand Prix")? · one question
   about the race's biggest moment (rain, a safety car, a red flag) when the data has one, else Who gained the most
   places? · When's the next race?

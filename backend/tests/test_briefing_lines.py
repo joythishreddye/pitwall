@@ -210,9 +210,10 @@ def test_race_week_with_the_title_decided_reads_like_the_mockup() -> None:
         ("VER",),
     ]
     assert b.lines[3].team_id == "mercedes"
+    # The title is decided, so the chip asks how he won it, not who can catch him
     assert b.chips == (
         "When does the race start?",
-        "Can anyone catch Antonelli?",
+        "How did Antonelli win the 2026 title?",
         "Who's fighting for second?",
         "Who won here last year?",
     )
@@ -236,8 +237,13 @@ def test_race_week_with_the_title_open() -> None:
     ]
     assert [line.drivers for line in b.lines] == [(), ("ANT",), ("VER",)]
     # The brief's four race-week chips stay, second place included: the
-    # engineer can say nobody else can reach it
-    assert b.chips == decided.chips
+    # engineer can say nobody else can reach it. Only the title chip differs
+    # from the decided week's, since the title is still open
+    assert b.chips == (
+        "When does the race start?",
+        "Can anyone catch Antonelli?",
+        *decided.chips[2:],
+    )
 
 
 def test_race_week_shows_no_fight_for_second_while_the_title_is_open() -> None:
