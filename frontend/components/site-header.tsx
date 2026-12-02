@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, Mic, Radio, X } from "lucide-react";
+import { SlantFace } from "@/components/ui/slant-face";
 import { cn } from "@/lib/utils";
 
 // The top bar (DESIGN.md, The shell): the wordmark, 7 items and the red ASK THE ENGINEER button, which replaces the
@@ -63,12 +64,15 @@ function AskButton({ pathname, short }: { pathname: string; short?: boolean }) {
       href={askHref(pathname)}
       aria-label={short ? "Ask the engineer" : undefined}
       className={cn(
-        "slant-fill flex h-11 shrink-0 cursor-pointer items-center gap-2.5 font-display text-[18px] font-bold italic tracking-[0.05em] text-pw-strong [--slant-fill:var(--color-pw-red)]",
-        short ? "px-[18px] [--slant:9px]" : "px-6 [--slant:10px]",
+        "flex h-11 shrink-0 cursor-pointer font-display text-[18px] font-bold italic tracking-[0.05em] text-pw-strong",
+        short ? "[--slant:9px]" : "[--slant:10px]",
       )}
     >
-      <Mic className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden="true" />
-      {short ? "ASK" : "ASK THE ENGINEER"}
+      {/* The red face carries the slant, so the link keeps its focus ring */}
+      <SlantFace className={cn("gap-2.5 bg-pw-red", short ? "px-[18px]" : "px-6")}>
+        <Mic className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden="true" />
+        {short ? "ASK" : "ASK THE ENGINEER"}
+      </SlantFace>
     </a>
   );
 }

@@ -17,5 +17,5 @@ The rules broken most often (DESIGN.md has the reasons):
 - Tailwind tokens only (`pw-*`, `font-display`, `font-body` and `font-num` in the new look), never raw hex; team
   colours from `lib/constants/teams.ts`;
 - GSAP only inside `useGSAP` with a scope ref; don't add Motion page transitions.
-- a slanted link or button uses `slant-fill` or `slant-outline`, never `slant`: clip-path clips the focus ring too
-  (e2e/shell.spec.ts checks no control on the homepage is clipped).
+- a slanted link or button puts `slant` on its face (`components/ui/slant-face.tsx`), never on itself: clip-path clips the
+  focus ring too (e2e/shell.spec.ts checks no control on the homepage is clipped).

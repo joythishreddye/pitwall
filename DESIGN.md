@@ -65,7 +65,7 @@ typography:
   minimum: { desktop-and-tablet: 13px, phone: 12px }
 shapes:
   panel: square            # no radius on panels, rows, tables or tiles
-  control: slanted         # buttons, chips, tags: clip-path polygon(Npx 0, 100% 0, calc(100% - Npx) 100%, 0 100%), N = 6 to 10px by size; on a link or button the shape goes behind it (slant-fill, slant-outline), since clip-path would clip its focus ring
+  control: slanted         # buttons, chips, tags: clip-path polygon(Npx 0, 100% 0, calc(100% - Npx) 100%, 0 100%), N = 6 to 10px by size; on a link or button the clip goes on its face inside it (SlantFace), since clip-path would clip its focus ring
   round: 50%               # dots, avatars and markers only
 spacing: { base: 4px, page-gutter: { desktop: 40px, phone: 16px }, panel-padding: 24px, max-width: 1440px }
 motion:

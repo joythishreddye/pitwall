@@ -123,7 +123,7 @@ test.describe("the shell", () => {
   });
 
   // clip-path clips an outline too, so a clipped link or button would hide the 2px focus ring (DESIGN.md call 5):
-  // slanted controls paint their shape behind them instead (globals.css, slant-fill and slant-outline)
+  // a slanted control's fill sits on a clipped face inside it instead (components/ui/slant-face.tsx)
   test("no link or button on the homepage is clipped, so each shows its focus ring", async ({ page }) => {
     await openHome(page);
     const clipped = await page.evaluate(() =>

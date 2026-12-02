@@ -143,44 +143,6 @@ button:focus {
   clip-path: polygon(var(--slant, 8px) 0, 100% 0, calc(100% - var(--slant, 8px)) 100%, 0 100%);
 }
 
-/* A control's slanted shape, painted behind it, so the link or button itself isn't clipped: clip-path clips an
-   outline too, which would hide the focus ring. Its colour is --slant-fill (hover: change the variable). */
-@utility slant-fill {
-  position: relative;
-  isolation: isolate;
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background-color: var(--slant-fill, transparent);
-    clip-path: polygon(var(--slant, 8px) 0, 100% 0, calc(100% - var(--slant, 8px)) 100%, 0 100%);
-    transition: background-color 100ms ease-out;
-  }
-}
-
-/* The outline button's shape: a 1px control-rule edge around a --slant-fill inside (the ground by default) */
-@utility slant-outline {
-  position: relative;
-  isolation: isolate;
-  &::before,
-  &::after {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    clip-path: polygon(var(--slant, 8px) 0, 100% 0, calc(100% - var(--slant, 8px)) 100%, 0 100%);
-  }
-  &::before {
-    inset: 0;
-    background-color: var(--color-pw-control-rule);
-  }
-  &::after {
-    inset: 1px;
-    background-color: var(--slant-fill, var(--color-pw-ground));
-    transition: background-color 100ms ease-out;
-  }
-}
-
 /* Numbers that sit in a column, count down or change: Barlow Condensed with tabular numerals */
 @utility font-num {
   font-family: var(--font-display);

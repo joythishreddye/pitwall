@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
+import { SlantFace } from "@/components/ui/slant-face";
 
 const AUTO_RETRY_SECONDS = 15;
 const MAX_AUTO_RETRIES = 4;
@@ -79,10 +80,12 @@ export function DataLinkDown({
         type="button"
         onClick={retryNow}
         disabled={isRetrying}
-        className="slant-fill mt-5 inline-flex min-h-11 cursor-pointer items-center gap-2 px-5 font-display text-[16px] font-bold italic tracking-[0.06em] text-pw-strong [--slant-fill:var(--color-pw-raised)] [--slant:8px] hover:[--slant-fill:var(--color-pw-chip-hover)] disabled:cursor-not-allowed disabled:text-pw-muted disabled:hover:[--slant-fill:var(--color-pw-raised)]"
+        className="group mt-5 inline-flex min-h-11 cursor-pointer font-display text-[16px] font-bold italic tracking-[0.06em] text-pw-strong [--slant:8px] disabled:cursor-not-allowed disabled:text-pw-muted"
       >
-        <RefreshCw className={`h-4 w-4 ${isRetrying ? "animate-spin" : ""}`} aria-hidden="true" />
-        RETRY NOW
+        <SlantFace className="min-h-11 gap-2 bg-pw-raised px-5 transition-colors duration-100 ease-out group-hover:bg-pw-chip-hover group-disabled:bg-pw-raised">
+          <RefreshCw className={`h-4 w-4 ${isRetrying ? "animate-spin" : ""}`} aria-hidden="true" />
+          RETRY NOW
+        </SlantFace>
       </button>
     </div>
   );

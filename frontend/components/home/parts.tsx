@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { SlantFace } from "@/components/ui/slant-face";
 import { getTeamDarkHexColor, getTeamHexColor } from "@/lib/constants/teams";
 import { useCountdown } from "@/lib/hooks/use-countdown";
 import { countdownBoxes } from "@/lib/home";
@@ -77,7 +78,7 @@ export function PanelLink({ href, children }: { href: string; children: ReactNod
 
 /**
  * The hero's buttons: a filled white one and an outline one (a 1px control-rule edge), 48px tall with slanted
- * ends. The shape is painted behind the link (slant-fill, slant-outline), so its focus ring shows.
+ * ends. The slanted face carries the fill (SlantFace), so the link keeps its focus ring.
  */
 export function HeroButton({
   href,
@@ -89,22 +90,31 @@ export function HeroButton({
   filled?: boolean;
 }) {
   const className = cn(
-    "inline-flex h-12 cursor-pointer items-center gap-2 px-6 font-display text-[17px] font-bold italic tracking-[0.06em] [--slant:10px]",
-    filled
-      ? "slant-fill text-pw-ground [--slant-fill:var(--color-pw-strong)] hover:[--slant-fill:var(--color-pw-secondary)]"
-      : "slant-outline text-pw-strong hover:[--slant-fill:var(--color-pw-raised)]",
+    "group inline-flex h-12 cursor-pointer font-display text-[17px] font-bold italic tracking-[0.06em] [--slant:10px]",
+    filled ? "text-pw-ground" : "text-pw-strong",
+  );
+  const face = (
+    <SlantFace
+      outline={!filled}
+      className={cn(
+        "gap-2 px-6 transition-colors duration-100 ease-out",
+        filled ? "bg-pw-strong group-hover:bg-pw-secondary" : "bg-pw-ground group-hover:bg-pw-raised",
+      )}
+    >
+      {children}
+    </SlantFace>
   );
   // A jump within the page (#ask, #weekend) is a plain anchor; a page is a Link
   if (href.startsWith("#")) {
     return (
       <a href={href} className={className}>
-        {children}
+        {face}
       </a>
     );
   }
   return (
     <Link href={href} className={className}>
-      {children}
+      {face}
     </Link>
   );
 }
