@@ -829,7 +829,11 @@ def _off_season(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[
 
     champion = leader.last if leader else "the champion"
     chips = [
-        f"How did {champion} win it?" if f.decided else f"Can anyone catch {champion}?",
+        # Named in full (as the opener's chip names last season's title),
+        # since the chat gets the chip's text alone: "win it" could be a race
+        f"How did {champion} win the {s.season} title?"
+        if f.decided
+        else f"Can anyone catch {champion}?",
         "Who's second overall?",
         "Who won the teams' title?"
         if f.cons_decided

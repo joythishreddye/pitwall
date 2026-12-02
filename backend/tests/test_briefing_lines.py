@@ -588,8 +588,10 @@ def test_the_off_season_with_no_next_season_in_the_data() -> None:
     assert b.lines[2].detail == (
         "Ferrari have 510, Red Bull 415 and McLaren 398, after round 23."
     )
+    # The chat gets a chip's text alone, so the title chip names the season
+    # and the title in full, as the opener's chip names last season's
     assert b.chips == (
-        "How did Antonelli win it?",
+        "How did Antonelli win the 2026 title?",
         "Who's second overall?",
         "Who won the teams' title?",
         "When does 2027 start?",
@@ -669,7 +671,7 @@ def test_the_off_season_crowns_no_one_a_race_without_a_result_could_still_change
     # A lead bigger than what's left still names the champion
     clear = build_briefing(View.OFF_SEASON, replace(snap, standings=STANDINGS), "UTC")
     assert clear.lines[0].call == "Antonelli is the 2026 champion."
-    assert clear.chips[0] == "How did Antonelli win it?"
+    assert clear.chips[0] == "How did Antonelli win the 2026 title?"
 
     # And a teams' fight the race could change names no team champion
     teams = (CONSTRUCTORS[0], replace(CONSTRUCTORS[1], points=630), *CONSTRUCTORS[2:])
