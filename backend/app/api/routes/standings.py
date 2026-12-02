@@ -134,6 +134,16 @@ def _latest_round(db: Client, season: int, kinds: tuple[str, ...]) -> int | None
     return max(latest.values())
 
 
+def _by_round(rows: list[dict], round_of: dict[int, int]) -> list[dict]:
+    """Race result rows in round order, so the last one per driver is his latest.
+
+    Args:
+        rows:     race_results rows with their ``race_id``.
+        round_of: Each of the season's race ids to its round.
+    """
+    return sorted(rows, key=lambda r: round_of.get(r["race_id"], 0))
+
+
 def _fetch_driver_standings(
     db: Client, season: int, round_number: int
 ) -> list[DriverStandingEntry]:
@@ -165,14 +175,15 @@ def _fetch_driver_standings(
     # For current constructor we look at race_results for this season's races
     # and grab the constructor name.
     season_race_ids_result = (
-        db.table("races").select("id").eq("season", season).execute()
+        db.table("races").select("id, round").eq("season", season).execute()
     )
-    season_race_ids = [r["id"] for r in (season_race_ids_result.data or [])]
+    round_of = {r["id"]: r["round"] for r in (season_race_ids_result.data or [])}
+    season_race_ids = list(round_of)
 
     constructors_result = (
         (
             db.table("race_results")
-            .select("driver_id, constructors(name, ref)")
+            .select("driver_id, race_id, constructors(name, ref)")
             .in_("driver_id", driver_ids)
             .in_("race_id", season_race_ids)
             .execute()
@@ -180,10 +191,11 @@ def _fetch_driver_standings(
         if season_race_ids
         else type("R", (), {"data": []})()
     )
-    # Build maps: driver_id -> constructor name/ref (last row wins for the season)
+    # Build maps: driver_id -> constructor name/ref, his latest round's team
+    # (the read comes back in no set order, so sort it by round first)
     constructor_name_map: dict[int, str] = {}
     constructor_ref_map: dict[int, str] = {}
-    for rr in constructors_result.data or []:
+    for rr in _by_round(constructors_result.data or [], round_of):
         did = rr["driver_id"]
         c = rr.get("constructors")
         if c:
@@ -478,12 +490,13 @@ def get_standings_progression(
     if season_race_ids:
         constructor_result = (
             db.table("race_results")
-            .select("driver_id, constructors(ref)")
+            .select("driver_id, race_id, constructors(ref)")
             .in_("driver_id", top_driver_ids)
             .in_("race_id", season_race_ids)
             .execute()
         )
-        for rr in constructor_result.data or []:
+        # His latest round's team, as in the standings table
+        for rr in _by_round(constructor_result.data or [], race_id_to_round):
             did = int(rr["driver_id"])
             c = rr.get("constructors")
             if c and c.get("ref"):

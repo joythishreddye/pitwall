@@ -313,6 +313,54 @@ def test_the_standings_endpoint_still_reads_the_latest_round(
         assert response.constructor_standings is None
 
 
+def test_a_driver_who_changed_teams_shows_his_latest_one() -> None:
+    # Hamilton drove for Mercedes in round 1 and Ferrari in round 2, and the
+    # database hands his round 2 row back first: both answers name Ferrari
+    db = _season(AFTER_ROUND_1 + AFTER_ROUND_2)
+    rows = db.table("race_results").rows
+    rows.sort(key=lambda r: r["race_id"] != 12)
+    for row in rows:
+        if row["driver_id"] == HAM and row["race_id"] == 11:
+            row["constructors"] = {"ref": "mercedes", "name": "Mercedes"}
+    # The fake ignores the columns a read asks for, so record them: the round
+    # order needs each team row's race and each race's round
+    selected: dict[str, list[str]] = {"races": [], "race_results": []}
+    table = db.table.side_effect
+
+    def recording(name: str) -> _Query:
+        query = table(name)
+        if name in selected:
+            plain = query.select
+
+            def select(*args: object, **kwargs: object) -> _Query:
+                selected[name].append(str(args[0]))
+                return plain(*args, **kwargs)
+
+            query.select = select
+        return query
+
+    db.table.side_effect = recording
+
+    response = get_standings(2026, db, type="driver")
+    hamilton = next(e for e in response.driver_standings if e.driver_ref == "hamilton")
+    assert (hamilton.constructor_ref, hamilton.constructor_name) == (
+        "ferrari",
+        "Ferrari",
+    )
+    # Each response's own races read must ask for the round: the chart's
+    # would otherwise cover for the table's
+    table_races = list(selected["races"])
+    progression = get_standings_progression(2026, db, top=3)
+    teams = {p.driver_ref: p.constructor_ref for p in progression}
+    assert teams["hamilton"] == "ferrari"
+    team_reads = [c for c in selected["race_results"] if "constructors" in c]
+    assert len(team_reads) == 2
+    assert all("race_id" in c for c in team_reads)
+    chart_races = selected["races"][len(table_races) :]
+    assert table_races and all("round" in c for c in table_races)
+    assert chart_races and all("round" in c for c in chart_races)
+
+
 def _constructor(sid: int, rnd: int, points: float) -> dict:
     return {
         **_standing(sid, rnd, MERCEDES, 1, points, wins=rnd),
