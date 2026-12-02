@@ -273,6 +273,19 @@ test("an off-season whose standings stop short of the last round shows the seaso
   await expect(hero(page)).not.toContainText("Radio check");
 });
 
+// The page and the API deploy separately: a briefing from before the title fight carried names still renders
+test("an off-season briefing without the drivers' full names shows their surnames in the final table", async ({
+  page,
+}) => {
+  await openChangedBriefing<OffSeason>(page, "off-season-2026", "2026-12-09T13:00:00Z", (b) => ({
+    ...b,
+    picture: { ...b.picture, drivers: b.picture.drivers.map((d) => ({ ...(d as object), name: undefined })) },
+  }));
+  await expect(drivers(page).getByRole("listitem").first()).toContainText("Antonelli");
+  await expect(drivers(page).getByRole("listitem").first()).not.toContainText("Andrea Kimi");
+  await expect(drivers(page).getByRole("listitem")).toHaveCount(5);
+});
+
 test("with next season's calendar in, the off-season's panel says when it starts", async ({ page }) => {
   await openBriefing(page, "off-season-2027-calendar-in", "2027-01-10T13:00:00Z");
   const next = page.locator('section[aria-labelledby="next-race-heading"]');
