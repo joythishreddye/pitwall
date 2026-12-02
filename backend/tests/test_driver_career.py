@@ -26,6 +26,9 @@ class _Query:
     def range(self, start: int, end: int) -> "_Query":
         return _Query(self.rows[start : end + 1])
 
+    def limit(self, count: int) -> "_Query":
+        return _Query(self.rows[:count])
+
     def execute(self) -> MagicMock:
         return MagicMock(data=self.rows, count=len(self.rows))
 
@@ -178,3 +181,23 @@ def test_a_standings_row_missing_its_points_is_skipped():
     )
     _, seasons = _compute_career_stats(db, ANT)
     assert seasons[0].points == 25.0
+
+
+def test_a_title_needs_the_lead_at_the_seasons_latest_round_from_any_driver():
+    # Seasons before this site's first have no schedule file, so leading the
+    # latest stored round is the title. He led 2018 to its end. He led 2019
+    # after round 21, but round 22's standings came in with only another
+    # driver's row, so 2019's latest round is 22 and he didn't lead it.
+    db = _db(
+        {
+            "race_results": [_result(2018, 25, 1, 21), _result(2019, 25, 1, 21)],
+            # Ids too: the page reads its leading rows in pages ordered by id
+            "standings": [
+                {**_standing(2018, 21, 300), "position": 1, "id": 1},
+                {**_standing(2019, 21, 300), "position": 1, "id": 2},
+                {**_standing(2019, 22, 310, entity_id=OTHER), "id": 3},
+            ],
+        }
+    )
+    stats, _ = _compute_career_stats(db, ANT)
+    assert stats.championships == 1
