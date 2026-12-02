@@ -159,8 +159,8 @@ the teams' title?".
   (Nov 30, 2026: "Who scored points" replaced "How did {P2} get to second?", which asked for the race's story. The
   data has no story: the engineer couldn't say that Russell lost Qatar's win to floor damage from debris. It names the
   season and the race, since "in Lusail" alone fetched five Lusail races and only the top of 2026's notes.)
-- **Off-season:** How did {champion} win it? · Who's second overall? · Who won the teams' title? · When does {next
-  season} start?
+- **Off-season:** How did {champion} win the {season} title? (named in full: the chat gets the chip's text alone) ·
+  Who's second overall? · Who won the teams' title? · When does {next season} start?
 
 ## The big picture
 - **Race week:**
