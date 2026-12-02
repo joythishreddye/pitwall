@@ -179,3 +179,24 @@ def test_a_team_page_gives_its_position_after_the_last_round(
     doc = _doc(tmp_path, "teams", "one")
     assert "**Championship Position:** P1" in doc
     assert "Ari Aalto" in doc and "Bo Berg" in doc
+
+
+def test_a_driver_who_changed_teams_shows_his_latest_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Aalto moves to Team Two for round 2 (as Lawson and Tsunoda swapped
+    # seats after 2025's second round): his current team is Team Two
+    two = {"id": 20, "ref": "two", "name": "Team Two", "nationality": "Italian"}
+    db = _db(finale_run=True)
+    db.tables["race_results"] = [
+        {**r, "constructor_id": 20, "constructors": two}
+        if r["race_id"] == 2 and r["driver_id"] == _A
+        else r
+        for r in db.tables["race_results"]
+    ]
+    db.tables["constructors"].append(two)
+    monkeypatch.setattr(gk, "KNOWLEDGE_DIR", tmp_path)
+    gk.generate_driver_profiles(db)
+    doc = _doc(tmp_path, "drivers", "aalto")
+    assert "**Current Team:** Team Two" in doc
+    assert "constructor_ref: two\n" in doc
