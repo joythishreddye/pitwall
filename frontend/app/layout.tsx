@@ -83,7 +83,8 @@ export default function RootLayout({
           {/* The new look's shell (DESIGN.md): the top bar over every page, no sidebar, breadcrumb or tab bar */}
           <div className="flex min-h-screen flex-col">
             <SiteHeader />
-            <main className="flex-1">{children}</main>
+            {/* Inter for the pages not rebuilt yet (DESIGN.md, Known departures); the homepage sets Barlow itself */}
+            <main className="flex-1 font-sans">{children}</main>
             <SiteFooter />
           </div>
         </Providers>

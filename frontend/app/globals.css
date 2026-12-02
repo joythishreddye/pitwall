@@ -76,10 +76,12 @@
 }
 
 /* ── Base ── */
+/* The page's own default is the new look's Barlow, so nothing outside the pages (the shell, Next's scripts) asks for
+   Inter; the pages not rebuilt yet keep Inter from <main> (layout.tsx), and the homepage sets Barlow on its own */
 body {
   background: var(--color-pw-ground);
   color: var(--color-f1-text);
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
 }
 
 /* ── Typography utilities ── */
