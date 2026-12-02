@@ -37,8 +37,8 @@
     },
     {
       "tag": "OUT",
-      "call": "Pérez retired after 17 laps, Lindblad after 19.",
-      "detail": "Retired in Las Vegas: Pérez (Cadillac F1 Team) after 17 of 50 laps and Lindblad (RB F1 Team) after 19.",
+      "call": "Pérez retired after 17 laps, Lindblad after 19, Alonso after 49.",
+      "detail": "Retired in Las Vegas: Pérez (Cadillac F1 Team) after 17 of 50 laps, Lindblad (RB F1 Team) after 19 and Alonso (Aston Martin) after 49.",
       "drivers": [],
       "icon": "out",
       "teamId": null

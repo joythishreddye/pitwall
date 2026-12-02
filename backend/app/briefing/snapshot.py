@@ -67,6 +67,7 @@ from app.briefing.lines import (
     Team,
 )
 from app.db.supabase import fetch_all
+from app.race_status import did_not_start, is_dnf
 from app.schedule import RoundSchedule, load_schedule
 
 logger = logging.getLogger(__name__)
@@ -76,11 +77,12 @@ logger = logging.getLogger(__name__)
 SEASONS = 3
 
 _RACE_COLUMNS = "id, season, round, name, circuit_id, date, time"
-# position_text and laps: the after-race view's CLIMBER and OUT lines ("R" is a
-# retirement, and laps are the laps completed)
+# position_text, status and laps: the after-race view's CLIMBER and OUT lines
+# (a retirement on the race docs' rule, app/race_status.py; laps are the laps
+# completed)
 _RESULT_COLUMNS = (
-    "id, race_id, driver_id, constructor_id, position, position_text, grid, "
-    "points, laps"
+    "id, race_id, driver_id, constructor_id, position, position_text, status, "
+    "grid, points, laps"
 )
 _STANDING_COLUMNS = "id, season, round, type, entity_id, position, points, wins"
 
@@ -557,13 +559,14 @@ def _classified(x: Mapping) -> bool:
 def _climber(rows: Rows, results: Sequence[dict]) -> Climber | None:
     """The classified finisher who gained the most places, the better finish on
     a tie; None when nobody gained a place. A pit-lane start (grid 0) counts as
-    starting from the back of the field."""
+    starting from the back of the cars that started (a non-start isn't one)."""
     best: Climber | None = None
+    starters = sum(1 for x in results if not did_not_start(x))
     for x in sorted(results, key=lambda r: r.get("position") or 99):
         if not _classified(x) or x.get("grid") is None or x.get("position") is None:
             continue
         grid, position = int(x["grid"]), int(x["position"])
-        start = grid if grid > 0 else len(results)
+        start = grid if grid > 0 else starters
         gained = start - position
         if gained > 0 and (best is None or gained > best.gained):
             driver = rows.drivers.get(x["driver_id"], {})
@@ -579,21 +582,23 @@ def _climber(rows: Rows, results: Sequence[dict]) -> Climber | None:
 
 
 def _retired(rows: Rows, results: Sequence[dict]) -> tuple[Retired, ...] | None:
-    """Who retired ("R"), first out first; None when no result has a position
-    text, so a retirement can't be told from a finish. A disqualification, a
-    non-start or an unclassified driver isn't a retirement."""
-    if not any(x.get("position_text") for x in results):
+    """Who retired, first out first, on the race docs' rule (app/race_status.py),
+    so the page and the chat name the same drivers: not a finish, a non-start or
+    a disqualification, so a classified car that stopped in the last laps
+    retired too. None when a result lacks its status or a retirement its laps:
+    the data then can't tell every retirement, or put them in order."""
+    if not results or any(not x.get("status") for x in results):
         return None
-    out = sorted(
-        (x for x in results if x.get("position_text") == "R"),
-        key=lambda x: (x.get("laps") or 0, x.get("position") or 99),
-    )
+    out = [x for x in results if is_dnf(x)]
+    if any(x.get("laps") is None for x in out):
+        return None
+    out.sort(key=lambda x: (int(x["laps"]), x.get("position") or 99))
     return tuple(
         Retired(
             code=_code(rows.drivers.get(x["driver_id"], {})),
             last=rows.drivers.get(x["driver_id"], {}).get("surname") or "",
             team=rows.constructors.get(x["constructor_id"], {}).get("name") or "",
-            laps=int(x.get("laps") or 0),
+            laps=int(x["laps"]),
         )
         for x in out
     )

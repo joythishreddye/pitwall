@@ -12,6 +12,7 @@ from app.briefing import snapshot
 from app.briefing.clock import View
 from app.briefing.lines import build_briefing
 from app.briefing.snapshot import Rows, assemble, load_rows
+from app.ingestion import generate_knowledge as gk
 from app.schedule import RoundSchedule, Session
 from tests.fake_supabase import FakeSupabase
 
@@ -510,10 +511,10 @@ def test_a_race_without_a_start_time_is_logged_once_per_load(
 # ── After a race: who gained the most places and who retired ──
 
 
-def test_the_results_query_reads_the_position_text_and_the_laps() -> None:
+def test_the_results_query_reads_the_position_text_the_status_and_the_laps() -> None:
     # The fake database ignores the column list, so only this sees a missing column
     columns = {c.strip() for c in snapshot._RESULT_COLUMNS.split(",")}
-    assert {"position_text", "laps", "grid", "position"} <= columns
+    assert {"position_text", "status", "laps", "grid", "position"} <= columns
 
 
 _ROWS_OUT = Rows(
@@ -525,42 +526,77 @@ _ROWS_OUT = Rows(
         5: {"code": "ALO", "surname": "Alonso"},
         6: {"code": "OCO", "surname": "Ocon"},
         7: {"code": "GAS", "surname": "Gasly"},
+        8: {"code": "HUL", "surname": "Hülkenberg"},
     },
     constructors={10: {"name": "Mercedes"}, 11: {"name": "Aston Martin"}},
 )
 
 
-def _row(driver: int, position: int, text: str, grid: int, laps: int) -> dict:
+# Jolpica's usual status for each position text, unless a row says otherwise
+_STATUS = {
+    "R": "Retired",
+    "D": "Disqualified",
+    "W": "Did not start",
+    "N": "Not classified",
+}
+
+
+def _row(
+    driver: int,
+    position: int,
+    text: str,
+    grid: int,
+    laps: int | None,
+    status: str | None = None,
+) -> dict:
     return {
         "driver_id": driver,
         "constructor_id": 10 if driver == 1 else 11,
         "position": position,
         "position_text": text,
+        "status": status or _STATUS.get(text, "Finished"),
         "grid": grid,
         "laps": laps,
     }
 
 
-def test_a_retirement_is_an_r_and_the_first_out_comes_first() -> None:
+def test_a_retirement_is_the_race_docs_and_the_first_out_comes_first() -> None:
     results = [
         _row(1, 1, "1", 2, 57),
-        _row(2, 2, "2", 7, 57),
-        _row(4, 3, "R", 3, 25),
-        _row(5, 4, "R", 4, 12),
-        # Disqualified, withdrawn and not classified: none of them retired
-        _row(6, 5, "D", 5, 57),
-        _row(7, 6, "W", 6, 0),
-        _row(3, 7, "N", 1, 40),
+        _row(2, 2, "2", 7, 56, "+1 Lap"),
+        # Classified, but stopped two laps from the end (Las Vegas 2026's Alonso)
+        _row(3, 3, "3", 1, 55, "Retired"),
+        _row(4, 4, "R", 3, 25),
+        _row(5, 5, "R", 4, 12),
+        # Withdrawn mid-race, with laps done (Mexico 2019's Hülkenberg)
+        _row(8, 6, "W", 8, 30, "Withdrew"),
+        # Disqualified, and withdrawn before the start: neither retired
+        _row(6, 7, "D", 5, 57),
+        _row(7, 8, "W", 6, 0),
     ]
     out = snapshot._retired(_ROWS_OUT, results)
     assert out is not None
     assert [(r.last, r.laps, r.team) for r in out] == [
         ("Alonso", 12, "Aston Martin"),
         ("Stroll", 25, "Aston Martin"),
+        ("Hülkenberg", 30, "Aston Martin"),
+        ("Leclerc", 55, "Aston Martin"),
     ]
-    # Results with no position text can't tell a retirement from a finish
-    bare = [{k: v for k, v in r.items() if k != "position_text"} for r in results]
-    assert snapshot._retired(_ROWS_OUT, bare) is None
+    # The page names the drivers the race docs count, so the chat agrees with it
+    surnames = {k: d["surname"] for k, d in _ROWS_OUT.drivers.items()}
+    docs = {surnames[x["driver_id"]] for x in results if gk._is_dnf(x)}
+    assert {r.last for r in out} == docs
+
+
+def test_results_that_cant_tell_every_retirement_give_no_out_line() -> None:
+    results = [_row(1, 1, "1", 2, 57), _row(4, 2, "R", 3, 25), _row(5, 3, "3", 4, 57)]
+    assert snapshot._retired(_ROWS_OUT, results) is not None
+    # One result without its status: a retirement can't be told from a finish
+    unknown = [*results[:2], {**results[2], "status": None}]
+    assert snapshot._retired(_ROWS_OUT, unknown) is None
+    # A retirement without its laps can't be put in order or given a lap
+    no_laps = [results[0], {**results[1], "laps": None}, results[2]]
+    assert snapshot._retired(_ROWS_OUT, no_laps) is None
 
 
 def test_the_climber_is_classified_and_a_pit_lane_start_is_the_back() -> None:
@@ -583,7 +619,9 @@ def test_the_climber_is_classified_and_a_pit_lane_start_is_the_back() -> None:
         2,
         5,
     )
-    pit = [r for r in results if r["driver_id"] != 2]
+    # A non-start isn't one of the cars a pit-lane start sets off behind: fifth of
+    # five starters, so up 2
+    pit = [r for r in results if r["driver_id"] != 2] + [_row(7, 7, "W", 7, 0)]
     climber = snapshot._climber(_ROWS_OUT, pit)
     assert climber is not None
     assert (climber.last, climber.grid, climber.gained) == ("Leclerc", 0, 2)

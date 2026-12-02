@@ -188,6 +188,7 @@ class _Data:
         points: float,
         position_text: str | None = None,
         laps: int | None = None,
+        status: str | None = None,
     ) -> dict:
         team_id = self.team_of[driver_id]
         return {
@@ -202,6 +203,10 @@ class _Data:
             else (str(position) if position is not None else None),
             "grid": grid,
             "laps": laps,
+            # A finish unless the race's own status says otherwise
+            "status": status
+            if status is not None
+            else ("Finished" if position is not None else None),
             "points": float(points),
             # The nested team the points chart's query selects
             "constructors": dict(self.teams[team_id]),
@@ -287,6 +292,7 @@ def _results(data: _Data, through: int) -> list[dict]:
                         x["points"],
                         x["position_text"],
                         x["laps"],
+                        x["status"],
                     ),
                     "constructor_id": x["constructor"]["id"],
                     "constructors": {

@@ -138,7 +138,7 @@ class Climber:
 
 @dataclass(frozen=True)
 class Retired:
-    """A driver who retired from the race (position text "R")."""
+    """A driver who retired from the race (app/race_status.py's rule)."""
 
     code: str
     last: str
@@ -159,8 +159,8 @@ class LatestRace:
     biggest_moment: str | None = None
     # Who gained the most places; None when nobody gained any
     climber: Climber | None = None
-    # Who retired, first out first; None when the results carry no position
-    # text, so the data can't tell a retirement from a finish
+    # Who retired, first out first; None when a result lacks its status or a
+    # retirement its laps, so the data can't tell every retirement
     retired: tuple[Retired, ...] | None = None
     laps: int | None = None  # the winner's laps: the race's distance
 
