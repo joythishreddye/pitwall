@@ -44,7 +44,7 @@ Caveats:
 - False-positive cases (a word like "stroll" or "China" turning into a filter) are covered by unit tests, not by the eval.
 - Vector search is exact. An approximate (HNSW) index had degraded after bulk re-ingests and was dropped. Exact search raised plain vector search from 58% to 69% hit@5 on the earlier 55-question gold set; production results didn't change.
 
-A held-out question set is next.
+A held-out set of 36 questions (`backend/evals/rag_heldout.json`), written in phrasings the gold set doesn't use and never tuned against, scored 100% hit@5 and 0.91 MRR@5 in production mode on its first full run (`backend/evals/results/2026-11-29T0142Z-local-local-linked-rag_heldout.json`).
 
 ### Season data
 Standings, results, qualifying and driver profiles for 2018–2026, with lap times, tyre stints and pit stops from 2022. Ingested from Jolpica and FastF1 into Supabase Postgres and served by FastAPI.
@@ -61,7 +61,7 @@ Next.js 16 and GSAP: circuit outlines that draw themselves, chat shown as radio 
   - Chat has per-client and global rate limits.
   - The API meters the bandwidth it serves and stops at a daily budget, so normal traffic can't push hosting past the plan. Refused requests still use some bandwidth, so a sustained flood could. The twice-daily health check emails the owner when one starts, usually days before it would cost anything.
 - **Evals gate retrieval changes:** every retrieval change is scored against the gold set above. That's how the linker went in and the reranker came out.
-- **Tests and CI:** over 540 backend tests (pytest) and 29 frontend unit tests (vitest). Every pull request and every merge to main runs ruff, pytest, ESLint, vitest, TypeScript and a production build; Playwright screenshot tests at three widths run locally before each UI change.
+- **Tests and CI:** over 780 backend tests (pytest) and over 70 frontend unit tests (vitest). Every pull request and every merge to main runs ruff, pytest, ESLint, vitest, TypeScript and a production build; Playwright screenshot tests at three widths run locally before each UI change.
 
 ## Roadmap
 
