@@ -180,7 +180,7 @@ export default function RaceDetailPage({
       {circuitPath && (
         <div
           ref={heroRef}
-          className="absolute inset-x-0 top-0 h-[calc(100vh-40px)] flex items-center justify-center px-8 overflow-hidden bg-f1-dark z-20"
+          className="absolute inset-x-0 top-0 h-[calc(100dvh-var(--pw-header-h))] flex items-center justify-center px-8 overflow-hidden bg-f1-dark z-20"
         >
           <DrawPath
             d={circuitPath.d}

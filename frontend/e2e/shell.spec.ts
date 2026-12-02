@@ -101,10 +101,23 @@ test.describe("the shell", () => {
     await expect(ask).toHaveAttribute("href", "#ask");
     await page.clock.setFixedTime(NOW);
     await page.goto("/academy");
-    await expect(page.getByRole("banner").getByRole("link", { name: /ask/i }).filter({ visible: true })).toHaveAttribute(
-      "href",
-      "/chat",
-    );
+    const away = page.getByRole("banner").getByRole("link", { name: /ask/i }).filter({ visible: true });
+    await expect(away).toHaveAttribute("href", "/chat");
+    // The chat is reached without a reload: a mark on the window survives a client-side page change only
+    await page.evaluate(() => Object.assign(window, { pitwallSameDocument: true }));
+    await away.click();
+    await expect(page).toHaveURL(/\/chat$/);
+    expect(await page.evaluate(() => "pitwallSameDocument" in window), "the page reloaded").toBe(true);
+  });
+
+  // A page that fills the window under the top bar (the chat) sizes itself by --pw-header-h (globals.css)
+  test("the top bar is as tall as --pw-header-h says", async ({ page }) => {
+    await openHome(page);
+    const { bar, said } = await page.evaluate(() => ({
+      bar: document.querySelector("header")?.getBoundingClientRect().height ?? 0,
+      said: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--pw-header-h")),
+    }));
+    expect(bar).toBe(said);
   });
 
   test("every control in the shell is at least 44 px tall", async ({ page }) => {

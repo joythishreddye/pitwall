@@ -3,7 +3,7 @@
 import { useMemo, useRef } from "react";
 import { ChampionshipChart, LineSwatch, dashedDriverRefs } from "@/components/championship-chart";
 import { gsap, respectsReducedMotion, useGSAP } from "@/lib/gsap";
-import { raceStartInstant, splitStartText, startInZone } from "@/lib/home";
+import { raceStartInstant, raceWeekName, splitStartText, startInZone } from "@/lib/home";
 import type { BriefingLine, SessionSlot, TitleFightPicture } from "@/lib/schemas/briefing";
 import type { RaceCalendarItem } from "@/lib/schemas/races";
 import type { DriverProgression } from "@/lib/schemas/standings";
@@ -14,10 +14,14 @@ import { caps, CountdownBoxes, Panel } from "./parts";
 
 // ── The next race ────────────────────────────────────────────────────────────
 
-/** NEXT RACE: its round, name, circuit line, LIGHTS OUT IN with the countdown, the local start and the outline. */
+/**
+ * NEXT RACE: its round, name, circuit line, LIGHTS OUT IN with the countdown, the local start and the outline. The
+ * name is the hero's two lines at panel size ("Hungarian" over "Grand Prix", "Abu Dhabi" over "The season finale"),
+ * so a name like "Hungarian" still reads as its race.
+ */
 export function NextRacePanel({ race, total }: { race: RaceCalendarItem; total: number }) {
   const start = raceStartInstant(race.date, race.time);
-  const name = race.name.replace(/\s+Grand Prix$/i, "");
+  const { name, sub } = raceWeekName(race.name, { round: race.round, of: total });
   return (
     <Panel title="NEXT RACE" subtitle={`ROUND ${race.round} OF ${total}`} titleId="next-race-heading">
       <div className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-4 px-4 pt-5 md:grid-cols-[150px_minmax(0,1fr)] md:gap-6 md:px-6">
@@ -25,8 +29,10 @@ export function NextRacePanel({ race, total }: { race: RaceCalendarItem; total: 
           <CircuitOutline circuit={race.circuit.name} duration={2} />
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">
-          <p className="font-display text-[36px] leading-none font-extrabold italic text-pw-strong md:text-[48px]">
-            {caps(name)}
+          <p className="flex flex-col font-display leading-none font-extrabold italic text-pw-strong">
+            <span className="text-[36px] md:text-[48px]">{caps(name)}</span>
+            {/* A space between the two lines, so the name reads "ABU DHABI THE SEASON FINALE" */}{" "}
+            <span className="mt-1 text-[18px] text-pw-text md:text-[22px]">{caps(sub)}</span>
           </p>
           <p className="font-display text-[14px] font-semibold tracking-[0.06em] text-pw-muted md:text-[15px]">
             {circuitLine(race.circuit.name)}

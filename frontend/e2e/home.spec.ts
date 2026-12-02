@@ -108,7 +108,8 @@ test("after a race: the winner's hero with the podium, the engineer's three line
   await expect(drivers(page).getByRole("listitem").nth(1)).toContainText("−111");
   const next = page.locator('section[aria-labelledby="next-race-heading"]');
   await expect(next).toContainText("ROUND 23 OF 23");
-  await expect(next).toContainText("ABU DHABI");
+  // The name in two lines, as the hero's: the finale's over "The season finale", any other race's over "Grand Prix"
+  await expect(next).toContainText("ABU DHABI THE SEASON FINALE");
   await expect(next).toContainText("YAS MARINA CIRCUIT · 5.281 KM · 16 TURNS");
   expect(await countdown(next)).toEqual(["06", "17", "00"]);
   await expect(next).toContainText("Sun 6 Dec · 5:00 am PST");
@@ -284,6 +285,27 @@ test("an off-season briefing without the drivers' full names shows their surname
   await expect(drivers(page).getByRole("listitem").first()).toContainText("Antonelli");
   await expect(drivers(page).getByRole("listitem").first()).not.toContainText("Andrea Kimi");
   await expect(drivers(page).getByRole("listitem")).toHaveCount(5);
+});
+
+test("after a race with rounds to go, a calendar that didn't load shows no next-race or next-season panel", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/seasons/*/races", (route) => route.fulfill({ status: 500, json: { detail: "down" } }));
+  const calendar = page.waitForResponse((r) => /\/api\/v1\/seasons\/\d+\/races$/.test(r.url()));
+  await openBriefing(page, "after-race-qatar", "2026-11-29T20:00:00Z");
+  expect((await calendar).status()).toBe(500);
+  await expect(drivers(page)).toContainText("AFTER ROUND 22 OF 23");
+  // Two frames for the failed ask to reach the page
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await expect(page.locator('section[aria-labelledby="next-race-heading"]')).toHaveCount(0);
+});
+
+test("after the season's last race, a calendar that didn't load still shows the next-season panel", async ({ page }) => {
+  await page.route("**/api/v1/seasons/*/races", (route) => route.fulfill({ status: 500, json: { detail: "down" } }));
+  await openBriefing(page, "after-race-abu-dhabi", "2026-12-06T18:00:00Z");
+  const next = page.locator('section[aria-labelledby="next-race-heading"]');
+  await expect(next).toContainText("NEXT SEASON");
+  await expect(next).toContainText("The next calendar isn't in yet.");
 });
 
 test("with next season's calendar in, the off-season's panel says when it starts", async ({ page }) => {

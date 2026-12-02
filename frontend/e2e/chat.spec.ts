@@ -94,6 +94,16 @@ test.describe("the chat", () => {
     expect(seen.chatRequests).toEqual([]);
   });
 
+  test("its question box sits whole inside the window under the top bar, with no page scroll", async ({ page }) => {
+    await page.goto("/chat");
+    const box = page.getByPlaceholder("ASK YOUR RACE ENGINEER...").locator("xpath=ancestor::form[1]");
+    await expect(box).toBeVisible();
+    const viewport = page.viewportSize()?.height ?? 0;
+    const bottom = await box.evaluate((el) => el.getBoundingClientRect().bottom);
+    expect(bottom).toBeLessThanOrEqual(viewport);
+    expect(bottom).toBeGreaterThan(viewport - 2);
+  });
+
   test("offers presets about 2026's rules, not DRS or the fastest lap point", async ({ page }) => {
     const seen = watch(page);
 

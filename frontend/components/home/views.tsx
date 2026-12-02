@@ -115,8 +115,11 @@ export function AfterRaceView({ briefing, picture }: { briefing: Briefing; pictu
   const next = calendar.data
     ? nextRace(racesAfter(calendar.data, picture.raceId), Date.parse(briefing.generatedAt))
     : null;
-  // With no race ahead, the next-season panel tells the NEXT SEASON line
-  const nextSeason = !next && (!!calendar.data || calendar.isError);
+  // With no race ahead, the next-season panel tells the NEXT SEASON line. A calendar that didn't load says nothing
+  // of what's ahead, so it gets that panel only after the season's last round (else no panel)
+  const round = roundOf(briefing.eyebrow);
+  const finale = !!round && round.round === round.of;
+  const nextSeason = !next && (!!calendar.data || (calendar.isError && finale));
 
   return (
     <>

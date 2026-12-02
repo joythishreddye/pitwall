@@ -182,6 +182,8 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   items (48px rows, the active one with a 3px `red` bar on its left); Escape or a link closes it. On the homepage
   ASK jumps to the engineer's question box; on other pages it opens Chat.
   There's no bottom tab bar (open question 3).
+- **A page that fills the window under the bar** (Chat) sizes itself by `--pw-header-h` (globals.css: 61px, 65px
+  from 1100px, each bar with its rule), never a number of its own.
 - **Footer:** one line in Barlow 13px `muted`: "Unofficial fan project. Not affiliated with Formula 1, the FIA or
   Formula One Management", then the data credits, whose links meet the 44px target (padding, not bigger text).
 - The sidebar, the breadcrumb bar and the phone tab bar retire with the old shell, on every page at once (the
@@ -211,7 +213,8 @@ on file ahead and no fresh news, see open question 6.
   (26 to 28px 800 italic; the leader's in a filled tile), the face tile, the code, the full name, the gap to the
   leader, the points (28px 700) and a CHAMPION badge (13px 700, `ground` text on `title`) once it's settled (the
   stored standings reach the season's last raced round, never a partial table); FULL STANDINGS links on.
-- **The next race:** ROUND n OF n, the name (48px 800 italic), the circuit line (15px 600 muted), LIGHTS OUT IN
+- **The next race:** ROUND n OF n, the name (48px 800 italic) over "Grand Prix" or, at the last round, "The season
+  finale" (22px 800 italic, `text`), as the hero says it, so "Hungarian" still reads as its race; the circuit line (15px 600 muted), LIGHTS OUT IN
   in `red-text` over the countdown (36 to 48px 800 digits, 13px labels), the local start time (16px 600) and the
   circuit's outline.
 - On a phone the same sections stack in the same order, at the phone sizes above.

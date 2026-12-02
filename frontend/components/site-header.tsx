@@ -59,22 +59,24 @@ function Wordmark({ small }: { small?: boolean }) {
 }
 
 function AskButton({ pathname, short }: { pathname: string; short?: boolean }) {
-  return (
-    <a
-      href={askHref(pathname)}
-      aria-label={short ? "Ask the engineer" : undefined}
-      className={cn(
-        "flex h-11 shrink-0 cursor-pointer font-display text-[18px] font-bold italic tracking-[0.05em] text-pw-strong",
-        short ? "[--slant:9px]" : "[--slant:10px]",
-      )}
-    >
-      {/* The red face carries the slant, so the link keeps its focus ring */}
-      <SlantFace className={cn("gap-2.5 bg-pw-red", short ? "px-[18px]" : "px-6")}>
-        <Mic className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden="true" />
-        {short ? "ASK" : "ASK THE ENGINEER"}
-      </SlantFace>
-    </a>
+  const href = askHref(pathname);
+  const props = {
+    href,
+    "aria-label": short ? "Ask the engineer" : undefined,
+    className: cn(
+      "flex h-11 shrink-0 cursor-pointer font-display text-[18px] font-bold italic tracking-[0.05em] text-pw-strong",
+      short ? "[--slant:9px]" : "[--slant:10px]",
+    ),
+  };
+  // The red face carries the slant, so the link keeps its focus ring
+  const face = (
+    <SlantFace className={cn("gap-2.5 bg-pw-red", short ? "px-[18px]" : "px-6")}>
+      <Mic className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden="true" />
+      {short ? "ASK" : "ASK THE ENGINEER"}
+    </SlantFace>
   );
+  // The homepage's question box is a jump within the page; the chat is a page, reached without a reload
+  return href.startsWith("#") ? <a {...props}>{face}</a> : <Link {...props}>{face}</Link>;
 }
 
 export function SiteHeader() {

@@ -84,6 +84,17 @@ body {
   font-family: var(--font-body);
 }
 
+/* The top bar's height with its 1px rule (components/site-header.tsx: the phone bar is 60px below 1100px, the full
+   bar 64px from it), for a page that fills the window under it. shell.spec.ts checks the two agree. */
+:root {
+  --pw-header-h: 61px;
+}
+@media (min-width: 1100px) {
+  :root {
+    --pw-header-h: 65px;
+  }
+}
+
 /* ── Typography utilities ── */
 @utility font-heading {
   font-family: var(--font-heading);
