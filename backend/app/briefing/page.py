@@ -261,6 +261,10 @@ def briefing_page(
             row = by_ref.get(d.driver_ref)
             update = {"code": row.code, "name": row.name or None} if row else {}
             fight.append(d.model_copy(update={"code": None, "name": None, **update}))
+        # The standings' order (ties broken on wins), since the final table reads
+        # its positions off this list; a driver off them goes last
+        place = {d.ref: i for i, d in enumerate(snap.standings) if d.ref}
+        fight.sort(key=lambda d: place.get(d.driver_ref, len(place)))
         if not _ends_on_standings(fight, moment.points_by_ref):
             # A chart that contradicts the lines is worse than none
             logger.warning(

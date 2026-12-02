@@ -221,6 +221,28 @@ async def test_the_title_fight_ends_on_each_drivers_championship_total(
     assert any(totals[d["driverRef"]] > grands_prix[d["driverRef"]] for d in drivers)
 
 
+def test_the_title_fight_keeps_the_standings_order_whatever_order_it_comes_in() -> None:
+    # The progression's fallback sorts by points alone, so two drivers level on
+    # points may come in either order; the final table reads its positions off
+    # this list, so it follows the standings (which break ties on wins)
+    example = BY_SLUG["off-season-2026"]
+    db = FakeSupabase(example_tables(example))
+    moment = assemble(load_rows(db), example.now)
+    series = briefing.title_fight(db, 2026)
+
+    page = briefing_page(
+        moment,
+        example.now,
+        ZONE,
+        lambda _code: None,
+        lambda _season: list(reversed(series)),
+    )
+
+    assert isinstance(page.picture, TitleFightPicture)
+    refs = [d.driver_ref for d in page.picture.drivers]
+    assert refs == [d.driver_ref for d in series]
+
+
 def test_a_title_fight_that_disagrees_with_the_standings_is_left_out(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
