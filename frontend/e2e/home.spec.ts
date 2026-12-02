@@ -374,6 +374,61 @@ test("after the season's last race, a calendar that didn't load still shows the 
   await expect(next).toContainText("The next calendar isn't in yet.");
 });
 
+// The after-race briefing carries no NEXT SEASON line, so after the finale the page asks for next season's calendar
+// itself; a season with no races on file answers 404, as the API does
+const OPENER_2027 = {
+  id: 2001,
+  season: 2027,
+  round: 1,
+  name: "Australian Grand Prix",
+  date: "2027-03-07",
+  local_date: "2027-03-07",
+  time: "04:00:00",
+  url: null,
+  circuit: { name: "Albert Park Grand Prix Circuit", location: "Melbourne", country: "Australia", lat: -37.85, lng: 144.97 },
+  winner: null,
+};
+
+test("after the season's last race, with next season's calendar in, the next-race panel shows its opener", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/seasons/2027/races", (route) =>
+    route.fulfill({ json: [OPENER_2027, { ...OPENER_2027, id: 2002, round: 2, name: "Chinese Grand Prix" }] }),
+  );
+  await openBriefing(page, "after-race-abu-dhabi", "2026-12-06T18:00:00Z");
+  const next = page.locator('section[aria-labelledby="next-race-heading"]');
+  await expect(next).toContainText("NEXT RACE");
+  await expect(next).toContainText("ROUND 1 OF 2");
+  await expect(next).toContainText("AUSTRALIAN");
+  await expect(next).not.toContainText("isn't in yet");
+});
+
+test("after the season's last race, a next season with no races on file shows the next-season panel", async ({
+  page,
+}) => {
+  const asked = page.waitForResponse((r) => r.url().endsWith("/api/v1/seasons/2027/races"));
+  await page.route("**/api/v1/seasons/2027/races", (route) =>
+    route.fulfill({ status: 404, json: { detail: "Season 2027 not found" } }),
+  );
+  await openBriefing(page, "after-race-abu-dhabi", "2026-12-06T18:00:00Z");
+  expect((await asked).status()).toBe(404);
+  const next = page.locator('section[aria-labelledby="next-race-heading"]');
+  await expect(next).toContainText("NEXT SEASON");
+  await expect(next).toContainText("The next calendar isn't in yet.");
+});
+
+test("a race weekend across a clock change gives each session its own zone", async ({ page }) => {
+  type Example = { picture: { sessions: { startText: string | null }[] } };
+  await openChangedBriefing<Example>(page, "race-week-abu-dhabi", "2026-12-02T16:00:00Z", (b) => {
+    // Read where the clocks change on race day: Friday's times in daylight time, Sunday's in standard
+    b.picture.sessions[0].startText = "Fri 4 Dec, 1:30 am PDT";
+    return b;
+  });
+  await expect(weekend(page)).not.toContainText("ALL TIMES");
+  await expect(weekend(page)).toContainText("1:30 am PDT");
+  await expect(weekend(page)).toContainText("5:00 am PST");
+});
+
 test("with next season's calendar in, the off-season's panel says when it starts", async ({ page }) => {
   await openBriefing(page, "off-season-2027-calendar-in", "2027-01-10T13:00:00Z");
   const next = page.locator('section[aria-labelledby="next-race-heading"]');

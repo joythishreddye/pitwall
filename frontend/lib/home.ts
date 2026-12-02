@@ -39,6 +39,15 @@ export function splitStartText(text: string | null): { day: string; time: string
   return m ? { day: m[1], time: m[2], zone: m[3] } : null;
 }
 
+/**
+ * The one zone every timed session is in, for the weekend's single "ALL TIMES" label; null when they differ (a weekend
+ * across the reader's clock change), so each time keeps its own zone, or with no session times.
+ */
+export function weekendZone(sessions: SessionSlot[]): string | null {
+  const zones = new Set(sessions.map((s) => splitStartText(s.startText)?.zone).filter((z): z is string => !!z));
+  return zones.size === 1 ? [...zones][0] : null;
+}
+
 /** The weekend's span from its first session to its last, "Fri 4 to Sun 6 Dec"; null with no session times. */
 export function weekendSpan(sessions: SessionSlot[]): string | null {
   const days = sessions.map((s) => splitStartText(s.startText)?.day).filter((d): d is string => !!d);

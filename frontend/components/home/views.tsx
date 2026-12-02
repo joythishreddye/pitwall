@@ -116,11 +116,23 @@ export function AfterRaceView({ briefing, picture }: { briefing: Briefing; pictu
   const next = calendar.data
     ? nextRace(racesAfter(calendar.data, picture.raceId), Date.parse(briefing.generatedAt))
     : null;
-  // With no race ahead, the next-season panel tells the NEXT SEASON line. A calendar that didn't load says nothing
-  // of what's ahead, so it gets that panel only after the season's last round (else no panel)
   const round = roundOf(briefing.eyebrow);
   const finale = !!round && round.round === round.of;
-  const nextSeason = !next && (!!calendar.data || (calendar.isError && finale));
+  // After the season's last round the next race is next season's opener, once its calendar is in: the after-race
+  // briefing carries no NEXT SEASON line, so the page asks. A season with no races on file answers 404 (seasons.py)
+  const lookAhead = finale && season != null && !next && (!!calendar.data || calendar.isError);
+  const nextCalendar = useRaceCalendar((season ?? 0) + 1, lookAhead);
+  const opener =
+    lookAhead && nextCalendar.data ? nextRace(nextCalendar.data, Date.parse(briefing.generatedAt)) : null;
+  const ahead =
+    next && calendar.data
+      ? { race: next, total: calendar.data.length }
+      : opener && nextCalendar.data
+        ? { race: opener, total: nextCalendar.data.length }
+        : null;
+  // With no race ahead, the next-season panel tells the NEXT SEASON line. A calendar that didn't load says nothing
+  // of what's ahead, so mid-season it gets no panel; after the last round it waits for next season's answer
+  const nextSeason = !ahead && (lookAhead ? nextCalendar.isError || !!nextCalendar.data : !!calendar.data);
 
   return (
     <>
@@ -131,8 +143,8 @@ export function AfterRaceView({ briefing, picture }: { briefing: Briefing; pictu
         ) : (
           <TablePending title="DRIVERS' CHAMPIONSHIP" titleId="drivers-heading" failed={detail.isError} />
         )}
-        {next && calendar.data ? (
-          <NextRacePanel race={next} total={calendar.data.length} />
+        {ahead ? (
+          <NextRacePanel race={ahead.race} total={ahead.total} />
         ) : nextSeason ? (
           <NextSeasonPanel line={lineByTag(briefing.lines, "NEXT SEASON")} />
         ) : null}

@@ -3,7 +3,7 @@
 import { useMemo, useRef } from "react";
 import { ChampionshipChart, LineSwatch, dashedDriverRefs } from "@/components/championship-chart";
 import { gsap, respectsReducedMotion, useGSAP } from "@/lib/gsap";
-import { raceStartInstant, raceWeekName, splitStartText, startInZone } from "@/lib/home";
+import { raceStartInstant, raceWeekName, splitStartText, startInZone, weekendZone } from "@/lib/home";
 import type { BriefingLine, SessionSlot, TitleFightPicture } from "@/lib/schemas/briefing";
 import type { RaceCalendarItem } from "@/lib/schemas/races";
 import type { DriverProgression } from "@/lib/schemas/standings";
@@ -83,7 +83,8 @@ function shownState(state: SessionSlot["state"], stale: boolean): SessionSlot["s
 
 /** BEFORE THE RACE: a card per session with its day, name and local time, and NEXT, LIVE or DONE from the briefing. */
 export function Weekend({ sessions, stale }: { sessions: SessionSlot[]; stale: boolean }) {
-  const zone = sessions.map((s) => splitStartText(s.startText)?.zone).find(Boolean);
+  // One zone for the whole weekend, else (across a clock change) each time names its own
+  const zone = weekendZone(sessions);
   return (
     <section
       id="weekend"
@@ -124,7 +125,7 @@ export function Weekend({ sessions, stale }: { sessions: SessionSlot[]; stale: b
                   {caps(s.label)}
                 </span>
                 <span className="font-num text-[17px] font-semibold text-pw-secondary md:text-[18px]">
-                  {parts?.time ?? "Time to be confirmed"}
+                  {parts ? (zone ? parts.time : `${parts.time} ${parts.zone}`) : "Time to be confirmed"}
                 </span>
               </li>
             );

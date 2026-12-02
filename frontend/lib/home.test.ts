@@ -23,6 +23,7 @@ import {
   standingsRound,
   startInZone,
   weekendSpan,
+  weekendZone,
 } from "./home";
 import type { BriefingLine, SessionSlot } from "./schemas/briefing";
 
@@ -82,6 +83,16 @@ describe("the weekend", () => {
     expect(weekendSpan([session("race", "Sun 6 Dec, 5:00 am PST")])).toBe("Sun 6 Dec");
     expect(weekendSpan([])).toBeNull();
     expect(weekendSpan([session("race", null)])).toBeNull();
+  });
+
+  it("gives the weekend one zone only when every session's time is in it", () => {
+    expect(weekendZone(ABU_DHABI)).toBe("PST");
+    // A session with no time yet doesn't change the zone the others are in
+    expect(weekendZone([...ABU_DHABI, session("sprint", null)])).toBe("PST");
+    // Across a clock change (Mexico City 2026, read in Los Angeles): each time keeps its own zone
+    expect(weekendZone([session("practice_1", "Fri 30 Oct, 6:30 pm PDT"), session("race", "Sun 1 Nov, 1:00 pm PST")]))
+      .toBeNull();
+    expect(weekendZone([])).toBeNull();
   });
 
   it("puts 25 and 43 points at stake, 33 and 58 with a sprint", () => {
