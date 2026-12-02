@@ -21,6 +21,17 @@ export function standingsRound(b: Pick<Briefing, "view" | "eyebrow" | "meta">): 
   return b.view === "race_week" ? r.round - 1 : r.round;
 }
 
+/**
+ * Whether a standings table holds its round's Grand Prix. Jolpica's wins count Grands Prix only, so a table stored
+ * after a round's sprint but before its Grand Prix has fewer wins than its round (backend snapshot.py says the same).
+ * The page claims nothing from such a table: no win count, no CHAMPION badge. A Grand Prix cancelled after its sprint
+ * reads the same way, so the page then claims less, never more.
+ */
+export function holdsGrandPrix(standings: { round: number; driver_standings?: { wins: number }[] | null }): boolean {
+  const wins = (standings.driver_standings ?? []).reduce((sum, d) => sum + d.wins, 0);
+  return standings.round > 0 && wins >= standings.round;
+}
+
 /** A briefing time, "Fri 4 Dec, 1:30 am PST", in its three parts; null for any other shape. */
 export function splitStartText(text: string | null): { day: string; time: string; zone: string } | null {
   if (!text) return null;

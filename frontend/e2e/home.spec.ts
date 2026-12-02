@@ -233,6 +233,48 @@ test("race week before 2027's opener counts down with no session times yet, over
   await expect(drivers(page).getByText("CHAMPION", { exact: true })).toHaveCount(0);
 });
 
+test("in round 1's week, while the engineer names a reigning champion, the page asks only for last season's table", async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().includes("/api/v1/standings/")) asked.push(new URL(req.url()).pathname);
+  });
+  await openBriefing(page, "race-week-australia-2027", "2027-02-22T04:00:00Z");
+  await expect(drivers(page)).toContainText("2026 FINAL STANDINGS");
+  expect(asked).toEqual(["/api/v1/standings/2026"]);
+});
+
+test("in round 1's week, once the opener's sprint is in, the page shows the new season's table", async ({ page }) => {
+  // After the sprint the briefing names no reigning champion (lines.py), and 2027's first table has no Grand Prix
+  // won yet
+  const file = path.join(API(), "briefing/standings", "race-week-australia-2027.json");
+  const saved = JSON.parse(await readFile(file, "utf8"));
+  const sprint = [
+    ["RUS", 8],
+    ["ANT", 7],
+    ["VER", 6],
+  ] as const;
+  const rows = sprint.map(([code, points], i) => ({
+    ...saved.driver_standings.find((d: { driver_code: string }) => d.driver_code === code),
+    position: i + 1,
+    points,
+    wins: 0,
+  }));
+  const opener = { season: 2027, round: 1, driver_standings: rows, constructor_standings: [] };
+  const briefing = await savedBriefing<{ lines: { tag: string }[] }>("race-week-australia-2027");
+  const afterSprint = { ...briefing, lines: briefing.lines.filter((l) => l.tag !== "TITLE" && l.tag !== "TEAMS") };
+  await routeData(page, "race-week-australia-2027");
+  await page.route("**/api/v1/standings/2027", (route) => route.fulfill({ json: opener }));
+  await page.route("**/api/v1/briefing**", (route) => route.fulfill({ json: afterSprint }));
+  await page.clock.setFixedTime(new Date("2027-02-22T04:00:00Z"));
+  await page.goto("/");
+  await expect(drivers(page)).toContainText("AFTER ROUND 1 OF 23");
+  await expect(drivers(page).getByRole("listitem").first()).toContainText("RUS");
+  await expect(drivers(page)).not.toContainText("2026 FINAL STANDINGS");
+  await expect(drivers(page).getByText("CHAMPION", { exact: true })).toHaveCount(0);
+});
+
 test("standings from before the race give the win count and the badge a miss, never an older table's", async ({
   page,
 }) => {
@@ -247,6 +289,30 @@ test("standings from before the race give the win count and the badge a miss, ne
   await page.goto("/");
   await expect(hero(page)).toContainText("Antonelli won from second on the grid, 31.476 seconds ahead of Russell.");
   await expect(drivers(page)).toContainText("AFTER ROUND 21 OF 23");
+  await expect(drivers(page).getByText("CHAMPION", { exact: true })).toHaveCount(0);
+});
+
+test("standings stored after the round's sprint, before its Grand Prix, give no win count and no badge", async ({
+  page,
+}) => {
+  // The same round, a win short: Jolpica counts Grand Prix wins only, so this table lacks the race just run
+  const file = path.join(API(), "briefing/standings", "after-race-qatar.json");
+  const saved = JSON.parse(await readFile(file, "utf8"));
+  const afterSprint = {
+    ...saved,
+    driver_standings: saved.driver_standings.map((d: { driver_code: string; wins: number }) =>
+      d.driver_code === "ANT" ? { ...d, wins: d.wins - 1 } : d,
+    ),
+  };
+  await page.route("**/api/v1/races/195", (route) => route.fulfill({ path: path.join(API(), "races-195-run.json") }));
+  await page.route("**/api/v1/standings/*", (route) => route.fulfill({ json: afterSprint }));
+  await page.route("**/api/v1/briefing**", (route) =>
+    route.fulfill({ path: path.join(API(), "briefing", "after-race-qatar.json") }),
+  );
+  await page.clock.setFixedTime(new Date("2026-11-29T20:00:00Z"));
+  await page.goto("/");
+  await expect(hero(page)).toContainText("Antonelli won from second on the grid, 31.476 seconds ahead of Russell.");
+  await expect(drivers(page)).toContainText("AFTER ROUND 22 OF 23");
   await expect(drivers(page).getByText("CHAMPION", { exact: true })).toHaveCount(0);
 });
 

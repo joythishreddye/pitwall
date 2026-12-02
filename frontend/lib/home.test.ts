@@ -7,6 +7,7 @@ import {
   formatPoints,
   gridWords,
   hasSprint,
+  holdsGrandPrix,
   nextRace,
   offSeasonChampion,
   racesAfter,
@@ -260,5 +261,22 @@ describe("the countdown and the next race", () => {
   it("writes a start in the reader's zone", () => {
     expect(startInZone(new Date("2026-12-06T13:00:00Z"), "America/Los_Angeles")).toBe("Sun 6 Dec · 5:00 am PST");
     expect(startInZone(new Date("2026-12-06T13:00:00Z"), "UTC")).toBe("Sun 6 Dec · 1:00 pm UTC");
+  });
+});
+
+describe("standings that hold their round's Grand Prix", () => {
+  const table = (round: number, wins: number[]) => ({ round, driver_standings: wins.map((w) => ({ wins: w })) });
+
+  it("holds it when the wins reach the round", () => {
+    expect(holdsGrandPrix(table(22, [10, 6, 4, 2, 0]))).toBe(true);
+  });
+
+  it("doesn't after a sprint stored before its Grand Prix: a win short of the round", () => {
+    expect(holdsGrandPrix(table(22, [9, 6, 4, 2, 0]))).toBe(false);
+  });
+
+  it("doesn't with no round or no drivers", () => {
+    expect(holdsGrandPrix(table(0, []))).toBe(false);
+    expect(holdsGrandPrix({ round: 3, driver_standings: null })).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ import { useRaceCalendar, useRaceDetail } from "@/lib/hooks/use-races";
 import { useStandings } from "@/lib/hooks/use-standings";
 import {
   decidedChampion,
+  holdsGrandPrix,
   lineByTag,
   nextRace,
   offSeasonChampion,
@@ -67,7 +68,7 @@ function settledChampion(briefing: Briefing, standings: StandingsResponse): stri
   const code = decidedChampion(briefing.lines);
   const leader = standings.driver_standings?.[0];
   if (!code || !leader || leader.driver_code !== code) return null;
-  return standings.round === standingsRound(briefing) ? code : null;
+  return standings.round === standingsRound(briefing) && holdsGrandPrix(standings) ? code : null;
 }
 
 /** The constructors' champion, by the same rule: a TEAMS line that says the title is won ("have the teams' title"). */
@@ -76,7 +77,7 @@ function settledTeamChampion(briefing: Briefing, standings: StandingsResponse): 
   const leader = standings.constructor_standings?.[0];
   if (!teams?.teamId || !leader || leader.constructor_ref !== teams.teamId) return null;
   if (!/\b(?:have|won) the teams' title\b/i.test(teams.call)) return null;
-  return standings.round === standingsRound(briefing) ? teams.teamId : null;
+  return standings.round === standingsRound(briefing) && holdsGrandPrix(standings) ? teams.teamId : null;
 }
 
 function DriversPanel({
@@ -153,8 +154,10 @@ export function RaceWeekView({
 }) {
   const round = roundOf(briefing.eyebrow);
   const year = Number(picture.raceStart.slice(0, 4));
-  // Before round 1 the table is last season's final one
-  const season = round?.round === 1 ? year - 1 : year;
+  // The table the engineer speaks of: last season's final one while he names its champion as reigning (lines.py does
+  // that only before the season has a table), then this season's, once the opener's sprint is in
+  const reigning = /\breigning champion\b/i.test(lineByTag(briefing.lines, "TITLE")?.call ?? "");
+  const season = reigning ? year - 1 : year;
   const standings = useStandings(season, undefined, Number.isFinite(season));
   const data = standings.data;
   const of = round?.of ?? null;
@@ -185,10 +188,14 @@ function standingsRows(
   briefing: Briefing,
   standings: StandingsResponse | undefined,
   season: number,
-): { rows: DriverRow[]; afterRound: number } | null {
+): { rows: DriverRow[]; afterRound: number; holdsGrandPrix: boolean } | null {
   if (!standings?.driver_standings?.length || standings.season !== season) return null;
   const faces = briefingFaces(briefing);
-  return { rows: standings.driver_standings.map((d) => driverRow(d, faces)), afterRound: standings.round };
+  return {
+    rows: standings.driver_standings.map((d) => driverRow(d, faces)),
+    afterRound: standings.round,
+    holdsGrandPrix: holdsGrandPrix(standings),
+  };
 }
 
 /** The final table from the briefing's own title fight: no other call, so the view stands on the briefing alone. */
@@ -216,9 +223,11 @@ export function OffSeasonView({ briefing, picture }: { briefing: Briefing; pictu
   const table = fightless ? standingsRows(briefing, standings.data, picture.season) : null;
   const rows = table?.rows ?? finalRows(briefing, picture);
   const afterRound = table ? table.afterRound : picture.afterRound;
-  const complete = !!r && r.round === r.of && afterRound === r.of;
+  // The title fight's totals are checked against the standings (page.py); a table stored after the finale's sprint
+  // isn't final yet
+  const complete = !!r && r.round === r.of && afterRound === r.of && (table?.holdsGrandPrix ?? true);
   // One rule for the hero and the table's badge (lib/home.ts)
-  const champion = offSeasonChampion(briefing, { afterRound, drivers: rows });
+  const champion = complete ? offSeasonChampion(briefing, { afterRound, drivers: rows }) : null;
   // The champion's hero tells his line, the next-season panel the NEXT SEASON line
   const lines = radioLines(briefing.lines, [champion?.line?.tag, "NEXT SEASON"]);
   return (

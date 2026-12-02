@@ -9,6 +9,7 @@ import {
   afterRaceStandfirst,
   formatPoints,
   hasSprint,
+  holdsGrandPrix,
   pointsAtStake,
   raceWeekName,
   roundOf,
@@ -113,8 +114,10 @@ export function AfterRaceHero({
   const { name, sub } = splitWinTitle(briefing.title);
   const results = new Map((detail?.results ?? []).map((r) => [r.driver.ref, r]));
   const winnerMs = winner ? (results.get(winner.driverRef)?.time_millis ?? null) : null;
-  // The win count only from standings that hold this race, never an older table
-  const current = standings && standings.round === standingsRound(briefing) ? standings : undefined;
+  // The win count only from standings that hold this race's Grand Prix, never an older table or one stored after
+  // the sprint
+  const current =
+    standings && standings.round === standingsRound(briefing) && holdsGrandPrix(standings) ? standings : undefined;
   const surname = (ref: string, fallback: string) =>
     current?.driver_standings?.find((d) => d.driver_ref === ref)?.surname ?? fallback.split(" ").at(-1) ?? fallback;
   const second = picture.podium[1];
