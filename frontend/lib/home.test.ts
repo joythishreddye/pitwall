@@ -9,6 +9,7 @@ import {
   hasSprint,
   nextRace,
   offSeasonChampion,
+  racesAfter,
   ordinal,
   pointsAtStake,
   pointsBehind,
@@ -204,6 +205,8 @@ describe("the championships", () => {
   it("writes points behind with a minus sign, and points as integers", () => {
     expect(pointsBehind(316, 427)).toBe("−111");
     expect(pointsBehind(427, 427)).toBeNull();
+    // A half-points race keeps its half in the gap, as in the totals
+    expect(pointsBehind(99.5, 100)).toBe("−0.5");
     expect(formatPoints(427)).toBe("427");
     expect(formatPoints(12.5)).toBe("12.5");
   });
@@ -229,7 +232,29 @@ describe("the countdown and the next race", () => {
     ];
     expect(nextRace(races, Date.parse("2026-11-30T00:00:00Z"))?.id).toBe(1388);
     expect(nextRace(races, Date.parse("2026-11-29T17:00:00Z"))?.id).toBe(195);
-    expect(nextRace(races, Date.parse("2026-12-07T00:00:00Z"))).toBeNull();
+    // A race with no start time yet still counts, by its date, until its day ends
+    expect(nextRace(races, Date.parse("2026-12-07T00:00:00Z"))?.id).toBe(9);
+    expect(nextRace(races, Date.parse("2026-12-13T23:00:00Z"))?.id).toBe(9);
+    expect(nextRace(races, Date.parse("2026-12-14T00:00:00Z"))).toBeNull();
+    // An untimed race orders by its date: before a later timed one
+    const opener = [
+      { id: 2, date: "2027-03-14", time: "05:00:00" },
+      { id: 1, date: "2027-03-07", time: null },
+    ];
+    expect(nextRace(opener, Date.parse("2027-03-01T00:00:00Z"))?.id).toBe(1);
+  });
+
+  it("never names the race just run as the next one, even inside its 3 hours", () => {
+    const races = [
+      { id: 195, date: "2026-11-29", time: "16:00:00" },
+      { id: 1388, date: "2026-12-06", time: "13:00:00" },
+    ];
+    // A briefing written 2 hours after Qatar's lights out
+    const now = Date.parse("2026-11-29T18:00:00Z");
+    expect(nextRace(racesAfter(races, 195), now)?.id).toBe(1388);
+    expect(racesAfter(races, 1388)).toEqual([]);
+    // A race id the calendar doesn't hold leaves the calendar as it is
+    expect(racesAfter(races, 7)).toEqual(races);
   });
 
   it("writes a start in the reader's zone", () => {

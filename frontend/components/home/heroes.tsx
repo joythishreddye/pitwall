@@ -17,10 +17,11 @@ import {
   standingsRound,
   weekendSpan,
 } from "@/lib/home";
-import type { Briefing, BriefingLine, PodiumPicture, SessionsPicture, TitleFightPicture } from "@/lib/schemas/briefing";
+import type { Briefing, BriefingLine, PodiumPicture, SessionsPicture } from "@/lib/schemas/briefing";
 import type { RaceDetail } from "@/lib/schemas/races";
 import type { StandingsResponse } from "@/lib/schemas/standings";
 import { cn } from "@/lib/utils";
+import type { DriverRow } from "./championships";
 import { HeroFrame } from "./hero-frame";
 import { caps, CountdownBoxes, Face, HeroButton, Tag } from "./parts";
 
@@ -304,14 +305,16 @@ export function RaceWeekHero({
  */
 export function OffSeasonHero({
   briefing,
-  picture,
+  season,
+  rows,
   champion,
 }: {
   briefing: Briefing;
-  picture: TitleFightPicture;
+  season: number;
+  rows: DriverRow[];
   champion: { code: string; line: BriefingLine | undefined } | null;
 }) {
-  const top = picture.drivers[0];
+  const top = rows[0];
   const r = roundOf(briefing.meta);
 
   if (!champion || !top || !r) {
@@ -332,13 +335,13 @@ export function OffSeasonHero({
 
   const line = champion.line;
   const face = line?.drivers.find((d) => d.code === champion.code);
-  const teamId = top.constructorRef;
-  const points = top.points.at(-1) ?? 0;
-  const runnerUp = picture.drivers[1];
+  const teamId = top.teamRef;
+  const points = top.points;
+  const runnerUp = rows[1];
   const stats = [{ value: formatPoints(points), label: "POINTS" }];
   if (runnerUp) {
     stats.push({
-      value: formatPoints(points - (runnerUp.points.at(-1) ?? 0)),
+      value: formatPoints(points - runnerUp.points),
       label: caps(`Ahead of ${runnerUp.surname}`),
     });
   }
@@ -354,9 +357,9 @@ export function OffSeasonHero({
     >
       <Tag>CHAMPION</Tag>
       <Meta>{briefing.meta}</Meta>
-      <HeroTitle name={top.surname} sub={`${picture.season} champion`} subColor={sublineColor(teamId)} />
+      <HeroTitle name={top.surname} sub={`${season} champion`} subColor={sublineColor(teamId)} />
       {line && <Standfirst>{line.detail}</Standfirst>}
-      <Stats label={`THE ${picture.season} SEASON`} stats={stats} />
+      <Stats label={`THE ${season} SEASON`} stats={stats} />
       <Buttons>
         <HeroButton href="/standings" filled>
           FINAL STANDINGS

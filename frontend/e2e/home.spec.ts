@@ -294,13 +294,38 @@ test("with next season's calendar in, the off-season's panel says when it starts
   await expect(radio(page)).not.toContainText("2027 starts");
 });
 
-test("a title fight with no drivers says its chart isn't ready", async ({ page }) => {
+test("a title fight with no drivers says its chart isn't ready, and the table and champion come from the standings", async ({
+  page,
+}) => {
   await openChangedBriefing<OffSeason>(page, "off-season-2026", "2026-12-09T13:00:00Z", (b) => ({
     ...b,
     picture: { ...b.picture, drivers: [] },
   }));
   await expect(titleFight(page)).toContainText("The round-by-round chart isn't ready yet.");
   await expect(titleFight(page).locator("svg")).toHaveCount(0);
+  // The chart is optional; the season's final table isn't
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("ANTONELLI 2026 CHAMPION");
+  expect(await stats(hero(page))).toEqual([
+    ["POINTS", "445"],
+    ["AHEAD OF VERSTAPPEN", "104"],
+    ["ROUNDS", "23"],
+  ]);
+  await expect(drivers(page)).toContainText("FINAL STANDINGS");
+  await expect(drivers(page)).toContainText("2026 · AFTER ROUND 23 OF 23");
+  await expect(drivers(page).getByRole("listitem").first()).toContainText("CHAMPION");
+  await expect(drivers(page).getByRole("listitem").first()).toContainText("Andrea Kimi Antonelli");
+});
+
+test("a title fight with no drivers and another season's standings shows no table and no champion", async ({
+  page,
+}) => {
+  await openChangedBriefing<OffSeason>(page, "off-season-2026", "2026-12-09T13:00:00Z", (b) => ({
+    ...b,
+    picture: { ...b.picture, season: 2025, drivers: [] },
+  }));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("THE 2026 SEASON");
+  await expect(drivers(page)).toContainText("The standings didn't load.");
+  await expect(drivers(page).getByRole("listitem")).toHaveCount(0);
 });
 
 test("a line opens its detail and closes it again", async ({ page }) => {

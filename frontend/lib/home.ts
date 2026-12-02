@@ -178,10 +178,11 @@ export function radioLines(lines: BriefingLine[], toldElsewhere: (string | undef
   return lines.filter((l) => !toldElsewhere.includes(l.tag));
 }
 
-/** Points behind the leader with a true minus sign, "−111"; the leader shows nothing. */
+/** Points behind the leader with a true minus sign, "−111" ("−0.5" after a half-points race); the leader shows nothing. */
 export function pointsBehind(points: number, leader: number): string | null {
-  const gap = Math.round(leader - points);
-  return gap > 0 ? `−${gap}` : null;
+  // Totals come in halves at most, so rounding to a tenth only clears float noise
+  const gap = Math.round((leader - points) * 10) / 10;
+  return gap > 0 ? `−${formatPoints(gap)}` : null;
 }
 
 /** Points as an integer (a half-points race still shows its half). */
@@ -203,20 +204,30 @@ export function raceStartInstant(date: string | null, time: string | null): Date
 }
 
 /**
- * The next race on a calendar: the first whose start is still ahead (or under way: within 3 hours of lights out),
- * by start time, so a Saturday night race counts on its own day. Null when every race has run.
+ * The next race on a calendar: the first still ahead, by start time (under way counts: within 3 hours of lights
+ * out), so a Saturday night race counts on its own day. A race with a date but no start time yet orders by its
+ * date and stays ahead until that day ends (UTC), as the briefing orders it. Null when every race has run.
  */
 export function nextRace<T extends { date: string | null; time: string | null }>(races: T[], now: number): T | null {
   const UNDER_WAY_MS = 3 * 60 * 60_000;
+  const DAY_MS = 24 * 60 * 60_000;
   let best: { race: T; at: number } | null = null;
   for (const race of races) {
     const start = raceStartInstant(race.date, race.time);
-    if (!start) continue;
-    const at = start.getTime();
-    if (at + UNDER_WAY_MS <= now) continue;
+    const day = race.date ? Date.parse(`${race.date}T00:00:00Z`) : Number.NaN;
+    const at = start ? start.getTime() : day;
+    if (Number.isNaN(at)) continue;
+    const until = start ? at + UNDER_WAY_MS : at + DAY_MS;
+    if (until <= now) continue;
     if (!best || at < best.at) best = { race, at };
   }
   return best?.race ?? null;
+}
+
+/** The calendar's races after the one just run (by id): the race on file can't be its own next race. */
+export function racesAfter<T extends { id: number; date: string | null }>(races: T[], ranId: number): T[] {
+  const ran = races.find((r) => r.id === ranId);
+  return races.filter((r) => r.id !== ranId && (!ran?.date || !r.date || r.date > ran.date));
 }
 
 /** "Sun 6 Dec · 5:00 am PST" in the reader's zone, as the briefing writes its times. */

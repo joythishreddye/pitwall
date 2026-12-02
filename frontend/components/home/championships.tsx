@@ -15,6 +15,7 @@ export interface DriverRow {
   position: number;
   code: string;
   name: string;
+  surname: string;
   teamRef: string | null;
   points: number;
   face: FaceData | null;
@@ -27,6 +28,7 @@ export function driverRow(d: DriverStanding, faces: FaceData[]): DriverRow {
     position: d.position,
     code,
     name: `${d.forename} ${d.surname}`,
+    surname: d.surname,
     teamRef: d.constructor_ref ?? null,
     points: d.points,
     face: faces.find((f) => f.code === code) ?? null,

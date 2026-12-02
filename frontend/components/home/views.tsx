@@ -8,6 +8,7 @@ import {
   lineByTag,
   nextRace,
   offSeasonChampion,
+  racesAfter,
   radioLines,
   roundOf,
   standingsRound,
@@ -110,8 +111,10 @@ export function AfterRaceView({ briefing, picture }: { briefing: Briefing; pictu
   const season = detail.data?.season ?? null;
   const standings = useStandings(season ?? 0, undefined, season != null);
   const calendar = useRaceCalendar(season ?? 0, season != null);
-  // The next race from the briefing's own moment, so the page needs no clock of its own to pick it
-  const next = calendar.data ? nextRace(calendar.data, Date.parse(briefing.generatedAt)) : null;
+  // The next race after the one just run, from the briefing's own moment, so the page needs no clock to pick it
+  const next = calendar.data
+    ? nextRace(racesAfter(calendar.data, picture.raceId), Date.parse(briefing.generatedAt))
+    : null;
   // With no race ahead, the next-season panel tells the NEXT SEASON line
   const nextSeason = !next && (!!calendar.data || calendar.isError);
 
@@ -174,6 +177,17 @@ export function RaceWeekView({
 
 // ── The off-season ───────────────────────────────────────────────────────────
 
+/** The table from the season's standings, when they're that season's and hold drivers; null otherwise. */
+function standingsRows(
+  briefing: Briefing,
+  standings: StandingsResponse | undefined,
+  season: number,
+): { rows: DriverRow[]; afterRound: number } | null {
+  if (!standings?.driver_standings?.length || standings.season !== season) return null;
+  const faces = briefingFaces(briefing);
+  return { rows: standings.driver_standings.map((d) => driverRow(d, faces)), afterRound: standings.round };
+}
+
 /** The final table from the briefing's own title fight: no other call, so the view stands on the briefing alone. */
 function finalRows(briefing: Briefing, picture: TitleFightPicture): DriverRow[] {
   const faces = briefingFaces(briefing);
@@ -183,6 +197,7 @@ function finalRows(briefing: Briefing, picture: TitleFightPicture): DriverRow[] 
       position: i + 1,
       code,
       name: d.name || d.surname,
+      surname: d.surname,
       teamRef: d.constructorRef,
       points: d.points.at(-1) ?? 0,
       face: faces.find((f) => f.code === code) ?? null,
@@ -192,24 +207,35 @@ function finalRows(briefing: Briefing, picture: TitleFightPicture): DriverRow[] 
 
 export function OffSeasonView({ briefing, picture }: { briefing: Briefing; picture: TitleFightPicture }) {
   const r = roundOf(briefing.meta);
-  const complete = !!r && r.round === r.of && picture.afterRound === r.of;
+  // A title fight with no drivers (its chart didn't match the table) leaves the final table to the standings
+  const fightless = picture.drivers.length === 0;
+  const standings = useStandings(picture.season, undefined, fightless);
+  const table = fightless ? standingsRows(briefing, standings.data, picture.season) : null;
+  const rows = table?.rows ?? finalRows(briefing, picture);
+  const afterRound = table ? table.afterRound : picture.afterRound;
+  const complete = !!r && r.round === r.of && afterRound === r.of;
   // One rule for the hero and the table's badge (lib/home.ts)
-  const champion = offSeasonChampion(briefing, picture);
-  const rows = finalRows(briefing, picture);
+  const champion = offSeasonChampion(briefing, { afterRound, drivers: rows });
   // The champion's hero tells his line, the next-season panel the NEXT SEASON line
   const lines = radioLines(briefing.lines, [champion?.line?.tag, "NEXT SEASON"]);
   return (
     <>
-      <OffSeasonHero briefing={briefing} picture={picture} champion={champion} />
+      <OffSeasonHero briefing={briefing} season={picture.season} rows={rows} champion={champion} />
       <MainGrid briefing={briefing} lines={lines}>
-        {rows.length > 0 && (
+        {rows.length > 0 ? (
           <DriversTable
             rows={rows}
             title={complete ? "FINAL STANDINGS" : "DRIVERS' CHAMPIONSHIP"}
-            subtitle={`${picture.season} · AFTER ROUND ${picture.afterRound}${r ? ` OF ${r.of}` : ""}`}
+            subtitle={`${picture.season} · AFTER ROUND ${afterRound}${r ? ` OF ${r.of}` : ""}`}
             champion={champion?.code ?? null}
           />
-        )}
+        ) : fightless ? (
+          <TablePending
+            title="DRIVERS' CHAMPIONSHIP"
+            titleId="drivers-heading"
+            failed={standings.isError || !!standings.data}
+          />
+        ) : null}
         <TitleFightPanel picture={picture} />
         {/* DESIGN.md call 6: the next-race panel says when the next season starts, or that its dates aren't in */}
         <NextSeasonPanel line={lineByTag(briefing.lines, "NEXT SEASON")} />
