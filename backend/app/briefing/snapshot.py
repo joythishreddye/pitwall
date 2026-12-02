@@ -27,8 +27,8 @@ every Grand Prix up to it); otherwise the snapshot refuses (503) until the
 results or the standings are stored.
 
 A race with no start time is never a view's race, but it still counts in the
-points left to win, and with no timed race ahead it's the next race, given by
-its date alone.
+points left to win, and after a race or in the off-season it's the next race
+when it's the earliest one ahead, placed by its date alone.
 
 A season with no session times file (app.schedule) counts every race still to
 run as a sprint weekend: points left then come out at their most, so a title is
@@ -99,7 +99,9 @@ class Rows:
     standings: tuple[dict, ...] = ()
     drivers: Mapping[int, dict] = field(default_factory=dict)
     constructors: Mapping[int, dict] = field(default_factory=dict)
-    # (season, round): that round in the session times file
+    # (season, round): that round in the session times file, when its circuit
+    # is the stored race's (load_rows); a scheduled season's round missing
+    # here counts as a sprint weekend
     schedules: Mapping[tuple[int, int], RoundSchedule] = field(default_factory=dict)
     # Seasons with a session times file, so their sprint weekends are known
     scheduled_seasons: frozenset[int] = frozenset()
@@ -184,14 +186,47 @@ def load_rows(
         )
         return {int(r["id"]): r for r in rows}
 
+    circuits = by_id("circuits", "id, ref, name, location", circuit_ids)
+    # Each race's circuit, to match the session times file's rounds on: a
+    # calendar renumbered after the file was written would otherwise give a
+    # round another race's sessions and sprint
+    circuit_at = {
+        (r["season"], r["round"]): circuits.get(r.get("circuit_id") or -1, {}).get(
+            "ref"
+        )
+        for r in races
+    }
     schedules: dict[tuple[int, int], RoundSchedule] = {}
     scheduled: set[int] = set()
+    unmatched: list[str] = []
     for season in range(first, top + 1):
         rounds = schedule(season)
         if rounds:
             scheduled.add(season)
         for rnd in rounds:
-            schedules[(rnd.season, rnd.round)] = rnd
+            key = (rnd.season, rnd.round)
+            if circuit_at.get(key) == rnd.circuit_ref:
+                schedules[key] = rnd
+            elif key in circuit_at:
+                unmatched.append(
+                    f"{rnd.season} round {rnd.round} ({rnd.circuit_ref} in the "
+                    f"file, {circuit_at[key] or 'no circuit'} stored)"
+                )
+        # A stored round the file doesn't list (added after it was written)
+        # counts as a sprint weekend too, so name it as well
+        listed = {rnd.round for rnd in rounds}
+        if rounds:
+            unmatched += [
+                f"{season} round {r} (not in the file)"
+                for s, r in sorted(circuit_at)
+                if s == season and r not in listed
+            ]
+    if unmatched:
+        logger.warning(
+            "The session times file doesn't match %s: the briefing counts each "
+            "as a sprint weekend, with no session times",
+            ", ".join(unmatched),
+        )
 
     untimed = [
         f"{r['season']} round {r['round']}"
@@ -208,7 +243,7 @@ def load_rows(
 
     return Rows(
         races=tuple(races),
-        circuits=by_id("circuits", "id, ref, name, location", circuit_ids),
+        circuits=circuits,
         results=tuple(unique_results.values()),
         standings=tuple(standing_rows),
         drivers=by_id("drivers", "id, ref, code, forename, surname", driver_ids),
@@ -301,8 +336,19 @@ def _result_in(race: _Race, now: datetime) -> bool:
     return race.has_results and race.start <= now
 
 
+def _race_order(race: _Race) -> tuple[datetime, int, int]:
+    return (race.start, race.row["season"], race.row["round"])
+
+
 def _cancelled(race: _Race, now: datetime) -> bool:
     return not _result_in(race, now) and now >= race.start + CANCELLED_AFTER
+
+
+def _sprint_weekend(rows: Rows, season: int, rnd: int) -> bool:
+    if season not in rows.scheduled_seasons:
+        return True
+    sched = rows.schedules.get((season, rnd))
+    return sched is None or sched.sprint
 
 
 class _Season:
@@ -327,11 +373,9 @@ class _Season:
 
     def sprint_weekend(self, rnd: int) -> bool:
         """Whether round ``rnd`` has a sprint; yes when the season has no
-        session times file, as in _race_info."""
-        if self.season not in self.rows.scheduled_seasons:
-            return True
-        sched = self.rows.schedules.get((self.season, rnd))
-        return bool(sched and sched.sprint)
+        session times file or the file doesn't match the round, as in
+        _race_info."""
+        return _sprint_weekend(self.rows, self.season, rnd)
 
     def latest_team(self) -> dict[int, int]:
         """Each driver's constructor in his latest race of the season."""
@@ -494,8 +538,8 @@ def _table(
 def _race_info(rows: Rows, race: _Race, sprint_run: bool = False) -> RaceInfo:
     sched = rows.schedules.get(race.key)
     circuit = rows.circuits.get(race.row.get("circuit_id") or -1, {})
-    if race.row["season"] in rows.scheduled_seasons:
-        sprint = bool(sched and sched.sprint)
+    if race.row["season"] in rows.scheduled_seasons and sched is not None:
+        sprint = sched.sprint
     else:
         sprint = True  # not known: count its sprint as still to win
     return RaceInfo(
@@ -698,12 +742,13 @@ def assemble(rows: Rows, now: datetime) -> Moment:
     def still_ahead(pool: Iterable[_Race]) -> list[_Race]:
         return sorted(
             (r for r in pool if not _result_in(r, now) and not _cancelled(r, now)),
-            key=lambda r: (r.start, r.row["season"], r.row["round"]),
+            key=_race_order,
         )
 
     ahead = still_ahead(races)
-    # A race with no start time is never a view's race, but with no timed race
-    # ahead it's the next one, given by its date
+    # A race with no start time is never a view's race, but after a race or in
+    # the off-season it's the next one when it's the earliest ahead, placed by
+    # its date
     untimed_ahead = still_ahead(untimed)
     if choice.view is View.RACE_WEEK and view_race is not None:
         next_race = next(
@@ -712,20 +757,25 @@ def assemble(rows: Rows, now: datetime) -> Moment:
         if next_race is None:
             next_race = _race_info(rows, view_race)
     elif choice.view is View.AFTER_RACE and view_race is not None:
-        later = next((r for r in ahead if r.start > view_race.start), None)
-        if later is None:
-            later = next((r for r in untimed_ahead if r.start > view_race.start), None)
+        # The earliest race after this one, timed or not: an untimed race's
+        # midday stand-in orders it by its date
+        later = min(
+            (r for r in (*ahead, *untimed_ahead) if r.start > view_race.start),
+            key=_race_order,
+            default=None,
+        )
         next_race = _race_info(rows, later) if later else None
         if later is not None and later.row["season"] == season_no:
             next_race = next(
                 (x for x in remaining if x.round == later.row["round"]), next_race
             )
     else:
-        # The off-season's next race opens a later season
-        opener = (
-            ahead[0]
-            if ahead
-            else next((r for r in untimed_ahead if r.row["season"] > season_no), None)
+        # The off-season's next race opens a later season: its earliest race,
+        # timed or not
+        opener = min(
+            (*ahead, *(r for r in untimed_ahead if r.row["season"] > season_no)),
+            key=_race_order,
+            default=None,
         )
         next_race = _race_info(rows, opener) if opener else None
 
@@ -824,7 +874,23 @@ def _last_year(rows: Rows, races: Sequence[_Race], race: _Race) -> LastYear | No
 
 
 def _reigning(rows: Rows, season: int) -> Reigning | None:
-    """Last season's champions: P1 of each table after its last stored round."""
+    """Last season's champions: P1 of each table after its last stored round.
+
+    None unless both tables reach the season's last round with results:
+    standings that stop before the finale could name the wrong champion. None
+    too when that stored round is a sprint weekend and the table's wins fall
+    short of the season's rounds up to it, with results or not (a round whose
+    results are missing would otherwise hide the gap): stored after the
+    sprint, it lacks the Grand Prix. Seasons further back load only each
+    table's top row, whose wins alone fall short, so a sprint finale there
+    names none. Standings stored after the sprint of a round with no results
+    yet can't be told apart.
+    """
+    round_of = {r["id"]: r["round"] for r in rows.races if r["season"] == season}
+    run = {round_of[x["race_id"]] for x in rows.results if x["race_id"] in round_of}
+    finale = max(run, default=None)
+    if finale is None:
+        return None
 
     def champion(kind: str) -> dict | None:
         rows_ = [
@@ -833,9 +899,13 @@ def _reigning(rows: Rows, season: int) -> Reigning | None:
         if not rows_:
             return None
         last = max(s["round"] for s in rows_)
-        return next(
-            (s for s in rows_ if s["round"] == last and s["position"] == 1), None
-        )
+        if last < finale:
+            return None
+        table = [s for s in rows_ if s["round"] == last]
+        grands_prix = sum(1 for r in round_of.values() if r <= last)
+        if _sprint_weekend(rows, season, last) and _wins(table) < grands_prix:
+            return None
+        return next((s for s in table if s["position"] == 1), None)
 
     driver_row, team_row = champion("driver"), champion("constructor")
     if driver_row is None or team_row is None:

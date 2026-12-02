@@ -89,7 +89,19 @@ ROWS = Rows(
         _C: {"code": "CCC", "surname": "Cruz", "forename": "Cy", "ref": "cruz"},
     },
     constructors={1: {"name": "Team One", "ref": "one"}},
-    # A session times file with no sprint weekend in it
+    # A session times file with every round and no sprint weekend in it; each
+    # race's day, and no start time (rounds 1 to 3 and 5 have theirs stored)
+    schedules={
+        (2026, r["round"]): RoundSchedule(
+            2026,
+            r["round"],
+            r["name"],
+            f"c{r['round']}",
+            False,
+            (Session("race", date.fromisoformat(r["date"]), None),),
+        )
+        for r in _RACES
+    },
     scheduled_seasons=frozenset({2026}),
 )
 # A day after round 3's start: the after-race view
@@ -180,7 +192,7 @@ def _sprint_saturday_round_3(results: Sequence[dict]) -> Rows:
             _stored("driver", 3, _C, 3, 20, 0),
             _stored("constructor", 3, 1, 1, 103, 2),
         ),
-        schedules={(2026, 3): sprint},
+        schedules={**ROWS.schedules, (2026, 3): sprint},
     )
 
 
@@ -299,7 +311,7 @@ def _cancelled_after_sprint(*later: dict) -> Rows:
         ROWS,
         results=tuple(x for x in _RESULTS if x["race_id"] != 2),
         standings=standings,
-        schedules={(2026, 2): sprint},
+        schedules={**ROWS.schedules, (2026, 2): sprint},
     )
 
 
@@ -337,17 +349,30 @@ def test_a_race_without_a_start_time_still_counts_as_left_to_run() -> None:
     untimed = moment.snapshot.remaining[0]
     # Its day stands in at midday UTC, so the date reads right
     assert untimed.start == datetime(2026, 3, 22, 12, tzinfo=UTC)
-    # It's never a view's race: the next race is round 5
+    # It's never a view's race, but it comes before round 5, so it's the next
+    # race, by its date
+    assert moment.choice.view is View.AFTER_RACE
     assert moment.snapshot.next_race is not None
-    assert moment.snapshot.next_race.round == 5
+    assert (moment.snapshot.next_race.round, moment.snapshot.next_race.timed) == (
+        4,
+        False,
+    )
 
 
 def test_standings_that_stop_before_a_sprint_weekend_refuse_rather_than_guess() -> None:
     # The results hold Grands Prix only, so round 2's sprint points would be missing
     sprint = RoundSchedule(2026, 2, "Round 2 Grand Prix", "two", True, ())
-    rows = replace(ROWS, schedules={(2026, 2): sprint})
+    rows = replace(ROWS, schedules={**ROWS.schedules, (2026, 2): sprint})
     with pytest.raises(ValueError, match="before round 2's sprint"):
         assemble(rows, NOW)
+
+
+def test_a_round_the_session_times_file_doesnt_match_counts_as_a_sprint() -> None:
+    # load_rows leaves out a round whose circuit isn't the stored race's: the
+    # season has a file, so the round's sprint isn't known, as with no file
+    schedules = {k: v for k, v in ROWS.schedules.items() if k != (2026, 2)}
+    with pytest.raises(ValueError, match="before round 2's sprint"):
+        assemble(replace(ROWS, schedules=schedules), NOW)
 
 
 def test_a_season_with_no_session_times_file_counts_every_weekend_as_a_sprint() -> None:
@@ -375,9 +400,9 @@ def test_an_earlier_race_without_a_result_still_counts_as_left_to_run() -> None:
     order = [(d.code, d.points, d.wins) for d in moment.snapshot.standings]
     assert order == [("AAA", 25, 1), ("BBB", 20, 1), ("CCC", 15, 0)]
     assert [r.round for r in moment.snapshot.remaining] == [2, 4, 5]
-    # Round 2 isn't the next race: it's behind the view
+    # Round 2 isn't the next race: it's behind the view. Round 4 is, by its date
     assert moment.snapshot.next_race is not None
-    assert moment.snapshot.next_race.round == 5
+    assert moment.snapshot.next_race.round == 4
 
 
 def test_a_race_without_a_start_time_counts_once_it_has_results() -> None:
@@ -419,7 +444,9 @@ def _after_round_4_sprint(kinds: set[str]) -> Rows:
     if "constructor" in kinds:
         stored.append({**_standing("constructor", 1, 1, 84, 3), "id": 44, "round": 4})
     return replace(
-        ROWS, schedules={(2026, 4): sprint}, standings=(*ROWS.standings, *stored)
+        ROWS,
+        schedules={**ROWS.schedules, (2026, 4): sprint},
+        standings=(*ROWS.standings, *stored),
     )
 
 
@@ -472,6 +499,40 @@ def test_the_off_season_gives_next_seasons_first_date_before_its_start_times() -
     assert b.lines[-1].call == "2027 starts Sun 7 Mar at the Round 1 Grand Prix."
 
 
+def test_the_off_season_opens_on_an_untimed_first_race_before_a_timed_second() -> None:
+    # 2027's round 1 has a date but no start time yet, round 2 has both: the
+    # season starts at round 1, not on round 2's date
+    next_season = (
+        {**_RACES[0], "id": 101, "season": 2027, "date": "2027-03-07", "time": None},
+        {**_RACES[1], "id": 102, "season": 2027, "date": "2027-03-14"},
+    )
+    rows = replace(ROWS, races=(*_RACES[:3], *next_season))
+    moment = assemble(rows, datetime(2026, 3, 20, 14, tzinfo=UTC))
+    assert moment.choice.view is View.OFF_SEASON
+    nx = moment.snapshot.next_race
+    assert nx is not None
+    assert (nx.season, nx.round, nx.timed) == (2027, 1, False)
+    b = build_briefing(View.OFF_SEASON, moment.snapshot, "UTC")
+    assert b.lines[-1].call == "2027 starts Sun 7 Mar at the Round 1 Grand Prix."
+
+
+def test_after_a_race_a_timed_race_before_an_untimed_one_stays_next() -> None:
+    # Round 4 timed after all, round 5 without a time: round 4 is next
+    rows = replace(
+        ROWS,
+        races=(
+            *_RACES[:3],
+            {**_RACES[3], "time": "14:00:00"},
+            {**_RACES[4], "time": None},
+        ),
+    )
+    moment = assemble(rows, NOW)
+    assert moment.choice.view is View.AFTER_RACE
+    nx = moment.snapshot.next_race
+    assert nx is not None
+    assert (nx.round, nx.timed) == (4, True)
+
+
 def test_an_untimed_race_this_season_doesnt_open_the_next_one() -> None:
     # The off-season's next race opens a later season: round 3, with a date
     # but no start time and no result, stays out of it
@@ -483,22 +544,243 @@ def test_an_untimed_race_this_season_doesnt_open_the_next_one() -> None:
     build_briefing(View.OFF_SEASON, moment.snapshot, "UTC")
 
 
-def test_a_race_without_a_start_time_is_logged_once_per_load(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    db = FakeSupabase(
+# 2027's first race, timed, with nothing stored yet: its race week shows
+# last season's champions
+_OPENER_2027 = {
+    "id": 201,
+    "season": 2027,
+    "round": 1,
+    "name": "Round 1 Grand Prix",
+    "circuit_id": None,
+    "date": "2027-03-07",
+    "time": "14:00:00",
+}
+_RACE_WEEK_2027 = datetime(2027, 3, 3, 14, tzinfo=UTC)
+
+
+def _reigning_rows(*stored: tuple[str, int]) -> Rows:
+    """ROWS (2026 run to round 3, its rounds 4 and 5 never run) and 2027's
+    opener, with each (kind, round) in ``stored`` adding that table's top row
+    after that round of 2026."""
+    tops = {"driver": (_B, 27, 2), "constructor": (1, 60, 3)}
+    extra = tuple(
         {
-            "races": list(_RACES),
+            **_standing(kind, tops[kind][0], 1, tops[kind][1], tops[kind][2]),
+            "id": 500 + i,
+            "round": rnd,
+        }
+        for i, (kind, rnd) in enumerate(stored)
+    )
+    return replace(
+        ROWS,
+        races=(*_RACES, _OPENER_2027),
+        standings=(*ROWS.standings, *extra),
+    )
+
+
+def test_last_seasons_champions_need_standings_that_reach_its_last_result() -> None:
+    # 2026's last round with results is 3; both tables are stored after it
+    moment = assemble(
+        _reigning_rows(("driver", 3), ("constructor", 3)), _RACE_WEEK_2027
+    )
+    assert moment.choice.view is View.RACE_WEEK
+    reigning = moment.snapshot.reigning
+    assert reigning is not None
+    assert (reigning.season, reigning.champion.code, reigning.champion.points) == (
+        2026,
+        "BBB",
+        27,
+    )
+    assert reigning.team.points == 60
+
+
+def test_standings_that_stop_before_the_last_result_name_no_champion() -> None:
+    # Only round 1's standings are stored: round 3's results could have changed
+    # the leader (here they did, A to B), so no champion is named
+    moment = assemble(_reigning_rows(), _RACE_WEEK_2027)
+    assert moment.choice.view is View.RACE_WEEK
+    assert moment.snapshot.reigning is None
+    build_briefing(View.RACE_WEEK, moment.snapshot, "UTC")
+
+
+@pytest.mark.parametrize("short", ["driver", "constructor"])
+def test_one_table_short_of_the_last_result_names_no_champion(short: str) -> None:
+    other = "constructor" if short == "driver" else "driver"
+    moment = assemble(_reigning_rows((other, 3), (short, 2)), _RACE_WEEK_2027)
+    assert moment.snapshot.reigning is None
+
+
+def _sprint_finale(rows: Rows) -> Rows:
+    """``rows`` with 2026's round 3, its last with results, a sprint weekend."""
+    sprint = replace(rows.schedules[(2026, 3)], sprint=True)
+    return replace(rows, schedules={**rows.schedules, (2026, 3): sprint})
+
+
+def _whole_tables(
+    rnd: int, drivers: tuple[tuple[int, float, int], ...], team_points: float
+) -> Rows:
+    """2026's two tables stored whole at round ``rnd``: ``drivers`` in order as
+    (driver, points, wins), the one team's points as given and its wins their
+    sum."""
+    tables = (
+        *(("driver", d, pos, pts, w) for pos, (d, pts, w) in enumerate(drivers, 1)),
+        ("constructor", 1, 1, team_points, sum(w for _, _, w in drivers)),
+    )
+    standings = tuple(
+        {**_standing(*s), "id": 600 + i, "round": rnd} for i, s in enumerate(tables)
+    )
+    return replace(
+        ROWS,
+        races=(*_RACES, _OPENER_2027),
+        standings=(*ROWS.standings, *standings),
+    )
+
+
+def test_a_sprint_finales_standings_stored_after_its_sprint_name_no_champion() -> None:
+    # Their wins count rounds 1 and 2 only: stored after round 3's sprint, they
+    # lack its Grand Prix, which could still have changed the champion
+    rows = _sprint_finale(_whole_tables(3, ((_A, 43, 1), (_B, 40, 1), (_C, 15, 0)), 98))
+    moment = assemble(rows, _RACE_WEEK_2027)
+    assert moment.snapshot.reigning is None
+    build_briefing(View.RACE_WEEK, moment.snapshot, "UTC")
+
+
+def test_a_sprint_finales_standings_with_its_grand_prix_name_their_leader() -> None:
+    # Three wins for three Grands Prix: stored after round 3's Grand Prix
+    rows = _sprint_finale(_whole_tables(3, ((_A, 43, 1), (_B, 40, 2), (_C, 15, 0)), 98))
+    reigning = assemble(rows, _RACE_WEEK_2027).snapshot.reigning
+    assert reigning is not None
+    assert (reigning.champion.code, reigning.champion.points) == ("AAA", 43)
+    assert reigning.team.points == 98
+
+
+def test_a_round_with_no_results_doesnt_hide_a_sprint_finales_grand_prix() -> None:
+    # Round 2's results are missing, so two rounds have results: round 3's
+    # tables, stored after its sprint, hold two wins, which match those two
+    # rounds but still lack round 3's Grand Prix
+    rows = _sprint_finale(_whole_tables(3, ((_A, 43, 1), (_B, 40, 1), (_C, 15, 0)), 98))
+    round_2 = {r["id"] for r in _RACES if r["round"] == 2}
+    rows = replace(
+        rows, results=tuple(x for x in rows.results if x["race_id"] not in round_2)
+    )
+    assert assemble(rows, _RACE_WEEK_2027).snapshot.reigning is None
+
+
+def test_a_season_with_only_top_rows_names_no_champion_on_a_sprint_finale() -> None:
+    # Further back the briefing loads each table's top row only: on a sprint
+    # finale its wins alone can't show the Grand Prix is in, so none is named
+    # (the first reigning test names one when the finale has no sprint)
+    rows = _sprint_finale(_reigning_rows(("driver", 3), ("constructor", 3)))
+    assert assemble(rows, _RACE_WEEK_2027).snapshot.reigning is None
+
+
+def test_standings_stored_past_the_last_result_still_name_their_leader() -> None:
+    # Round 4's tables are stored, its Grand Prix win included, though its
+    # results aren't yet: the latest stored round still names the champion (B
+    # on 27), not an order rebuilt to round 3
+    rows = _whole_tables(4, ((_B, 27, 3), (_A, 25, 1), (_C, 15, 0)), 67)
+    moment = assemble(rows, _RACE_WEEK_2027)
+    reigning = moment.snapshot.reigning
+    assert reigning is not None
+    assert (reigning.champion.code, reigning.champion.points) == ("BBB", 27)
+
+
+def _fake_db(no_circuit: int = 0) -> FakeSupabase:
+    """ROWS as database tables, each race at its own circuit (c1 to c5).
+
+    Round `no_circuit`, if given, is stored with no circuit.
+    """
+    return FakeSupabase(
+        {
+            "races": [
+                {**r, "circuit_id": None if r["round"] == no_circuit else r["round"]}
+                for r in _RACES
+            ],
+            "circuits": [
+                {"id": r, "ref": f"c{r}", "name": f"Circuit {r}", "location": "X"}
+                for r in range(1, 6)
+            ],
             "race_results": list(_RESULTS),
             "standings": list(ROWS.standings),
             "drivers": [{"id": i, **d} for i, d in ROWS.drivers.items()],
             "constructors": [{"id": i, **c} for i, c in ROWS.constructors.items()],
         }
     )
-    race = Session("race", date(2026, 3, 1), None)
-    no_sprints = [RoundSchedule(2026, 1, "Round 1 Grand Prix", "one", False, (race,))]
+
+
+def test_a_session_times_round_at_another_circuit_isnt_used(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # The file's round 4 is at another circuit (a calendar renumbered after
+    # the file was written), with a start time: the stored round 4 doesn't
+    # take that time, and counts as a sprint weekend
+    elsewhere = RoundSchedule(
+        2026,
+        4,
+        "Another Grand Prix",
+        "elsewhere",
+        False,
+        (Session("race", date(2026, 3, 22), datetime(2026, 3, 22, 5, tzinfo=UTC)),),
+    )
+    file_rounds = [*(r for r in ROWS.schedules.values() if r.round != 4), elsewhere]
     with caplog.at_level(logging.WARNING, logger="app.briefing.snapshot"):
-        rows = load_rows(db, lambda season: no_sprints if season == 2026 else [])
+        rows = load_rows(
+            _fake_db(), lambda season: file_rounds if season == 2026 else []
+        )
+    assert (2026, 4) not in rows.schedules
+    assert (2026, 3) in rows.schedules
+    assert any(
+        "2026 round 4 (elsewhere in the file, c4 stored)" in r.getMessage()
+        for r in caplog.records
+    )
+    round_4 = assemble(rows, NOW).snapshot.remaining[0]
+    assert (round_4.round, round_4.timed, round_4.sprint) == (4, False, True)
+    assert round_4.sessions == ()
+
+
+def test_a_stored_race_with_no_circuit_is_logged_too(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Round 4 is stored with no circuit, so it can't be matched to the file's
+    # round 4: it gets no session times, and the warning names it
+    file_rounds = list(ROWS.schedules.values())
+    with caplog.at_level(logging.WARNING, logger="app.briefing.snapshot"):
+        rows = load_rows(
+            _fake_db(no_circuit=4),
+            lambda season: file_rounds if season == 2026 else [],
+        )
+    assert (2026, 4) not in rows.schedules
+    assert (2026, 3) in rows.schedules
+    assert any(
+        "2026 round 4 (c4 in the file, no circuit stored)" in r.getMessage()
+        for r in caplog.records
+    )
+
+
+def test_a_stored_round_the_file_doesnt_list_is_logged_too(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # The file stops at round 4 (written before round 5 joined the calendar):
+    # round 5 counts as a sprint weekend, and the warning names it
+    file_rounds = [r for r in ROWS.schedules.values() if r.round != 5]
+    with caplog.at_level(logging.WARNING, logger="app.briefing.snapshot"):
+        rows = load_rows(
+            _fake_db(), lambda season: file_rounds if season == 2026 else []
+        )
+    assert (2026, 5) not in rows.schedules
+    assert any(
+        "2026 round 5 (not in the file)" in r.getMessage() for r in caplog.records
+    )
+
+
+def test_a_race_without_a_start_time_is_logged_once_per_load(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    no_sprints = list(ROWS.schedules.values())
+    with caplog.at_level(logging.WARNING, logger="app.briefing.snapshot"):
+        rows = load_rows(
+            _fake_db(), lambda season: no_sprints if season == 2026 else []
+        )
         for _ in range(3):
             assemble(rows, NOW)
     warnings = [
