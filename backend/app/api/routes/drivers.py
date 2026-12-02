@@ -402,21 +402,22 @@ def _compute_career_stats(
         .order("id")
     )
     led_after = {(row["season"], row["round"]) for row in led}
-    seasons = sorted({season for season, _ in led_after})
-    stored = (
-        fetch_all(
-            lambda: db.table("standings")
-            .select("season, round")
-            .eq("type", "driver")
-            .in_("season", seasons)
-            .order("id")
-        )
-        if seasons
-        else []
-    )
+    # One row a season: reading every driver's rows to take their highest round
+    # was about 2,700 rows for a six-time leader, and Supabase's free plan
+    # meters database reads (the bandwidth guard meters only replies)
     latest: dict[int, int] = {}
-    for row in stored:
-        latest[row["season"]] = max(row["round"], latest.get(row["season"], 0))
+    for season in sorted({season for season, _ in led_after}):
+        top = (
+            db.table("standings")
+            .select("round")
+            .eq("type", "driver")
+            .eq("season", season)
+            .order("round", desc=True)
+            .limit(1)
+            .execute()
+        )
+        if top.data:
+            latest[season] = top.data[0]["round"]
     this_year = _this_year()
     championships = sum(
         1
