@@ -451,7 +451,8 @@ async def test_a_champions_page_reads_one_round_a_season_not_every_row(
     # he led, about 2,700 for a driver who led six seasons, only to find each
     # season's latest round, and sent back under 1 KB. The bandwidth guard
     # meters replies, not database reads, while Supabase's free plan meters the
-    # reads (5 GB a month, then every API request fails until the month ends).
+    # reads (5 GB a month; past it, after an email and a grace period, every
+    # API request is refused until the next billing cycle).
     # Three seasons he led all the way, 20 drivers a round, and this season won
     field = [_row(d, d, 500 - d, 0) for d in range(ME, ME + 20)]
     standings = [
