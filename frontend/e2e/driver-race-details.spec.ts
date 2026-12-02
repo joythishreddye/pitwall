@@ -3,7 +3,8 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 // Small things the live-site check found on the race and driver pages (2026-11-28):
-// - a race page's breadcrumb ended in its id ("194"); it names the race now, and a driver's ref reads as words;
+// - (a race page's breadcrumb ended in its id; its tests went with the breadcrumb bar, Dec 2: floor-ok: the new
+//   shell retired the breadcrumb bar on every page, DESIGN.md, The shell)
 // - every driver with no finishing place read DNF: one who didn't start reads DNS now (DSQ, NC and DNQ likewise);
 // - on a driver's page a retirement read as a finishing place (P21, with a lost-places number), since the API gives
 //   retirements a position too; it reads DNF now;
@@ -32,60 +33,11 @@ async function saved(file: string) {
   return JSON.parse(await readFile(path.join(test.info().project.testDir, "fixtures/api", file), "utf8"));
 }
 
-const crumb = (page: Page) => page.getByRole("navigation", { name: "Breadcrumb" }).locator('[aria-current="page"]');
-
 /** Seasons as production holds them (2018 to 2026); the saved list has 2025 and 2026 only. */
 async function allSeasons(page: Page) {
   const seasons = Array.from({ length: 9 }, (_, i) => ({ year: 2026 - i, race_count: 22 }));
   await page.route("**/api/v1/seasons", (route) => route.fulfill({ json: seasons }));
 }
-
-test("a race page's breadcrumb names the race", async ({ page }) => {
-  await page.goto("/races/193");
-  await expect(crumb(page)).toHaveText("BRAZILIAN GRAND PRIX");
-});
-
-test("on a narrow phone a long race name ends in an ellipsis, and the crumbs before it keep their width", async ({
-  page,
-}) => {
-  const race = await saved("races-193.json");
-  await page.route("**/api/v1/races/193", (route) =>
-    route.fulfill({ json: { ...race, name: "70th Anniversary Grand Prix" } }),
-  );
-  await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto("/races/193");
-  await expect(crumb(page)).toHaveText("70TH ANNIVERSARY GRAND PRIX");
-  const items = page.getByRole("navigation", { name: "Breadcrumb" }).locator("li");
-  await expect(items).toHaveCount(3);
-  // HOME and RACES aren't squeezed under their text (it would run into the chevrons)
-  for (const i of [0, 1]) {
-    const over = await items.nth(i).evaluate((el) => el.scrollWidth - el.clientWidth);
-    expect(over, `crumb ${i + 1} is squeezed under its text`).toBeLessThanOrEqual(0);
-  }
-  // the race's name is the one cut short, inside the screen
-  const last = (await crumb(page).boundingBox())!;
-  expect(last.x + last.width).toBeLessThanOrEqual(320);
-  expect(await crumb(page).evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
-});
-
-test("a driver's breadcrumb reads his ref as words", async ({ page }) => {
-  const profile = await saved("drivers-antonelli.json");
-  const results = await saved("drivers-antonelli-results-2026.json");
-  await page.route("**/api/v1/drivers/max_verstappen", (route) => route.fulfill({ json: profile }));
-  await page.route("**/api/v1/drivers/max_verstappen/results**", (route) => route.fulfill({ json: results }));
-  await page.goto("/drivers/max_verstappen");
-  await expect(crumb(page)).toHaveText("MAX VERSTAPPEN");
-});
-
-test("a path segment named like an object's own property still reads as a word", async ({ page }) => {
-  // the label lookup found Object's constructor for "constructor" and the page threw
-  const profile = await saved("drivers-antonelli.json");
-  const results = await saved("drivers-antonelli-results-2026.json");
-  await page.route("**/api/v1/drivers/constructor", (route) => route.fulfill({ json: profile }));
-  await page.route("**/api/v1/drivers/constructor/results**", (route) => route.fulfill({ json: results }));
-  await page.goto("/drivers/constructor");
-  await expect(crumb(page)).toHaveText("CONSTRUCTOR");
-});
 
 // f1-red-text, #FF5C5C
 const RED_TEXT = "rgb(255, 92, 92)";

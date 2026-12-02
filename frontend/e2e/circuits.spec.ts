@@ -15,18 +15,17 @@ test.beforeEach(async ({ context, baseURL }) => {
   );
 });
 
-test("the race week picture draws Qatar's circuit", async ({ page }) => {
+test("the race week hero draws Qatar's circuit", async ({ page }) => {
   // Wed 25 Nov: Qatar (round 22, Sun 29 Nov) is the next race. The briefing picks the view, so the page
   // gets the saved Qatar race-week example
   const file = path.join(test.info().project.testDir, "fixtures/api/briefing/race-week-qatar.json");
   await page.route("**/api/v1/briefing**", (route) => route.fulfill({ path: file }));
   await page.clock.setFixedTime(new Date("2026-11-25T19:00:00Z"));
   await page.goto("/");
-  const picture = page.locator('section[aria-labelledby="picture-heading"]');
-  await expect(picture).toContainText("Lusail International Circuit");
-  // The outline and its start marker sit in their own aria-hidden frame
-  await expect(picture.locator('div[aria-hidden="true"] svg').first()).toBeVisible();
-  await expect(picture.getByText("Start / finish", { exact: true })).toBeVisible();
+  const hero = page.locator('section[aria-labelledby="hero-heading"]');
+  await expect(hero).toContainText("LUSAIL INTERNATIONAL CIRCUIT");
+  // The outline sits on the hero's slab, in its aria-hidden frame (beside the words from 1200px, above them below)
+  await expect(hero.locator('div[aria-hidden="true"] svg path').filter({ visible: true }).first()).toBeVisible();
 });
 
 test("every 2026 race card draws its circuit, Sepang's (round 16) included", async ({ page }) => {

@@ -54,22 +54,22 @@ export function DataLinkDown({
   return (
     <div
       data-testid="data-link-down"
-      className="max-w-xl rounded-sm border border-f1-grid border-l-2 border-l-f1-red bg-f1-dark-2 px-5 py-5"
+      className="max-w-xl border border-pw-rule border-l-[3px] border-l-pw-red bg-pw-panel px-6 py-6 font-body"
     >
       <p role="status" className="sr-only">
         {liveMessage}
       </p>
-      <p className="flex items-center gap-2 font-data text-[11px] uppercase tracking-widest text-f1-red-text">
-        <span className="h-1.5 w-1.5 rounded-full bg-f1-red" aria-hidden="true" />
-        Data link lost
+      <p className="flex items-center gap-2 font-display text-[14px] font-bold tracking-[0.12em] text-pw-red-text">
+        <span className="h-2 w-2 rounded-full bg-pw-red" aria-hidden="true" />
+        DATA LINK LOST
       </p>
-      <p className="mt-2 text-sm text-f1-text">{message}</p>
-      <p className="mt-1 text-xs text-f1-muted" aria-hidden="true">
+      <p className="mt-2 text-[16px] text-pw-text">{message}</p>
+      <p className="mt-1 text-[14px] text-pw-muted" aria-hidden="true">
         {isRetrying ? (
           "Reconnecting…"
         ) : autoRetrying ? (
           <>
-            Retrying in <span className="font-data">{secondsLeft}s</span>.
+            Retrying in <span className="font-num">{secondsLeft}s</span>.
           </>
         ) : (
           "Still no signal. Try again in a minute."
@@ -79,10 +79,10 @@ export function DataLinkDown({
         type="button"
         onClick={retryNow}
         disabled={isRetrying}
-        className="mt-4 inline-flex items-center gap-1.5 rounded-sm border border-f1-grid px-3 py-1.5 font-data text-[11px] uppercase tracking-wider text-f1-muted transition-colors duration-150 hover:border-f1-muted hover:text-f1-text disabled:opacity-50"
+        className="slant mt-5 inline-flex min-h-11 cursor-pointer items-center gap-2 bg-pw-raised px-5 font-display text-[16px] font-bold italic tracking-[0.06em] text-pw-strong transition-colors duration-100 ease-out [--slant:8px] hover:bg-pw-chip-hover disabled:cursor-not-allowed disabled:text-pw-muted"
       >
-        <RefreshCw className={`h-3 w-3 ${isRetrying ? "animate-spin" : ""}`} aria-hidden="true" />
-        Retry now
+        <RefreshCw className={`h-4 w-4 ${isRetrying ? "animate-spin" : ""}`} aria-hidden="true" />
+        RETRY NOW
       </button>
     </div>
   );

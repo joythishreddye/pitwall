@@ -1,9 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// The site's shell: the desktop sidebar, its phone tab bar and the top bar (DESIGN.md).
-const SHELL = 'aside, nav[aria-label="Mobile navigation"], header';
+// The site's shell (DESIGN.md, The shell): the top bar with the wordmark, 7 items and ASK THE ENGINEER, a phone bar
+// with a Menu below 1100px, and the footer.
+//
+// floor-ok: the sidebar and phone tab bar retired with the old shell (DESIGN.md: they go on every page at once), so
+// their visibility test and baselines became the full bar's and the phone bar's.
+const SHELL = "header, footer";
 // A fixed clock, so anything the page computes from today's date is the same on every run.
 const NOW = new Date("2026-11-25T18:00:00Z");
+// Where the full bar fits (site-header.tsx): below this the phone bar takes its place
+const FULL_BAR = 1100;
 
 // Nothing reaches the network beyond this machine, not even once: a request to any other host is aborted
 // before it's sent, and the first test below then fails on it.
@@ -21,6 +27,8 @@ async function openHome(page: Page) {
   await page.waitForLoadState("networkidle");
 }
 
+const wide = (page: Page) => (page.viewportSize()?.width ?? 0) >= FULL_BAR;
+
 test.describe("the shell", () => {
   test("no request leaves the machine, and none goes to the chat", async ({ page, baseURL }) => {
     const urls: string[] = [];
@@ -32,35 +40,108 @@ test.describe("the shell", () => {
     expect(urls.filter((u) => u.includes("/api/v1/chat"))).toEqual([]);
   });
 
-  test("the sidebar shows at 768 and up, the phone tab bar below", async ({ page }) => {
+  test("the full bar shows where it fits, the phone bar with a Menu below that", async ({ page }) => {
     await openHome(page);
-    const sidebar = page.locator("aside");
-    const tabBar = page.getByRole("navigation", { name: "Mobile navigation" });
-    if ((page.viewportSize()?.width ?? 0) >= 768) {
-      await expect(sidebar).toBeVisible();
-      await expect(tabBar).toBeHidden();
+    const main = page.getByRole("navigation", { name: "Main" });
+    const menu = page.getByRole("button", { name: "Open menu" });
+    if (wide(page)) {
+      await expect(main).toBeVisible();
+      await expect(menu).toBeHidden();
+      await expect(main.getByRole("link")).toHaveText([
+        "HOME",
+        "STANDINGS",
+        "RACES",
+        "DRIVERS",
+        "PREDICTIONS",
+        "LIVE",
+        "ACADEMY",
+      ]);
+      await expect(main.getByRole("link", { name: "HOME" })).toHaveAttribute("aria-current", "page");
+      // The full bar's items and ASK fit on one row, with nothing pushed past the 1440 column's gutter
+      const ask = page.getByRole("banner").getByRole("link", { name: "ASK THE ENGINEER" });
+      const box = await ask.boundingBox();
+      expect(box?.y).toBeLessThan(20);
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual((page.viewportSize()?.width ?? 0) - 40 + 1);
     } else {
-      await expect(sidebar).toBeHidden();
-      await expect(tabBar).toBeVisible();
+      await expect(main).toBeHidden();
+      await expect(menu).toBeVisible();
+      await expect(menu).toHaveAttribute("aria-expanded", "false");
     }
   });
 
-  test("no text in the shell is under 11 px", async ({ page }) => {
+  test("below the full bar, the Menu opens the 7 items, and Escape or a link closes it", async ({ page }) => {
+    await openHome(page);
+    if (wide(page)) {
+      // Where the full bar shows every item there's no Menu to open
+      await expect(page.getByRole("button", { name: "Open menu" })).toBeHidden();
+      return;
+    }
+    await page.getByRole("button", { name: "Open menu" }).click();
+    const close = page.getByRole("button", { name: "Close menu" });
+    await expect(close).toHaveAttribute("aria-expanded", "true");
+    const items = page.getByRole("navigation", { name: "Menu" }).getByRole("link");
+    await expect(items).toHaveCount(7);
+    await expect(items.first()).toHaveAttribute("aria-current", "page");
+    for (const box of await items.evaluateAll((links) => links.map((l) => l.getBoundingClientRect().height))) {
+      expect(box).toBeGreaterThanOrEqual(44);
+    }
+    await expect(page.getByRole("banner")).toHaveScreenshot("menu-open.png");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("navigation", { name: "Menu" })).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "STANDINGS" }).click();
+    await expect(page).toHaveURL(/\/standings$/);
+    await expect(page.getByRole("navigation", { name: "Menu" })).toHaveCount(0);
+  });
+
+  test("ASK THE ENGINEER goes to the question box on the homepage and to the chat elsewhere", async ({ page }) => {
+    await openHome(page);
+    const ask = page.getByRole("banner").getByRole("link", { name: /ask/i }).filter({ visible: true });
+    await expect(ask).toHaveAttribute("href", "#ask");
+    await page.clock.setFixedTime(NOW);
+    await page.goto("/academy");
+    await expect(page.getByRole("banner").getByRole("link", { name: /ask/i }).filter({ visible: true })).toHaveAttribute(
+      "href",
+      "/chat",
+    );
+  });
+
+  test("every control in the shell is at least 44 px tall", async ({ page }) => {
     await openHome(page);
     const small = await page.evaluate((selector) => {
       const out: string[] = [];
-      for (const root of document.querySelectorAll(selector)) {
-        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-          const el = n.parentElement;
-          if (!el || !n.nodeValue?.trim() || el.getClientRects().length === 0) continue;
-          const size = parseFloat(getComputedStyle(el).fontSize);
-          if (size < 11) out.push(`${size}px "${n.nodeValue.trim()}"`);
+      for (const root of document.querySelectorAll(selector))
+        for (const el of root.querySelectorAll<HTMLElement>("a, button")) {
+          const box = el.getBoundingClientRect();
+          if (box.width === 0) continue;
+          if (box.height < 44) out.push(`${box.height}px "${el.textContent?.trim() || el.getAttribute("aria-label")}"`);
         }
-      }
       return out;
     }, SHELL);
-    expect(small, "shell text under 11 px").toEqual([]);
+    expect(small, "shell controls under 44 px").toEqual([]);
+  });
+
+  test("no text in the shell is under 13 px, or 12 px on a phone", async ({ page }) => {
+    await openHome(page);
+    const floor = (page.viewportSize()?.width ?? 0) < 768 ? 12 : 13;
+    const small = await page.evaluate(
+      ([selector, min]) => {
+        const out: string[] = [];
+        for (const root of document.querySelectorAll(selector as string)) {
+          const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+            const el = n.parentElement;
+            if (!el || !n.nodeValue?.trim() || el.getClientRects().length === 0) continue;
+            const size = parseFloat(getComputedStyle(el).fontSize);
+            if (size < (min as number)) out.push(`${size}px "${n.nodeValue.trim()}"`);
+          }
+        }
+        return out;
+      },
+      [SHELL, floor] as const,
+    );
+    expect(small, `shell text under ${floor} px`).toEqual([]);
   });
 
   test("the shell shows no LIVE label or pulsing live dot outside a session", async ({ page }) => {
@@ -76,7 +157,7 @@ test.describe("the shell", () => {
             const name = getComputedStyle(el, pseudo).animationName;
             if (name !== "none") out.push(`${name} on ${el.tagName.toLowerCase()}${pseudo ?? ""}`);
           }
-          // The nav link to the Live page says "Live" as a page name, not as a live indicator.
+          // The nav link to the Live page says "LIVE" as a page name, not as a live indicator.
           if (el.closest('a[href="/live"]')) continue;
           const own = [...el.childNodes]
             .filter((c) => c.nodeType === Node.TEXT_NODE)
@@ -90,28 +171,10 @@ test.describe("the shell", () => {
     expect(live, "live indicators in the shell").toEqual([]);
   });
 
-  // Baselines of the shell at each width (an approval point: see DESIGN.md, Checks). The page content isn't
+  // Baselines of the top bar at each width (an approval point: see DESIGN.md, Checks). The page content isn't
   // in them, so the homepage can change without touching these.
-  test("the shell matches its approved screenshots", async ({ page }) => {
+  test("the top bar matches its approved screenshots", async ({ page }) => {
     await openHome(page);
-    await expect(page.locator("header")).toHaveScreenshot("topbar.png");
-    if ((page.viewportSize()?.width ?? 0) >= 768) {
-      await expect(page.locator("aside")).toHaveScreenshot("sidebar.png");
-    } else {
-      // The fixed bar's top edge can fall on a half pixel (846.5 at 390 wide), and an element shot rounds outward,
-      // so its top row would hold whatever the page shows behind the bar. Clip to the bar's whole pixels instead
-      // (his OK, Nov 29: the baseline was retaken once for this).
-      const box = await page.getByRole("navigation", { name: "Mobile navigation" }).boundingBox();
-      if (!box) throw new Error("the phone tab bar has no box");
-      const left = Math.ceil(box.x);
-      const top = Math.ceil(box.y);
-      const clip = {
-        x: left,
-        y: top,
-        width: Math.floor(box.x + box.width) - left,
-        height: Math.floor(box.y + box.height) - top,
-      };
-      await expect(page).toHaveScreenshot("tab-bar.png", { clip });
-    }
+    await expect(page.getByRole("banner")).toHaveScreenshot("topbar.png");
   });
 });

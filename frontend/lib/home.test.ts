@@ -1,0 +1,213 @@
+import { describe, expect, it } from "vitest";
+import {
+  afterRaceMeta,
+  afterRaceStandfirst,
+  countdownBoxes,
+  decidedChampion,
+  formatPoints,
+  gridWords,
+  hasSprint,
+  nextRace,
+  ordinal,
+  pointsAtStake,
+  pointsBehind,
+  raceStartInstant,
+  raceWeekName,
+  roundOf,
+  splitStartText,
+  splitWinTitle,
+  standingsRound,
+  startInZone,
+  weekendSpan,
+} from "./home";
+import type { BriefingLine, SessionSlot } from "./schemas/briefing";
+
+function session(name: string, startText: string | null): SessionSlot {
+  return { name, label: name, date: "2026-12-04", start: null, startText, state: "later" };
+}
+
+function line(tag: string, call: string, codes: string[] = []): BriefingLine {
+  return {
+    tag,
+    call,
+    detail: "",
+    drivers: codes.map((code) => ({ code, headshotUrl: null, teamId: null })),
+    icon: null,
+    teamId: null,
+  };
+}
+
+const ABU_DHABI = [
+  session("practice_1", "Fri 4 Dec, 1:30 am PST"),
+  session("practice_2", "Fri 4 Dec, 5:00 am PST"),
+  session("practice_3", "Sat 5 Dec, 2:30 am PST"),
+  session("qualifying", "Sat 5 Dec, 6:00 am PST"),
+  session("race", "Sun 6 Dec, 5:00 am PST"),
+];
+
+describe("roundOf and standingsRound", () => {
+  it("reads the round from an eyebrow or a meta line", () => {
+    expect(roundOf("AFTER THE RACE · ROUND 22 OF 23")).toEqual({ round: 22, of: 23 });
+    expect(roundOf("Final standings after round 23 of 23")).toEqual({ round: 23, of: 23 });
+    expect(roundOf("OFF-SEASON")).toBeNull();
+  });
+
+  it("wants the race just run, the one before this week's, or the season's last", () => {
+    expect(standingsRound({ view: "after_race", eyebrow: "AFTER THE RACE · ROUND 22 OF 23", meta: "" })).toBe(22);
+    expect(standingsRound({ view: "race_week", eyebrow: "RACE WEEK · ROUND 23 OF 23", meta: "" })).toBe(22);
+    expect(standingsRound({ view: "race_week", eyebrow: "RACE WEEK · ROUND 1 OF 23", meta: "" })).toBe(0);
+    expect(
+      standingsRound({ view: "off_season", eyebrow: "OFF-SEASON", meta: "Final standings after round 23 of 23" }),
+    ).toBe(23);
+    expect(standingsRound({ view: "off_season", eyebrow: "OFF-SEASON", meta: "The 2026 season" })).toBeNull();
+  });
+});
+
+describe("the weekend", () => {
+  it("splits a briefing time into its day, time and zone", () => {
+    expect(splitStartText("Fri 4 Dec, 1:30 am PST")).toEqual({ day: "Fri 4 Dec", time: "1:30 am", zone: "PST" });
+    expect(splitStartText("Sun 29 Nov, 10:00 pm +0530")).toEqual({ day: "Sun 29 Nov", time: "10:00 pm", zone: "+0530" });
+    expect(splitStartText(null)).toBeNull();
+    expect(splitStartText("2026-12-04")).toBeNull();
+  });
+
+  it("spans the first session's day to the last's, naming the month once when it's the same", () => {
+    expect(weekendSpan(ABU_DHABI)).toBe("Fri 4 to Sun 6 Dec");
+    expect(weekendSpan([session("practice_1", "Fri 30 Oct, 6:30 pm PDT"), session("race", "Sun 1 Nov, 1:00 pm PST")]))
+      .toBe("Fri 30 Oct to Sun 1 Nov");
+    expect(weekendSpan([session("race", "Sun 6 Dec, 5:00 am PST")])).toBe("Sun 6 Dec");
+    expect(weekendSpan([])).toBeNull();
+    expect(weekendSpan([session("race", null)])).toBeNull();
+  });
+
+  it("puts 25 and 43 points at stake, 33 and 58 with a sprint", () => {
+    expect(hasSprint(ABU_DHABI)).toBe(false);
+    expect(pointsAtStake(ABU_DHABI)).toEqual({ driver: 25, team: 43 });
+    const sprint = [...ABU_DHABI, session("sprint", "Sat 5 Dec, 1:00 am PST")];
+    expect(hasSprint(sprint)).toBe(true);
+    expect(pointsAtStake(sprint)).toEqual({ driver: 33, team: 58 });
+  });
+});
+
+describe("the hero's words", () => {
+  it("splits a win into the winner and the rest", () => {
+    expect(splitWinTitle("Antonelli wins in Lusail")).toEqual({ name: "Antonelli", sub: "wins in Lusail" });
+    expect(splitWinTitle("The 2026 season")).toEqual({ name: "The 2026 season", sub: null });
+  });
+
+  it("names race week's race without Grand Prix, over the season finale or Grand Prix", () => {
+    expect(raceWeekName("Abu Dhabi Grand Prix", { round: 23, of: 23 })).toEqual({
+      name: "Abu Dhabi",
+      sub: "The season finale",
+    });
+    // An adjective name keeps "Grand Prix" under it, the opener included
+    expect(raceWeekName("Australian Grand Prix", { round: 1, of: 23 })).toEqual({
+      name: "Australian",
+      sub: "Grand Prix",
+    });
+    expect(raceWeekName("Qatar Grand Prix", { round: 22, of: 23 })).toEqual({ name: "Qatar", sub: "Grand Prix" });
+    expect(raceWeekName("Grand Prix", null)).toEqual({ name: "Grand Prix", sub: "Grand Prix" });
+  });
+
+  it("builds the after-race meta from the race, its round and its day", () => {
+    expect(
+      afterRaceMeta("Qatar Grand Prix · Lusail International Circuit · Sun 29 Nov", "AFTER THE RACE · ROUND 22 OF 23"),
+    ).toBe("Qatar Grand Prix · Round 22 of 23 · Sun 29 Nov");
+    expect(afterRaceMeta("Qatar Grand Prix", "AFTER THE RACE")).toBe("Qatar Grand Prix");
+  });
+
+  it("says ordinals and grid slots as a commentator would", () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101].map(ordinal)).toEqual([
+      "1st",
+      "2nd",
+      "3rd",
+      "4th",
+      "11th",
+      "12th",
+      "13th",
+      "21st",
+      "22nd",
+      "23rd",
+      "101st",
+    ]);
+    expect(gridWords(1)).toBe("pole");
+    expect(gridWords(2)).toBe("second on the grid");
+    expect(gridWords(10)).toBe("tenth on the grid");
+    expect(gridWords(22)).toBe("22nd on the grid");
+    expect(gridWords(0)).toBe("the pit lane");
+    expect(gridWords(null)).toBeNull();
+  });
+
+  it("writes the standfirst from the grid, the win count and the margin", () => {
+    expect(
+      afterRaceStandfirst({
+        winner: "Antonelli",
+        grid: 2,
+        wins: 10,
+        season: 2026,
+        second: { name: "Russell", ms: 5069685 },
+        winnerMs: 5038209,
+      }),
+    ).toBe("From second on the grid to Antonelli's 10th win of 2026, 31.476 seconds ahead of Russell.");
+    // Standings from before this race: no win count; second a lap down: no margin
+    expect(
+      afterRaceStandfirst({
+        winner: "Russell",
+        grid: 1,
+        wins: null,
+        season: 2026,
+        second: { name: "Norris", ms: null },
+        winnerMs: 5038209,
+      }),
+    ).toBe("Russell won from pole.");
+    expect(
+      afterRaceStandfirst({ winner: "X", grid: null, wins: 1, season: 2026, second: null, winnerMs: null }),
+    ).toBeNull();
+  });
+});
+
+describe("the championships", () => {
+  it("finds a decided champion, never an open title or last season's", () => {
+    expect(decidedChampion([line("TITLE", "Antonelli is champion: 111 points clear.", ["ANT"])])).toBe("ANT");
+    expect(decidedChampion([line("CHAMPION", "Antonelli is the 2026 champion.", ["ANT"])])).toBe("ANT");
+    expect(decidedChampion([line("TITLE", "Antonelli leads by 98 with two races left.", ["ANT"])])).toBeNull();
+    expect(decidedChampion([line("TITLE", "Antonelli is the reigning champion.", ["ANT"])])).toBeNull();
+    expect(decidedChampion([line("RESULT", "Antonelli is champion.", ["ANT"])])).toBeNull();
+  });
+
+  it("writes points behind with a minus sign, and points as integers", () => {
+    expect(pointsBehind(316, 427)).toBe("−111");
+    expect(pointsBehind(427, 427)).toBeNull();
+    expect(formatPoints(427)).toBe("427");
+    expect(formatPoints(12.5)).toBe("12.5");
+  });
+});
+
+describe("the countdown and the next race", () => {
+  it("shows days, hours and minutes in two digits, zeros once it's run out", () => {
+    expect(countdownBoxes({ days: 4, hours: 3, minutes: 9 })).toEqual(["04", "03", "09"]);
+    expect(countdownBoxes(null)).toEqual(["00", "00", "00"]);
+  });
+
+  it("reads a calendar start as UTC", () => {
+    expect(raceStartInstant("2026-12-06", "13:00:00")?.toISOString()).toBe("2026-12-06T13:00:00.000Z");
+    expect(raceStartInstant("2026-12-06", "13:00:00Z")?.toISOString()).toBe("2026-12-06T13:00:00.000Z");
+    expect(raceStartInstant("2026-12-06", null)).toBeNull();
+  });
+
+  it("picks the first race still ahead, and keeps one under way", () => {
+    const races = [
+      { id: 195, date: "2026-11-29", time: "16:00:00" },
+      { id: 1388, date: "2026-12-06", time: "13:00:00" },
+      { id: 9, date: "2026-12-13", time: null },
+    ];
+    expect(nextRace(races, Date.parse("2026-11-30T00:00:00Z"))?.id).toBe(1388);
+    expect(nextRace(races, Date.parse("2026-11-29T17:00:00Z"))?.id).toBe(195);
+    expect(nextRace(races, Date.parse("2026-12-07T00:00:00Z"))).toBeNull();
+  });
+
+  it("writes a start in the reader's zone", () => {
+    expect(startInZone(new Date("2026-12-06T13:00:00Z"), "America/Los_Angeles")).toBe("Sun 6 Dec · 5:00 am PST");
+    expect(startInZone(new Date("2026-12-06T13:00:00Z"), "UTC")).toBe("Sun 6 Dec · 1:00 pm UTC");
+  });
+});

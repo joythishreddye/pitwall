@@ -2,9 +2,14 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-// The briefing homepage (docs/briefs/001-briefing-homepage.md). The endpoint picks the view, so each test
-// serves one saved example from e2e/fixtures/api/briefing/ (backend/scripts/write_briefing_fixtures.py) and
-// fixes the clock to that example's moment. The fixture API alone answers with the off-season example.
+// The homepage in the new look (DESIGN.md, option A, the race broadcast). The briefing endpoint picks the view, so
+// each test serves one saved example from e2e/fixtures/api/briefing/ (backend/scripts/write_briefing_fixtures.py),
+// with the standings that example's lines speak for (briefing/standings/), and fixes the clock to its moment. The
+// after-race example is Qatar's real result (races-195-run.json, saved from production on Dec 2). The fixture API
+// alone answers with the off-season example.
+//
+// floor-ok: the old page's tests of its picture column, its 96px faces and its typed-in calls went with that layout
+// (Dec 2: the typing was dropped, his answer); each view now has a full-page screenshot and the behaviour tests stay.
 
 // Nothing reaches the network beyond this machine (as in shell.spec.ts)
 test.beforeEach(async ({ context, baseURL }) => {
@@ -17,76 +22,149 @@ test.beforeEach(async ({ context, baseURL }) => {
 
 test.use({ timezoneId: "America/Los_Angeles" });
 
-/** Serve one saved briefing example for this page, and fix the clock to its moment. */
+const API = () => path.join(test.info().project.testDir, "fixtures/api");
+
+/** Serve an example's standings and Qatar's run race for this page (the fixture API has Qatar as not yet run). */
+async function routeData(page: Page, example: string) {
+  await page.route("**/api/v1/standings/*", (route) =>
+    route.fulfill({ path: path.join(API(), "briefing/standings", `${example}.json`) }),
+  );
+  await page.route("**/api/v1/races/195", (route) => route.fulfill({ path: path.join(API(), "races-195-run.json") }));
+}
+
+/** Serve one saved briefing example for this page, with its data, and fix the clock to its moment. */
 async function openBriefing(page: Page, example: string, at: string) {
-  const file = path.join(test.info().project.testDir, "fixtures/api/briefing", `${example}.json`);
-  await page.route("**/api/v1/briefing**", (route) => route.fulfill({ path: file }));
+  await routeData(page, example);
+  await page.route("**/api/v1/briefing**", (route) =>
+    route.fulfill({ path: path.join(API(), "briefing", `${example}.json`) }),
+  );
   await page.clock.setFixedTime(new Date(at));
   await page.goto("/");
 }
 
 /** A saved example as JSON, to serve changed. */
 async function savedBriefing<T>(example: string): Promise<T> {
-  const file = path.join(test.info().project.testDir, "fixtures/api/briefing", `${example}.json`);
-  return JSON.parse(await readFile(file, "utf8")) as T;
-}
-
-/** The off-season example's fields the changed copies below touch. */
-interface OffSeason {
-  generatedAt: string;
-  picture: { afterRound: number; drivers: unknown[] };
+  return JSON.parse(await readFile(path.join(API(), "briefing", `${example}.json`), "utf8")) as T;
 }
 
 /** Serve a saved example changed into a case none of them covers, and fix the clock to its moment. */
 async function openChangedBriefing<T>(page: Page, example: string, at: string, change: (briefing: T) => T) {
   const briefing = change(await savedBriefing<T>(example));
+  await routeData(page, example);
   await page.route("**/api/v1/briefing**", (route) => route.fulfill({ json: briefing }));
   await page.clock.setFixedTime(new Date(at));
   await page.goto("/");
 }
 
-function picture(page: Page) {
-  return page.locator('section[aria-labelledby="picture-heading"]');
+const hero = (page: Page) => page.locator('section[aria-labelledby="hero-heading"]');
+const radio = (page: Page) => page.locator('section[aria-labelledby="radio-heading"]');
+const drivers = (page: Page) => page.locator('section[aria-labelledby="drivers-heading"]');
+const weekend = (page: Page) => page.locator("#weekend");
+const titleFight = (page: Page) => page.locator('section[aria-labelledby="title-fight-heading"]');
+
+/** The hero's stats as [label, number] pairs (each label is a dt before its number's dd). */
+function stats(scope: Locator) {
+  return scope.locator("dl > div").evaluateAll((pairs) =>
+    pairs.map((pair) => [pair.querySelector("dt")?.textContent ?? "", pair.querySelector("dd")?.textContent ?? ""]),
+  );
 }
 
-test("race week in Qatar counts down to lights out", async ({ page }) => {
-  await openBriefing(page, "race-week-qatar", "2026-11-25T19:00:00Z");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Qatar Grand Prix");
-  // The heading face's letter-spacing (DESIGN.md: -0.01em), so -0.24 px at the title's 24 px
-  await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("letter-spacing", "-0.24px");
-  await expect(page.getByText("RACE WEEK · ROUND 22 OF 23", { exact: true })).toBeVisible();
-  await expect(page.getByRole("timer", { name: "Time to the race" })).toHaveText("03D:21H:00M:00S");
-  await expect(picture(page)).toContainText("Lusail International Circuit");
-  await expect(picture(page).getByRole("listitem").first()).toContainText("Practice 1");
-  await expect(picture(page).getByRole("listitem").first()).toContainText("Next");
-  // With reduced motion the calls don't type in
-  await expect(page.getByText("Tap a line for details", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Race week: Lusail, round 22 of 23\./ })).toBeVisible();
-});
+/** The countdown's three boxes: days, hours, minutes. */
+function countdown(scope: Locator) {
+  return scope.getByRole("timer", { name: "Time to the race" }).locator("[data-value]").allTextContents();
+}
 
-test("race week before 2027's opener counts down with no session times yet", async ({ page }) => {
-  await openBriefing(page, "race-week-australia-2027", "2027-02-22T04:00:00Z");
-  await expect(page.getByRole("timer", { name: "Time to the race" })).toHaveText("13D:00H:00M:00S");
-  await expect(picture(page)).toContainText("The session times aren't out yet.");
-  // Faces with no photo and no team show the code
-  await expect(page.getByText("ANT", { exact: true }).first()).toBeVisible();
-});
+// ── The three views ──────────────────────────────────────────────────────────
 
-test("after a race, the picture shows the podium and links to the full result", async ({ page }) => {
+test("after a race: the winner's hero with the podium, the engineer's three lines, the table and the next race", async ({
+  page,
+}) => {
   await openBriefing(page, "after-race-qatar", "2026-11-29T20:00:00Z");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Antonelli wins in Lusail");
-  await expect(picture(page).getByRole("listitem").first()).toContainText("Andrea Kimi Antonelli");
-  await expect(page.getByRole("link", { name: "See the full result" })).toHaveAttribute("href", "/races/195");
-  await expect(page.getByRole("timer")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("ANTONELLI WINS IN LUSAIL");
+  await expect(hero(page)).toContainText("RACE RESULT");
+  await expect(hero(page)).toContainText("QATAR GRAND PRIX · ROUND 22 OF 23 · SUN 29 NOV");
+  // From the race's result and the standings after it
+  await expect(hero(page)).toContainText(
+    "From second on the grid to Antonelli's 10th win of 2026, 31.476 seconds ahead of Russell.",
+  );
+  const podium = hero(page).getByRole("list", { name: "Podium" }).getByRole("listitem");
+  await expect(podium).toHaveCount(3);
+  await expect(podium.nth(0)).toContainText("1:23:58.209");
+  await expect(podium.nth(1)).toContainText("+31.476s");
+  await expect(podium.nth(2)).toContainText("+33.017s");
+  await expect(podium.nth(1)).toContainText("Mercedes · from P1");
+  await expect(hero(page).getByRole("link", { name: "FULL RESULT" })).toHaveAttribute("href", "/races/195");
+  await expect(hero(page).getByRole("link", { name: "ASK ABOUT THIS RACE" })).toHaveAttribute("href", "#ask");
+
+  // The engineer says what no panel shows: the title, the biggest climber and who retired
+  const lines = radio(page).getByRole("list", { name: "The briefing" }).getByRole("button");
+  await expect(lines).toHaveCount(3);
+  await expect(lines.nth(0)).toContainText("Antonelli is champion: 111 points clear.");
+  await expect(lines.nth(1)).toContainText("Pérez gained the most places: 22nd on the grid to 18th.");
+  await expect(lines.nth(2)).toContainText("Lindblad retired after 12 laps, Stroll after 25, Alonso after 34.");
+
+  await expect(drivers(page)).toContainText("AFTER ROUND 22 OF 23");
+  await expect(drivers(page).getByRole("listitem").first()).toContainText("CHAMPION");
+  await expect(drivers(page).getByRole("listitem").nth(1)).toContainText("−111");
+  const next = page.locator('section[aria-labelledby="next-race-heading"]');
+  await expect(next).toContainText("ROUND 23 OF 23");
+  await expect(next).toContainText("ABU DHABI");
+  await expect(next).toContainText("YAS MARINA CIRCUIT · 5.281 KM · 16 TURNS");
+  expect(await countdown(next)).toEqual(["06", "17", "00"]);
+  await expect(next).toContainText("Sun 6 Dec · 5:00 am PST");
+  await page.waitForLoadState("networkidle");
+  await expect(page).toHaveScreenshot("home-after-race.png", { fullPage: true });
 });
 
-test("the off-season shows the title fight", async ({ page }) => {
+test("race week: the race's hero with its countdown and stakes, the sessions, the engineer and both tables", async ({
+  page,
+}) => {
+  await openBriefing(page, "race-week-abu-dhabi", "2026-12-02T16:00:00Z");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("ABU DHABI THE SEASON FINALE");
+  await expect(hero(page)).toContainText("ROUND 23 OF 23 · FRI 4 TO SUN 6 DEC");
+  await expect(hero(page)).toContainText("YAS MARINA CIRCUIT · 5.281 KM · 16 TURNS");
+  expect(await countdown(hero(page))).toEqual(["03", "21", "00"]);
+  await expect(hero(page)).toContainText("WHAT'S AT STAKE · NO SPRINT THIS WEEKEND");
+  expect(await stats(hero(page))).toEqual([
+    ["MOST POINTS A DRIVER CAN SCORE", "25"],
+    ["MOST POINTS A TEAM CAN SCORE", "43"],
+  ]);
+  await expect(hero(page).getByRole("link", { name: "RACE WEEKEND" })).toHaveAttribute("href", "#weekend");
+
+  const sessions = weekend(page).getByRole("listitem");
+  await expect(sessions).toHaveCount(5);
+  await expect(sessions.nth(0)).toContainText("FRI 4 DEC");
+  await expect(sessions.nth(0)).toContainText("PRACTICE 1");
+  await expect(sessions.nth(0)).toContainText("1:30 am");
+  await expect(sessions.nth(0)).toContainText("NEXT");
+  await expect(sessions.nth(4)).toContainText("RACE");
+  await expect(weekend(page)).toContainText("ALL TIMES PST");
+
+  await expect(drivers(page).getByRole("listitem").first()).toContainText("CHAMPION");
+  const teams = page.locator('section[aria-labelledby="constructors-heading"]');
+  await expect(teams.getByRole("listitem").first()).toContainText("MERCEDES");
+  await expect(teams.getByRole("listitem").first()).toContainText("CHAMPION");
+  await page.waitForLoadState("networkidle");
+  await expect(page).toHaveScreenshot("home-race-week.png", { fullPage: true });
+});
+
+test("the off-season: the champion's hero, the final table and the title fight round by round", async ({ page }) => {
   await openBriefing(page, "off-season-2026", "2026-12-09T13:00:00Z");
-  await expect(picture(page)).toContainText("After round 23");
-  await expect(picture(page).locator("svg").first()).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("ANTONELLI 2026 CHAMPION");
+  await expect(hero(page)).toContainText("FINAL STANDINGS AFTER ROUND 23 OF 23");
+  expect(await stats(hero(page))).toEqual([
+    ["POINTS", "445"],
+    ["AHEAD OF VERSTAPPEN", "104"],
+    ["ROUNDS", "23"],
+  ]);
+  await expect(drivers(page)).toContainText("FINAL STANDINGS");
+  await expect(drivers(page).getByRole("listitem").first()).toContainText("CHAMPION");
+
   // Each driver's points carry their chart line's legend mark, so a number matches its line (DESIGN.md: team
   // colour wherever a driver appears): a team-colour square, or a dashed bar for a teammate's dashed line
-  const marks = await picture(page)
+  await expect(titleFight(page).locator('svg[aria-label="Championship points progression"]')).toBeVisible();
+  const marks = await titleFight(page)
+    .getByRole("list", { name: "Points after round 23" })
     .getByRole("listitem")
     .evaluateAll((items) =>
       items.map((item) => {
@@ -98,26 +176,93 @@ test("the off-season shows the title fight", async ({ page }) => {
   const mercedes = "rgb(39, 244, 210)";
   expect(marks).toEqual([
     { text: "ANT 445", colour: mercedes, dashes: "none" },
-    { text: "VER 347", colour: "rgb(54, 113, 198)", dashes: "none" },
-    { text: "NOR 291", colour: "rgb(255, 128, 0)", dashes: "none" },
+    { text: "VER 341", colour: "rgb(54, 113, 198)", dashes: "none" },
     {
-      text: "RUS 286",
+      text: "RUS 292",
       colour: "rgba(0, 0, 0, 0)",
       dashes: expect.stringMatching(new RegExp(`^repeating-linear-gradient\\(90deg, ${mercedes.replace(/[()]/g, "\\$&")}`)),
     },
-    { text: "HAM 285", colour: "rgb(232, 0, 45)", dashes: "none" },
+    { text: "NOR 286", colour: "rgb(255, 128, 0)", dashes: "none" },
+    { text: "HAM 283", colour: "rgb(232, 0, 45)", dashes: "none" },
   ]);
-  // Nothing in the picture glows (DESIGN.md: no shadows), so the chart's legend marks and the points' marks match
-  const glowing = await picture(page).evaluate(
-    (panel) => [...panel.querySelectorAll("*")].filter((el) => getComputedStyle(el).boxShadow !== "none").length,
+  // The chart says its legend once, in that list
+  await expect(titleFight(page).getByText("ANTONELLI", { exact: true })).toHaveCount(0);
+  // Nothing on the page glows (DESIGN.md: no shadows for elevation)
+  const glowing = await page.evaluate(
+    () => [...document.querySelectorAll("main *")].filter((el) => getComputedStyle(el).boxShadow !== "none").length,
   );
   expect(glowing).toBe(0);
+  await page.waitForLoadState("networkidle");
+  await expect(page).toHaveScreenshot("home-off-season.png", { fullPage: true });
+});
+
+// ── Cases the three views don't cover ────────────────────────────────────────
+
+test("race week before 2027's opener counts down with no session times yet, over last season's final table", async ({
+  page,
+}) => {
+  await openBriefing(page, "race-week-australia-2027", "2027-02-22T04:00:00Z");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("AUSTRALIAN GRAND PRIX");
+  expect(await countdown(hero(page))).toEqual(["13", "00", "00"]);
+  await expect(weekend(page)).toContainText("The session times aren't out yet.");
+  // With no session times the weekend's shape isn't known, so its stakes wait
+  await expect(hero(page)).not.toContainText("WHAT'S AT STAKE");
+  await expect(drivers(page)).toContainText("2026 FINAL STANDINGS");
+  // A reigning champion is last season's, so this season's table gives no badge
+  await expect(drivers(page).getByText("CHAMPION", { exact: true })).toHaveCount(0);
+});
+
+test("standings from before the race give the win count and the badge a miss, never an older table's", async ({
+  page,
+}) => {
+  const file = path.join(API(), "briefing/standings", "after-race-qatar.json");
+  const older = { ...JSON.parse(await readFile(file, "utf8")), round: 21 };
+  await page.route("**/api/v1/races/195", (route) => route.fulfill({ path: path.join(API(), "races-195-run.json") }));
+  await page.route("**/api/v1/standings/*", (route) => route.fulfill({ json: older }));
+  await page.route("**/api/v1/briefing**", (route) =>
+    route.fulfill({ path: path.join(API(), "briefing", "after-race-qatar.json") }),
+  );
+  await page.clock.setFixedTime(new Date("2026-11-29T20:00:00Z"));
+  await page.goto("/");
+  await expect(hero(page)).toContainText("Antonelli won from second on the grid, 31.476 seconds ahead of Russell.");
+  await expect(drivers(page)).toContainText("AFTER ROUND 21 OF 23");
+  await expect(drivers(page).getByText("CHAMPION", { exact: true })).toHaveCount(0);
+});
+
+/** The off-season example's fields the changed copies below touch. */
+interface OffSeason {
+  generatedAt: string;
+  meta: string;
+  picture: { afterRound: number; drivers: unknown[] };
+}
+
+test("an off-season whose standings stop short of the last round shows the season, not a champion", async ({
+  page,
+}) => {
+  await openChangedBriefing<OffSeason>(page, "off-season-2026", "2026-12-09T13:00:00Z", (b) => ({
+    ...b,
+    meta: "Standings after round 22 of 23",
+    picture: { ...b.picture, afterRound: 22 },
+  }));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("THE 2026 SEASON");
+  await expect(hero(page)).toContainText("OFF-SEASON");
+  await expect(hero(page).getByText("CHAMPION", { exact: true })).toHaveCount(0);
+  await expect(drivers(page).getByText("CHAMPION", { exact: true })).toHaveCount(0);
+});
+
+test("a title fight with no drivers says its chart isn't ready", async ({ page }) => {
+  await openChangedBriefing<OffSeason>(page, "off-season-2026", "2026-12-09T13:00:00Z", (b) => ({
+    ...b,
+    picture: { ...b.picture, drivers: [] },
+  }));
+  await expect(titleFight(page)).toContainText("The round-by-round chart isn't ready yet.");
+  await expect(titleFight(page).locator("svg")).toHaveCount(0);
 });
 
 test("a line opens its detail and closes it again", async ({ page }) => {
-  await openBriefing(page, "race-week-qatar", "2026-11-25T19:00:00Z");
-  const line = page.getByRole("button", { name: /Race week: Lusail, round 22 of 23\./ });
-  const detail = page.getByText("The Lusail International Circuit. Practice 1 is", { exact: false });
+  await openBriefing(page, "after-race-qatar", "2026-11-29T20:00:00Z");
+  const line = page.getByRole("button", { name: /Lindblad retired after 12 laps/ });
+  const detail = page.getByText("Retired in Lusail: Lindblad (RB F1 Team) after 12 of 57 laps", { exact: false });
   await expect(line).toHaveAttribute("aria-expanded", "false");
   await expect(detail).toBeHidden();
   await line.click();
@@ -128,125 +273,7 @@ test("a line opens its detail and closes it again", async ({ page }) => {
   await expect(detail).toBeHidden();
 });
 
-/**
- * Where the picture and the ask panel end, in px from the top, and the empty panel under the picture's content:
- * the picture's bottom minus its last item's bottom: the content's 16 px padding and the 1 px border when
- * nothing is empty.
- */
-function columnEnds(page: Page) {
-  return page.evaluate(() => {
-    const pic = document.querySelector('section[aria-labelledby="picture-heading"]');
-    const ask = document.querySelector('section[aria-labelledby="ask-heading"]');
-    const last = pic?.lastElementChild?.lastElementChild;
-    if (!pic || !ask || !last) throw new Error("the page has no picture or ask panel");
-    const bottom = pic.getBoundingClientRect().bottom;
-    return { picture: bottom, ask: ask.getBoundingClientRect().bottom, empty: bottom - last.getBoundingClientRect().bottom };
-  });
-}
-
-/** Two columns from 1360 px: the briefing and the ask panel on the left, the picture beside them. */
-function twoColumns(page: Page) {
-  return (page.viewportSize()?.width ?? 0) >= 1360;
-}
-
-/** With two columns the picture ends with the ask panel; either way no empty panel sits under its content. */
-async function expectPictureFillsItsColumn(page: Page) {
-  const ends = await columnEnds(page);
-  expect(ends.empty).toBeLessThanOrEqual(18);
-  if (twoColumns(page)) expect(Math.abs(ends.picture - ends.ask)).toBeLessThanOrEqual(1);
-}
-
-// Brief 001: at 1440 the picture grows to its column's full height, with no empty panel under its content
-// (Joythish's pick on Nov 29: grown, with the podium's faces at 96 px). A line opened on the left makes the column
-// taller, and the picture follows it there and back.
-for (const [view, example, at] of [
-  ["after-race", "after-race-qatar", "2026-11-29T20:00:00Z"],
-  ["off-season", "off-season-2026", "2026-12-09T13:00:00Z"],
-] as const) {
-  test(`the ${view} picture fills its column, and follows a line opened and closed`, async ({ page }) => {
-    await openBriefing(page, example, at);
-    await expect(picture(page).getByRole("listitem").first()).toBeVisible();
-    await expectPictureFillsItsColumn(page);
-
-    const line = page.locator("button[aria-expanded]").nth(3);
-    await line.click();
-    await expect(line).toHaveAttribute("aria-expanded", "true");
-    await expectPictureFillsItsColumn(page);
-    await line.click();
-    await expect(line).toHaveAttribute("aria-expanded", "false");
-    await expectPictureFillsItsColumn(page);
-  });
-}
-
-test("the podium's faces are 96 px beside the briefing and 48 px under it", async ({ page }) => {
-  await openBriefing(page, "after-race-qatar", "2026-11-29T20:00:00Z");
-  const podium = picture(page).getByRole("listitem");
-  await expect(podium).toHaveCount(3);
-  const faces = await podium.evaluateAll((items) =>
-    items.map((item) => item.querySelector('[aria-hidden="true"]')?.getBoundingClientRect().height),
-  );
-  const side = twoColumns(page) ? 96 : 48;
-  expect(faces).toEqual([side, side, side]);
-});
-
-test("the title fight's chart takes the column's height beside the briefing, and is 240 px under it", async ({
-  page,
-}) => {
-  await openBriefing(page, "off-season-2026", "2026-12-09T13:00:00Z");
-  const chart = picture(page).locator('svg[aria-label="Championship points progression"]');
-  await expect(chart).toBeVisible();
-  const height = await chart.evaluate((svg) => svg.getBoundingClientRect().height);
-  if (twoColumns(page)) expect(height).toBeGreaterThan(400);
-  else expect(height).toBe(240);
-});
-
-// The API sends the title fight with no drivers when its chart can't be drawn true to the standings: a round-by-round
-// series that doesn't end on the totals, or none stored (backend/app/briefing/page.py). The picture says so in one
-// line and keeps to it: it used to say "Loading progression data" for good, over an empty "After round" list, in a
-// panel stretched to the column's foot.
-test("a title fight with no drivers says its chart isn't ready, and the picture keeps to that line", async ({
-  page,
-}) => {
-  await openChangedBriefing<OffSeason>(page, "off-season-2026", "2026-12-09T13:00:00Z", (briefing) => ({
-    ...briefing,
-    picture: { ...briefing.picture, drivers: [] },
-  }));
-  await expect(picture(page)).toContainText(
-    "The round-by-round chart isn't ready yet. It comes back once the data catches up.",
-  );
-  await expect(picture(page).getByText(/loading/i)).toHaveCount(0);
-  await expect(picture(page).getByText(/after round/i)).toHaveCount(0);
-  await expect(picture(page).locator("svg")).toHaveCount(0);
-  await expect(picture(page).getByRole("listitem")).toHaveCount(0);
-  const ends = await columnEnds(page);
-  expect(ends.empty).toBeLessThanOrEqual(18);
-  // Beside the briefing it ends well above the ask panel's foot, rather than stretching to it
-  if (twoColumns(page)) expect(ends.picture).toBeLessThan(ends.ask - 100);
-});
-
-test("before a season's first result, the title fight says when its chart starts", async ({ page }) => {
-  await openChangedBriefing<OffSeason>(page, "off-season-2026", "2026-12-09T13:00:00Z", (briefing) => ({
-    ...briefing,
-    picture: { ...briefing.picture, afterRound: 0, drivers: [] },
-  }));
-  await expect(picture(page)).toContainText("The chart starts once round 1 has a result.");
-  await expect(picture(page)).not.toContainText("isn't ready");
-  await expect(picture(page).getByText(/loading|after round/i)).toHaveCount(0);
-});
-
-test("race week's picture keeps to its content, even when open lines make the briefing taller", async ({ page }) => {
-  await openBriefing(page, "race-week-qatar", "2026-11-25T19:00:00Z");
-  await expect(page.getByRole("timer", { name: "Time to the race" })).toBeVisible();
-  const lines = page.locator("button[aria-expanded]");
-  await expect(lines).toHaveCount(5);
-  expect((await columnEnds(page)).empty).toBeLessThanOrEqual(18);
-  for (let i = 0; i < 5; i++) await lines.nth(i).click();
-  await expect(lines.nth(4)).toHaveAttribute("aria-expanded", "true");
-  const ends = await columnEnds(page);
-  expect(ends.empty).toBeLessThanOrEqual(18);
-  // the open lines carry the briefing past the picture, which stays its own height
-  if (twoColumns(page)) expect(ends.ask).toBeGreaterThan(ends.picture + 16);
-});
+// ── The engineer ─────────────────────────────────────────────────────────────
 
 test("the page asks the chat nothing until someone does, and a chip goes alone, even after a typed question", async ({
   page,
@@ -266,7 +293,7 @@ test("the page asks the chat nothing until someone does, and a chip goes alone, 
     });
   });
   await openBriefing(page, "race-week-qatar", "2026-11-25T19:00:00Z");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Qatar Grand Prix");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("QATAR GRAND PRIX");
   await page.waitForLoadState("networkidle");
   expect(asked).toEqual([]);
 
@@ -283,19 +310,32 @@ test("the page asks the chat nothing until someone does, and a chip goes alone, 
   ]);
 });
 
+test("the top bar's ASK THE ENGINEER jumps to the question box", async ({ page }) => {
+  await openBriefing(page, "after-race-qatar", "2026-11-29T20:00:00Z");
+  const ask = page.getByRole("banner").getByRole("link", { name: /ask/i }).filter({ visible: true });
+  await expect(ask).toHaveAttribute("href", "#ask");
+  await ask.click();
+  await expect(page).toHaveURL(/#ask$/);
+  await expect(page.getByRole("textbox", { name: "Ask the race engineer" })).toBeInViewport();
+});
+
+// ── Asking again ─────────────────────────────────────────────────────────────
+
 test("an open page waiting on a result asks again within 5 minutes and shows the podium", async ({ page }) => {
-  const dir = path.join(test.info().project.testDir, "fixtures/api/briefing");
   let asks = 0;
+  await page.route("**/api/v1/standings/*", (route) =>
+    route.fulfill({ path: path.join(API(), "briefing/standings", "after-race-las-vegas.json") }),
+  );
   await page.route("**/api/v1/briefing**", (route) => {
     asks += 1;
     const example = asks === 1 ? "results-soon-las-vegas" : "after-race-las-vegas";
-    return route.fulfill({ path: path.join(dir, `${example}.json`) });
+    return route.fulfill({ path: path.join(API(), "briefing", `${example}.json`) });
   });
   await page.clock.install({ time: new Date("2026-11-22T07:00:00Z") });
   await page.goto("/");
-  await expect(page.getByText("Results soon", { exact: true })).toBeVisible();
+  await expect(hero(page).getByText("RESULTS SOON", { exact: true })).toBeVisible();
   await page.clock.fastForward("05:01");
-  await expect(page.getByRole("link", { name: "See the full result" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "FULL RESULT" })).toBeVisible();
   expect(asks).toBe(2);
 });
 
@@ -323,7 +363,8 @@ async function qatarAt(at: string, states: string[], validUntil: string, phase =
  * Open a briefing with the clock paused at `at` as it arrives, so the page's timers run only as far as the test
  * moves the clock. Each later ask gets `later(ask)`: a briefing, or "down" to fail it. Returns the asks so far.
  */
-async function openPausedAt<T>(page: Page, at: string, first: T, later: (ask: number) => T | "down") {
+async function openPausedAt<T>(page: Page, at: string, first: T, later: (ask: number) => T | "down", example: string) {
+  await routeData(page, example);
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -339,7 +380,9 @@ async function openPausedAt<T>(page: Page, at: string, first: T, later: (ask: nu
     return answer === "down" ? route.abort() : route.fulfill({ json: answer });
   });
   await page.clock.install({ time: new Date(Date.parse(at) - 60_000) });
-  await page.goto("/");
+  // Only until the page starts: a held answer waits on real time, and the API client gives up after 5 real seconds
+  // (lib/api-client.ts), which a slow first load could pass, failing the ask
+  await page.goto("/", { waitUntil: "commit" });
   await page.clock.pauseAt(new Date(at));
   release();
   return () => asks;
@@ -350,36 +393,44 @@ async function pauseAfter(page: Page, at: string, seconds: number) {
   await page.clock.pauseAt(new Date(Date.parse(at) + seconds * 1000));
 }
 
+/** Step the paused clock a frame at a time until `ready` has `count` elements: the page's timers run only when it moves. */
+async function stepUntil(page: Page, ready: Locator, count: number) {
+  await expect(async () => {
+    await page.clock.runFor(16);
+    await expect(ready).toHaveCount(count, { timeout: 250 });
+  }).toPass({ timeout: 10_000 });
+}
+
 // A session's tags hold only until the briefing's validUntil, its next session start or end. The page asks again at
 // most once a minute and keeps its briefing through a failed ask, so at that moment it stops showing LIVE and NEXT
 // on its own clock and says it's updating, until a newer briefing comes (DESIGN.md: no LIVE label outside a session)
-test("past its validUntil, race week drops its Live and Next tags until a newer briefing, even when an ask fails", async ({
+test("past its validUntil, race week drops its LIVE and NEXT tags until a newer briefing, even when an ask fails", async ({
   page,
 }) => {
   const at = "2026-11-27T17:59:30Z"; // 30 s before Practice 2's scheduled end
   const live = await qatarAt(at, ["done", "live", "next", "later", "later"], "2026-11-27T18:00:00Z");
   const newer = await qatarAt("2026-11-27T18:01:30Z", ["done", "done", "next", "later", "later"], "2026-11-28T14:30:00Z");
-  const asks = await openPausedAt(page, at, live, (ask) => (ask === 2 ? "down" : newer));
-  const sessions = picture(page).getByRole("listitem");
-  const tag = (text: string) => picture(page).getByText(text, { exact: true });
-  const weekend = (name: string) => picture(page).getByRole("heading", { level: 3, name, exact: true });
+  const asks = await openPausedAt(page, at, live, (ask) => (ask === 2 ? "down" : newer), "race-week-qatar");
+  const sessions = weekend(page).getByRole("listitem");
+  const tag = (text: string) => weekend(page).getByText(text, { exact: true });
+  const heading = (name: string) => weekend(page).getByRole("heading", { level: 2, name, exact: true });
 
-  await stepUntil(page, tag("Live"), 1);
+  await stepUntil(page, tag("LIVE"), 1);
   // Before its validUntil, the tags stand
   await pauseAfter(page, at, 29);
-  await expect(sessions.nth(1)).toContainText("Live");
-  await expect(picture(page).locator("[data-dot]")).toHaveCount(1);
-  await expect(sessions.nth(2)).toContainText("Next");
-  await expect(weekend("This weekend")).toBeVisible();
+  await expect(sessions.nth(1)).toContainText("LIVE");
+  await expect(weekend(page).locator("[data-dot]")).toHaveCount(1);
+  await expect(sessions.nth(2)).toContainText("NEXT");
+  await expect(heading("BEFORE THE RACE")).toBeVisible();
 
-  // Past it, before the page may ask again: Live and Next go, while Done, the times and the countdown stay
+  // Past it, before the page may ask again: LIVE and NEXT go, while DONE, the times and the countdown stay
   await pauseAfter(page, at, 31);
-  await stepUntil(page, weekend("This weekend · Updating"), 1);
-  await expect(tag("Live")).toHaveCount(0);
-  await expect(picture(page).locator("[data-dot]")).toHaveCount(0);
-  await expect(tag("Next")).toHaveCount(0);
-  await expect(sessions.nth(0)).toContainText("Done");
-  await expect(sessions.nth(1)).toContainText("Fri 27 Nov, 9:00 am PST");
+  await stepUntil(page, heading("BEFORE THE RACE · UPDATING"), 1);
+  await expect(tag("LIVE")).toHaveCount(0);
+  await expect(weekend(page).locator("[data-dot]")).toHaveCount(0);
+  await expect(tag("NEXT")).toHaveCount(0);
+  await expect(sessions.nth(0)).toContainText("DONE");
+  await expect(sessions.nth(1)).toContainText("9:00 am");
   await expect(page.getByRole("timer", { name: "Time to the race" })).toBeVisible();
   expect(asks()).toBe(1);
 
@@ -387,44 +438,44 @@ test("past its validUntil, race week drops its Live and Next tags until a newer 
   await pauseAfter(page, at, 61);
   await expect.poll(asks).toBe(2);
   await page.clock.runFor(100);
-  await expect(weekend("This weekend · Updating")).toBeVisible();
-  await expect(tag("Live")).toHaveCount(0);
+  await expect(heading("BEFORE THE RACE · UPDATING")).toBeVisible();
+  await expect(tag("LIVE")).toHaveCount(0);
 
   // A newer briefing brings its tags back
   await pauseAfter(page, at, 125);
   await expect.poll(asks).toBe(3);
-  await stepUntil(page, weekend("This weekend"), 1);
-  await expect(sessions.nth(1)).toContainText("Done");
-  await expect(sessions.nth(2)).toContainText("Next");
+  await stepUntil(page, heading("BEFORE THE RACE"), 1);
+  await expect(sessions.nth(1)).toContainText("DONE");
+  await expect(sessions.nth(2)).toContainText("NEXT");
 });
 
-test("past its validUntil, 'Race under way' gives way to 'Updating'", async ({ page }) => {
+test("past its validUntil, RACE UNDER WAY gives way to UPDATING", async ({ page }) => {
   const at = "2026-11-29T17:59:30Z"; // 30 s before the race's scheduled end
   const live = await qatarAt(at, ["done", "done", "done", "done", "live"], "2026-11-29T18:00:00Z", "under_way");
-  await openPausedAt(page, at, live, () => "down");
-  const text = (shown: string) => picture(page).getByText(shown, { exact: true });
+  await openPausedAt(page, at, live, () => "down", "race-week-qatar");
+  const text = (shown: string) => hero(page).getByText(shown, { exact: true });
 
-  await stepUntil(page, text("Race under way"), 1);
+  await stepUntil(page, text("RACE UNDER WAY"), 1);
   await pauseAfter(page, at, 29);
-  await expect(text("Race under way")).toBeVisible();
-  await expect(text("Live")).toBeVisible();
+  await expect(text("RACE UNDER WAY")).toBeVisible();
+  await expect(weekend(page).getByText("LIVE", { exact: true })).toBeVisible();
 
   await pauseAfter(page, at, 31);
-  await stepUntil(page, text("Updating"), 1);
-  await expect(text("Race under way")).toHaveCount(0);
-  await expect(text("Live")).toHaveCount(0);
-  await expect(text("Lights out Sun 29 Nov, 8:00 am PST")).toBeVisible();
-  await expect(text("Done")).toHaveCount(4);
+  await stepUntil(page, text("UPDATING"), 1);
+  await expect(text("RACE UNDER WAY")).toHaveCount(0);
+  await expect(weekend(page).getByText("LIVE", { exact: true })).toHaveCount(0);
+  await expect(text("Lights out Sun 29 Nov · 8:00 am PST")).toBeVisible();
+  await expect(weekend(page).getByText("DONE", { exact: true })).toHaveCount(4);
 });
 
 // Back on the homepage from another page after a session ended, the page starts from the briefing it kept; or the
 // briefing arrives already past its validUntil. Either way LIVE and NEXT never reach the page, not even for a frame.
-test("a briefing already past its validUntil says it's updating from its first paint, with no Live or Next shown", async ({
+test("a briefing already past its validUntil says it's updating from its first paint, with no LIVE or NEXT shown", async ({
   page,
 }) => {
   const briefing = await qatarAt("2026-11-27T17:59:30Z", ["done", "live", "next", "later", "later"], "2026-11-27T18:00:00Z");
-  // Counts every Live or Next tag and live dot ever added to the picture, however soon it goes again (the sidebar's
-  // Live link isn't one)
+  // Counts every LIVE or NEXT tag and live dot ever added to the page's sessions or hero, however soon it goes again
+  // (the top bar's LIVE link isn't one)
   await page.addInitScript(() => {
     const seen = { tags: 0 };
     Object.assign(window, { seenTags: seen });
@@ -433,20 +484,23 @@ test("a briefing already past its validUntil says it's updating from its first p
         for (const node of record.addedNodes) {
           if (!(node instanceof Element)) continue;
           for (const el of [node, ...node.querySelectorAll("*")]) {
-            if (!el.closest('section[aria-labelledby="picture-heading"]')) continue;
+            if (!el.closest('#weekend, section[aria-labelledby="hero-heading"]')) continue;
             const text = el.childElementCount === 0 ? (el.textContent ?? "").trim() : "";
-            if (el.hasAttribute("data-dot") || text === "Live" || text === "Next") seen.tags += 1;
+            if (el.hasAttribute("data-dot") || text === "LIVE" || text === "NEXT") seen.tags += 1;
           }
         }
     }).observe(document, { childList: true, subtree: true });
   });
+  await routeData(page, "race-week-qatar");
   await page.route("**/api/v1/briefing**", (route) => route.fulfill({ json: briefing }));
   await page.clock.setFixedTime(new Date("2026-11-27T18:00:31Z"));
   await page.goto("/");
-  await expect(picture(page).getByRole("heading", { level: 3, name: "This weekend · Updating", exact: true })).toBeVisible();
-  await expect(picture(page)).toContainText("Done");
+  await expect(weekend(page).getByRole("heading", { level: 2, name: "BEFORE THE RACE · UPDATING", exact: true })).toBeVisible();
+  await expect(weekend(page)).toContainText("DONE");
   expect(await page.evaluate(() => (window as unknown as { seenTags: { tags: number } }).seenTags.tags)).toBe(0);
 });
+
+// ── Photos and a failed load ─────────────────────────────────────────────────
 
 /** The after-race example's fields the changed copies below touch. */
 interface AfterRace {
@@ -473,28 +527,32 @@ test("a face whose photo failed tries the newer link a later briefing brings", a
   const failing = "https://media.formula1.com/drivers/antonelli-old.png";
   const newer = "https://media.formula1.com/drivers/antonelli-new.png";
   await page.route(newer, (route) => route.fulfill({ contentType: "image/png", body: PHOTO }));
-  const asks = await openPausedAt(page, at, withPhoto(failing, "2026-11-29T20:00:30Z"), () =>
-    withPhoto(newer, "2026-12-02T16:00:00Z"),
+  const asks = await openPausedAt(
+    page,
+    at,
+    withPhoto(failing, "2026-11-29T20:00:30Z"),
+    () => withPhoto(newer, "2026-12-02T16:00:00Z"),
+    "after-race-qatar",
   );
-  const winner = picture(page).getByRole("listitem").first();
-  const code = winner.getByText("ANT", { exact: true });
+  const winner = hero(page).getByRole("list", { name: "Podium" }).getByRole("listitem").first();
+  const face = winner.locator('[data-face="ANT"]');
+  const code = face.getByText("ANT", { exact: true });
 
   await stepUntil(page, winner, 1);
-  // The photo loads lazily: bring it on screen, as it's below the fold at 390
+  // The photo loads lazily: bring it on screen
   await winner.scrollIntoViewIfNeeded();
   await stepUntil(page, code, 1);
-  await expect(winner.locator("img")).toHaveCount(0);
+  await expect(face.locator("img")).toHaveCount(0);
 
   // A later briefing brings a newer link, and the tile tries it
   await pauseAfter(page, at, 61);
   await expect.poll(asks).toBe(2);
-  await stepUntil(page, winner.locator(`img[src="${newer}"]`), 1);
-  await expect.poll(() => winner.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
+  await stepUntil(page, face.locator(`img[src="${newer}"]`), 1);
+  await expect.poll(() => face.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
   await expect(code).toHaveCount(0);
 });
 
-// The page makes one request, so a failed one leaves nothing to show but the retry notice (the old homepage's
-// partial-data notices went with its tiles: home-partial.spec.ts before brief 001).
+// The page makes one briefing request, so a failed one leaves nothing to show but the retry notice.
 test("a briefing that doesn't arrive says so, keeps its notice through a failed retry, then loads", async ({
   page,
 }) => {
@@ -503,32 +561,38 @@ test("a briefing that doesn't arrive says so, keeps its notice through a failed 
     if (msg.type() === "error" && !msg.text().includes("net::ERR_FAILED")) errors.push(msg.text());
   });
   const briefing = /\/api\/v1\/briefing(\?.*)?$/;
+  await routeData(page, "race-week-qatar");
   await page.route(briefing, (route) => route.abort("failed"));
   await page.clock.setFixedTime(new Date("2026-11-25T19:00:00Z"));
   await page.goto("/");
 
   const notice = page.getByTestId("data-link-down");
-  await expect(notice).toContainText("Data link lost");
+  await expect(notice).toContainText("DATA LINK LOST");
+  // The retry button meets the 44px target (DESIGN.md, Accessibility)
+  expect((await notice.getByRole("button", { name: "RETRY NOW" }).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
 
   // A retry that fails again keeps the same notice up: a remount would restart its auto-retries from zero, so
   // they'd never stop, and the loader would flash in between
   await notice.evaluate((el) => el.setAttribute("data-first", "yes"));
   const failedAgain = page.waitForEvent("requestfailed", (req) => briefing.test(req.url()));
-  await notice.getByRole("button", { name: "Retry now" }).click();
+  await notice.getByRole("button", { name: "RETRY NOW" }).click();
   await failedAgain;
-  await expect(page.getByRole("button", { name: "Retry now" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "RETRY NOW" })).toBeEnabled();
   await expect(page.locator('[data-testid="data-link-down"][data-first="yes"]')).toHaveCount(1);
-  await expect(page.getByText("Loading the briefing")).toHaveCount(0);
+  await expect(page.getByText("LOADING THE BRIEFING")).toHaveCount(0);
 
   // The next retry gets through, with the saved Qatar race-week example
   await page.unroute(briefing);
-  const file = path.join(test.info().project.testDir, "fixtures/api/briefing", "race-week-qatar.json");
-  await page.route("**/api/v1/briefing**", (route) => route.fulfill({ path: file }));
-  await notice.getByRole("button", { name: "Retry now" }).click();
+  await page.route("**/api/v1/briefing**", (route) =>
+    route.fulfill({ path: path.join(API(), "briefing", "race-week-qatar.json") }),
+  );
+  await notice.getByRole("button", { name: "RETRY NOW" }).click();
   await expect(page.getByTestId("data-link-down")).toHaveCount(0);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Qatar Grand Prix");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("QATAR GRAND PRIX");
   expect(errors).toEqual([]);
 });
+
+// ── Motion: the title fight's draw-in, the one motion the homepage keeps (his answer, Dec 2) ──
 
 /**
  * How far right each of the title fight's lines shows, in px from the chart's left. A solid line draws with
@@ -565,7 +629,7 @@ function lineEnds(chart: Locator) {
  * as the test moves the clock (page.clock.runFor). A later ask gets `laterAnswer` when given.
  */
 async function openOffSeasonPaused(page: Page, laterAnswer?: OffSeason) {
-  const file = path.join(test.info().project.testDir, "fixtures/api/briefing", "off-season-2026.json");
+  const file = path.join(API(), "briefing", "off-season-2026.json");
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -577,134 +641,22 @@ async function openOffSeasonPaused(page: Page, laterAnswer?: OffSeason) {
     await (asks > 1 && laterAnswer ? route.fulfill({ json: laterAnswer }) : route.fulfill({ path: file }));
   });
   await page.clock.install({ time: new Date("2026-12-09T13:00:00Z") });
-  await page.goto("/");
+  // Only until the page starts, as in openPausedAt: the API client gives up on a held answer after 5 real seconds
+  await page.goto("/", { waitUntil: "commit" });
   await page.clock.pauseAt(new Date("2026-12-09T13:01:00Z"));
   release();
 }
 
-/** Step the paused clock a frame at a time until `ready` has `count` elements: the page's timers run only when it moves. */
-async function stepUntil(page: Page, ready: Locator, count: number) {
-  await expect(async () => {
-    await page.clock.runFor(16);
-    await expect(ready).toHaveCount(count, { timeout: 250 });
-  }).toPass({ timeout: 10_000 });
-}
-
-/**
- * What each briefing call paints, character by character in reading order: whether it shows (its own visibility,
- * and any clip-path on the call), whether a cyan cursor follows it, and the call's height. A visually hidden copy
- * for screen readers is skipped.
- */
-function callStates(page: Page) {
-  return page.locator('section[aria-labelledby="briefing-heading"]').evaluate((panel) =>
-    [...panel.querySelectorAll<HTMLElement>("[data-call]")].map((call) => {
-      const box = call.getBoundingClientRect();
-      const sides = /^inset\(([^)]*)\)/.exec(getComputedStyle(call).clipPath)?.[1].trim().split(/\s+/) ?? ["0px"];
-      const right = sides[1] ?? sides[0];
-      const edge = box.right - (right.endsWith("%") ? (parseFloat(right) / 100) * box.width : parseFloat(right));
-      const letters: { ch: string; shown: boolean; cursor: boolean }[] = [];
-      const range = document.createRange();
-      const walker = document.createTreeWalker(call, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const parent = node.parentElement;
-        if (!parent) continue;
-        const style = getComputedStyle(parent);
-        if (style.position === "absolute" && parent.getBoundingClientRect().width <= 1) continue;
-        const after = getComputedStyle(parent, "::after");
-        const cursor = !["none", "normal"].includes(after.content) && after.backgroundColor === "rgb(0, 192, 255)";
-        const text = node.textContent ?? "";
-        for (let i = 0; i < text.length; i++) {
-          range.setStart(node, i);
-          range.setEnd(node, i + 1);
-          const r = range.getBoundingClientRect();
-          letters.push({
-            ch: text[i],
-            shown: style.visibility === "visible" && r.left + r.width / 2 < edge,
-            cursor: cursor && i === text.length - 1,
-          });
-        }
-      }
-      return { letters, height: box.height };
-    }),
-  );
-}
-
-type CallState = Awaited<ReturnType<typeof callStates>>[number];
-/** A call's letters without its spaces: a space at a line break can hang past the call's edge. */
-const glyphs = (call: CallState) => call.letters.filter((l) => l.ch.trim() !== "");
-
 test.describe("with motion", () => {
   test.use({ reducedMotion: "no-preference" });
 
-  // DESIGN.md, Motion, and his pick on Nov 29 (B, after the side-by-side page): the calls type in letter by letter
-  // in reading order, one after another, all four in about 1 s, with the engineer's cyan cursor after the letter
-  // just typed. The first build uncovered each call across its whole column instead: a call wrapped onto two lines
-  // showed the start of its second line before its first was done, and a short call finished early.
-  test("the calls type in letter by letter, in reading order, with a cursor, in about 1 s", async ({ page }) => {
-    await openOffSeasonPaused(page);
-    await stepUntil(page, page.locator("[data-call]"), 4);
-
-    const complete = (frame: CallState[]) => frame.every((call) => glyphs(call).every((l) => l.shown));
-    let frame = await callStates(page);
-    const frames = [frame];
-    let nameChecked = false;
-    while (frames.length < 120 && !complete(frame)) {
-      await page.clock.runFor(16);
-      frame = await callStates(page);
-      frames.push(frame);
-      const teams = glyphs(frame[2]).filter((l) => l.shown).length;
-      if (!nameChecked && teams > 0 && teams < glyphs(frame[2]).length) {
-        // Halfway through typing, a screen reader still gets the whole call
-        await expect(page.getByRole("button", { name: /Mercedes won the teams' title: 731 points\./ })).toHaveCount(1);
-        nameChecked = true;
-      }
-    }
-    expect(complete(frame)).toBe(true);
-    expect(nameChecked).toBe(true);
-
-    const sizes = frames[0].map((call) => glyphs(call).length);
-    const counts = frames.map((f) => f.map((call) => glyphs(call).filter((l) => l.shown).length));
-    frames.forEach((f, n) => {
-      f.forEach((call, i) => {
-        const shown = glyphs(call).map((l) => l.shown);
-        const k = counts[n][i];
-        // Reading order: what shows is the start of the call
-        expect(shown, `frame ${n}, call ${i}`).toEqual(shown.map((_, j) => j < k));
-        // One after another: a call starts once the one before it is done
-        if (i > 0 && k > 0) expect(counts[n][i - 1], `frame ${n}, call ${i}`).toBe(sizes[i - 1]);
-        // While a call types, one cursor follows its last letter shown (or a space after it); otherwise none
-        const cursors = call.letters.flatMap((l, j) => (l.cursor ? [j] : []));
-        if (k > 0 && k < sizes[i]) {
-          const letters = call.letters.map((l, j) => ({ ...l, j })).filter((l) => l.ch.trim() !== "");
-          expect(cursors, `frame ${n}, call ${i}`).toHaveLength(1);
-          expect(cursors[0], `frame ${n}, call ${i}`).toBeGreaterThanOrEqual(letters[k - 1].j);
-          expect(cursors[0], `frame ${n}, call ${i}`).toBeLessThan(letters[k].j);
-        } else {
-          expect(cursors, `frame ${n}, call ${i}`).toEqual([]);
-        }
-      });
-    });
-
-    // Each call takes all of its share of the time: its last letter comes just before the next call's first
-    const first = (i: number) => counts.findIndex((c) => c[i] > 0);
-    const done = (i: number) => counts.findIndex((c) => c[i] === sizes[i]);
-    for (let i = 0; i + 1 < sizes.length; i++) expect(first(i + 1) - done(i), `call ${i}`).toBeLessThanOrEqual(2);
-    // All four in about 1 s, at 16 ms a frame
-    const seconds = ((done(sizes.length - 1) - first(0)) * 16) / 1000;
-    expect(seconds).toBeGreaterThan(0.7);
-    expect(seconds).toBeLessThan(1.2);
-
-    // Nothing moves while typing: every call keeps the height it has once the typing is over
-    await expect(page.getByText("Tap a line for details", { exact: true })).toBeVisible();
-    const after = await callStates(page);
-    for (const f of frames) expect(f.map((call) => call.height)).toEqual(after.map((call) => call.height));
-  });
+  const chartOf = (page: Page) => titleFight(page).locator('svg[aria-label="Championship points progression"]');
 
   // DESIGN.md, Motion: the off-season title fight's lines draw in over 2.4 s. The teammate's dashed line used to
   // fade in at full length, so for about a second it reached further than the champion's.
   test("the title fight's dashed line draws in left to right with the solid ones", async ({ page }) => {
     await openOffSeasonPaused(page);
-    const chart = picture(page).locator('svg[aria-label="Championship points progression"]');
+    const chart = chartOf(page);
     await stepUntil(page, chart.locator("path.chart-line-dash"), 1);
 
     await page.clock.runFor(300);
@@ -730,7 +682,7 @@ test.describe("with motion", () => {
   test("a background ask with the same title fight doesn't draw its lines in again", async ({ page }) => {
     const example = await savedBriefing<OffSeason>("off-season-2026");
     await openOffSeasonPaused(page, { ...example, generatedAt: "2026-12-09T14:02:00Z" });
-    const chart = picture(page).locator('svg[aria-label="Championship points progression"]');
+    const chart = chartOf(page);
     await stepUntil(page, chart.locator("path.chart-line-dash"), 1);
     await page.clock.runFor(2600);
     const drawn = await lineEnds(chart);
@@ -746,16 +698,19 @@ test.describe("with motion", () => {
 
   // A change of width (a window resized, a phone turned, a scrollbar coming or going) redraws the lines at the new
   // size, but doesn't play their 2.4 s draw again. Widening is the hard case: a line drawn to its old length would
-  // stop short of the end. Turning the window crosses a layout (390 to 900 wide gets the sidebar, 1440 to 900 puts
-  // the picture under the briefing), and the chart keeps its lines drawn through that too.
+  // stop short of the end. Turning the window crosses a layout (the panels go beside TEAM RADIO or under it), and
+  // the chart keeps its lines drawn through that too.
   test("a change of width doesn't draw the title fight's lines in again", async ({ page }) => {
     await openOffSeasonPaused(page);
-    const chart = picture(page).locator('svg[aria-label="Championship points progression"]');
+    const chart = chartOf(page);
     await stepUntil(page, chart.locator("path.chart-line-dash"), 1);
     await page.clock.runFor(2600);
     const size = page.viewportSize() ?? { width: 1440, height: 900 };
+    // Narrower first, then back to its width (the page stops growing at 1440, so wider than that changes nothing),
+    // then turned
     for (const next of [
-      { width: size.width + 30, height: size.height },
+      { width: size.width - 100, height: size.height },
+      { width: size.width, height: size.height },
       { width: size.height, height: size.width + 30 },
     ]) {
       const before = await chart.getAttribute("viewBox");
@@ -768,28 +723,21 @@ test.describe("with motion", () => {
     }
   });
 
-  // The status beside the briefing's title holds the longer label's width from the first paint, so its switch from
-  // TRANSMITTING to TAP A LINE FOR DETAILS can't wrap the header on a phone and push everything under it down. Both
-  // labels sit at the header's right edge.
-  test("the briefing's header doesn't move when the typing ends", async ({ page }) => {
+  // The engineer's lines show at once (his answer, Dec 2: the typing is dropped): every call is whole on the first
+  // frame the briefing paints.
+  test("the engineer's calls show whole from the first frame, with no typing", async ({ page }) => {
     await openOffSeasonPaused(page);
-    const panel = page.locator('section[aria-labelledby="briefing-heading"]');
-    await stepUntil(page, panel.getByText("Transmitting", { exact: true }), 1);
-    const layout = () =>
-      panel.evaluate((section) => {
-        const status = section.querySelector("[aria-live]");
-        const intro = section.querySelector(":scope > p");
-        if (!status || !intro) throw new Error("the briefing has no status or intro");
-        const text = document.createRange();
-        text.selectNodeContents(status);
-        return { introTop: intro.getBoundingClientRect().top, statusRight: text.getBoundingClientRect().right };
-      });
-    const typing = await layout();
-    // The typing takes about 1 s
-    await page.clock.runFor(1500);
-    await expect(panel.getByText("Tap a line for details", { exact: true })).toHaveCount(1);
-    const typed = await layout();
-    expect(typed.introTop).toBe(typing.introTop);
-    expect(typed.statusRight).toBeCloseTo(typing.statusRight, 0);
+    const calls = radio(page).locator("[data-call]");
+    await stepUntil(page, calls, 4);
+    expect(await calls.allTextContents()).toEqual([
+      "Antonelli is the 2026 champion.",
+      "Verstappen is second, 49 ahead of Russell.",
+      "Mercedes won the teams' title: 737 points.",
+      "No 2027 dates yet. I'll brief you when there are.",
+    ]);
+    const hidden = await calls.evaluateAll((els) =>
+      els.filter((el) => getComputedStyle(el).visibility !== "visible" || getComputedStyle(el).clipPath !== "none").length,
+    );
+    expect(hidden).toBe(0);
   });
 });

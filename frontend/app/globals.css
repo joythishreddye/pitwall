@@ -23,6 +23,10 @@
   --color-pw-title: #27F4D2;
   /* Text on a title-colour fill (the CHAMPION badge) */
   --color-pw-on-title: #04201B;
+  /* The dark end of race week's red slab (the red at 40%, as team-dark is each team's colour darkened) */
+  --color-pw-red-dark: #57000B;
+  /* The position tile of P2 and P3 on the hero's podium */
+  --color-pw-tile: #2A2E38;
   --font-display: var(--font-barlow-condensed), "Arial Narrow", sans-serif;
   --font-body: var(--font-barlow), system-ui, sans-serif;
 
@@ -141,6 +145,16 @@ button:focus {
 @utility font-num {
   font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
+}
+
+/* The hero slab's thin diagonal stripes, white at 7% (DESIGN.md: one of the three places a gradient may go) */
+@utility slab-stripes {
+  background-image: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.07) 0 2px, transparent 2px 16px);
+}
+
+/* The hero's fade into the ground at its foot */
+@utility ground-fade {
+  background-image: linear-gradient(to bottom, transparent, var(--color-pw-ground));
 }
 
 /* ── Status dot pulse (opacity only — no scale) ── */

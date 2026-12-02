@@ -7,8 +7,8 @@ import { Menu, Mic, Radio, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // The top bar (DESIGN.md, The shell): the wordmark, 7 items and the red ASK THE ENGINEER button, which replaces the
-// old Chat item. Where the full bar doesn't fit (phones and tablets, below 1200px: it needs about 1190px with its
-// gutters), a phone bar takes its place: the wordmark, a Menu button holding the 7 items, and a red ASK button.
+// old Chat item. Where the full bar doesn't fit (phones and tablets, below 1100px: it needs 1080px with its gutters,
+// measured Dec 2), a phone bar takes its place: the wordmark, a Menu button holding the 7 items, and a red ASK button.
 const NAV_ITEMS = [
   { href: "/", label: "HOME" },
   { href: "/standings", label: "STANDINGS" },
@@ -93,7 +93,7 @@ export function SiteHeader() {
   return (
     <header className="border-b border-pw-rule bg-pw-ground font-body">
       {/* The full bar */}
-      <div className="mx-auto hidden h-16 w-full max-w-[1440px] items-center gap-10 px-10 min-[1200px]:flex">
+      <div className="mx-auto hidden h-16 w-full max-w-[1440px] items-center gap-10 px-10 min-[1100px]:flex">
         <Wordmark />
         <nav aria-label="Main" className="flex h-full items-stretch gap-7">
           {NAV_ITEMS.map(({ href, label }) => {
@@ -121,7 +121,7 @@ export function SiteHeader() {
       </div>
 
       {/* The phone bar: also tablets, where the full bar doesn't fit */}
-      <div className="flex h-[60px] items-center gap-2 px-4 min-[1200px]:hidden">
+      <div className="flex h-[60px] items-center gap-2 px-4 min-[1100px]:hidden">
         <Wordmark small />
         <button
           type="button"
@@ -136,7 +136,7 @@ export function SiteHeader() {
         <AskButton pathname={pathname} short />
       </div>
       {open && (
-        <nav id={menuId} aria-label="Menu" className="border-t border-pw-rule bg-pw-ground min-[1200px]:hidden">
+        <nav id={menuId} aria-label="Menu" className="border-t border-pw-rule bg-pw-ground min-[1100px]:hidden">
           <ul className="flex flex-col py-2">
             {NAV_ITEMS.map(({ href, label }) => {
               const active = isActive(pathname, href);

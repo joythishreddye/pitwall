@@ -1,0 +1,226 @@
+"use client";
+
+import { useMemo, useRef } from "react";
+import { ChampionshipChart, LineSwatch, dashedDriverRefs } from "@/components/championship-chart";
+import { gsap, respectsReducedMotion, useGSAP } from "@/lib/gsap";
+import { raceStartInstant, splitStartText, startInZone } from "@/lib/home";
+import type { BriefingLine, SessionSlot, TitleFightPicture } from "@/lib/schemas/briefing";
+import type { RaceCalendarItem } from "@/lib/schemas/races";
+import type { DriverProgression } from "@/lib/schemas/standings";
+import { readerTimeZone } from "@/lib/time-zone";
+import { cn } from "@/lib/utils";
+import { CircuitOutline, circuitLine } from "./heroes";
+import { caps, CountdownBoxes, Panel } from "./parts";
+
+// ── The next race ────────────────────────────────────────────────────────────
+
+/** NEXT RACE: its round, name, circuit line, LIGHTS OUT IN with the countdown, the local start and the outline. */
+export function NextRacePanel({ race, total }: { race: RaceCalendarItem; total: number }) {
+  const start = raceStartInstant(race.date, race.time);
+  const name = race.name.replace(/\s+Grand Prix$/i, "");
+  return (
+    <Panel title="NEXT RACE" subtitle={`ROUND ${race.round} OF ${total}`} titleId="next-race-heading">
+      <div className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-4 px-4 pt-5 md:grid-cols-[150px_minmax(0,1fr)] md:gap-6 md:px-6">
+        <div className="w-full">
+          <CircuitOutline circuit={race.circuit.name} duration={2} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <p className="font-display text-[36px] leading-none font-extrabold italic text-pw-strong md:text-[48px]">
+            {caps(name)}
+          </p>
+          <p className="font-display text-[14px] font-semibold tracking-[0.06em] text-pw-muted md:text-[15px]">
+            {circuitLine(race.circuit.name)}
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-col gap-3 px-4 pt-5 pb-6 md:px-6">
+        {start ? (
+          <>
+            <CountdownBoxes start={start.toISOString()} />
+            <p className="font-display text-[16px] font-semibold tracking-[0.04em] text-pw-text">
+              {startInZone(start, readerTimeZone() ?? undefined)}
+            </p>
+          </>
+        ) : (
+          <p className="font-body text-[15px] text-pw-muted">
+            The start time isn&apos;t out yet. The countdown starts once the calendar has it.
+          </p>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+/** With no race ahead on file: the engineer's NEXT SEASON line, or what's coming. */
+export function NextSeasonPanel({ line }: { line: BriefingLine | undefined }) {
+  return (
+    <Panel title="NEXT SEASON" titleId="next-race-heading">
+      <div className="flex flex-col gap-2 px-4 py-6 md:px-6">
+        <p className="font-body text-[18px] leading-snug font-semibold text-pw-text md:text-[20px]">
+          {line?.call ?? "The next calendar isn't in yet. Its first race shows here once it is."}
+        </p>
+        {line && <p className="font-body text-[15px] leading-relaxed text-pw-muted">{line.detail}</p>}
+      </div>
+    </Panel>
+  );
+}
+
+// ── Race week: the sessions ──────────────────────────────────────────────────
+
+/**
+ * A session's tag as the page can still stand by it. Past the briefing's validUntil a LIVE session may have ended
+ * and the NEXT one started, while DONE stays true: a session that has ended stays ended.
+ */
+function shownState(state: SessionSlot["state"], stale: boolean): SessionSlot["state"] {
+  return stale && (state === "live" || state === "next") ? "later" : state;
+}
+
+/** BEFORE THE RACE: a card per session with its day, name and local time, and NEXT, LIVE or DONE from the briefing. */
+export function Weekend({ sessions, stale }: { sessions: SessionSlot[]; stale: boolean }) {
+  const zone = sessions.map((s) => splitStartText(s.startText)?.zone).find(Boolean);
+  return (
+    <section
+      id="weekend"
+      aria-labelledby="weekend-heading"
+      className="mx-auto w-full max-w-[1440px] scroll-mt-4 px-4 pt-8 md:px-10 md:pt-10"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-pw-rule pt-4">
+        <h2
+          id="weekend-heading"
+          className="font-display text-[17px] font-bold italic tracking-[0.06em] text-pw-text md:text-[20px]"
+        >
+          {stale ? "BEFORE THE RACE · UPDATING" : "BEFORE THE RACE"}
+        </h2>
+        {zone && (
+          <p className="font-display text-[13px] font-semibold tracking-[0.08em] text-pw-muted md:text-[14px]">
+            ALL TIMES {zone}
+          </p>
+        )}
+      </div>
+      {sessions.length === 0 ? (
+        <p className="mt-4 font-body text-[15px] text-pw-muted">
+          The session times aren&apos;t out yet. They show here once the calendar has them.
+        </p>
+      ) : (
+        <ol className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3 md:grid-cols-[repeat(auto-fill,minmax(220px,1fr))]">
+          {sessions.map((s) => {
+            const parts = splitStartText(s.startText);
+            const state = shownState(s.state, stale);
+            return (
+              <li key={s.name} className="flex flex-col gap-1.5 border border-pw-rule bg-pw-panel px-4 py-4 md:px-5">
+                <span className="flex min-h-6 items-center justify-between gap-2">
+                  <span className="font-display text-[13px] font-bold tracking-[0.08em] text-pw-muted md:text-[14px]">
+                    {caps(parts?.day ?? s.date)}
+                  </span>
+                  <SessionTag state={state} />
+                </span>
+                <span className="font-display text-[24px] leading-tight font-extrabold italic text-pw-strong md:text-[28px]">
+                  {caps(s.label)}
+                </span>
+                <span className="font-num text-[17px] font-semibold text-pw-secondary md:text-[18px]">
+                  {parts?.time ?? "Time to be confirmed"}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+function SessionTag({ state }: { state: SessionSlot["state"] }) {
+  if (state === "live") return <LiveTag />;
+  if (state === "next") {
+    return (
+      <span className="slant inline-flex h-6 items-center bg-pw-strong px-2.5 font-display text-[13px] font-bold tracking-[0.1em] text-pw-ground [--slant:5px]">
+        NEXT
+      </span>
+    );
+  }
+  if (state === "done") {
+    return <span className="font-display text-[13px] font-bold tracking-[0.1em] text-pw-muted">DONE</span>;
+  }
+  return null;
+}
+
+/**
+ * Shown only while a session runs (its start to its scheduled end) and the briefing saying so is in date; the dot
+ * pulses unless motion is reduced.
+ */
+function LiveTag() {
+  const scope = useRef<HTMLSpanElement>(null);
+  useGSAP(
+    () => {
+      if (respectsReducedMotion()) return;
+      gsap.to("[data-dot]", { opacity: 0.35, duration: 1, ease: "pitwall-pulse", repeat: -1 });
+    },
+    { scope },
+  );
+  return (
+    <span
+      ref={scope}
+      className="flex items-center gap-1.5 font-display text-[13px] font-bold tracking-[0.1em] text-f1-green"
+    >
+      <span data-dot className="h-2 w-2 rounded-full bg-f1-green" />
+      LIVE
+    </span>
+  );
+}
+
+// ── The off-season: the title fight ──────────────────────────────────────────
+
+/** The briefing's drivers in the shape the standings chart reads. */
+function toProgressions(picture: TitleFightPicture): DriverProgression[] {
+  return picture.drivers.map((d) => ({
+    driver_ref: d.driverRef,
+    surname: d.surname,
+    constructor_ref: d.constructorRef ?? "",
+    rounds: d.rounds,
+    points: d.points,
+  }));
+}
+
+/**
+ * The title fight, round by round, under the final table (his answer, Dec 2): the lines draw in 2.4s (the one
+ * motion kept on the homepage), and the points are there from the start. With no drivers the API couldn't draw it
+ * true to the standings, so the panel says why.
+ */
+export function TitleFightPanel({ picture }: { picture: TitleFightPicture }) {
+  return (
+    <Panel title="THE TITLE FIGHT" subtitle={`ROUND BY ROUND · ${picture.season}`} titleId="title-fight-heading">
+      <div className={cn("flex flex-col gap-4 px-4 pt-4 pb-6 md:px-6")}>
+        {picture.drivers.length === 0 ? (
+          <p className="font-body text-[15px] text-pw-muted">
+            {picture.afterRound < 1
+              ? "The chart starts once round 1 has a result."
+              : "The round-by-round chart isn't ready yet. It comes back once the data catches up."}
+          </p>
+        ) : (
+          <TitleFightChart picture={picture} />
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+function TitleFightChart({ picture }: { picture: TitleFightPicture }) {
+  // One copy per answer: the page re-renders while it asks again in the background, and a new copy each time
+  // would restart the lines' draw. An answer with the same title fight keeps its picture (TanStack's sharing).
+  const progressions = useMemo(() => toProgressions(picture), [picture]);
+  const dashed = dashedDriverRefs(progressions);
+  return (
+    <>
+      <ChampionshipChart progressions={progressions} compact drawSeconds={2.4} hideLegend />
+      <ol aria-label={`Points after round ${picture.afterRound}`} className="flex flex-wrap gap-x-5 gap-y-2">
+        {/* Each driver's points carry their line's legend mark, so a number matches its line */}
+        {picture.drivers.map((d) => (
+          <li key={d.driverRef} className="flex items-center gap-2 font-num text-[15px] font-semibold text-pw-text">
+            <LineSwatch teamRef={d.constructorRef ?? ""} dash={dashed.has(d.driverRef)} />
+            {d.code ?? d.surname.slice(0, 3).toUpperCase()} {d.points.at(-1) ?? 0}
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}

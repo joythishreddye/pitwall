@@ -1,8 +1,8 @@
 ---
 name: PitWall
 look: race broadcast (option A), dark only
-status: draft for the homepage build; stays on docs/design-option-a until then (see Draft notes)
-source_of_truth: frontend/app/globals.css (tokens, once the build moves them there); this file (rules)
+status: live from the homepage build (Dec 2, 2026): the shell and the homepage follow it; the other pages are Known departures
+source_of_truth: frontend/app/globals.css (tokens, the pw-* colours and font-display/font-body); this file (rules)
 colors:
   surface:
     ground: "#0A0B0F"      # page background, the top bar
@@ -76,7 +76,7 @@ motion:
 breakpoints: { phone: "< 768px", tablet: 768px, desktop: 1440px }
 ---
 
-# PitWall design (draft: option A, the race broadcast)
+# PitWall design (option A, the race broadcast)
 
 PitWall looks like a race broadcast's graphics: a near-black ground, tall italic condensed type, team colour in big
 slanted slabs, driver photos, and numbers you can read from across the room. The AI race engineer is the voice of
@@ -139,8 +139,8 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   A briefing already past its `validUntil` when the page starts from it reads UPDATING from the first paint.
 - **No text still fading in or counting up 400ms after it appears.** Entrances (stagger included) finish within
   300ms; counters show the value on load and animate only when the value changes (150ms). The UI check reads
-  contrast 400ms after load, and half-faded text fails it. (The homepage's two exceptions under Motion hold only
-  if Joythish re-confirms them at the build.)
+  contrast 400ms after load, and half-faded text fails it. (The homepage's one exception, a chart's lines, is
+  under Motion.)
 - No corner radius on panels, rows or tiles; controls get slanted ends, not rounded ones; `50%` only for dots,
   avatars and markers.
 - No shadows for elevation, no glassmorphism or `backdrop-blur`. Gradients only in three places: the hero's team
@@ -161,9 +161,9 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
 - Durations: entrance 300ms, hover and focus 100ms (CSS), data update 150ms, a circuit outline drawing in 1.8 to
   3.5s (a line, not text). Stagger at most 50ms per item.
 - Hovers: a line's background to `hover`, a chip's to `chip-hover` with white text, a nav item's text to white.
-- The boards are still pictures. Today's two homepage exceptions (the engineer's calls typing in letter by
-  letter, about 1 s; the title fight's lines drawing in 2.4 s) carry over only if the build keeps those pieces:
-  re-confirm each with Joythish at the build. Neither runs under reduced motion.
+- The boards are still pictures. The homepage keeps one exception (Joythish's answer at the build, Dec 2): the
+  off-season title fight's lines drawing in over 2.4 s, under the final table. The engineer's calls no longer type
+  in; they show at once. Circuit outlines draw in once (a line, not text). None of it runs under reduced motion.
 - **Motion (`motion/react`) is installed but unused.** Don't add page transitions or `whileHover` with it; new
   motion goes in GSAP.
 
@@ -177,8 +177,10 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   - the red ASK THE ENGINEER button at the right end (slanted, 18px 700 italic, white): it opens the engineer,
     and replaces the old Chat nav item.
 - **Phone, and any width where the full bar doesn't fit:** a top bar with the wordmark (24px), a 44px Menu button
-  (1px `control-rule` border) and a 44px red ASK button. No board shows a tablet: the full bar needs roughly 750 to
-  950px, more than 768px leaves inside its gutters, so the build measures it and the tablet likely takes this bar. The menu holds the 7 items (its open state isn't drawn yet: the build's call).
+  (1px `control-rule` border) and a 44px red ASK button. The full bar needs 1080px with its gutters (measured at
+  the build), so it shows from 1100px and tablets take this bar. The Menu opens a panel under the bar with the 7
+  items (48px rows, the active one with a 3px `red` bar on its left); Escape or a link closes it. On the homepage
+  ASK jumps to the engineer's question box; on other pages it opens Chat.
   There's no bottom tab bar (open question 3).
 - **Footer:** one line in Barlow 13px `muted`: "Unofficial fan project. Not affiliated with Formula 1, the FIA or
   Formula One Management", then the data credits, whose links meet the 44px target (padding, not bigger text).
@@ -244,13 +246,9 @@ The homepage build fixes what it reuses: the chart (the title fight shares it) a
 briefing can't be reached (`components/data-link-down.tsx`: a `rounded-sm` panel, a retry button under 44px, a
 150ms hover).
 
-## Draft notes (for the build; not rules)
-- **Landmine: this draft stays on its branch until the homepage build.** The UI check judges the live pages
-  against DESIGN.md (`.claude/rules/design.md` sends every UI change here, and the screenshot judgment reads
-  this file). Merged before the build, it would fail today's homepage and every other page, and contradict the
-  approved phone tab-bar baseline (`frontend/e2e/shell.spec.ts-snapshots/tab-bar-w390-darwin.png`); docs-only
-  CI wouldn't stop that merge, so it merges only in the homepage build's PR, with the new shell and the check's
-  updates above.
+## Notes (how this file was made; not rules)
+- **Merged with the homepage build** (feature/homepage-new-look, Dec 2): the new shell, the homepage and the
+  check's updates went in together, so no live page was judged against this file before it was built to it.
 - **Sources:** option A's homepage board and six more (news day, after a race and race week, each on desktop and
   phone), private design canvases whose links are in the project's own notes, not in this public repo; Joythish's
   Nov 30 decisions; and the DESIGN.md this replaces (main at ba8c481). Sizes and colours were read from the
@@ -263,7 +261,7 @@ briefing can't be reached (`components/data-link-down.tsx`: a `rounded-sm` panel
   text #FF5C5C; cyan as the engineer's colour and the focus ring; gold, silver and bronze; the 224px sidebar, the
   breadcrumb bar and the phone tab bar; 11px text; "no hero sections". The old fonts and greys stay in
   `globals.css` until the last known departure is rebuilt.
-- **Open questions for Joythish** (each has a default the build uses unless he says otherwise):
+- **The six design calls** (Joythish kept every default, Dec 2; the open question numbers above point here):
   1. *The other pages:* the boards draw only the homepage. Default: the same shell, colours, type and shapes,
      with a page head (a slanted tag, a 48px title, a muted line) in place of a hero, and tables at today's
      density. Each page gets a board before its rebuild.

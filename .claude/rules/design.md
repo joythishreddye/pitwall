@@ -10,8 +10,10 @@ known departures. Read it before changing anything a visitor sees. It replaced t
 `frontend/design-system/MASTER.md` on 2026-11-25; where anything else disagrees, DESIGN.md wins.
 
 The rules broken most often (DESIGN.md has the reasons):
-- no text under 11px; small red text is `text-f1-red-text`, never `text-f1-red`;
+- no text under 13px on desktop and tablet, or 12px on a phone (the pages not rebuilt yet keep their 11px: DESIGN.md,
+  Known departures); small red text is `text-pw-red-text` (`text-f1-red-text` on the old pages), never the red fill;
 - no LIVE label or pulsing dot outside a session;
 - text is settled (no fade-in or count-up still running) within 400ms of appearing;
-- Tailwind tokens only, never raw hex; team colours from `lib/constants/teams.ts`;
+- Tailwind tokens only (`pw-*`, `font-display`, `font-body` and `font-num` in the new look), never raw hex; team
+  colours from `lib/constants/teams.ts`;
 - GSAP only inside `useGSAP` with a scope ref; don't add Motion page transitions.

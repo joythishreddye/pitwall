@@ -73,3 +73,45 @@ export function getTeamHexColor(constructorRef: string): string {
   }
   return "#A3A3A3";
 }
+
+/**
+ * The dark end of a team's 160deg gradient on face tiles and the hero's slab (DESIGN.md, `team-dark`): four read
+ * from the option A boards, the rest each channel at 48%. Same refs as the team colours; a team with none gets a grey.
+ */
+const TEAM_DARK_HEX: Record<string, string> = {
+  "mercedes": "#0A6B5D",
+  "mclaren": "#8A3D00",
+  "ferrari": "#6E0016",
+  "red_bull": "#1B3766",
+  "aston_martin": "#104936",
+  "alpine": "#7A415A",
+  "williams": "#305E7A",
+  "rb": "#31467A",
+  "sauber": "#276C27",
+  "haas": "#57595B",
+  "audi": "#5A0010",
+  "cadillac": "#7A7A7A",
+};
+
+export function getTeamDarkHexColor(constructorRef: string): string {
+  const normalized = constructorRef.toLowerCase().replace(/[\s-]+/g, "_");
+  const cssVar = TEAM_CSS_VARS[normalized];
+  if (cssVar) {
+    const canonical = Object.keys(TEAM_DARK_HEX).find((k) => TEAM_CSS_VARS[k] === cssVar);
+    if (canonical) return TEAM_DARK_HEX[canonical];
+  }
+  return "#4E4E4E";
+}
+
+/**
+ * Whether a team's colour may be text at a size (DESIGN.md): Red Bull and Ferrari only as large text (24px, or
+ * 18.66px bold), Audi never; the rest at any size on `ground` or `panel`.
+ */
+export function teamColorAsText(constructorRef: string, large: boolean): boolean {
+  const normalized = constructorRef.toLowerCase().replace(/[\s-]+/g, "_");
+  const cssVar = TEAM_CSS_VARS[normalized];
+  if (!cssVar) return false;
+  if (cssVar === TEAM_CSS_VARS.audi) return false;
+  if (cssVar === TEAM_CSS_VARS.red_bull || cssVar === TEAM_CSS_VARS.ferrari) return large;
+  return true;
+}
