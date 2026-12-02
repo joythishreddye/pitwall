@@ -613,11 +613,80 @@ def test_one_table_short_of_the_last_result_names_no_champion(short: str) -> Non
     assert moment.snapshot.reigning is None
 
 
-def _fake_db() -> FakeSupabase:
-    """ROWS as database tables, each race at its own circuit (c1 to c5)."""
+def _sprint_finale(rows: Rows) -> Rows:
+    """``rows`` with 2026's round 3, its last with results, a sprint weekend."""
+    sprint = replace(rows.schedules[(2026, 3)], sprint=True)
+    return replace(rows, schedules={**rows.schedules, (2026, 3): sprint})
+
+
+def _whole_tables(
+    rnd: int, drivers: tuple[tuple[int, float, int], ...], team_points: float
+) -> Rows:
+    """2026's two tables stored whole at round ``rnd``: ``drivers`` in order as
+    (driver, points, wins), the one team's points as given and its wins their
+    sum."""
+    tables = (
+        *(("driver", d, pos, pts, w) for pos, (d, pts, w) in enumerate(drivers, 1)),
+        ("constructor", 1, 1, team_points, sum(w for _, _, w in drivers)),
+    )
+    standings = tuple(
+        {**_standing(*s), "id": 600 + i, "round": rnd} for i, s in enumerate(tables)
+    )
+    return replace(
+        ROWS,
+        races=(*_RACES, _OPENER_2027),
+        standings=(*ROWS.standings, *standings),
+    )
+
+
+def test_a_sprint_finales_standings_stored_after_its_sprint_name_no_champion() -> None:
+    # Their wins count rounds 1 and 2 only: stored after round 3's sprint, they
+    # lack its Grand Prix, which could still have changed the champion
+    rows = _sprint_finale(_whole_tables(3, ((_A, 43, 1), (_B, 40, 1), (_C, 15, 0)), 98))
+    moment = assemble(rows, _RACE_WEEK_2027)
+    assert moment.snapshot.reigning is None
+    build_briefing(View.RACE_WEEK, moment.snapshot, "UTC")
+
+
+def test_a_sprint_finales_standings_with_its_grand_prix_name_their_leader() -> None:
+    # Three wins for three Grands Prix: stored after round 3's Grand Prix
+    rows = _sprint_finale(_whole_tables(3, ((_A, 43, 1), (_B, 40, 2), (_C, 15, 0)), 98))
+    reigning = assemble(rows, _RACE_WEEK_2027).snapshot.reigning
+    assert reigning is not None
+    assert (reigning.champion.code, reigning.champion.points) == ("AAA", 43)
+    assert reigning.team.points == 98
+
+
+def test_a_season_with_only_top_rows_names_no_champion_on_a_sprint_finale() -> None:
+    # Further back the briefing loads each table's top row only: on a sprint
+    # finale its wins alone can't show the Grand Prix is in, so none is named
+    # (the first reigning test names one when the finale has no sprint)
+    rows = _sprint_finale(_reigning_rows(("driver", 3), ("constructor", 3)))
+    assert assemble(rows, _RACE_WEEK_2027).snapshot.reigning is None
+
+
+def test_standings_stored_past_the_last_result_still_name_their_leader() -> None:
+    # Round 4's tables are stored, its Grand Prix win included, though its
+    # results aren't yet: the latest stored round still names the champion (B
+    # on 27), not an order rebuilt to round 3
+    rows = _whole_tables(4, ((_B, 27, 3), (_A, 25, 1), (_C, 15, 0)), 67)
+    moment = assemble(rows, _RACE_WEEK_2027)
+    reigning = moment.snapshot.reigning
+    assert reigning is not None
+    assert (reigning.champion.code, reigning.champion.points) == ("BBB", 27)
+
+
+def _fake_db(no_circuit: int = 0) -> FakeSupabase:
+    """ROWS as database tables, each race at its own circuit (c1 to c5).
+
+    Round `no_circuit`, if given, is stored with no circuit.
+    """
     return FakeSupabase(
         {
-            "races": [{**r, "circuit_id": r["round"]} for r in _RACES],
+            "races": [
+                {**r, "circuit_id": None if r["round"] == no_circuit else r["round"]}
+                for r in _RACES
+            ],
             "circuits": [
                 {"id": r, "ref": f"c{r}", "name": f"Circuit {r}", "location": "X"}
                 for r in range(1, 6)
@@ -658,6 +727,25 @@ def test_a_session_times_round_at_another_circuit_isnt_used(
     round_4 = assemble(rows, NOW).snapshot.remaining[0]
     assert (round_4.round, round_4.timed, round_4.sprint) == (4, False, True)
     assert round_4.sessions == ()
+
+
+def test_a_stored_race_with_no_circuit_is_logged_too(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Round 4 is stored with no circuit, so it can't be matched to the file's
+    # round 4: it gets no session times, and the warning names it
+    file_rounds = list(ROWS.schedules.values())
+    with caplog.at_level(logging.WARNING, logger="app.briefing.snapshot"):
+        rows = load_rows(
+            _fake_db(no_circuit=4),
+            lambda season: file_rounds if season == 2026 else [],
+        )
+    assert (2026, 4) not in rows.schedules
+    assert (2026, 3) in rows.schedules
+    assert any(
+        "2026 round 4 (c4 in the file, no circuit stored)" in r.getMessage()
+        for r in caplog.records
+    )
 
 
 def test_a_race_without_a_start_time_is_logged_once_per_load(

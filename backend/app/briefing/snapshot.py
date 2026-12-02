@@ -27,8 +27,8 @@ every Grand Prix up to it); otherwise the snapshot refuses (503) until the
 results or the standings are stored.
 
 A race with no start time is never a view's race, but it still counts in the
-points left to win, and with no timed race ahead it's the next race, given by
-its date alone.
+points left to win, and after a race or in the off-season it's the next race
+when it's the earliest one ahead, placed by its date alone.
 
 A season with no session times file (app.schedule) counts every race still to
 run as a sprint weekend: points left then come out at their most, so a title is
@@ -198,10 +198,10 @@ def load_rows(
             key = (rnd.season, rnd.round)
             if circuit_at.get(key) == rnd.circuit_ref:
                 schedules[key] = rnd
-            elif circuit_at.get(key):
+            elif key in circuit_at:
                 unmatched.append(
                     f"{rnd.season} round {rnd.round} ({rnd.circuit_ref} in the "
-                    f"file, {circuit_at[key]} stored)"
+                    f"file, {circuit_at[key] or 'no circuit'} stored)"
                 )
     if unmatched:
         logger.warning(
@@ -326,6 +326,13 @@ def _cancelled(race: _Race, now: datetime) -> bool:
     return not _result_in(race, now) and now >= race.start + CANCELLED_AFTER
 
 
+def _sprint_weekend(rows: Rows, season: int, rnd: int) -> bool:
+    if season not in rows.scheduled_seasons:
+        return True
+    sched = rows.schedules.get((season, rnd))
+    return sched is None or sched.sprint
+
+
 class _Season:
     """One season's rows, indexed."""
 
@@ -350,10 +357,7 @@ class _Season:
         """Whether round ``rnd`` has a sprint; yes when the season has no
         session times file or the file doesn't match the round, as in
         _race_info."""
-        if self.season not in self.rows.scheduled_seasons:
-            return True
-        sched = self.rows.schedules.get((self.season, rnd))
-        return sched is None or sched.sprint
+        return _sprint_weekend(self.rows, self.season, rnd)
 
     def latest_team(self) -> dict[int, int]:
         """Each driver's constructor in his latest race of the season."""
@@ -667,8 +671,9 @@ def assemble(rows: Rows, now: datetime) -> Moment:
         )
 
     ahead = still_ahead(races)
-    # A race with no start time is never a view's race, but with no timed race
-    # ahead it's the next one, given by its date
+    # A race with no start time is never a view's race, but after a race or in
+    # the off-season it's the next one when it's the earliest ahead, placed by
+    # its date
     untimed_ahead = still_ahead(untimed)
     if choice.view is View.RACE_WEEK and view_race is not None:
         next_race = next(
@@ -791,17 +796,17 @@ def _reigning(rows: Rows, season: int) -> Reigning | None:
     """Last season's champions: P1 of each table after its last stored round.
 
     None unless both tables reach the season's last round with results:
-    standings that stop before the finale could name the wrong champion.
+    standings that stop before the finale could name the wrong champion. None
+    too when that stored round is a sprint weekend and the table's wins fall
+    short of the Grands Prix run up to it: stored after the sprint, it lacks
+    the Grand Prix. Seasons further back load only each table's top row, whose
+    wins alone fall short, so a sprint finale there names none. Standings
+    stored after the sprint of a round with no results yet can't be told
+    apart.
     """
-    with_results = {x["race_id"] for x in rows.results}
-    finale = max(
-        (
-            r["round"]
-            for r in rows.races
-            if r["season"] == season and r["id"] in with_results
-        ),
-        default=None,
-    )
+    round_of = {r["id"]: r["round"] for r in rows.races if r["season"] == season}
+    run = {round_of[x["race_id"]] for x in rows.results if x["race_id"] in round_of}
+    finale = max(run, default=None)
     if finale is None:
         return None
 
@@ -814,9 +819,11 @@ def _reigning(rows: Rows, season: int) -> Reigning | None:
         last = max(s["round"] for s in rows_)
         if last < finale:
             return None
-        return next(
-            (s for s in rows_ if s["round"] == last and s["position"] == 1), None
-        )
+        table = [s for s in rows_ if s["round"] == last]
+        grands_prix = sum(1 for r in run if r <= last)
+        if _sprint_weekend(rows, season, last) and _wins(table) < grands_prix:
+            return None
+        return next((s for s in table if s["position"] == 1), None)
 
     driver_row, team_row = champion("driver"), champion("constructor")
     if driver_row is None or team_row is None:
