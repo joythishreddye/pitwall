@@ -416,3 +416,68 @@ async def test_a_past_season_with_an_unreadable_file_is_no_title(
     )
 
     assert await _championships(tables) == 0
+
+
+class _CountingTable(FakeTable):
+    """A table query that logs how many rows it hands back."""
+
+    def __init__(self, rows: list[dict], log: list[int]) -> None:
+        super().__init__(rows)
+        self.log = log
+
+    def execute(self) -> MagicMock:
+        result = super().execute()
+        self.log.append(len(result.data))
+        return result
+
+
+class _CountingDB(FakeDB):
+    """FakeDB that logs the rows each standings read hands back."""
+
+    def __init__(self, tables: dict[str, list[dict]]) -> None:
+        super().__init__(tables)
+        self.standings_rows: list[int] = []
+
+    def table(self, name: str) -> FakeTable:
+        if name == "standings":
+            return _CountingTable(self.tables[name], self.standings_rows)
+        return super().table(name)
+
+
+async def test_a_champions_page_reads_one_round_a_season_not_every_row(
+    this_season: None,
+) -> None:
+    # A past champion's page read every driver's standings row in each season
+    # he led, about 2,700 for a driver who led six seasons, only to find each
+    # season's latest round, and sent back under 1 KB. The bandwidth guard
+    # meters replies, not database reads, while Supabase's free plan meters the
+    # reads (5 GB a month; past it, after an email and a grace period, every
+    # API request is refused until the next billing cycle).
+    # Three seasons he led all the way, 20 drivers a round, and this season won
+    field = [_row(d, d, 500 - d, 0) for d in range(ME, ME + 20)]
+    standings = [
+        *(
+            row
+            for s in (2023, 2024, 2025)
+            for r in range(1, 25)
+            for row in _standings(s, r, field)
+        ),
+        *_standings(THIS_YEAR, 22, _table(400, 395, wins=22)),
+        *_standings(THIS_YEAR, 23, _table(420, 418, wins=23)),
+    ]
+    winners = [_winner(rnd, ME if rnd % 2 else RIVAL) for rnd in range(1, 24)]
+    tables = _tables(standings, results=winners, races=[_race(r) for r in range(1, 24)])
+    db = _CountingDB(tables)
+    app.dependency_overrides[drivers_route.get_db] = lambda: db
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        resp = await client.get("/api/v1/drivers/me")
+
+    # The three seasons he led to the end, and this one once decided
+    assert resp.json()["career_stats"]["championships"] == 4
+    # His own rows twice (74 each: his season points, then the rounds he led),
+    # one row for each led season's latest round (4) and this season's last
+    # table (2), not the 1,444 rows of those seasons
+    assert sum(db.standings_rows) == 74 + 74 + 4 + 2
+    assert max(db.standings_rows) == 74
