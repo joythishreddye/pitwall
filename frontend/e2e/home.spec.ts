@@ -737,6 +737,22 @@ test("a briefing already past its validUntil says it's updating from its first p
   expect(await page.evaluate(() => (window as unknown as { seenTags: { tags: number } }).seenTags.tags)).toBe(0);
 });
 
+test("a podium row keeps where he started whole when the team name is long", async ({ page }) => {
+  type Podium = { picture: { podium: { team: string; grid: number }[] } };
+  await openChangedBriefing<Podium>(page, "after-race-qatar", "2026-11-29T20:00:00Z", (b) => ({
+    ...b,
+    picture: {
+      ...b.picture,
+      podium: b.picture.podium.map((p, i) => (i === 2 ? { ...p, team: "Cadillac F1 Team", grid: 19 } : p)),
+    },
+  }));
+  const third = hero(page).getByRole("list", { name: "Podium" }).getByRole("listitem").nth(2);
+  const from = third.getByText("· from P19");
+  await expect(from).toBeVisible();
+  // Only the team name gives way: the text holding the grid slot isn't cut (a truncated line is wider inside than out)
+  expect(await from.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
 // ── Photos and a failed load ─────────────────────────────────────────────────
 
 /** The after-race example's fields the changed copies below touch. */

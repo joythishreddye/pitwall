@@ -183,9 +183,11 @@ export function AfterRaceHero({
                     <span className="sm:hidden">{caps(surname(p.driverRef, p.name))}</span>
                     <span className="hidden sm:inline">{caps(p.name)}</span>
                   </span>
-                  <span className="truncate font-body text-[13px] text-pw-muted md:text-[14px]">
-                    {p.team} · {from}
-                    {fastest && <span className="hidden sm:inline"> · fastest lap</span>}
+                  {/* Only the team name gives way, so a phone always shows where he started */}
+                  <span className="flex min-w-0 font-body text-[13px] text-pw-muted md:text-[14px]">
+                    <span className="truncate">{p.team}</span>
+                    <span className="shrink-0 whitespace-pre"> · {from}</span>
+                    {fastest && <span className="hidden shrink-0 whitespace-pre sm:inline"> · fastest lap</span>}
                   </span>
                 </span>
                 {time && (
