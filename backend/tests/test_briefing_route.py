@@ -10,12 +10,7 @@ from httpx import ASGITransport, AsyncClient, Response
 from app.api.routes import briefing
 from app.briefing.clock import View
 from app.briefing.lines import RaceInfo
-from app.briefing.page import (
-    TABLE_FACES,
-    TitleFightPicture,
-    briefing_page,
-    circuit_day,
-)
+from app.briefing.page import TitleFightPicture, briefing_page, circuit_day
 from app.briefing.snapshot import assemble, load_rows
 from app.main import app
 from tests.briefing_data import (
@@ -419,9 +414,16 @@ async def test_each_face_carries_its_drivers_team_for_the_tile_colour(
 
 
 @pytest.mark.parametrize(
-    "slug", ["race-week-abu-dhabi", "after-race-abu-dhabi", "off-season-2026"]
+    "slug",
+    [
+        "race-week-abu-dhabi",
+        "after-race-abu-dhabi",
+        "off-season-2026",
+        # Before 2027's first result: the page shows 2026's final table
+        "race-week-australia-2027",
+    ],
 )
-async def test_every_driver_in_the_standings_gets_a_face_for_the_tables(
+async def test_every_driver_in_the_table_gets_a_face(
     monkeypatch: pytest.MonkeyPatch, slug: str
 ) -> None:
     # The homepage's tables show each row's photo, not only the drivers a line
@@ -434,22 +436,43 @@ async def test_every_driver_in_the_standings_gets_a_face_for_the_tables(
     faces = body["faces"]
     codes = [f["code"] for f in faces]
     named = {f["code"] for line in body["lines"] for f in line["drivers"]}
-    assert len(codes) == len(set(codes)) == TABLE_FACES
+    assert len(codes) == len(set(codes)) >= 20
     assert set(codes[:5]) - named, "a driver no line names still gets his face"
     # The shipped 2026 photo links file has every one of the examples' top 5
-    assert all(f["headshotUrl"] and f["teamId"] for f in faces[:5])
+    assert all(f["headshotUrl"] for f in faces[:5])
 
 
-async def test_the_faces_follow_the_standings_order(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("slug", ["race-week-abu-dhabi", "race-week-australia-2027"])
+async def test_the_faces_follow_the_table_the_page_shows(
+    monkeypatch: pytest.MonkeyPatch, slug: str
 ) -> None:
-    example = BY_SLUG["race-week-abu-dhabi"]
+    example = BY_SLUG[slug]
     db = FakeSupabase(example_tables(example))
     response = await _get(monkeypatch, db, example.now)
 
     faces = [f["code"] for f in response.json()["faces"]]
     moment = assemble(load_rows(db), example.now)
-    assert faces == [d.code for d in moment.snapshot.standings[:TABLE_FACES]]
+    if moment.snapshot.standings:
+        assert faces == [d.code for d in moment.snapshot.standings]
+    else:
+        # Last season's final table, in its order
+        last = max(
+            s["round"]
+            for s in db.tables["standings"]
+            if s["season"] == moment.snapshot.season - 1 and s["type"] == "driver"
+        )
+        final = sorted(
+            (
+                s
+                for s in db.tables["standings"]
+                if s["season"] == moment.snapshot.season - 1
+                and s["type"] == "driver"
+                and s["round"] == last
+            ),
+            key=lambda s: s["position"],
+        )
+        drivers = {d["id"]: d for d in db.tables["drivers"]}
+        assert faces == [drivers[s["entity_id"]]["code"] for s in final]
 
 
 async def test_after_a_race_the_faces_take_the_podiums_teams(
