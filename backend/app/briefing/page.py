@@ -42,6 +42,12 @@ class _Out(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
 
+# The tables show the top 5; ten covers one read a round apart (the standings
+# route's table can lag the briefing's), and keeps the page small: the API
+# doesn't compress, and a photo link is about 130 bytes
+TABLE_FACES = 10
+
+
 class Face(_Out):
     code: str
     headshot_url: str | None  # None: the page shows the code
@@ -127,6 +133,9 @@ class BriefingPage(_Out):
     meta: str
     intro: str
     lines: list[BriefingLine]
+    # The standings' top drivers, in their order, with their photos: the
+    # homepage's tables show a face on each row, not only where a line names him
+    faces: list[Face]
     chips: list[str]
     picture: Picture
     # The next instant the clock alone changes this page: refetch then. None
@@ -304,6 +313,10 @@ def briefing_page(
                 team_id=line.team_id,
             )
             for line in briefing.lines
+        ],
+        faces=[
+            Face(code=d.code, headshot_url=headshot(d.code), team_id=d.team_id or None)
+            for d in snap.standings[:TABLE_FACES]
         ],
         chips=list(briefing.chips),
         picture=picture,

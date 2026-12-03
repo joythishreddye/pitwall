@@ -71,6 +71,58 @@
       "teamId": null
     }
   ],
+  "faces": [
+    {
+      "code": "ANT",
+      "headshotUrl": null,
+      "teamId": "mercedes"
+    },
+    {
+      "code": "VER",
+      "headshotUrl": null,
+      "teamId": "red_bull"
+    },
+    {
+      "code": "RUS",
+      "headshotUrl": null,
+      "teamId": "mercedes"
+    },
+    {
+      "code": "HAM",
+      "headshotUrl": null,
+      "teamId": "ferrari"
+    },
+    {
+      "code": "LEC",
+      "headshotUrl": null,
+      "teamId": "ferrari"
+    },
+    {
+      "code": "NOR",
+      "headshotUrl": null,
+      "teamId": "mclaren"
+    },
+    {
+      "code": "PIA",
+      "headshotUrl": null,
+      "teamId": "mclaren"
+    },
+    {
+      "code": "HAD",
+      "headshotUrl": null,
+      "teamId": "red_bull"
+    },
+    {
+      "code": "LAW",
+      "headshotUrl": null,
+      "teamId": "rb"
+    },
+    {
+      "code": "GAS",
+      "headshotUrl": null,
+      "teamId": "alpine"
+    }
+  ],
   "chips": [
     "When does the race start?",
     "How did Antonelli win the 2026 title?",

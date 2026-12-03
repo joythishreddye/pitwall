@@ -10,7 +10,12 @@ from httpx import ASGITransport, AsyncClient, Response
 from app.api.routes import briefing
 from app.briefing.clock import View
 from app.briefing.lines import RaceInfo
-from app.briefing.page import TitleFightPicture, briefing_page, circuit_day
+from app.briefing.page import (
+    TABLE_FACES,
+    TitleFightPicture,
+    briefing_page,
+    circuit_day,
+)
 from app.briefing.snapshot import assemble, load_rows
 from app.main import app
 from tests.briefing_data import (
@@ -411,6 +416,40 @@ async def test_each_face_carries_its_drivers_team_for_the_tile_colour(
     assert faces["ANT"] == "mercedes"
     assert faces["VER"] == "red_bull"
     assert all(faces.values())
+
+
+@pytest.mark.parametrize(
+    "slug", ["race-week-abu-dhabi", "after-race-abu-dhabi", "off-season-2026"]
+)
+async def test_every_driver_in_the_standings_gets_a_face_for_the_tables(
+    monkeypatch: pytest.MonkeyPatch, slug: str
+) -> None:
+    # The homepage's tables show each row's photo, not only the drivers a line
+    # names (live race week on Dec 2 showed ANT's and VER's alone)
+    example = BY_SLUG[slug]
+    rows = example_tables(example)
+    response = await _get(monkeypatch, FakeSupabase(rows), example.now)
+
+    body = response.json()
+    faces = body["faces"]
+    codes = [f["code"] for f in faces]
+    named = {f["code"] for line in body["lines"] for f in line["drivers"]}
+    assert len(codes) == len(set(codes)) == TABLE_FACES
+    assert set(codes[:5]) - named, "a driver no line names still gets his face"
+    # The shipped 2026 photo links file has every one of the examples' top 5
+    assert all(f["headshotUrl"] and f["teamId"] for f in faces[:5])
+
+
+async def test_the_faces_follow_the_standings_order(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    example = BY_SLUG["race-week-abu-dhabi"]
+    db = FakeSupabase(example_tables(example))
+    response = await _get(monkeypatch, db, example.now)
+
+    faces = [f["code"] for f in response.json()["faces"]]
+    moment = assemble(load_rows(db), example.now)
+    assert faces == [d.code for d in moment.snapshot.standings[:TABLE_FACES]]
 
 
 async def test_after_a_race_the_faces_take_the_podiums_teams(
