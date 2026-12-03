@@ -648,13 +648,12 @@ test("the race week countdown ticks each second", async ({ page }) => {
   await expect(boxes).toHaveText(["03", /^2[01]$/, /^\d\d$/, /^\d\d$/]);
   await expect(hero(page).getByRole("timer")).toContainText("SEC");
 
-  // Each second the SEC box moves on, without a new briefing
+  // Each second the SEC box steps down by exactly one, without a new briefing
   const sec = boxes.nth(3);
-  for (let i = 0; i < 2; i += 1) {
-    const before = await sec.textContent();
+  for (let i = 0; i < 3; i += 1) {
+    const before = Number(await sec.textContent());
     await page.clock.runFor(1000);
-    await expect(sec).not.toHaveText(before ?? "");
-    await expect(sec).toHaveText(/^\d\d$/);
+    await expect(sec).toHaveText(String((before + 59) % 60).padStart(2, "0"));
   }
   await expect(boxes.first()).toHaveText("03");
 });
