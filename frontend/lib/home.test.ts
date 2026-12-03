@@ -226,9 +226,10 @@ describe("the championships", () => {
 });
 
 describe("the countdown and the next race", () => {
-  it("shows days, hours and minutes in two digits, zeros once it's run out", () => {
-    expect(countdownBoxes({ days: 4, hours: 3, minutes: 9 })).toEqual(["04", "03", "09"]);
-    expect(countdownBoxes(null)).toEqual(["00", "00", "00"]);
+  it("shows days, hours, minutes and seconds in two digits, zeros once it's run out", () => {
+    expect(countdownBoxes({ days: 4, hours: 3, minutes: 9, seconds: 7 })).toEqual(["04", "03", "09", "07"]);
+    expect(countdownBoxes({ days: 0, hours: 0, minutes: 0, seconds: 59 })).toEqual(["00", "00", "00", "59"]);
+    expect(countdownBoxes(null)).toEqual(["00", "00", "00", "00"]);
   });
 
   it("reads a calendar start as UTC", () => {

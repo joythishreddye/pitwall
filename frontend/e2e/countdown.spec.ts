@@ -27,9 +27,9 @@ for (const timezoneId of ["America/Los_Angeles", "Asia/Tokyo"]) {
       await page.route("**/api/v1/briefing**", (route) => route.fulfill({ path: file }));
       await page.clock.setFixedTime(new Date("2026-11-28T16:00:00Z"));
       await page.goto("/");
-      // The hero's three boxes: days, hours, minutes
+      // The hero's four boxes: days, hours, minutes, seconds
       const timer = page.getByRole("timer", { name: "Time to the race" });
-      await expect(timer.locator("[data-value]")).toHaveText(["01", "00", "00"]);
+      await expect(timer.locator("[data-value]")).toHaveText(["01", "00", "00", "00"]);
     });
 
     test("the races page agrees: on race day before the start, that race is upcoming", async ({ page }) => {

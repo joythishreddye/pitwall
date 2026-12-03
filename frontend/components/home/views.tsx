@@ -46,9 +46,12 @@ function MainGrid({ briefing, lines, children }: { briefing: Briefing; lines: Br
   );
 }
 
-/** Every face the briefing brings, so the tables can show a driver's photo where a line names him. */
+/**
+ * Every face the briefing brings, so the tables show each row's photo: the standings' top 10 first (with their
+ * standings team), then the lines' (all an older API sends).
+ */
 function briefingFaces(briefing: Briefing): Face[] {
-  return briefing.lines.flatMap((l) => l.drivers);
+  return [...(briefing.faces ?? []), ...briefing.lines.flatMap((l) => l.drivers)];
 }
 
 /**

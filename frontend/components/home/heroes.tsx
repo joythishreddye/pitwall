@@ -219,18 +219,30 @@ export function circuitLine(circuit: string): string {
   return caps(parts.join(" · "));
 }
 
-/** The circuit's outline, drawing in once (a line, not text: DESIGN.md allows 1.8 to 3.5s). */
-export function CircuitOutline({ circuit, duration = 2.4 }: { circuit: string; duration?: number }) {
+/**
+ * The circuit's outline, drawing in once (a line, not text: DESIGN.md allows 1.8 to 3.5s). Each drawing sits on a
+ * square (a 500 × 500 viewBox), so `fill` takes its box's whole square, as the race week hero's slab gives it, with
+ * a finer line for the bigger drawing; otherwise a 4:3 box the width of its column.
+ */
+export function CircuitOutline({
+  circuit,
+  duration = 2.4,
+  fill = false,
+}: {
+  circuit: string;
+  duration?: number;
+  fill?: boolean;
+}) {
   const key = getCircuitMeta(circuit)?.key;
   const path = key ? circuitPaths[key] : undefined;
   if (!path) return null;
   return (
-    <div className="relative aspect-[4/3] w-full" aria-hidden="true">
+    <div className={cn("relative w-full", fill ? "h-full" : "aspect-[4/3]")} aria-hidden="true" data-outline>
       <DrawPath
         d={path.d}
         viewBox={path.viewBox}
         color="var(--color-pw-strong)"
-        strokeWidth={4}
+        strokeWidth={fill ? 3 : 4}
         outlined
         duration={duration}
         className="absolute inset-0 h-full w-full"
@@ -260,7 +272,7 @@ export function RaceWeekHero({
       labelledBy={HEADING}
       from="var(--color-pw-red)"
       to="var(--color-pw-red-dark)"
-      art={<CircuitOutline circuit={picture.circuit} />}
+      art={<CircuitOutline circuit={picture.circuit} fill />}
     >
       <Tag>RACE WEEK</Tag>
       {meta && <Meta>{meta}</Meta>}
