@@ -178,7 +178,7 @@ test("the off-season: the champion's hero, the final table and the title fight r
   await expect(lines.nth(1)).toContainText("Mercedes won the teams' title: 737 points.");
   const next = page.locator('section[aria-labelledby="next-race-heading"]');
   await expect(next).toContainText("NEXT SEASON");
-  await expect(next).toContainText("No 2027 dates yet. I'll brief you when there are.");
+  await expect(next).toContainText("2027's dates aren't in my data yet. I'll brief you.");
   await expect(hero(page)).not.toContainText("Radio check");
 
   // Each driver's points carry their chart line's legend mark, so a number matches its line (DESIGN.md: team

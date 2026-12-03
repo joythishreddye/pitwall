@@ -193,7 +193,7 @@ describe("the championships", () => {
 
   it("names the off-season hero's champion only once the season's last round is in and he leads it", () => {
     const champion = line("CHAMPION", "Antonelli is the 2026 champion.", ["ANT"]);
-    const lines = [champion, line("NEXT SEASON", "No 2027 dates yet.")];
+    const lines = [champion, line("NEXT SEASON", "2027's dates aren't in my data yet.")];
     const final = { meta: "Final standings after round 23 of 23", lines };
     const fight = { afterRound: 23, drivers: [{ code: "ANT" }, { code: "VER" }] };
     expect(offSeasonChampion(final, fight)).toEqual({ code: "ANT", line: champion });

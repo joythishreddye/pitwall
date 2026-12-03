@@ -50,8 +50,8 @@
     },
     {
       "tag": "NEXT SEASON",
-      "call": "No 2027 dates yet. I'll brief you when there are.",
-      "detail": "There's no 2027 calendar in the data yet. When it's out, this briefing switches to round 1.",
+      "call": "2027's dates aren't in my data yet. I'll brief you.",
+      "detail": "There's no 2027 calendar in the data yet. Once it's in, this briefing switches to round 1.",
       "drivers": [],
       "icon": "calendar",
       "teamId": null

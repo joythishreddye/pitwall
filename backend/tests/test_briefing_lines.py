@@ -570,7 +570,7 @@ def test_the_off_season_with_no_next_season_in_the_data() -> None:
         "Antonelli is the 2026 champion.",
         "Verstappen is second, 17 ahead of Russell.",
         "Mercedes won the teams' title: 652 points.",
-        "No 2027 dates yet. I'll brief you when there are.",
+        "2027's dates aren't in my data yet. I'll brief you.",
     ]
     assert b.lines[0].detail == (
         "Antonelli has 9 wins and 390 points after round 23, 111 clear of Verstappen."
@@ -916,7 +916,7 @@ def test_a_shortened_call_keeps_the_start_time_in_its_detail(
         assert race_lines == []
         return
     if snap.next_race is None:
-        assert all("dates yet" in line.call for line in race_lines)
+        assert all("dates aren't in my data yet" in line.call for line in race_lines)
         return
     assert race_lines
     lights_out = when(snap.next_race.start, reader_zone(zone))

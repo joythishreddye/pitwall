@@ -803,11 +803,14 @@ def _off_season(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[
         lines.append(
             Line(
                 "NEXT SEASON",
+                # The data's calendar, not F1's: F1 can publish next season's
+                # dates months before the data source lists them (2027's were
+                # out on Sep 16, 2026, and still unlisted on Dec 2)
                 fit_call(
-                    f"No {coming} dates yet. I'll brief you when there are.",
-                    f"No {coming} dates yet.",
+                    f"{coming}'s dates aren't in my data yet. I'll brief you.",
+                    f"{coming}'s dates aren't in my data yet.",
                 ),
-                f"There's no {coming} calendar in the data yet. When it's out, this "
+                f"There's no {coming} calendar in the data yet. Once it's in, this "
                 "briefing switches to round 1.",
                 icon="calendar",
             )
@@ -875,7 +878,7 @@ def build_briefing(view: View | str, snapshot: Snapshot, zone: str | None) -> Br
             if latest is None or r.start > latest.race.start
         ]
         if nx is None and to_come:
-            # "No 2027 dates yet" with this season's races still to come. An
+            # "2027's dates aren't in my data yet" with this season's races to come. An
             # earlier race the clock moved on from without a result still
             # counts for the title, but it isn't still to come
             raise ValueError("races are left to run but the next race is missing")
