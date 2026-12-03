@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { type MouseEvent, useEffect, useId, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Menu, Mic, Radio, X } from "lucide-react";
 import { SlantFace } from "@/components/ui/slant-face";
+import { ASK_BOX_ID } from "@/lib/home";
 import { cn } from "@/lib/utils";
 
 // The top bar (DESIGN.md, The shell): the wordmark, 7 items and the red ASK THE ENGINEER button, which replaces the
@@ -27,7 +28,7 @@ function isActive(pathname: string, href: string): boolean {
 
 /** The engineer: the question box on the homepage, the chat page anywhere else. */
 function askHref(pathname: string): string {
-  return pathname === "/" ? "#ask" : "/chat";
+  return pathname === "/" ? `#${ASK_BOX_ID}` : "/chat";
 }
 
 function Wordmark({ small }: { small?: boolean }) {
@@ -59,6 +60,7 @@ function Wordmark({ small }: { small?: boolean }) {
 }
 
 function AskButton({ pathname, short }: { pathname: string; short?: boolean }) {
+  const router = useRouter();
   const href = askHref(pathname);
   const props = {
     href,
@@ -76,7 +78,22 @@ function AskButton({ pathname, short }: { pathname: string; short?: boolean }) {
     </SlantFace>
   );
   // The homepage's question box is a jump within the page; the chat is a page, reached without a reload
-  return href.startsWith("#") ? <a {...props}>{face}</a> : <Link {...props}>{face}</Link>;
+  return href.startsWith("#") ? (
+    <a {...props} onClick={(e) => toChatWithoutBox(e, router)}>
+      {face}
+    </a>
+  ) : (
+    <Link {...props}>{face}</Link>
+  );
+}
+
+/** While the briefing is loading or down, the homepage holds no question box, so ASK opens the chat instead. */
+function toChatWithoutBox(e: MouseEvent<HTMLAnchorElement>, router: ReturnType<typeof useRouter>) {
+  // A click that opens a new tab or window stays the browser's
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  if (document.getElementById(ASK_BOX_ID)) return;
+  e.preventDefault();
+  router.push("/chat");
 }
 
 export function SiteHeader() {

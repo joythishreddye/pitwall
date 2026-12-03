@@ -17,6 +17,7 @@ import {
 import { SlantFace } from "@/components/ui/slant-face";
 import { useChat } from "@/lib/hooks/use-chat";
 import { stripMarkdown } from "@/lib/format";
+import { ASK_BOX_ID } from "@/lib/home";
 import type { BriefingLine } from "@/lib/schemas/briefing";
 import { cn } from "@/lib/utils";
 import { Face, teamGradient } from "./parts";
@@ -179,7 +180,7 @@ function AskBox({ chips }: { chips: string[] }) {
 
   return (
     // The top bar's ASK THE ENGINEER jumps here (#ask)
-    <div id="ask" className="scroll-mt-4 border-t border-pw-rule px-4 pt-5 pb-6 md:px-6">
+    <div id={ASK_BOX_ID} className="scroll-mt-4 border-t border-pw-rule px-4 pt-5 pb-6 md:px-6">
       <h3 className="flex items-center gap-2 font-display text-[15px] font-bold tracking-[0.12em] text-pw-muted">
         <Mic aria-hidden="true" className="h-4 w-4" strokeWidth={2.2} />
         ASK THE ENGINEER

@@ -1,5 +1,8 @@
 import type { Briefing, BriefingLine, SessionSlot } from "@/lib/schemas/briefing";
 
+/** The homepage's question box (TEAM RADIO), which the top bar's ASK jumps to. */
+export const ASK_BOX_ID = "ask";
+
 // Plain helpers for the homepage (components/home/): they read the briefing's own text and numbers, and add nothing
 // the data doesn't say.
 

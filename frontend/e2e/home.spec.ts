@@ -531,6 +531,18 @@ test("the top bar's ASK THE ENGINEER jumps to the question box", async ({ page }
   await expect(page.getByRole("textbox", { name: "Ask the race engineer" })).toBeInViewport();
 });
 
+// While the briefing can't load the homepage holds no question box, so ASK opens the chat, which still works
+test("the top bar's ASK opens the chat while the briefing can't load", async ({ page }) => {
+  await routeData(page, "race-week-qatar");
+  await page.route(/\/api\/v1\/briefing(\?.*)?$/, (route) => route.abort("failed"));
+  await page.goto("/");
+  await expect(page.getByTestId("data-link-down")).toContainText("DATA LINK LOST");
+  const ask = page.getByRole("banner").getByRole("link", { name: /ask/i }).filter({ visible: true });
+  await ask.click();
+  await expect(page).toHaveURL(/\/chat$/);
+  await expect(page.getByPlaceholder("ASK YOUR RACE ENGINEER...")).toBeVisible();
+});
+
 // Option A's board slants the send button's left end only, so its right edge sits flush with the panel's; the
 // fill is on a face inside the button, which keeps the button's focus ring unclipped
 test("the send button's red face slants its left end only, as option A's board draws it", async ({ page }) => {
