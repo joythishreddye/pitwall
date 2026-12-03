@@ -8,50 +8,8 @@
   "intro": "Radio check. I'm your AI race engineer: here's where Formula 1 stands right now. Tap a line for details, or ask me anything.",
   "lines": [
     {
-      "tag": "RESULT",
-      "call": "Antonelli won in Lusail, from pole.",
-      "detail": "Antonelli won the Qatar Grand Prix for Mercedes, from pole.",
-      "drivers": [
-        {
-          "code": "ANT",
-          "headshotUrl": null,
-          "teamId": "mercedes"
-        }
-      ],
-      "icon": null,
-      "teamId": null
-    },
-    {
-      "tag": "RESULT",
-      "call": "Verstappen second, from 2nd on the grid.",
-      "detail": "Verstappen finished second for Red Bull, from 2nd on the grid. Verstappen is second in the championship, 43 points ahead of Norris.",
-      "drivers": [
-        {
-          "code": "VER",
-          "headshotUrl": null,
-          "teamId": "red_bull"
-        }
-      ],
-      "icon": null,
-      "teamId": null
-    },
-    {
-      "tag": "RESULT",
-      "call": "Norris third, from 4th on the grid.",
-      "detail": "Norris finished third for McLaren, from 4th on the grid.",
-      "drivers": [
-        {
-          "code": "NOR",
-          "headshotUrl": null,
-          "teamId": "mclaren"
-        }
-      ],
-      "icon": null,
-      "teamId": null
-    },
-    {
       "tag": "TITLE",
-      "call": "Antonelli is champion: 105 points clear.",
+      "call": "Antonelli is champion: 111 points clear.",
       "detail": "Antonelli scored 25 points in Lusail and has 427. One race is left, worth 25 points at most with no sprints, so the lead can't be caught.",
       "drivers": [
         {
@@ -64,11 +22,25 @@
       "teamId": null
     },
     {
-      "tag": "NEXT RACE",
-      "call": "Next: Abu Dhabi, Sun 6 Dec, 5:00 am PST.",
-      "detail": "Round 23 of 23, at the Yas Marina Circuit. Lights out Sun 6 Dec, 5:00 am PST.",
+      "tag": "CLIMBER",
+      "call": "Pérez gained the most places: 22nd on the grid to 18th.",
+      "detail": "Pérez started from 22nd on the grid and finished 18th for Cadillac F1 Team, up 4 places.",
+      "drivers": [
+        {
+          "code": "PER",
+          "headshotUrl": null,
+          "teamId": "cadillac"
+        }
+      ],
+      "icon": null,
+      "teamId": null
+    },
+    {
+      "tag": "OUT",
+      "call": "Lindblad retired after 12 laps, Stroll after 25, Alonso after 34.",
+      "detail": "Retired in Lusail: Lindblad (RB F1 Team) after 12 of 57 laps, Stroll (Aston Martin) after 25 and Alonso (Aston Martin) after 34.",
       "drivers": [],
-      "icon": "calendar",
+      "icon": "out",
       "teamId": null
     }
   ],
@@ -90,24 +62,24 @@
         "name": "Andrea Kimi Antonelli",
         "team": "Mercedes",
         "teamId": "mercedes",
-        "grid": 1,
-        "headshotUrl": null
-      },
-      {
-        "position": 2,
-        "code": "VER",
-        "driverRef": "max_verstappen",
-        "name": "Max Verstappen",
-        "team": "Red Bull",
-        "teamId": "red_bull",
         "grid": 2,
         "headshotUrl": null
       },
       {
+        "position": 2,
+        "code": "RUS",
+        "driverRef": "russell",
+        "name": "George Russell",
+        "team": "Mercedes",
+        "teamId": "mercedes",
+        "grid": 1,
+        "headshotUrl": null
+      },
+      {
         "position": 3,
-        "code": "NOR",
-        "driverRef": "norris",
-        "name": "Lando Norris",
+        "code": "PIA",
+        "driverRef": "piastri",
+        "name": "Oscar Piastri",
         "team": "McLaren",
         "teamId": "mclaren",
         "grid": 4,

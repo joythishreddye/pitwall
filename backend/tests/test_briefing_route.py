@@ -20,6 +20,8 @@ from tests.briefing_data import (
     Example,
     fixture_paths,
     fixture_text,
+    standings_path,
+    standings_text,
 )
 from tests.briefing_data import tables as example_tables
 from tests.fake_supabase import FakeSupabase
@@ -137,7 +139,11 @@ async def test_each_example_answers_its_view(
     assert body["zone"] == ZONE
     assert body["generatedAt"] == example.now.isoformat().replace("+00:00", "Z")
     assert body["lines"] and body["chips"]
-    assert all(len(line["call"]) <= 52 for line in body["lines"])
+    # CLIMBER and OUT sit in the new TEAM RADIO panel, which takes 72 (lines.py)
+    assert all(
+        len(line["call"]) <= (72 if line["tag"] in ("CLIMBER", "OUT") else 52)
+        for line in body["lines"]
+    )
 
 
 async def test_after_the_race_the_podium_carries_grid_slots_and_photo_links(
@@ -213,6 +219,28 @@ async def test_the_title_fight_ends_on_each_drivers_championship_total(
     assert len(drivers) == 5
     assert all(d["points"][-1] == totals[d["driverRef"]] for d in drivers)
     assert any(totals[d["driverRef"]] > grands_prix[d["driverRef"]] for d in drivers)
+
+
+def test_the_title_fight_keeps_the_standings_order_whatever_order_it_comes_in() -> None:
+    # The progression's fallback sorts by points alone, so two drivers level on
+    # points may come in either order; the final table reads its positions off
+    # this list, so it follows the standings (which break ties on wins)
+    example = BY_SLUG["off-season-2026"]
+    db = FakeSupabase(example_tables(example))
+    moment = assemble(load_rows(db), example.now)
+    series = briefing.title_fight(db, 2026)
+
+    page = briefing_page(
+        moment,
+        example.now,
+        ZONE,
+        lambda _code: None,
+        lambda _season: list(reversed(series)),
+    )
+
+    assert isinstance(page.picture, TitleFightPicture)
+    refs = [d.driver_ref for d in page.picture.drivers]
+    assert refs == [d.driver_ref for d in series]
 
 
 def test_a_title_fight_that_disagrees_with_the_standings_is_left_out(
@@ -297,6 +325,11 @@ def test_the_e2e_fixtures_match_the_examples(slug: str) -> None:
         assert path.read_text(encoding="utf-8") == expected, (
             f"{path.name} is stale: run scripts/write_briefing_fixtures.py"
         )
+    # The homepage's tables at the same moment, so they agree with the lines
+    standings = standings_path(example)
+    assert standings.read_text(encoding="utf-8") == standings_text(example), (
+        f"standings/{standings.name} is stale: run scripts/write_briefing_fixtures.py"
+    )
 
 
 def test_a_race_whose_results_are_late_still_counts_for_the_title() -> None:
@@ -383,7 +416,9 @@ async def test_each_face_carries_its_drivers_team_for_the_tile_colour(
 async def test_after_a_race_the_faces_take_the_podiums_teams(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    example = BY_SLUG["after-race-las-vegas"]
+    # Abu Dhabi: the champion's TITLE face is on the podium (P2), so the test
+    # reads the podium's team (a podium climber no longer gets a line)
+    example = BY_SLUG["after-race-abu-dhabi"]
     response = await _get(
         monkeypatch, FakeSupabase(example_tables(example)), example.now
     )
@@ -391,7 +426,7 @@ async def test_after_a_race_the_faces_take_the_podiums_teams(
     body = response.json()
     team_of = {p["code"]: p["teamId"] for p in body["picture"]["podium"]}
     faces = [f for line in body["lines"] for f in line["drivers"]]
-    assert faces
+    assert any(f["code"] in team_of for f in faces)
     assert all(f["teamId"] == team_of.get(f["code"], f["teamId"]) for f in faces)
     assert all(f["teamId"] for f in faces)
 
@@ -407,6 +442,22 @@ async def test_the_title_fight_gives_each_drivers_code_for_its_end_label(
     drivers = response.json()["picture"]["drivers"]
     assert drivers[0]["code"] == "ANT"
     assert all(d["code"] for d in drivers)
+
+
+async def test_the_title_fight_gives_each_drivers_full_name_for_the_final_table(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The off-season's final table shows the code over the full name, as the
+    # standings do in the other views
+    example = BY_SLUG["off-season-2026"]
+    response = await _get(
+        monkeypatch, FakeSupabase(example_tables(example)), example.now
+    )
+
+    drivers = response.json()["picture"]["drivers"]
+    assert drivers[0]["name"] == "Andrea Kimi Antonelli"
+    assert drivers[1]["name"] == "Max Verstappen"
+    assert all(d["name"] for d in drivers)
 
 
 # A finished race keeps the day it ran at its circuit, as the races list, race

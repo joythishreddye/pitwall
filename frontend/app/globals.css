@@ -1,6 +1,35 @@
 @import "tailwindcss";
 
 @theme inline {
+  /* ── The new look (DESIGN.md, option A): the shell and the homepage. The f1-* greys and fonts below stay for
+        the pages not yet rebuilt (DESIGN.md, Known departures) ── */
+  --color-pw-ground: #0A0B0F;
+  --color-pw-panel: #13151B;
+  --color-pw-raised: #1A1D25;
+  --color-pw-raised-2: #1F232C;
+  --color-pw-hover: #181B22;
+  --color-pw-chip-hover: #2A2F3A;
+  --color-pw-rule: #272B35;
+  --color-pw-control-rule: #343946;
+  --color-pw-strong: #FFFFFF;
+  --color-pw-text: #F4F5F7;
+  --color-pw-secondary: #D5D8DE;
+  --color-pw-meta: #C9CDD5;
+  --color-pw-muted: #A1A7B3;
+  --color-pw-placeholder: #8A909C;
+  --color-pw-red-text: #FF5C6C;
+  --color-pw-red: #D9001B;
+  --color-pw-news: #F2B33D;
+  --color-pw-title: #27F4D2;
+  /* Text on a title-colour fill (the CHAMPION badge) */
+  --color-pw-on-title: #04201B;
+  /* The dark end of race week's red slab (the red at 40%, as team-dark is each team's colour darkened) */
+  --color-pw-red-dark: #57000B;
+  /* The position tile of P2 and P3 on the hero's podium */
+  --color-pw-tile: #2A2E38;
+  --font-display: var(--font-barlow-condensed), "Arial Narrow", sans-serif;
+  --font-body: var(--font-barlow), system-ui, sans-serif;
+
   /* ── Surfaces ── */
   --color-f1-dark: #0F0F0F;
   --color-f1-dark-2: #1A1A1A;
@@ -47,10 +76,23 @@
 }
 
 /* ── Base ── */
+/* The page's own default is the new look's Barlow, so nothing outside the pages (the shell, Next's scripts) asks for
+   Inter; the pages not rebuilt yet keep Inter from <main> (layout.tsx), and the homepage sets Barlow on its own */
 body {
-  background: var(--color-f1-dark);
+  background: var(--color-pw-ground);
   color: var(--color-f1-text);
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
+}
+
+/* The top bar's height with its 1px rule (components/site-header.tsx: the phone bar is 60px below 1100px, the full
+   bar 64px from it), for a page that fills the window under it. shell.spec.ts checks the two agree. */
+:root {
+  --pw-header-h: 61px;
+}
+@media (min-width: 1100px) {
+  :root {
+    --pw-header-h: 65px;
+  }
 }
 
 /* ── Typography utilities ── */
@@ -99,11 +141,38 @@ button:focus {
   box-shadow: none;
   border-color: var(--color-f1-grid);
 }
-/* 3. Restore a themed ring only for keyboard navigation */
+/* 3. Restore a ring only for keyboard navigation: 2px solid white, 2px offset (DESIGN.md, Accessibility) */
 *:focus-visible {
-  outline: 2px solid var(--color-f1-cyan);
+  outline: 2px solid var(--color-pw-strong);
   outline-offset: 2px;
   box-shadow: none;
+}
+
+/* ── The new look's shapes and type (DESIGN.md) ── */
+/* Controls get slanted ends: --slant is the cut, 6 to 10px by size */
+@utility slant {
+  clip-path: polygon(var(--slant, 8px) 0, 100% 0, calc(100% - var(--slant, 8px)) 100%, 0 100%);
+}
+
+/* The left end only, for a control whose right edge sits flush with its panel's (the question box's send button) */
+@utility slant-start {
+  clip-path: polygon(var(--slant, 8px) 0, 100% 0, 100% 100%, 0 100%);
+}
+
+/* Numbers that sit in a column, count down or change: Barlow Condensed with tabular numerals */
+@utility font-num {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The hero slab's thin diagonal stripes, white at 7% (DESIGN.md: one of the three places a gradient may go) */
+@utility slab-stripes {
+  background-image: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.07) 0 2px, transparent 2px 16px);
+}
+
+/* The hero's fade into the ground at its foot */
+@utility ground-fade {
+  background-image: linear-gradient(to bottom, transparent, var(--color-pw-ground));
 }
 
 /* ── Status dot pulse (opacity only — no scale) ── */

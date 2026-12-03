@@ -8,48 +8,6 @@
   "intro": "Radio check. I'm your AI race engineer: here's where Formula 1 stands right now. Tap a line for details, or ask me anything.",
   "lines": [
     {
-      "tag": "RESULT",
-      "call": "Verstappen won in Las Vegas, from pole.",
-      "detail": "Verstappen won the Las Vegas Grand Prix for Red Bull, from pole.",
-      "drivers": [
-        {
-          "code": "VER",
-          "headshotUrl": null,
-          "teamId": "red_bull"
-        }
-      ],
-      "icon": null,
-      "teamId": null
-    },
-    {
-      "tag": "RESULT",
-      "call": "Norris second, from 3rd on the grid.",
-      "detail": "Norris finished second for McLaren, from 3rd on the grid.",
-      "drivers": [
-        {
-          "code": "NOR",
-          "headshotUrl": null,
-          "teamId": "mclaren"
-        }
-      ],
-      "icon": null,
-      "teamId": null
-    },
-    {
-      "tag": "RESULT",
-      "call": "Piastri third: two McLaren cars on the podium.",
-      "detail": "Piastri finished third for McLaren, from 17th on the grid.",
-      "drivers": [
-        {
-          "code": "PIA",
-          "headshotUrl": null,
-          "teamId": "mclaren"
-        }
-      ],
-      "icon": null,
-      "teamId": null
-    },
-    {
       "tag": "TITLE",
       "call": "Antonelli is champion: 98 points clear.",
       "detail": "Antonelli scored 12 points in Las Vegas and has 402. Two races are left, worth 50 points at most with no sprints, so the lead can't be caught.",
@@ -64,11 +22,11 @@
       "teamId": null
     },
     {
-      "tag": "NEXT RACE",
-      "call": "Next: Lusail, Sun 29 Nov, 8:00 am PST.",
-      "detail": "Round 22 of 23, at the Lusail International Circuit. Lights out Sun 29 Nov, 8:00 am PST. Then Abu Dhabi on Sun 6 Dec.",
+      "tag": "OUT",
+      "call": "Pérez retired after 17 laps, Lindblad after 19, Alonso after 49.",
+      "detail": "Retired in Las Vegas: Pérez (Cadillac F1 Team) after 17 of 50 laps, Lindblad (RB F1 Team) after 19 and Alonso (Aston Martin) after 49.",
       "drivers": [],
-      "icon": "calendar",
+      "icon": "out",
       "teamId": null
     }
   ],

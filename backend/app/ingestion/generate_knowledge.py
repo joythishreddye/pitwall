@@ -14,6 +14,9 @@ from supabase import Client
 
 from app.db.supabase import fetch_all as _fetch_all
 from app.race_days import local_date
+from app.race_status import DISQUALIFIED as _DISQUALIFIED
+from app.race_status import did_not_start as _did_not_start
+from app.race_status import is_dnf as _is_dnf
 
 logger = logging.getLogger(__name__)
 
@@ -41,37 +44,12 @@ def _count_titles(
     return champions
 
 
-# Statuses that mean a car didn't finish (retired, accident, etc.)
-_FINISHED_STATUSES = frozenset(
-    {
-        "Finished",
-        "Lapped",
-        "+1 Lap",
-        "+2 Laps",
-        "+3 Laps",
-        "+4 Laps",
-        "+5 Laps",
-        "+6 Laps",
-        "+7 Laps",
-        "+8 Laps",
-        "+9 Laps",
-    }
-)
-
-
 def _unique_in_order(refs: Iterable[str]) -> list[str]:
     """Drop repeats but keep first-seen order (podium order), so regenerated
     docs don't reorder their metadata from run to run as a set would."""
     return list(dict.fromkeys(refs))
 
 
-# A driver who never took the start, or was thrown out after it, didn't
-# retire: neither counts as a DNF (#39). "Withdrew" alone isn't proof of a
-# non-start: Jolpica gives it to some mid-race retirements too.
-_DID_NOT_START = frozenset(
-    {"Did not start", "Withdrew", "Did not qualify", "Did not prequalify"}
-)
-_DISQUALIFIED = frozenset({"Disqualified", "Excluded"})
 # Jolpica's positionText when a driver has no finishing place
 _POSITION_CODES = {
     "R": "retired",
@@ -81,27 +59,6 @@ _POSITION_CODES = {
     "F": "did not qualify",
     "N": "not classified",
 }
-
-
-def _did_not_start(row: dict) -> bool:
-    """No lap done, and Jolpica marks a non-start: its W place or a non-start
-    status. A driver with laps started, whatever his status says."""
-    if row.get("laps"):
-        return False
-    return row.get("position_text") == "W" or row["status"] in _DID_NOT_START
-
-
-def _is_dnf(row: dict) -> bool:
-    """Return True if the result is a retirement: not a finish, a non-start
-    or a disqualification."""
-    status = row["status"]
-    if status in _FINISHED_STATUSES:
-        return False
-    if status in _DISQUALIFIED or _did_not_start(row):
-        return False
-    if status.startswith("+") and "Lap" in status:
-        return False
-    return True
 
 
 def _finish_text(position_text: str | None, position: int | None) -> str:

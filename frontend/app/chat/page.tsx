@@ -138,7 +138,7 @@ export default function ChatPage() {
   return (
     <div
       ref={pageRef}
-      className="flex flex-col h-[calc(100vh-6rem)] md:h-[calc(100vh-2.5rem)] overflow-hidden"
+      className="flex flex-col h-[calc(100dvh-var(--pw-header-h))] overflow-hidden"
     >
       {/* ── Header ── */}
       <div className="shrink-0 flex items-center gap-3 px-5 py-3 border-b border-f1-grid bg-f1-dark">

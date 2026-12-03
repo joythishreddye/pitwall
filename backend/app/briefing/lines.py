@@ -26,6 +26,10 @@ from app.briefing.title import (
 )
 
 CALL_MAX = 52
+# The after-race view's own lines (CLIMBER, OUT) sit in the new look's TEAM
+# RADIO panel, at least 560 px wide at 1440 (DESIGN.md), whose board runs its
+# lines to 72 characters; the other lines keep CALL_MAX until their own rework
+WIDE_CALL_MAX = 72
 
 INTRO = (
     "Radio check. I'm your AI race engineer: here's where Formula 1 stands right "
@@ -64,6 +68,7 @@ class Driver:
     wins: int
     ref: str = ""  # "antonelli": the title fight's key
     team_id: str = ""  # "mercedes": his face tile's colour
+    name: str = ""  # "Andrea Kimi Antonelli": the off-season's final table
 
 
 @dataclass(frozen=True)
@@ -120,6 +125,28 @@ class LastYear:
 
 
 @dataclass(frozen=True)
+class Climber:
+    """The classified finisher who gained the most places."""
+
+    code: str
+    last: str
+    team: str
+    grid: int  # 0: the pit lane
+    position: int
+    gained: int
+
+
+@dataclass(frozen=True)
+class Retired:
+    """A driver who retired from the race (app/race_status.py's rule)."""
+
+    code: str
+    last: str
+    team: str
+    laps: int  # laps completed
+
+
+@dataclass(frozen=True)
 class LatestRace:
     """The race the after-race view is about."""
 
@@ -130,6 +157,12 @@ class LatestRace:
     points_this_round: Mapping[str, float] | None = None
     # A question about the race's biggest moment, when the data has one
     biggest_moment: str | None = None
+    # Who gained the most places; None when nobody gained any
+    climber: Climber | None = None
+    # Who retired, first out first; None when a result lacks its status or a
+    # retirement its laps, so the data can't tell every retirement
+    retired: tuple[Retired, ...] | None = None
+    laps: int | None = None  # the winner's laps: the race's distance
 
 
 @dataclass(frozen=True)
@@ -161,7 +194,7 @@ class Snapshot:
 @dataclass(frozen=True)
 class Line:
     tag: str
-    call: str  # at most CALL_MAX characters
+    call: str  # at most CALL_MAX characters (WIDE_CALL_MAX for CLIMBER and OUT)
     detail: str
     drivers: tuple[str, ...] = ()  # up to two codes, for the faces
     icon: str | None = None  # flag, calendar, shield or history
@@ -179,12 +212,12 @@ class Briefing:
 # ── Wording helpers ──
 
 
-def fit_call(*variants: str) -> str:
-    """The first variant that fits CALL_MAX characters."""
+def fit_call(*variants: str, limit: int = CALL_MAX) -> str:
+    """The first variant that fits ``limit`` characters (CALL_MAX by default)."""
     for variant in variants:
-        if variant and len(variant) <= CALL_MAX:
+        if variant and len(variant) <= limit:
             return variant
-    raise ValueError(f"no call fits {CALL_MAX} characters: {variants!r}")
+    raise ValueError(f"no call fits {limit} characters: {variants!r}")
 
 
 def reader_zone(name: str | None) -> tzinfo:
@@ -453,23 +486,7 @@ def _race_week(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[s
                 )
             )
         else:
-            lines.append(
-                Line(
-                    "TITLE",
-                    _level_call(leader, s.standings[1], f.left)
-                    if f.level
-                    else fit_call(f"Title leader: {leader.last}.")
-                    if len(s.standings) == 1
-                    else fit_call(
-                        f"{leader.last} leads by {_pts(f.lead)}, with {f.left} left.",
-                        f"{leader.last} leads the title fight.",
-                        f"Title leader: {leader.last}.",
-                    ),
-                    f"{leader.last} has {_count(leader.points, 'point')} and "
-                    f"{_count(leader.wins, 'win')}.",
-                    drivers=(leader.code,),
-                )
-            )
+            lines.append(_open_title(s, f, leader))
         # Second place is a fight only once the title is decided: while it's
         # open, the drivers behind can still win it and the leader can still
         # finish second
@@ -562,126 +579,115 @@ def _race_week(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[s
     return lines, chips
 
 
+def _open_title(s: Snapshot, f: _Facts, leader: Driver) -> Line:
+    """The title line while the title is still open."""
+    return Line(
+        "TITLE",
+        _level_call(leader, s.standings[1], f.left)
+        if f.level
+        else fit_call(f"Title leader: {leader.last}.")
+        if len(s.standings) == 1
+        else fit_call(
+            f"{leader.last} leads by {_pts(f.lead)}, with {f.left} left.",
+            f"{leader.last} leads the title fight.",
+            f"Title leader: {leader.last}.",
+        ),
+        f"{leader.last} has {_count(leader.points, 'point')} and "
+        f"{_count(leader.wins, 'win')}.",
+        drivers=(leader.code,),
+    )
+
+
+def _climber_line(c: Climber) -> Line:
+    to = _ordinal(c.position)
+    start = "pit lane" if c.grid <= 0 else f"{_ordinal(c.grid)} on the grid"
+    places = _count(c.gained, "place")
+    return Line(
+        "CLIMBER",
+        fit_call(
+            f"{c.last} gained the most places: {start} to {to}.",
+            f"{c.last} gained {places}, to {to}.",
+            f"{c.last} gained {places}.",
+            limit=WIDE_CALL_MAX,
+        ),
+        f"{c.last} started from {_from_grid(c.grid)} and finished {to} for "
+        f"{c.team}, up {places}.",
+        drivers=(c.code,),
+    )
+
+
+def _out_line(out: Sequence[Retired], at: str, laps: int | None) -> Line:
+    if not out:
+        return Line(
+            "OUT",
+            fit_call(f"No retirements {at}.", "No retirements.", limit=WIDE_CALL_MAX),
+            f"Nobody retired from the race {at}.",
+            icon="out",
+        )
+    first, *rest = out
+    n = len(out)
+    # Every name up to three, else the count (his answer, Dec 2): the detail
+    # always names them all
+    listed = (
+        f"{first.last} retired after {_count(first.laps, 'lap')}"
+        + "".join(f", {r.last} after {_pts(r.laps)}" for r in rest)
+        + "."
+    )
+    variants = [listed] if n <= 3 else []
+    variants += [f"{n} retirements {at}.", f"{n} retirements."]
+    if n == 1:
+        variants = [listed, f"{first.last} retired {at}.", f"{first.last} retired."]
+    distance = (
+        f"{_pts(first.laps)} of {_count(laps, 'lap')}"
+        if laps
+        else _count(first.laps, "lap")
+    )
+    parts = [f"{first.last} ({first.team}) after {distance}"]
+    parts += [f"{r.last} ({r.team}) after {_pts(r.laps)}" for r in rest]
+    return Line(
+        "OUT",
+        fit_call(*variants, limit=WIDE_CALL_MAX),
+        f"Retired {at}: {_join(parts)}.",
+        icon="out",
+    )
+
+
 def _after_race(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[str]]:
     latest = s.latest
     if latest is None:
         raise ValueError("the after-race view needs its race")
     race = latest.race
     at = _in(race)
-    w, p2, p3 = latest.podium
-    lines = [
-        Line(
-            "RESULT",
-            fit_call(
-                f"{w.last} won {at}, from {_from_grid(w.grid)}.",
-                f"{w.last} won {at}.",
-                f"{w.last} won.",
-            ),
-            f"{w.last} won the {race.name} for {w.team}, from {_from_grid(w.grid)}.",
-            drivers=(w.code,),
-        )
-    ]
-
-    standing = {d.code: i for i, d in enumerate(s.standings)}
-    in_second = standing.get(p2.code) == 1 and len(s.standings) > 2
-    championship = ""
-    if in_second:
-        gap = s.standings[1].points - s.standings[2].points
-        third = s.standings[2].last
-        championship = (
-            f" {p2.last} is second in the championship, level on points with {third}."
-            if gap == 0
-            else f" {p2.last} is second in the championship, "
-            f"{_count(gap, 'point')} ahead of "
-            f"{third}."
-        )
-    lines.append(
-        Line(
-            "RESULT",
-            fit_call(
-                f"{p2.last} second, from {_from_grid(p2.grid)}.", f"{p2.last} second."
-            ),
-            f"{p2.last} finished second for {p2.team}, from {_from_grid(p2.grid)}."
-            + championship,
-            drivers=(p2.code,),
-        )
-    )
-
-    pair = p3.team if p3.team in (w.team, p2.team) else ""
-    lines.append(
-        Line(
-            "RESULT",
-            fit_call(
-                f"{p3.last} third: two {pair} cars on the podium." if pair else "",
-                f"{p3.last} third, from {_from_grid(p3.grid)}.",
-                f"{p3.last} third.",
-            ),
-            f"{p3.last} finished third for {p3.team}, from {_from_grid(p3.grid)}.",
-            drivers=(p3.code,),
-        )
-    )
-
-    if f.decided and f.leader is not None:
+    # The podium is in the page's hero and the next race in its own panel, so
+    # the lines say what no panel shows (DESIGN.md; his answer, Dec 2): the
+    # title, who gained the most places and who retired
+    lines: list[Line] = []
+    if f.leader is not None:
         leader = f.leader
-        scored = (latest.points_this_round or {}).get(leader.code)
-        scored_text = (
-            f"{leader.last} scored {_count(scored, 'point')} {at} "
-            f"and has {_pts(leader.points)}. "
-            if scored is not None
-            else ""
-        )
-        lines.append(
-            Line(
-                "TITLE",
-                _champion_call(f, leader),
-                scored_text + _title_why(f),
-                drivers=(leader.code,),
+        if f.decided:
+            scored = (latest.points_this_round or {}).get(leader.code)
+            scored_text = (
+                f"{leader.last} scored {_count(scored, 'point')} {at} "
+                f"and has {_pts(leader.points)}. "
+                if scored is not None
+                else ""
             )
-        )
-
-    nx = s.next_race
-    if nx is None:
-        coming = s.season + 1
-        lines.append(
-            Line(
-                "NEXT RACE",
-                fit_call(f"No {coming} dates yet.", "No dates yet."),
-                f"There's no {coming} calendar in the data yet. When it's out, this "
-                "line shows round 1.",
-                icon="calendar",
+            lines.append(
+                Line(
+                    "TITLE",
+                    _champion_call(f, leader),
+                    scored_text + _title_why(f),
+                    drivers=(leader.code,),
+                )
             )
-        )
-    else:
-        of = (
-            f"Round {nx.round} of {s.rounds}"
-            if nx.season == s.season
-            else f"Round {nx.round} of the {nx.season} season"
-        )
-        circuit = f", at the {nx.circuit}." if nx.circuit else "."
-        later = [r for r in s.remaining if r.season == nx.season and r.round > nx.round]
-        # The next two by name, then a count, so the detail stays short early on
-        items = [f"{_where(r)} on {_race_day(r, zone)}" for r in later[:2]]
-        if len(later) > 2:
-            items.append(f"{len(later) - 2} more")
-        then = f" Then {_join(items)}." if items else ""
-        where = _where(nx)
-        if nx.timed:
-            call = fit_call(
-                f"Next: {where}, {when(nx.start, zone)}.",
-                f"Next: {where}, {day(nx.start, zone)}.",
-                f"Next: {where}.",
-            )
-            # The start time stays in the detail, since a long place name
-            # can push it out of the call
-            detail = f"{of}{circuit} Lights out {when(nx.start, zone)}.{then}"
         else:
-            on = _race_day(nx, zone)
-            call = fit_call(f"Next: {where}, {on}.", f"Next: {where}.")
-            detail = (
-                f"{of}{circuit} It's on {on}; its start time isn't in the data "
-                f"yet.{then}"
-            )
-        lines.append(Line("NEXT RACE", call, detail, icon="calendar"))
+            lines.append(_open_title(s, f, leader))
+    # A climber who finished on the podium is in the hero already, with the
+    # slot he started from ("from P17"), so a line would only repeat him
+    if latest.climber is not None and latest.climber.position > 3:
+        lines.append(_climber_line(latest.climber))
+    if latest.retired is not None:
+        lines.append(_out_line(latest.retired, at, latest.laps))
 
     # Every race doc lists the top 10 with their points, so the engineer can always
     # answer the second chip. It names the season and the race: "in Lusail" alone
@@ -799,11 +805,14 @@ def _off_season(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[
         lines.append(
             Line(
                 "NEXT SEASON",
+                # The data's calendar, not F1's: F1 can publish next season's
+                # dates months before the data source lists them (2027's were
+                # out on Sep 16, 2026, and still unlisted on Dec 2)
                 fit_call(
-                    f"No {coming} dates yet. I'll brief you when there are.",
-                    f"No {coming} dates yet.",
+                    f"{coming}'s dates aren't in my data yet. I'll brief you.",
+                    f"{coming}'s dates aren't in my data yet.",
                 ),
-                f"There's no {coming} calendar in the data yet. When it's out, this "
+                f"There's no {coming} calendar in the data yet. Once it's in, this "
                 "briefing switches to round 1.",
                 icon="calendar",
             )
@@ -871,7 +880,7 @@ def build_briefing(view: View | str, snapshot: Snapshot, zone: str | None) -> Br
             if latest is None or r.start > latest.race.start
         ]
         if nx is None and to_come:
-            # "No 2027 dates yet" with this season's races still to come. An
+            # "2027's dates aren't in my data yet" with this season's races to come. An
             # earlier race the clock moved on from without a result still
             # counts for the title, but it isn't still to come
             raise ValueError("races are left to run but the next race is missing")

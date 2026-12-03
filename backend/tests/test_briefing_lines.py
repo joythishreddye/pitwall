@@ -10,7 +10,9 @@ import pytest
 from app.briefing.clock import Session, View
 from app.briefing.lines import (
     CALL_MAX,
+    WIDE_CALL_MAX,
     Briefing,
+    Climber,
     Driver,
     LastYear,
     LatestRace,
@@ -18,6 +20,7 @@ from app.briefing.lines import (
     Placed,
     RaceInfo,
     Reigning,
+    Retired,
     Snapshot,
     Team,
     build_briefing,
@@ -125,6 +128,12 @@ AFTER_VEGAS = Snapshot(
             Placed("RUS", "Russell", "Mercedes", 5),
         ),
         points_this_round={"ANT": 25, "VER": 18, "RUS": 15},
+        climber=Climber("HAD", "Hadjar", "Red Bull", 16, 6, 10),
+        retired=(
+            Retired("PER", "Pérez", "Cadillac F1 Team", 17),
+            Retired("LIN", "Lindblad", "RB F1 Team", 19),
+        ),
+        laps=50,
     ),
 )
 # Race week with the title open: nobody else can reach second, and the teams'
@@ -337,32 +346,31 @@ def test_race_week_before_a_seasons_first_result() -> None:
 # ── After a race ─────────────────────────────────────────────────
 
 
-def test_after_a_race_reads_the_result_title_and_next_race() -> None:
+def test_after_a_race_reads_the_title_the_climber_and_who_retired() -> None:
+    # The podium is in the page's hero and the next race in its own panel, so
+    # the lines say what no panel shows (his answer, Dec 2)
     b = build_briefing(View.AFTER_RACE, AFTER_VEGAS, "UTC")
 
-    assert _tags(b) == ["RESULT", "RESULT", "RESULT", "TITLE", "NEXT RACE"]
+    assert _tags(b) == ["TITLE", "CLIMBER", "OUT"]
     assert _calls(b) == [
-        "Antonelli won in Las Vegas, from 3rd on the grid.",
-        "Verstappen second, from pole.",
-        "Russell third: two Mercedes cars on the podium.",
         "Antonelli is champion: 111 points clear.",
-        "Next: Lusail, Sun 29 Nov, 4:00 pm UTC.",
+        "Hadjar gained the most places: 16th on the grid to 6th.",
+        "Pérez retired after 17 laps, Lindblad after 19.",
     ]
     assert b.lines[0].detail == (
-        "Antonelli won the Las Vegas Grand Prix for Mercedes, from 3rd on the grid."
-    )
-    assert b.lines[1].detail == (
-        "Verstappen finished second for Red Bull, from pole. Verstappen is second "
-        "in the championship, 17 points ahead of Russell."
-    )
-    assert b.lines[3].detail == (
         "Antonelli scored 25 points in Las Vegas and has 390. Two races are left, "
         "worth 50 points at most with no sprints, so the lead can't be caught."
     )
-    assert b.lines[4].detail == (
-        "Round 22 of 23, at the Lusail International Circuit. Lights out Sun 29 "
-        "Nov, 4:00 pm UTC. Then Abu Dhabi on Sun 6 Dec."
+    assert b.lines[1].detail == (
+        "Hadjar started from 16th on the grid and finished 6th for Red Bull, up 10 "
+        "places."
     )
+    assert b.lines[1].drivers == ("HAD",)
+    assert b.lines[2].detail == (
+        "Retired in Las Vegas: Pérez (Cadillac F1 Team) after 17 of 50 laps and "
+        "Lindblad (RB F1 Team) after 19."
+    )
+    assert (b.lines[2].icon, b.lines[2].drivers) == ("out", ())
     assert b.chips == (
         "Who won in Las Vegas?",
         "Who scored points in the 2026 Las Vegas Grand Prix?",
@@ -371,18 +379,49 @@ def test_after_a_race_reads_the_result_title_and_next_race() -> None:
     )
 
 
+def test_every_name_up_to_three_retirements_then_the_count() -> None:
+    def out(*names: str) -> str:
+        retired = tuple(
+            Retired(n[:3].upper(), n, "Aston Martin", 10 * (i + 1))
+            for i, n in enumerate(names)
+        )
+        latest = replace(AFTER_VEGAS.latest, retired=retired)
+        snap = replace(AFTER_VEGAS, latest=latest)
+        return build_briefing(View.AFTER_RACE, snap, "UTC").lines[-1].call
+
+    assert out() == "No retirements in Las Vegas."
+    assert out("Stroll") == "Stroll retired after 10 laps."
+    assert out("Lindblad", "Stroll", "Alonso") == (
+        "Lindblad retired after 10 laps, Stroll after 20, Alonso after 30."
+    )
+    assert out("Lindblad", "Stroll", "Alonso", "Ocon") == "4 retirements in Las Vegas."
+
+
+def test_one_lap_reads_in_the_singular_and_no_data_gives_no_out_line() -> None:
+    latest = replace(
+        AFTER_VEGAS.latest, retired=(Retired("ALO", "Alonso", "Aston Martin", 1),)
+    )
+    b = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, latest=latest), "UTC")
+    assert b.lines[-1].call == "Alonso retired after 1 lap."
+
+    # Results with no position text can't tell a retirement from a finish
+    unknown = replace(AFTER_VEGAS.latest, retired=None, climber=None)
+    b = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, latest=unknown), "UTC")
+    assert _tags(b) == ["TITLE"]
+
+
 def test_after_a_race_without_its_points_drops_the_points_scored() -> None:
     latest = replace(AFTER_VEGAS.latest, points_this_round=None)
     b = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, latest=latest), "UTC")
     base = build_briefing(View.AFTER_RACE, AFTER_VEGAS, "UTC")
 
     assert _calls(b) == _calls(base)
-    assert b.lines[3].detail == (
+    assert b.lines[0].detail == (
         "Two races are left, worth 50 points at most with no sprints, so the lead "
         "can't be caught."
     )
-    assert [x.detail for i, x in enumerate(b.lines) if i != 3] == [
-        x.detail for i, x in enumerate(base.lines) if i != 3
+    assert [x.detail for i, x in enumerate(b.lines) if i != 0] == [
+        x.detail for i, x in enumerate(base.lines) if i != 0
     ]
     assert b.chips == base.chips
 
@@ -413,64 +452,47 @@ BRITISH = RaceInfo(
 def test_a_race_named_for_its_country_is_placed_by_its_town() -> None:
     latest = replace(AFTER_VEGAS.latest, race=BRITISH)
     b = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, latest=latest), "UTC")
-    assert b.lines[0].call == "Antonelli won in Silverstone, from 3rd on the grid."
-    assert b.lines[0].detail.startswith("Antonelli won the British Grand Prix for")
-    assert b.lines[3].detail.startswith("Antonelli scored 25 points in Silverstone")
+    assert b.lines[0].detail.startswith("Antonelli scored 25 points in Silverstone")
+    assert b.lines[2].detail.startswith("Retired in Silverstone: Pérez")
     assert b.chips[0] == "Who won in Silverstone?"
 
     no_town = replace(latest, race=replace(BRITISH, locality=""))
     b = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, latest=no_town), "UTC")
-    assert b.lines[0].call == "Antonelli won at the British Grand Prix."
-    assert b.lines[3].detail.startswith("Antonelli scored 25 points at the British")
+    assert b.lines[0].detail.startswith("Antonelli scored 25 points at the British")
+    assert b.lines[2].detail.startswith("Retired at the British Grand Prix: Pérez")
     assert b.chips[0] == "Who won at the British Grand Prix?"
     texts = [t for x in b.lines for t in (x.call, x.detail)] + list(b.chips)
     assert not [t for t in texts if re.search(r"\bBritish\b(?! Grand Prix)", t)]
 
 
-def test_the_next_race_detail_names_two_races_then_counts_the_rest() -> None:
-    bahrain = replace(
-        ABU_DHABI,
-        round=24,
-        name="Bahrain Grand Prix",
-        start=_utc("2026-12-13T15:00Z"),
-        locality="Sakhir",
+def test_a_climber_from_the_pit_lane_reads_as_the_pit_lane() -> None:
+    # floor-ok: the after-race view lost its podium and next-race lines (Dec 2)
+    latest = replace(
+        AFTER_VEGAS.latest, climber=Climber("LEC", "Leclerc", "Ferrari", 0, 9, 13)
     )
-    saudi = replace(
-        ABU_DHABI,
-        round=25,
-        name="Saudi Arabian Grand Prix",
-        start=_utc("2026-12-20T17:00Z"),
-        locality="Jeddah",
-    )
-    snap = replace(AFTER_VEGAS, rounds=25, remaining=(QATAR, ABU_DHABI, bahrain, saudi))
-    b = build_briefing(View.AFTER_RACE, snap, "UTC")
-    assert b.lines[4].detail == (
-        "Round 22 of 25, at the Lusail International Circuit. Lights out Sun 29 "
-        "Nov, 4:00 pm UTC. Then Abu Dhabi on Sun 6 Dec, Sakhir on Sun 13 Dec and 1 "
-        "more."
-    )
-
-
-def test_two_of_one_team_on_the_podium_reads_as_cars() -> None:
-    podium = (
-        Placed("VER", "Verstappen", "Red Bull", 1),
-        Placed("ANT", "Antonelli", "Mercedes", 3),
-        Placed("HAD", "Hadjar", "Red Bull", 4),
-    )
-    latest = replace(AFTER_VEGAS.latest, podium=podium)
     b = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, latest=latest), "UTC")
-    assert b.lines[2].call == "Hadjar third: two Red Bull cars on the podium."
-
-
-def test_a_third_place_from_another_team_and_a_pit_lane_start() -> None:
-    podium = (
-        Placed("ANT", "Antonelli", "Mercedes", 3),
-        Placed("VER", "Verstappen", "Red Bull", 1),
-        Placed("LEC", "Leclerc", "Ferrari", 0),
+    assert b.lines[1].call == "Leclerc gained the most places: pit lane to 9th."
+    assert b.lines[1].detail == (
+        "Leclerc started from the pit lane and finished 9th for Ferrari, up 13 places."
     )
-    latest = replace(AFTER_VEGAS.latest, podium=podium)
+
+    one = replace(latest, climber=Climber("LEC", "Leclerc", "Ferrari", 10, 9, 1))
+    b = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, latest=one), "UTC")
+    assert b.lines[1].detail.endswith("up 1 place.")
+
+
+def test_a_climber_on_the_podium_is_left_to_the_hero() -> None:
+    # The hero's podium says where each of the three started, so a climber
+    # among them gets no line (2025-26: 7 of 46 races)
+    latest = replace(
+        AFTER_VEGAS.latest, climber=Climber("RUS", "Russell", "Mercedes", 5, 3, 2)
+    )
     b = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, latest=latest), "UTC")
-    assert b.lines[2].call == "Leclerc third, from the pit lane."
+    assert _tags(b) == ["TITLE", "OUT"]
+
+    fourth = replace(latest, climber=Climber("LEC", "Leclerc", "Ferrari", 12, 4, 8))
+    b = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, latest=fourth), "UTC")
+    assert _tags(b) == ["TITLE", "CLIMBER", "OUT"]
 
 
 def test_after_the_last_race_with_no_later_race_in_the_data() -> None:
@@ -480,36 +502,18 @@ def test_after_the_last_race_with_no_later_race_in_the_data() -> None:
     )
     b = build_briefing(View.AFTER_RACE, snap, "UTC")
 
-    assert _tags(b) == ["RESULT", "RESULT", "RESULT", "TITLE", "NEXT RACE"]
-    assert _calls(b) == [
-        "Antonelli won in Abu Dhabi, from 3rd on the grid.",
-        "Verstappen second, from pole.",
-        "Russell third: two Mercedes cars on the podium.",
-        "Antonelli is champion: 111 points clear.",
-        "No 2027 dates yet.",
-    ]
+    # No next-race line: the page's next-race panel says when 2027's dates are due
+    assert _tags(b) == ["TITLE", "CLIMBER", "OUT"]
+    assert b.lines[0].call == "Antonelli is champion: 111 points clear."
     assert b.chips == (
         "Who won in Abu Dhabi?",
         "Who scored points in the 2026 Abu Dhabi Grand Prix?",
         "Who gained the most places?",
         "When's the next race?",
     )
-    assert b.lines[3].detail == (
+    assert b.lines[0].detail == (
         "Antonelli scored 25 points in Abu Dhabi and has 390. "
         "That was the season's last race."
-    )
-    assert b.lines[4].call == "No 2027 dates yet."
-    assert b.lines[4].detail == (
-        "There's no 2027 calendar in the data yet. When it's out, this line shows "
-        "round 1."
-    )
-
-    snap = replace(snap, next_race=OPENER_2027)
-    with_opener = build_briefing(View.AFTER_RACE, snap, "UTC")
-    assert with_opener.lines[4].call == "Next: Melbourne, Sun 7 Mar, 4:00 am UTC."
-    assert with_opener.lines[4].detail == (
-        "Round 1 of the 2027 season, at the Albert Park Grand Prix Circuit. Lights "
-        "out Sun 7 Mar, 4:00 am UTC."
     )
 
 
@@ -540,9 +544,8 @@ def test_one_win_or_one_point_reads_in_the_singular() -> None:
     off = build_briefing(View.OFF_SEASON, replace(SEASON_OVER, standings=close), "UTC")
 
     assert week.lines[1].detail == "Antonelli has 25 points and 1 win."
-    assert after.lines[3].call == "Antonelli is champion: 1 point clear."
-    assert "1 point ahead of Russell." in after.lines[1].detail
-    assert after.lines[3].detail.startswith("Antonelli scored 1 point in Abu Dhabi")
+    assert after.lines[0].call == "Antonelli is champion: 1 point clear."
+    assert after.lines[0].detail.startswith("Antonelli scored 1 point in Abu Dhabi")
     assert off.lines[0].detail.startswith("Antonelli has 1 win and 300 points after")
     texts = [
         text
@@ -562,10 +565,12 @@ def test_race_week_refuses_a_snapshot_from_another_season() -> None:
         build_briefing(View.RACE_WEEK, snap, "UTC")
 
 
-def test_a_title_still_open_after_a_race_has_no_title_line() -> None:
+def test_a_title_still_open_after_a_race_reads_the_lead() -> None:
     close = (replace(STANDINGS[0], points=300), *STANDINGS[1:])
     b = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, standings=close), "UTC")
-    assert _tags(b) == ["RESULT", "RESULT", "RESULT", "NEXT RACE"]
+    assert _tags(b) == ["TITLE", "CLIMBER", "OUT"]
+    assert b.lines[0].call.startswith("Antonelli leads by ")
+    assert b.lines[0].call.endswith(", with 50 left.")
 
 
 # ── Off-season ───────────────────────────────────────────────────
@@ -579,7 +584,7 @@ def test_the_off_season_with_no_next_season_in_the_data() -> None:
         "Antonelli is the 2026 champion.",
         "Verstappen is second, 17 ahead of Russell.",
         "Mercedes won the teams' title: 652 points.",
-        "No 2027 dates yet. I'll brief you when there are.",
+        "2027's dates aren't in my data yet. I'll brief you.",
     ]
     assert b.lines[0].detail == (
         "Antonelli has 9 wins and 390 points after round 23, 111 clear of Verstappen."
@@ -624,19 +629,6 @@ def test_a_race_with_no_start_time_gives_its_stored_date_and_no_time(
     # start: that reads as Monday in Auckland, so the day is the stored date,
     # and no lights-out time is made up
     opener = replace(OPENER_2027, start=_utc("2027-03-07T12:00Z"), timed=False)
-    after = replace(
-        AFTER_VEGAS,
-        after_round=23,
-        remaining=(),
-        next_race=opener,
-        latest=replace(AFTER_VEGAS.latest, race=ABU_DHABI),
-    )
-    nxt = build_briefing(View.AFTER_RACE, after, zone).lines[-1]
-    assert nxt.call == "Next: Melbourne, Sun 7 Mar."
-    assert nxt.detail == (
-        "Round 1 of the 2027 season, at the Albert Park Grand Prix Circuit. "
-        "It's on Sun 7 Mar; its start time isn't in the data yet."
-    )
     off = replace(SEASON_OVER, next_race=opener)
     season = build_briefing(View.OFF_SEASON, off, zone)
     assert season.lines[-1].call == "2027 starts Sun 7 Mar in Melbourne."
@@ -711,11 +703,7 @@ def test_points_level_at_the_top_read_as_level_not_a_lead_of_zero() -> None:
     over_snap = replace(SEASON_OVER, standings=tied)
     second = build_briefing(View.OFF_SEASON, over_snap, "UTC")
     assert second.lines[1].call == "Verstappen is second, level on points with Russell."
-    after = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, standings=tied), "UTC")
-    assert after.lines[1].detail.endswith(
-        "Verstappen is second in the championship, level on points with Russell."
-    )
-    for b in (week, over, second, after):
+    for b in (week, over, second):
         texts = [t for x in b.lines for t in (x.call, x.detail)]
         assert not [t for t in texts if re.search(r"\b0 (points )?(ahead|clear)", t)]
 
@@ -735,8 +723,8 @@ def test_a_final_tie_on_points_still_names_the_champions() -> None:
         latest=latest,
     )
     after = build_briefing(View.AFTER_RACE, last_race, "UTC")
-    assert _tags(after) == ["RESULT", "RESULT", "RESULT", "TITLE", "NEXT RACE"]
-    assert after.lines[3].call == "Antonelli is champion, level on points."
+    assert _tags(after) == ["TITLE", "CLIMBER", "OUT"]
+    assert after.lines[0].call == "Antonelli is champion, level on points."
 
     over = replace(SEASON_OVER, standings=level, constructors=teams)
     b = build_briefing(View.OFF_SEASON, over, "UTC")
@@ -782,17 +770,15 @@ def test_times_are_in_the_readers_zone_with_its_abbreviation() -> None:
         "The Las Vegas Strip Street Circuit. Practice 1 is Thu 19 Nov, 4:30 pm "
         "PST; qualifying Fri 20 Nov, 8:00 pm PST; lights out Sat 21 Nov, 8:00 pm PST."
     )
-    after = build_briefing(View.AFTER_RACE, AFTER_VEGAS, "America/Los_Angeles")
-    assert after.lines[4].call == "Next: Lusail, Sun 29 Nov, 8:00 am PST."
 
     # Summer time in Los Angeles
-    summer = replace(QATAR, start=_utc("2026-07-05T14:00Z"))
+    summer = replace(VEGAS, start=_utc("2026-07-05T14:00Z"), sessions=())
     b = build_briefing(
-        View.AFTER_RACE,
-        replace(AFTER_VEGAS, next_race=summer, remaining=(summer,)),
+        View.RACE_WEEK,
+        replace(RACE_WEEK_VEGAS, next_race=summer, remaining=(summer, QATAR)),
         "America/Los_Angeles",
     )
-    assert b.lines[4].call == "Next: Lusail, Sun 5 Jul, 7:00 am PDT."
+    assert b.lines[0].detail.endswith("Lights out Sun 5 Jul, 7:00 am PDT.")
 
 
 @pytest.mark.parametrize(
@@ -802,9 +788,9 @@ def test_a_missing_unknown_or_path_like_zone_falls_back_to_utc(
     zone: str | None,
 ) -> None:
     assert reader_zone(zone).tzname(None) == "UTC"
-    b = build_briefing(View.AFTER_RACE, AFTER_VEGAS, zone)
+    b = build_briefing(View.RACE_WEEK, RACE_WEEK_VEGAS, zone)
     assert b.zone == "UTC"
-    assert b.lines[4].call == "Next: Lusail, Sun 29 Nov, 4:00 pm UTC."
+    assert b.lines[0].detail.endswith("lights out Sun 22 Nov, 4:00 am UTC.")
 
 
 def test_zone_names_resolve_without_the_hosts_zone_files() -> None:
@@ -851,6 +837,12 @@ def _long(snap: Snapshot) -> Snapshot:
         snap.latest,
         race=race(snap.latest.race),
         podium=tuple(placed(p) for p in snap.latest.podium),
+        climber=snap.latest.climber
+        and replace(snap.latest.climber, last=LONG_SURNAME, team=LONG_TEAM),
+        retired=snap.latest.retired
+        and tuple(
+            replace(r, last=LONG_SURNAME, team=LONG_TEAM) for r in snap.latest.retired
+        ),
     )
     last_year = snap.last_year and replace(
         snap.last_year, podium=tuple(placed(p) for p in snap.last_year.podium)
@@ -895,7 +887,8 @@ def test_every_call_fits_and_nothing_prints_a_missing_value(
     assert b.lines
     assert len(b.chips) == 4
     for line in b.lines:
-        assert 0 < len(line.call) <= CALL_MAX, line.call
+        limit = WIDE_CALL_MAX if line.tag in ("CLIMBER", "OUT") else CALL_MAX
+        assert 0 < len(line.call) <= limit, line.call
         assert len(line.drivers) <= 2
     texts = [t for line in b.lines for t in (line.call, line.detail)] + list(b.chips)
     for text in texts:
@@ -932,8 +925,12 @@ def test_a_shortened_call_keeps_the_start_time_in_its_detail(
     b = build_briefing(view, snap, zone)
 
     race_lines = [line for line in b.lines if line.tag in RACE_LINES]
+    if view is View.AFTER_RACE:
+        # The next race has its own panel on the page after a race
+        assert race_lines == []
+        return
     if snap.next_race is None:
-        assert all("dates yet" in line.call for line in race_lines)
+        assert all("dates aren't in my data yet" in line.call for line in race_lines)
         return
     assert race_lines
     lights_out = when(snap.next_race.start, reader_zone(zone))
@@ -1014,8 +1011,9 @@ def test_after_the_finale_a_skipped_race_without_a_result_is_no_next_race() -> N
 
     b = build_briefing(View.AFTER_RACE, finale, "UTC")
 
-    assert b.lines[-1].tag == "NEXT RACE"
-    assert b.lines[-1].call.startswith("No 2027 dates yet")
+    # Qatar still counts for the title, and no line names a race still to come
+    assert _tags(b) == ["TITLE", "CLIMBER", "OUT"]
+    assert "One race is left" in b.lines[0].detail
 
 
 @pytest.mark.parametrize(

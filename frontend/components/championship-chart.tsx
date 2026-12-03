@@ -170,6 +170,11 @@ export interface ChampionshipChartProps {
    * at the new scale without drawing them in again.
    */
   fillHeight?: boolean;
+  /**
+   * Leave the legend out: the homepage's title fight lists each driver's points with his line's mark under the
+   * chart, which would say the legend twice. Not with fillHeight, whose height the legend settles.
+   */
+  hideLegend?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -183,6 +188,7 @@ export function ChampionshipChart({
   compact = false,
   drawSeconds = 0.3,
   fillHeight = false,
+  hideLegend = false,
 }: ChampionshipChartProps) {
   // ── Refs ──────────────────────────────────────────────────────────────────
   // containerRef is on the permanent outermost wrapper and NEVER moves,
@@ -254,9 +260,17 @@ export function ChampionshipChart({
   ).filter((r, i, arr) => arr.indexOf(r) === i);
   if (maxRound > 0 && !ticks.includes(1)) ticks.unshift(1);
 
+  // The homepage's compact chart is in the new look (DESIGN.md: Barlow Condensed numbers, 13px at the least, the
+  // pw-* greys); the Standings page keeps the old look until it's rebuilt (Known departures)
+  const axisPx = compact ? 13 : AXIS_FONT_PX;
+  const axisFamily = compact ? "var(--font-display)" : "var(--font-mono)";
+  const axisFill = compact ? "var(--color-pw-muted)" : "var(--color-f1-muted)";
+  const gridStroke = compact ? "var(--color-pw-rule)" : "var(--color-f1-grid)";
+
   // Tick labels that would overlap a neighbour are dropped (their tick marks stay). Working from the latest
-  // round leftwards keeps the most recent label. JetBrains Mono advances 0.6em per character.
-  const labelWidth = (r: number) => (roundLabels?.[r] ?? String(r)).length * AXIS_FONT_PX * 0.6;
+  // round leftwards keeps the most recent label. JetBrains Mono advances 0.6em per character, and Barlow
+  // Condensed's numerals less, so 0.6em is safe for both.
+  const labelWidth = (r: number) => (roundLabels?.[r] ?? String(r)).length * axisPx * 0.6;
   const labeledTicks = new Set<number>();
   let leftEdge = Infinity;
   for (const r of [...ticks].reverse()) {
@@ -473,17 +487,17 @@ export function ChampionshipChart({
                     y1={y}
                     x2={PAD.l + innerW(svgW)}
                     y2={y}
-                    stroke="var(--color-f1-grid)"
+                    stroke={gridStroke}
                     strokeWidth={0.5}
                     strokeDasharray="4 4"
                   />
                   <text
                     x={PAD.l - 6}
                     y={y + 4}
-                    fill="var(--color-f1-muted)"
-                    fontSize={AXIS_FONT_PX}
+                    fill={axisFill}
+                    fontSize={axisPx}
                     textAnchor="end"
-                    fontFamily="var(--font-mono)"
+                    fontFamily={axisFamily}
                   >
                     {Math.round(maxPts * frac)}
                   </text>
@@ -497,7 +511,7 @@ export function ChampionshipChart({
               y1={PAD.t + iH}
               x2={PAD.l + innerW(svgW)}
               y2={PAD.t + iH}
-              stroke="var(--color-f1-grid)"
+              stroke={gridStroke}
               strokeWidth={0.5}
             />
 
@@ -511,17 +525,17 @@ export function ChampionshipChart({
                     y1={PAD.t + iH}
                     x2={x}
                     y2={PAD.t + iH + 4}
-                    stroke="var(--color-f1-grid)"
+                    stroke={gridStroke}
                     strokeWidth={0.5}
                   />
                   {labeledTicks.has(r) && (
                     <text
                       x={x}
                       y={PAD.t + iH + 14}
-                      fill="var(--color-f1-muted)"
-                      fontSize={AXIS_FONT_PX}
+                      fill={axisFill}
+                      fontSize={axisPx}
                       textAnchor="middle"
-                      fontFamily="var(--font-mono)"
+                      fontFamily={axisFamily}
                     >
                       {roundLabels?.[r] ?? String(r)}
                     </text>
@@ -649,7 +663,7 @@ export function ChampionshipChart({
 
       {/* Legend — always shown, from the first render, so in fill mode the chart's height is settled before its
           lines draw. Compact = static labels; full = clickable toggles */}
-      {lines.length > 0 && (
+      {lines.length > 0 && !(hideLegend && !fillHeight) && (
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 px-1">
           {lines.map((l) => {
             const hex = getTeamHexColor(l.teamRef);
@@ -660,10 +674,10 @@ export function ChampionshipChart({
               return (
                 <div
                   key={l.id}
-                  className="flex items-center gap-1.5 text-[11px] font-semibold uppercase"
+                  className="flex items-center gap-1.5 font-display text-[13px] font-semibold tracking-[0.06em] uppercase"
                 >
                   <span className="shrink-0" style={swatch} />
-                  <span className="text-f1-muted">{l.label}</span>
+                  <span className="text-pw-muted">{l.label}</span>
                 </div>
               );
             }

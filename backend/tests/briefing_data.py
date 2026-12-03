@@ -81,23 +81,23 @@ def _fixture(name: str) -> Any:
 
 # Rounds with a race details fixture: its race id
 _RACE_FILES = {19: 192, 20: 193, 21: 194, 22: 195, 23: 1388}
+# Rounds whose results come from a race details fixture. Qatar's is the real
+# result, saved from production on Dec 2, 2026 (races-195.json is the race
+# before it ran, which the race page's tests use)
+_RESULT_FILES = {
+    19: "races-192.json",
+    20: "races-193.json",
+    21: "races-194.json",
+    22: "races-195-run.json",
+}
 _POINTS = (25, 18, 15, 12, 10, 8, 6, 4, 2, 1)
 _PLACE = {points: place for place, points in enumerate(_POINTS, start=1)}
 
-# Made up: P1 to P10 by driver code, with each one's grid slot
+# The made-up round's race distance (Yas Marina)
+_LAPS = {23: 58}
+
+# Made up: Abu Dhabi's P1 to P10 by driver code, with each one's grid slot
 _INVENTED = {
-    22: (
-        ("ANT", 1),
-        ("VER", 2),
-        ("NOR", 4),
-        ("RUS", 3),
-        ("HAM", 6),
-        ("LEC", 5),
-        ("PIA", 8),
-        ("HAD", 7),
-        ("LAW", 10),
-        ("GAS", 9),
-    ),
     23: (
         ("VER", 1),
         ("ANT", 3),
@@ -186,6 +186,9 @@ class _Data:
         position: int | None,
         grid: int,
         points: float,
+        position_text: str | None = None,
+        laps: int | None = None,
+        status: str | None = None,
     ) -> dict:
         team_id = self.team_of[driver_id]
         return {
@@ -194,7 +197,16 @@ class _Data:
             "driver_id": driver_id,
             "constructor_id": team_id,
             "position": position,
+            # A classified finish unless the race's own text says otherwise
+            "position_text": position_text
+            if position_text is not None
+            else (str(position) if position is not None else None),
             "grid": grid,
+            "laps": laps,
+            # A finish unless the race's own status says otherwise
+            "status": status
+            if status is not None
+            else ("Finished" if position is not None else None),
             "points": float(points),
             # The nested team the points chart's query selects
             "constructors": dict(self.teams[team_id]),
@@ -265,9 +277,9 @@ def _results(data: _Data, through: int) -> list[dict]:
             place = _PLACE.get(int(gained), 11 + slot)
             rows.append(data.result(data.race_id[rnd], slot, did, place, place, gained))
     rows.append(data.result(data.race_id[1], 9, data.driver_id["LEC"], 3, 3, 15))
-    # Rounds 19 to 21: the race details fixtures
-    for rnd in range(19, min(21, through) + 1):
-        race = _fixture(f"races-{_RACE_FILES[rnd]}.json")
+    # Rounds 19 to 22: the race details fixtures
+    for rnd in range(19, min(22, through) + 1):
+        race = _fixture(_RESULT_FILES[rnd])
         for n, x in enumerate(race["results"]):
             rows.append(
                 {
@@ -278,6 +290,9 @@ def _results(data: _Data, through: int) -> list[dict]:
                         x["position"],
                         x["grid"],
                         x["points"],
+                        x["position_text"],
+                        x["laps"],
+                        x["status"],
                     ),
                     "constructor_id": x["constructor"]["id"],
                     "constructors": {
@@ -286,11 +301,15 @@ def _results(data: _Data, through: int) -> list[dict]:
                     },
                 }
             )
-    # Rounds 22 and 23: made up
-    for rnd in range(22, through + 1):
+    # Round 23: made up
+    for rnd in range(23, through + 1):
         for n, (code, grid) in enumerate(_INVENTED[rnd]):
             did = data.driver_id[code]
-            rows.append(data.result(data.race_id[rnd], n, did, n + 1, grid, _POINTS[n]))
+            rows.append(
+                data.result(
+                    data.race_id[rnd], n, did, n + 1, grid, _POINTS[n], laps=_LAPS[rnd]
+                )
+            )
     # 2025: podiums and pole sitters
     for race in _LAST_YEAR:
         words = race.podium.split()
@@ -410,6 +429,52 @@ def fixture_text(example: Example) -> str:
     return json.dumps(body, indent=2, ensure_ascii=False) + "\n"
 
 
+def standings_body(example: Example) -> dict:
+    """GET /api/v1/standings/2026 at the example's moment: its database's
+    latest stored round, in the API's shape (the base fixture's rows, with each
+    one's place, points and wins), so the homepage's tables agree with its
+    lines in every e2e view."""
+    rows = tables(example)["standings"]
+    latest = max(r["round"] for r in rows if r["season"] == 2026)
+    now = {
+        (r["type"], r["entity_id"]): r
+        for r in rows
+        if r["season"] == 2026 and r["round"] == latest
+    }
+    base = _fixture("standings-2026.json")
+
+    def table(kind: str, entries: list[dict], key: str) -> list[dict]:
+        out = []
+        for entry in entries:
+            row = now[(kind, entry[key])]
+            out.append(
+                {
+                    **entry,
+                    "position": row["position"],
+                    "points": row["points"],
+                    "wins": row["wins"],
+                }
+            )
+        return sorted(out, key=lambda e: e["position"])
+
+    return {
+        **base,
+        "round": latest,
+        "driver_standings": table("driver", base["driver_standings"], "driver_id"),
+        "constructor_standings": table(
+            "constructor", base["constructor_standings"], "constructor_id"
+        ),
+    }
+
+
+def standings_text(example: Example) -> str:
+    return json.dumps(standings_body(example), indent=2, ensure_ascii=False) + "\n"
+
+
+def standings_path(example: Example) -> Path:
+    return FIXTURE_DIR / "briefing" / "standings" / f"{example.slug}.json"
+
+
 def fixture_paths(example: Example) -> list[Path]:
     paths = [FIXTURE_DIR / "briefing" / f"{example.slug}.json"]
     if example.slug == DEFAULT:
@@ -419,11 +484,14 @@ def fixture_paths(example: Example) -> list[Path]:
 
 def write_fixtures() -> list[Path]:
     """Write every example's fixture; returns the files written."""
-    (FIXTURE_DIR / "briefing").mkdir(exist_ok=True)
+    (FIXTURE_DIR / "briefing" / "standings").mkdir(parents=True, exist_ok=True)
     written = []
     for example in EXAMPLES:
         text = fixture_text(example)
         for path in fixture_paths(example):
             path.write_text(text, encoding="utf-8")
             written.append(path)
+        path = standings_path(example)
+        path.write_text(standings_text(example), encoding="utf-8")
+        written.append(path)
     return written

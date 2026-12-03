@@ -57,6 +57,8 @@ export const TitleFightDriverSchema = z.object({
   driverRef: z.string(),
   code: z.string().nullable(),
   surname: z.string(),
+  // "Andrea Kimi Antonelli", for the off-season's final table. Optional: the page may deploy before the API sends it
+  name: z.string().nullish(),
   constructorRef: z.string().nullable(),
   rounds: z.array(z.number()),
   points: z.array(z.number()),

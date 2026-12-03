@@ -5,10 +5,12 @@ Usage (from backend/):
     python scripts/write_briefing_fixtures.py
 
 Writes frontend/e2e/fixtures/api/briefing/<example>.json, and briefing.json (the
-off-season example), which the fixture API serves for /api/v1/briefing. Made-up
-rows only: no database, network or keys. Rerun it after changing the briefing's
-rules or its page, and commit what it writes; test_briefing_route.py fails while
-the committed files differ.
+off-season example), which the fixture API serves for /api/v1/briefing, and
+briefing/standings/<example>.json, the standings at each example's moment for
+the homepage's tables. Saved and made-up rows only (round 22 is Qatar's real
+result, saved from production on Dec 2, 2026): no database, network or keys.
+Rerun it after changing the briefing's rules or its page, and commit what it
+writes; test_briefing_route.py fails while the committed files differ.
 """
 
 from __future__ import annotations

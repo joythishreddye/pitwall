@@ -8,9 +8,11 @@ from datetime import UTC, date, datetime
 
 import pytest
 
+from app.briefing import snapshot
 from app.briefing.clock import View
 from app.briefing.lines import build_briefing
 from app.briefing.snapshot import Rows, assemble, load_rows
+from app.ingestion import generate_knowledge as gk
 from app.schedule import RoundSchedule, Session
 from tests.fake_supabase import FakeSupabase
 
@@ -474,14 +476,9 @@ def test_after_a_race_an_untimed_next_race_is_given_by_its_date() -> None:
     nx = moment.snapshot.next_race
     assert nx is not None
     assert (nx.round, nx.timed) == (4, False)
+    # The page's next-race panel gives it by its date; the lines name no race
     b = build_briefing(View.AFTER_RACE, moment.snapshot, "Pacific/Auckland")
-    line = b.lines[-1]
-    assert line.tag == "NEXT RACE"
-    assert line.call == "Next: Round 4 Grand Prix, Sun 22 Mar."
-    assert line.detail == (
-        "Round 4 of 5. It's on Sun 22 Mar; its start time isn't in the data yet. "
-        "Then Round 5 Grand Prix on Sun 29 Mar."
-    )
+    assert "NEXT RACE" not in [line.tag for line in b.lines]
 
 
 def test_the_off_season_gives_next_seasons_first_date_before_its_start_times() -> None:
@@ -561,10 +558,10 @@ _OPENER_2027 = {
 _RACE_WEEK_2027 = datetime(2027, 3, 3, 14, tzinfo=UTC)
 
 
-def _reigning_rows(*stored: tuple[str, int]) -> Rows:
-    """ROWS (2026 run to round 3, its rounds 4 and 5 never run) and 2027's
-    opener, with each (kind, round) in ``stored`` adding that table's top row
-    after that round of 2026."""
+def _reigning_rows(*stored: tuple[str, int], rounds: int = 3) -> Rows:
+    """ROWS with a 2026 of ``rounds`` rounds (run to round 3; by default it
+    ends there) and 2027's opener, with each (kind, round) in ``stored`` adding
+    that table's top row after that round of 2026."""
     tops = {"driver": (_B, 27, 2), "constructor": (1, 60, 3)}
     extra = tuple(
         {
@@ -576,13 +573,13 @@ def _reigning_rows(*stored: tuple[str, int]) -> Rows:
     )
     return replace(
         ROWS,
-        races=(*_RACES, _OPENER_2027),
+        races=(*_RACES[:rounds], _OPENER_2027),
         standings=(*ROWS.standings, *extra),
     )
 
 
-def test_last_seasons_champions_need_standings_that_reach_its_last_result() -> None:
-    # 2026's last round with results is 3; both tables are stored after it
+def test_last_seasons_champions_need_standings_that_reach_its_last_round() -> None:
+    # 2026 ends at round 3; both tables are stored after it
     moment = assemble(
         _reigning_rows(("driver", 3), ("constructor", 3)), _RACE_WEEK_2027
     )
@@ -613,6 +610,24 @@ def test_one_table_short_of_the_last_result_names_no_champion(short: str) -> Non
     assert moment.snapshot.reigning is None
 
 
+def test_a_finale_with_nothing_stored_names_no_champion() -> None:
+    # 2026 has 5 rounds, but its results and both tables stop at round 3, as
+    # after a refresh that failed outright: rounds 4 and 5 could have changed
+    # either title
+    rows = _reigning_rows(("driver", 3), ("constructor", 3), rounds=5)
+    moment = assemble(rows, _RACE_WEEK_2027)
+    assert moment.snapshot.reigning is None
+    build_briefing(View.RACE_WEEK, moment.snapshot, "UTC")
+
+
+def test_a_table_short_of_the_finale_names_no_champion_past_the_last_result() -> None:
+    # 2026 ends at round 4, whose results aren't stored: the drivers' table
+    # reaches it, the constructors' stops at round 3 with the last results, so
+    # round 4 could have changed the constructors' title
+    rows = _reigning_rows(("driver", 4), ("constructor", 3), rounds=4)
+    assert assemble(rows, _RACE_WEEK_2027).snapshot.reigning is None
+
+
 def _sprint_finale(rows: Rows) -> Rows:
     """``rows`` with 2026's round 3, its last with results, a sprint weekend."""
     sprint = replace(rows.schedules[(2026, 3)], sprint=True)
@@ -622,9 +637,9 @@ def _sprint_finale(rows: Rows) -> Rows:
 def _whole_tables(
     rnd: int, drivers: tuple[tuple[int, float, int], ...], team_points: float
 ) -> Rows:
-    """2026's two tables stored whole at round ``rnd``: ``drivers`` in order as
-    (driver, points, wins), the one team's points as given and its wins their
-    sum."""
+    """2026, ending at round ``rnd``, with its two tables stored whole there:
+    ``drivers`` in order as (driver, points, wins), the one team's points as
+    given and its wins their sum."""
     tables = (
         *(("driver", d, pos, pts, w) for pos, (d, pts, w) in enumerate(drivers, 1)),
         ("constructor", 1, 1, team_points, sum(w for _, _, w in drivers)),
@@ -634,7 +649,7 @@ def _whole_tables(
     )
     return replace(
         ROWS,
-        races=(*_RACES, _OPENER_2027),
+        races=(*_RACES[:rnd], _OPENER_2027),
         standings=(*ROWS.standings, *standings),
     )
 
@@ -678,9 +693,9 @@ def test_a_season_with_only_top_rows_names_no_champion_on_a_sprint_finale() -> N
 
 
 def test_standings_stored_past_the_last_result_still_name_their_leader() -> None:
-    # Round 4's tables are stored, its Grand Prix win included, though its
-    # results aren't yet: the latest stored round still names the champion (B
-    # on 27), not an order rebuilt to round 3
+    # 2026 ends at round 4, whose tables are stored, its Grand Prix win
+    # included, though its results aren't yet: the latest stored round still
+    # names the champion (B on 27), not an order rebuilt to round 3
     rows = _whole_tables(4, ((_B, 27, 3), (_A, 25, 1), (_C, 15, 0)), 67)
     moment = assemble(rows, _RACE_WEEK_2027)
     reigning = moment.snapshot.reigning
@@ -791,3 +806,125 @@ def test_a_race_without_a_start_time_is_logged_once_per_load(
     ]
     assert len(warnings) == 1, warnings
     assert "2026 round 4" in warnings[0]
+
+
+# ── After a race: who gained the most places and who retired ──
+
+
+def test_the_results_query_reads_the_position_text_the_status_and_the_laps() -> None:
+    # The fake database ignores the column list, so only this sees a missing column
+    columns = {c.strip() for c in snapshot._RESULT_COLUMNS.split(",")}
+    assert {"position_text", "status", "laps", "grid", "position"} <= columns
+
+
+_ROWS_OUT = Rows(
+    drivers={
+        1: {"code": "ANT", "surname": "Antonelli"},
+        2: {"code": "PER", "surname": "Pérez"},
+        3: {"code": "LEC", "surname": "Leclerc"},
+        4: {"code": "STR", "surname": "Stroll"},
+        5: {"code": "ALO", "surname": "Alonso"},
+        6: {"code": "OCO", "surname": "Ocon"},
+        7: {"code": "GAS", "surname": "Gasly"},
+        8: {"code": "HUL", "surname": "Hülkenberg"},
+    },
+    constructors={10: {"name": "Mercedes"}, 11: {"name": "Aston Martin"}},
+)
+
+
+# Jolpica's usual status for each position text, unless a row says otherwise
+_STATUS = {
+    "R": "Retired",
+    "D": "Disqualified",
+    "W": "Did not start",
+    "N": "Not classified",
+}
+
+
+def _row(
+    driver: int,
+    position: int,
+    text: str,
+    grid: int,
+    laps: int | None,
+    status: str | None = None,
+) -> dict:
+    return {
+        "driver_id": driver,
+        "constructor_id": 10 if driver == 1 else 11,
+        "position": position,
+        "position_text": text,
+        "status": status or _STATUS.get(text, "Finished"),
+        "grid": grid,
+        "laps": laps,
+    }
+
+
+def test_a_retirement_is_the_race_docs_and_the_first_out_comes_first() -> None:
+    results = [
+        _row(1, 1, "1", 2, 57),
+        _row(2, 2, "2", 7, 56, "+1 Lap"),
+        # Classified, but stopped two laps from the end (Las Vegas 2026's Alonso)
+        _row(3, 3, "3", 1, 55, "Retired"),
+        _row(4, 4, "R", 3, 25),
+        _row(5, 5, "R", 4, 12),
+        # Withdrawn mid-race, with laps done (Mexico 2019's Hülkenberg)
+        _row(8, 6, "W", 8, 30, "Withdrew"),
+        # Disqualified, and withdrawn before the start: neither retired
+        _row(6, 7, "D", 5, 57),
+        _row(7, 8, "W", 6, 0),
+    ]
+    out = snapshot._retired(_ROWS_OUT, results)
+    assert out is not None
+    assert [(r.last, r.laps, r.team) for r in out] == [
+        ("Alonso", 12, "Aston Martin"),
+        ("Stroll", 25, "Aston Martin"),
+        ("Hülkenberg", 30, "Aston Martin"),
+        ("Leclerc", 55, "Aston Martin"),
+    ]
+    # The page names the drivers the race docs count, so the chat agrees with it
+    surnames = {k: d["surname"] for k, d in _ROWS_OUT.drivers.items()}
+    docs = {surnames[x["driver_id"]] for x in results if gk._is_dnf(x)}
+    assert {r.last for r in out} == docs
+
+
+def test_results_that_cant_tell_every_retirement_give_no_out_line() -> None:
+    results = [_row(1, 1, "1", 2, 57), _row(4, 2, "R", 3, 25), _row(5, 3, "3", 4, 57)]
+    assert snapshot._retired(_ROWS_OUT, results) is not None
+    # One result without its status: a retirement can't be told from a finish
+    unknown = [*results[:2], {**results[2], "status": None}]
+    assert snapshot._retired(_ROWS_OUT, unknown) is None
+    # A retirement without its laps can't be put in order or given a lap
+    no_laps = [results[0], {**results[1], "laps": None}, results[2]]
+    assert snapshot._retired(_ROWS_OUT, no_laps) is None
+
+
+def test_the_climber_is_classified_and_a_pit_lane_start_is_the_back() -> None:
+    results = [
+        _row(1, 1, "1", 2, 57),
+        _row(2, 2, "2", 7, 57),
+        # From the pit lane: the back of the field (sixth of six, so up 3)
+        _row(3, 3, "3", 0, 57),
+        # Not classified, from the back: never the climber
+        _row(4, 4, "N", 6, 40),
+        _row(5, 5, "R", 5, 12),
+        _row(6, 6, "6", 1, 57),
+    ]
+    climber = snapshot._climber(_ROWS_OUT, results)
+    assert climber is not None
+    # Pérez gained 5, Leclerc 3: the most places wins
+    assert (climber.last, climber.grid, climber.position, climber.gained) == (
+        "Pérez",
+        7,
+        2,
+        5,
+    )
+    # A non-start isn't one of the cars a pit-lane start sets off behind: fifth of
+    # five starters, so up 2
+    pit = [r for r in results if r["driver_id"] != 2] + [_row(7, 7, "W", 7, 0)]
+    climber = snapshot._climber(_ROWS_OUT, pit)
+    assert climber is not None
+    assert (climber.last, climber.grid, climber.gained) == ("Leclerc", 0, 2)
+    # Nobody gained a place: no climber
+    flat = [_row(1, 1, "1", 1, 57), _row(2, 2, "2", 2, 57)]
+    assert snapshot._climber(_ROWS_OUT, flat) is None

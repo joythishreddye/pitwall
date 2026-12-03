@@ -21,10 +21,9 @@ function shown(page: Page, text: string) {
   return page.getByText(text).filter({ visible: true });
 }
 
-// The sidebar (768 and up) or the phone tab bar, whichever this width shows. Exact names leave out the
-// breadcrumb's "HOME" and the logo's "PitWall home".
-function navLink(page: Page, name: string) {
-  return page.getByRole("link", { name, exact: true }).filter({ visible: true });
+// The wordmark in whichever top bar this width shows (the full bar from 1200px, the phone bar below it)
+function homeLink(page: Page) {
+  return page.getByRole("link", { name: "PitWall home", exact: true }).filter({ visible: true });
 }
 
 /** Collects console errors (a hydration mismatch among them), page errors and chat requests. */
@@ -81,17 +80,28 @@ test.describe("the chat", () => {
     // A mark on the window survives a client-side page change but not a reload.
     await page.evaluate(() => Object.assign(window, { pitwallSameDocument: true }));
 
-    await navLink(page, "Home").click();
+    await homeLink(page).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByText(STORED[0].content)).toHaveCount(0);
 
-    await navLink(page, "Chat").click();
+    // On the homepage ASK THE ENGINEER opens its own question box, so the way back to the chat is Back
+    await page.goBack();
     await expect(page).toHaveURL(/\/chat$/);
     await expectStoredShownAndSaved(page);
     expect(await page.evaluate(() => "pitwallSameDocument" in window), "the page reloaded").toBe(true);
 
     expect(seen.errors, "console errors").toEqual([]);
     expect(seen.chatRequests).toEqual([]);
+  });
+
+  test("its question box sits whole inside the window under the top bar, with no page scroll", async ({ page }) => {
+    await page.goto("/chat");
+    const box = page.getByPlaceholder("ASK YOUR RACE ENGINEER...").locator("xpath=ancestor::form[1]");
+    await expect(box).toBeVisible();
+    const viewport = page.viewportSize()?.height ?? 0;
+    const bottom = await box.evaluate((el) => el.getBoundingClientRect().bottom);
+    expect(bottom).toBeLessThanOrEqual(viewport);
+    expect(bottom).toBeGreaterThan(viewport - 2);
   });
 
   test("offers presets about 2026's rules, not DRS or the fastest lap point", async ({ page }) => {

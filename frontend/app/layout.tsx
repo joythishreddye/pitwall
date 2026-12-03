@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import { Sidebar } from "@/components/sidebar";
-import { Topbar } from "@/components/topbar";
+import { SiteHeader } from "@/components/site-header";
 import { Providers } from "@/components/providers";
 import { SiteFooter } from "@/components/site-footer";
 import "./globals.css";
 
-// The three fonts ship in app/fonts/ (Google Fonts' latin subsets, SIL OFL), so a
+// The fonts ship in app/fonts/ (Google Fonts' latin subsets, SIL OFL), so a
 // build never downloads them: an offline build works, and a Google update can't move
 // the screenshot baselines. Weights match what next/font/google declared.
 const inter = localFont({
@@ -35,6 +34,31 @@ const jetbrainsMono = localFont({
   variable: "--font-jetbrains",
 });
 
+// The new look's two families (DESIGN.md): static files, one per weight and style, as Google serves them.
+const barlow = localFont({
+  src: [
+    { path: "./fonts/barlow-400-latin.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/barlow-500-latin.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/barlow-500-italic-latin.woff2", weight: "500", style: "italic" },
+    { path: "./fonts/barlow-600-latin.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/barlow-700-latin.woff2", weight: "700", style: "normal" },
+  ],
+  variable: "--font-barlow",
+});
+
+const barlowCondensed = localFont({
+  src: [
+    { path: "./fonts/barlow-condensed-500-latin.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/barlow-condensed-600-latin.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/barlow-condensed-600-italic-latin.woff2", weight: "600", style: "italic" },
+    { path: "./fonts/barlow-condensed-700-latin.woff2", weight: "700", style: "normal" },
+    { path: "./fonts/barlow-condensed-700-italic-latin.woff2", weight: "700", style: "italic" },
+    { path: "./fonts/barlow-condensed-800-latin.woff2", weight: "800", style: "normal" },
+    { path: "./fonts/barlow-condensed-800-italic-latin.woff2", weight: "800", style: "italic" },
+  ],
+  variable: "--font-barlow-condensed",
+});
+
 // Section layouts (and /dashboard's page) name their tab ("Standings · PitWall"),
 // and a page inside a section inherits its title (a race page reads "Races ·
 // PitWall"). Only pages outside a titled section, like home, keep the default.
@@ -52,20 +76,17 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${ibmPlexSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${inter.variable} ${ibmPlexSans.variable} ${jetbrainsMono.variable} ${barlow.variable} ${barlowCondensed.variable} h-full antialiased`}
     >
-      <body className="h-full bg-f1-dark text-f1-text">
+      <body className="h-full bg-pw-ground text-f1-text">
         <Providers>
-          {/* Sidebar: fixed on desktop, bottom tab bar on mobile (rendered inside Sidebar) */}
-          <Sidebar />
-          {/* Main content: offset by sidebar on desktop, bottom tab bar on mobile */}
-          <main className="ml-0 md:ml-56 min-h-screen pb-14 md:pb-0 flex flex-col">
-            <Topbar />
-            <div className="flex-1">
-              {children}
-            </div>
+          {/* The new look's shell (DESIGN.md): the top bar over every page, no sidebar, breadcrumb or tab bar */}
+          <div className="flex min-h-screen flex-col">
+            <SiteHeader />
+            {/* Inter for the pages not rebuilt yet (DESIGN.md, Known departures); the homepage sets Barlow itself */}
+            <main className="flex-1 font-sans">{children}</main>
             <SiteFooter />
-          </main>
+          </div>
         </Providers>
       </body>
     </html>

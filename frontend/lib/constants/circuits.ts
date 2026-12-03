@@ -1,4 +1,6 @@
-/** Static circuit metadata for display on race detail pages */
+/** Static circuit metadata for display on race detail pages and the homepage. The 2026 calendar's 23 were
+ * checked against each circuit's English Wikipedia article on 2026-12-02 (Barcelona's turns, the Red Bull Ring,
+ * Madring and Sepang corrected then). */
 export interface CircuitMeta {
   lengthKm: number;
   turns: number;
@@ -15,8 +17,8 @@ export const CIRCUIT_META: Record<string, CircuitMeta> = {
   "imola": { lengthKm: 4.909, turns: 19, drsZones: 2, lapRecord: { time: "1:15.484", driver: "Hamilton", year: 2020 } },
   "monaco": { lengthKm: 3.337, turns: 19, drsZones: 1, lapRecord: { time: "1:12.909", driver: "Hamilton", year: 2021 } },
   "villeneuve": { lengthKm: 4.361, turns: 14, drsZones: 2, lapRecord: { time: "1:13.078", driver: "Bottas", year: 2019 } },
-  "catalunya": { lengthKm: 4.657, turns: 16, drsZones: 2, lapRecord: { time: "1:15.743", driver: "Piastri", year: 2025 } },
-  "red_bull_ring": { lengthKm: 4.318, turns: 10, drsZones: 3, lapRecord: { time: "1:05.619", driver: "Sainz", year: 2020 } },
+  "catalunya": { lengthKm: 4.657, turns: 14, drsZones: 2, lapRecord: { time: "1:15.743", driver: "Piastri", year: 2025 } },
+  "red_bull_ring": { lengthKm: 4.326, turns: 10, drsZones: 3, lapRecord: { time: "1:07.924", driver: "Piastri", year: 2025 } },
   "silverstone": { lengthKm: 5.891, turns: 18, drsZones: 2, lapRecord: { time: "1:27.097", driver: "Verstappen", year: 2020 } },
   "hungaroring": { lengthKm: 4.381, turns: 14, drsZones: 2, lapRecord: { time: "1:16.627", driver: "Hamilton", year: 2020 } },
   "spa": { lengthKm: 7.004, turns: 19, drsZones: 2, lapRecord: { time: "1:44.701", driver: "Pérez", year: 2024 } },
@@ -38,8 +40,8 @@ export const CIRCUIT_META: Record<string, CircuitMeta> = {
   "nurburgring":     { lengthKm: 5.148, turns: 15, drsZones: 1 },
   "hockenheimring":  { lengthKm: 4.574, turns: 17, drsZones: 1 },
   "ricard":          { lengthKm: 5.842, turns: 15, drsZones: 2 },
-  "madring":         { lengthKm: 5.474, turns: 20, drsZones: 2 },
-  "sepang":          { lengthKm: 5.543, turns: 15, drsZones: 2 },
+  "madring":         { lengthKm: 5.414, turns: 22, drsZones: 2, lapRecord: { time: "1:35.587", driver: "Russell", year: 2026 } },
+  "sepang":          { lengthKm: 5.543, turns: 15, drsZones: 2, lapRecord: { time: "1:34.080", driver: "Vettel", year: 2017 } },
 };
 
 // ---------------------------------------------------------------------------

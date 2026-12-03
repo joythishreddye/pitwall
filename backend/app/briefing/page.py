@@ -97,6 +97,9 @@ class TitleFightDriver(_Out):
     driver_ref: str
     code: str | None = None  # "ANT", for the end label; None: not in the standings
     surname: str
+    # "Andrea Kimi Antonelli", for the off-season's final table; None: not in
+    # the standings
+    name: str | None = None
     constructor_ref: str | None
     rounds: list[int]
     points: list[float]
@@ -251,11 +254,17 @@ def briefing_page(
             meta = f"Standings after round {snap.after_round} of {snap.rounds}"
         else:
             meta = f"Final standings after round {snap.after_round} of {snap.rounds}"
-        code_of = {d.ref: d.code for d in snap.standings if d.ref}
-        fight = [
-            d.model_copy(update={"code": code_of.get(d.driver_ref)})
-            for d in title_fight(snap.season)
-        ]
+        # Each line's code and full name from the standings, None off them
+        by_ref = {d.ref: d for d in snap.standings if d.ref}
+        fight = []
+        for d in title_fight(snap.season):
+            row = by_ref.get(d.driver_ref)
+            update = {"code": row.code, "name": row.name or None} if row else {}
+            fight.append(d.model_copy(update={"code": None, "name": None, **update}))
+        # The standings' order (ties broken on wins), since the final table reads
+        # its positions off this list; a driver off them goes last
+        place = {d.ref: i for i, d in enumerate(snap.standings) if d.ref}
+        fight.sort(key=lambda d: place.get(d.driver_ref, len(place)))
         if not _ends_on_standings(fight, moment.points_by_ref):
             # A chart that contradicts the lines is worse than none
             logger.warning(

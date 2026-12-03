@@ -22,13 +22,15 @@ export function useSeasons() {
   });
 }
 
-export function useRaceCalendar(year: number) {
+/** A season's races. `enabled` holds the call until the caller knows the season (the homepage waits for it). */
+export function useRaceCalendar(year: number, enabled = true) {
   return useQuery<RaceCalendarItem[]>({
     queryKey: ["races", year],
     queryFn: async () => {
       const data = await api.get(`/api/v1/seasons/${year}/races`);
       return RaceCalendarSchema.parse(data);
     },
+    enabled,
   });
 }
 

@@ -55,16 +55,19 @@ from app.briefing.clock import (
     pick_view,
 )
 from app.briefing.lines import (
+    Climber,
     Driver,
     LastYear,
     LatestRace,
     Placed,
     RaceInfo,
     Reigning,
+    Retired,
     Snapshot,
     Team,
 )
 from app.db.supabase import fetch_all
+from app.race_status import did_not_start, is_dnf
 from app.schedule import RoundSchedule, load_schedule
 
 logger = logging.getLogger(__name__)
@@ -74,7 +77,13 @@ logger = logging.getLogger(__name__)
 SEASONS = 3
 
 _RACE_COLUMNS = "id, season, round, name, circuit_id, date, time"
-_RESULT_COLUMNS = "id, race_id, driver_id, constructor_id, position, grid, points"
+# position_text, status and laps: the after-race view's CLIMBER and OUT lines
+# (a retirement on the race docs' rule, app/race_status.py; laps are the laps
+# completed)
+_RESULT_COLUMNS = (
+    "id, race_id, driver_id, constructor_id, position, position_text, status, "
+    "grid, points, laps"
+)
 _STANDING_COLUMNS = "id, season, round, type, entity_id, position, points, wins"
 
 
@@ -550,6 +559,11 @@ def _race_info(rows: Rows, race: _Race, sprint_run: bool = False) -> RaceInfo:
     )
 
 
+def _full_name(driver: dict) -> str:
+    """'Andrea Kimi Antonelli': the forename and surname, either one if that's all."""
+    return " ".join(n for n in (driver.get("forename"), driver.get("surname")) if n)
+
+
 def _podium(rows: Rows, results: Iterable[dict]) -> tuple[PodiumPlace, ...]:
     top = sorted(
         (x for x in results if x.get("position") in (1, 2, 3)),
@@ -567,9 +581,7 @@ def _podium(rows: Rows, results: Iterable[dict]) -> tuple[PodiumPlace, ...]:
                 code=_code(driver),
                 driver_ref=driver.get("ref") or "",
                 last=driver.get("surname") or "",
-                name=" ".join(
-                    n for n in (driver.get("forename"), driver.get("surname")) if n
-                ),
+                name=_full_name(driver),
                 team=team.get("name") or "",
                 team_id=team.get("ref") or "",
                 grid=int(x["grid"]),
@@ -581,6 +593,59 @@ def _podium(rows: Rows, results: Iterable[dict]) -> tuple[PodiumPlace, ...]:
 def _placed(podium: Sequence[PodiumPlace]) -> tuple[Placed, Placed, Placed]:
     first, second, third = (Placed(p.code, p.last, p.team, p.grid) for p in podium)
     return (first, second, third)
+
+
+def _classified(x: Mapping) -> bool:
+    """A classified finisher: a numeric position text ("1", "18")."""
+    return str(x.get("position_text") or "").isdigit()
+
+
+def _climber(rows: Rows, results: Sequence[dict]) -> Climber | None:
+    """The classified finisher who gained the most places, the better finish on
+    a tie; None when nobody gained a place. A pit-lane start (grid 0) counts as
+    starting from the back of the cars that started (a non-start isn't one)."""
+    best: Climber | None = None
+    starters = sum(1 for x in results if not did_not_start(x))
+    for x in sorted(results, key=lambda r: r.get("position") or 99):
+        if not _classified(x) or x.get("grid") is None or x.get("position") is None:
+            continue
+        grid, position = int(x["grid"]), int(x["position"])
+        start = grid if grid > 0 else starters
+        gained = start - position
+        if gained > 0 and (best is None or gained > best.gained):
+            driver = rows.drivers.get(x["driver_id"], {})
+            best = Climber(
+                code=_code(driver),
+                last=driver.get("surname") or "",
+                team=rows.constructors.get(x["constructor_id"], {}).get("name") or "",
+                grid=grid,
+                position=position,
+                gained=gained,
+            )
+    return best
+
+
+def _retired(rows: Rows, results: Sequence[dict]) -> tuple[Retired, ...] | None:
+    """Who retired, first out first, on the race docs' rule (app/race_status.py),
+    so the page and the chat name the same drivers: not a finish, a non-start or
+    a disqualification, so a classified car that stopped in the last laps
+    retired too. None when a result lacks its status or a retirement its laps:
+    the data then can't tell every retirement, or put them in order."""
+    if not results or any(not x.get("status") for x in results):
+        return None
+    out = [x for x in results if is_dnf(x)]
+    if any(x.get("laps") is None for x in out):
+        return None
+    out.sort(key=lambda x: (int(x["laps"]), x.get("position") or 99))
+    return tuple(
+        Retired(
+            code=_code(rows.drivers.get(x["driver_id"], {})),
+            last=rows.drivers.get(x["driver_id"], {}).get("surname") or "",
+            team=rows.constructors.get(x["constructor_id"], {}).get("name") or "",
+            laps=int(x["laps"]),
+        )
+        for x in out
+    )
 
 
 def assemble(rows: Rows, now: datetime) -> Moment:
@@ -653,6 +718,7 @@ def assemble(rows: Rows, now: datetime) -> Moment:
             wins=wins,
             ref=rows.drivers.get(did, {}).get("ref") or "",
             team_id=rows.constructors.get(team_of.get(did, -1), {}).get("ref") or "",
+            name=_full_name(rows.drivers.get(did, {})),
         )
         for did, points, wins in drivers
     )
@@ -734,10 +800,16 @@ def assemble(rows: Rows, now: datetime) -> Moment:
             scored[_code(rows.drivers.get(x["driver_id"], {}))] += float(
                 x.get("points") or 0
             )
+        winner_laps = next(
+            (x.get("laps") for x in race_results if x.get("position") == 1), None
+        )
         latest = LatestRace(
             race=_race_info(rows, view_race),
             podium=_placed(podium),
             points_this_round=dict(scored),
+            climber=_climber(rows, race_results),
+            retired=_retired(rows, race_results),
+            laps=int(winner_laps) if winner_laps else None,
         )
 
     snapshot = Snapshot(
@@ -804,8 +876,11 @@ def _last_year(rows: Rows, races: Sequence[_Race], race: _Race) -> LastYear | No
 def _reigning(rows: Rows, season: int) -> Reigning | None:
     """Last season's champions: P1 of each table after its last stored round.
 
-    None unless both tables reach the season's last round with results:
-    standings that stop before the finale could name the wrong champion. None
+    None unless the season has results and both tables reach its last round on
+    the calendar: standings that stop before the finale could name the wrong
+    champion, and the last round with results can't stand in for the finale,
+    since a refresh that failed outright leaves the finale with none. A finale
+    on the calendar that was never run names none, which claims less. None
     too when that stored round is a sprint weekend and the table's wins fall
     short of the season's rounds up to it, with results or not (a round whose
     results are missing would otherwise hide the gap): stored after the
@@ -815,10 +890,9 @@ def _reigning(rows: Rows, season: int) -> Reigning | None:
     yet can't be told apart.
     """
     round_of = {r["id"]: r["round"] for r in rows.races if r["season"] == season}
-    run = {round_of[x["race_id"]] for x in rows.results if x["race_id"] in round_of}
-    finale = max(run, default=None)
-    if finale is None:
+    if not any(x["race_id"] in round_of for x in rows.results):
         return None
+    finale = max(round_of.values())
 
     def champion(kind: str) -> dict | None:
         rows_ = [

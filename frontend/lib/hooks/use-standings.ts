@@ -10,7 +10,8 @@ import {
   type ConstructorProgression,
 } from "@/lib/schemas/standings";
 
-export function useStandings(year: number, type?: "driver" | "constructor") {
+/** A season's standings. `enabled` holds the call until the caller knows the season (the homepage waits for it). */
+export function useStandings(year: number, type?: "driver" | "constructor", enabled = true) {
   return useQuery<StandingsResponse>({
     queryKey: ["standings", year, type],
     queryFn: async () => {
@@ -19,6 +20,7 @@ export function useStandings(year: number, type?: "driver" | "constructor") {
       const data = await api.get(`/api/v1/standings/${year}`, { params });
       return StandingsResponseSchema.parse(data);
     },
+    enabled,
   });
 }
 

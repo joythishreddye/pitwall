@@ -142,7 +142,7 @@ The lines in each view (from the approved mockup; the wording can tighten, the f
 |---|---|
 | Race week | RACE WEEK ("Race week: {city}, round {N} of {total}."; detail: the circuit, the first session, qualifying, lights out) · TITLE ("{champion} is champion: N points clear." once decided, else "X leads by N, with M left.") · SECOND PLACE (once the title is decided and two or more can still finish second; while it's open, the leader can still finish second) · TEAMS (when the constructors' title is decided) · LAST YEAR (last year's winner at this circuit and his grid slot; detail: the podium and the pole) |
 | After a race | RESULT × 3 (winner and his grid slot; second, plus his championship position when it's P2; third, or "two {team} on the podium") · TITLE (when decided, with the points he scored in this race) · NEXT RACE (where and when, or "No {next season} dates yet." when no later race is in the data; detail: the round and the races after it) |
-| Off-season | CHAMPION · SECOND PLACE · TEAMS · REPLAYS (only once race-page replays exist: brief 003) · NEXT SEASON (round 1's date when it's in the data, else "No {next season} dates yet.") |
+| Off-season | CHAMPION · SECOND PLACE · TEAMS · REPLAYS (only once race-page replays exist: brief 003) · NEXT SEASON (round 1's date when it's in the data, else "{next season}'s dates aren't in my data yet.": F1 publishes the calendar months before the data source lists it) |
 
 **Race week before a season's first result** (the run-up to an opener) has no standings for that season yet, so
 the lines and chips that need them change. TITLE says "{champion} is the reigning champion." and TEAMS says "{team}
