@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { heroPhotoSrcSet } from "@/lib/home";
 import { cn } from "@/lib/utils";
 
 /**
@@ -64,7 +65,10 @@ function Slab({
   wide?: boolean;
 }) {
   const [failed, setFailed] = useState<string | null>(null);
+  // A bigger size that fails falls back to the plain link before the photo is dropped
+  const [plainOnly, setPlainOnly] = useState<string | null>(null);
   const shown = photo && photo !== failed ? photo : null;
+  const candidates = shown && plainOnly !== shown ? heroPhotoSrcSet(shown) : undefined;
   return (
     <>
       <div
@@ -84,15 +88,20 @@ function Slab({
         </div>
       )}
       {shown && (
-        // A plain img: F1's media host; one that fails to load is dropped, leaving the slab
+        // A plain img: F1's media host; one whose plain link fails too is dropped, leaving the slab
         <img
+          // A new img for the plain link: taking the srcset off the same one didn't load it (e2e, Dec 2)
+          key={candidates ? "sized" : "plain"}
           src={shown}
+          srcSet={candidates}
+          // One size rule for both slabs (the hidden one still loads), so the browser fetches one photo
+          sizes="(min-width: 1200px) 560px, 240px"
           alt=""
           className={cn(
             "absolute bottom-0 w-auto object-contain object-bottom",
             wide ? "right-[14%] h-[78%]" : "right-[16%] h-[92%]",
           )}
-          onError={() => setFailed(shown)}
+          onError={() => (candidates ? setPlainOnly(shown) : setFailed(shown))}
         />
       )}
       {/* The slab and photo fade into the ground at the foot */}

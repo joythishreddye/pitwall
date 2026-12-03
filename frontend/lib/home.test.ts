@@ -7,6 +7,7 @@ import {
   formatPoints,
   gridWords,
   hasSprint,
+  heroPhotoSrcSet,
   holdsGrandPrix,
   nextRace,
   offSeasonChampion,
@@ -289,5 +290,26 @@ describe("standings that hold their round's Grand Prix", () => {
   it("doesn't with no round or no drivers", () => {
     expect(holdsGrandPrix(table(0, []))).toBe(false);
     expect(holdsGrandPrix({ round: 3, driver_standings: null })).toBe(false);
+  });
+});
+
+describe("the hero photo", () => {
+  const ant =
+    "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/K/ANDANT01_Kimi_Antonelli/andant01.png.transform/2col/image.png";
+
+  it("offers F1's 206, 432 and 658px photos of the same driver, so the desktop hero isn't stretched", () => {
+    expect(heroPhotoSrcSet(ant)?.split(", ")).toEqual([
+      ant + " 206w",
+      ant.replace("/2col/", "/4col/") + " 432w",
+      ant.replace("/2col/", "/6col/") + " 658w",
+    ]);
+  });
+
+  it("starts from the API's own 1col link too", () => {
+    expect(heroPhotoSrcSet(ant.replace("/2col/", "/1col/"))).toBe(heroPhotoSrcSet(ant));
+  });
+
+  it("leaves a link that isn't one of F1's sized photos alone", () => {
+    expect(heroPhotoSrcSet("https://example.com/photo.png")).toBeUndefined();
   });
 });

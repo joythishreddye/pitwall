@@ -777,6 +777,28 @@ test("a face whose photo failed tries the newer link a later briefing brings", a
   await expect(code).toHaveCount(0);
 });
 
+test("the hero photo falls back to F1's plain link when its bigger sizes fail", async ({ page }) => {
+  const plain = "https://media.formula1.com/drivers/antonelli.png.transform/2col/image.png";
+  // Only the plain 2col link loads: the bigger sizes in the srcset go to a blocked host (beforeEach)
+  await page.route(plain, (route) => route.fulfill({ contentType: "image/png", body: PHOTO }));
+  await openChangedBriefing<AfterRace>(page, "after-race-qatar", "2026-11-29T20:00:00Z", (b) => ({
+    ...b,
+    picture: {
+      ...b.picture,
+      podium: b.picture.podium.map((p, i) => (i === 0 ? { ...p, headshotUrl: plain.replace("/2col/", "/1col/") } : p)),
+    },
+  }));
+  // Both slabs hold the photo (the hidden one loads too); each drops its srcset and shows the plain link.
+  // The slabs are the hero's own children; the podium's face tiles sit inside its words
+  const photos = hero(page).locator(':scope > [aria-hidden="true"] img');
+  await expect(photos).toHaveCount(2);
+  for (const photo of await photos.all()) {
+    await expect(photo).not.toHaveAttribute("srcset");
+    await expect(photo).toHaveAttribute("src", plain);
+    await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
+  }
+});
+
 // The page makes one briefing request, so a failed one leaves nothing to show but the retry notice.
 test("a briefing that doesn't arrive says so, keeps its notice through a failed retry, then loads", async ({
   page,

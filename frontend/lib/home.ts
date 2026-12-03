@@ -266,3 +266,19 @@ export function startInZone(at: Date, timeZone: string | undefined): string {
   const dayPeriod = get("dayPeriod").toLowerCase().replace(/\./g, "");
   return `${get("weekday")} ${get("day")} ${get("month")} · ${get("hour")}:${get("minute")} ${dayPeriod} ${get("timeZoneName")}`;
 }
+
+/** F1's square driver photos come in widths named by its "Ncol" transforms; 6col is the largest worth a hero. */
+const F1_PHOTO_WIDTHS = [
+  ["2col", 206],
+  ["4col", 432],
+  ["6col", 658],
+] as const;
+
+/**
+ * The hero photo's candidates, so the browser picks the width it draws (the desktop hero stands about 480px tall,
+ * where the 206px photo blurs); undefined for a link that isn't one of F1's sized photos.
+ */
+export function heroPhotoSrcSet(url: string): string | undefined {
+  if (!/\/\d+col\//.test(url)) return undefined;
+  return F1_PHOTO_WIDTHS.map(([size, width]) => `${url.replace(/\/\d+col\//, `/${size}/`)} ${width}w`).join(", ");
+}
