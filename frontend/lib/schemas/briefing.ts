@@ -87,7 +87,7 @@ export const BriefingSchema = z.object({
   meta: z.string(),
   intro: z.string(),
   lines: z.array(BriefingLineSchema),
-  // The standings' top 10 with their photos, for the tables. Optional: the page may deploy before the API sends it
+  // Every driver in the drivers' table the page shows, with his photo. Optional: the page may deploy before the API sends it
   faces: z.array(FaceSchema).optional(),
   chips: z.array(z.string()),
   picture: PictureSchema,

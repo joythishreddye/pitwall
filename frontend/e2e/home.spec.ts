@@ -865,24 +865,30 @@ test("a face whose photo failed tries the newer link a later briefing brings", a
   await expect(code).toHaveCount(0);
 });
 
-test("the drivers' table shows the photo of a driver no line names", async ({ page }) => {
-  // Live race week on Dec 2 showed photos for ANT and VER alone, the two the lines name; Russell (P3) had his code
-  type WithFaces = { faces: { code: string; headshotUrl: string | null }[] };
-  const russell = "https://media.formula1.com/drivers/russell.png";
-  await page.route(russell, (route) => route.fulfill({ contentType: "image/png", body: PHOTO }));
-  await openChangedBriefing<WithFaces>(page, "race-week-abu-dhabi", "2026-12-02T16:00:00Z", (b) => ({
-    ...b,
-    faces: b.faces.map((f) => (f.code === "RUS" ? { ...f, headshotUrl: russell } : f)),
-  }));
+// Live race week on Dec 2 showed photos for ANT and VER alone, the two the lines name; Russell (P3) had his code.
+// Before 2027's first result the table is 2026's final one, and Verstappen (P2) is in no line.
+for (const { example, at, code } of [
+  { example: "race-week-abu-dhabi", at: "2026-12-02T16:00:00Z", code: "RUS" },
+  { example: "race-week-australia-2027", at: "2027-02-22T04:00:00Z", code: "VER" },
+]) {
+  test(`the drivers' table shows the photo of a driver no line names (${example})`, async ({ page }) => {
+    type WithFaces = { faces: { code: string; headshotUrl: string | null }[] };
+    const photo = `https://media.formula1.com/drivers/${code.toLowerCase()}.png`;
+    await page.route(photo, (route) => route.fulfill({ contentType: "image/png", body: PHOTO }));
+    await openChangedBriefing<WithFaces>(page, example, at, (b) => ({
+      ...b,
+      faces: b.faces.map((f) => (f.code === code ? { ...f, headshotUrl: photo } : f)),
+    }));
 
-  const face = drivers(page).locator('[data-face="RUS"]');
-  await expect(face.locator(`img[src="${russell}"]`)).toHaveCount(1);
-  // The table's faces show from 640px (a phone row has no room); there the photo loads
-  if ((page.viewportSize()?.width ?? 1440) >= 640) {
-    await face.scrollIntoViewIfNeeded();
-    await expect.poll(() => face.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
-  }
-});
+    const face = drivers(page).locator(`[data-face="${code}"]`);
+    await expect(face.locator(`img[src="${photo}"]`)).toHaveCount(1);
+    // The table's faces show from 640px (a phone row has no room); there the photo loads
+    if ((page.viewportSize()?.width ?? 1440) >= 640) {
+      await face.scrollIntoViewIfNeeded();
+      await expect.poll(() => face.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
+    }
+  });
+}
 
 test("the drivers' table still shows the lines' faces from an API that sends no faces list", async ({ page }) => {
   // The page may deploy before the API: an older briefing has the lines' faces alone
