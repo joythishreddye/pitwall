@@ -558,10 +558,10 @@ _OPENER_2027 = {
 _RACE_WEEK_2027 = datetime(2027, 3, 3, 14, tzinfo=UTC)
 
 
-def _reigning_rows(*stored: tuple[str, int]) -> Rows:
-    """ROWS (2026 run to round 3, its rounds 4 and 5 never run) and 2027's
-    opener, with each (kind, round) in ``stored`` adding that table's top row
-    after that round of 2026."""
+def _reigning_rows(*stored: tuple[str, int], rounds: int = 3) -> Rows:
+    """ROWS with a 2026 of ``rounds`` rounds (run to round 3; by default it
+    ends there) and 2027's opener, with each (kind, round) in ``stored`` adding
+    that table's top row after that round of 2026."""
     tops = {"driver": (_B, 27, 2), "constructor": (1, 60, 3)}
     extra = tuple(
         {
@@ -573,13 +573,13 @@ def _reigning_rows(*stored: tuple[str, int]) -> Rows:
     )
     return replace(
         ROWS,
-        races=(*_RACES, _OPENER_2027),
+        races=(*_RACES[:rounds], _OPENER_2027),
         standings=(*ROWS.standings, *extra),
     )
 
 
-def test_last_seasons_champions_need_standings_that_reach_its_last_result() -> None:
-    # 2026's last round with results is 3; both tables are stored after it
+def test_last_seasons_champions_need_standings_that_reach_its_last_round() -> None:
+    # 2026 ends at round 3; both tables are stored after it
     moment = assemble(
         _reigning_rows(("driver", 3), ("constructor", 3)), _RACE_WEEK_2027
     )
@@ -610,6 +610,24 @@ def test_one_table_short_of_the_last_result_names_no_champion(short: str) -> Non
     assert moment.snapshot.reigning is None
 
 
+def test_a_finale_with_nothing_stored_names_no_champion() -> None:
+    # 2026 has 5 rounds, but its results and both tables stop at round 3, as
+    # after a refresh that failed outright: rounds 4 and 5 could have changed
+    # either title
+    rows = _reigning_rows(("driver", 3), ("constructor", 3), rounds=5)
+    moment = assemble(rows, _RACE_WEEK_2027)
+    assert moment.snapshot.reigning is None
+    build_briefing(View.RACE_WEEK, moment.snapshot, "UTC")
+
+
+def test_a_table_short_of_the_finale_names_no_champion_past_the_last_result() -> None:
+    # 2026 ends at round 4, whose results aren't stored: the drivers' table
+    # reaches it, the constructors' stops at round 3 with the last results, so
+    # round 4 could have changed the constructors' title
+    rows = _reigning_rows(("driver", 4), ("constructor", 3), rounds=4)
+    assert assemble(rows, _RACE_WEEK_2027).snapshot.reigning is None
+
+
 def _sprint_finale(rows: Rows) -> Rows:
     """``rows`` with 2026's round 3, its last with results, a sprint weekend."""
     sprint = replace(rows.schedules[(2026, 3)], sprint=True)
@@ -619,9 +637,9 @@ def _sprint_finale(rows: Rows) -> Rows:
 def _whole_tables(
     rnd: int, drivers: tuple[tuple[int, float, int], ...], team_points: float
 ) -> Rows:
-    """2026's two tables stored whole at round ``rnd``: ``drivers`` in order as
-    (driver, points, wins), the one team's points as given and its wins their
-    sum."""
+    """2026, ending at round ``rnd``, with its two tables stored whole there:
+    ``drivers`` in order as (driver, points, wins), the one team's points as
+    given and its wins their sum."""
     tables = (
         *(("driver", d, pos, pts, w) for pos, (d, pts, w) in enumerate(drivers, 1)),
         ("constructor", 1, 1, team_points, sum(w for _, _, w in drivers)),
@@ -631,7 +649,7 @@ def _whole_tables(
     )
     return replace(
         ROWS,
-        races=(*_RACES, _OPENER_2027),
+        races=(*_RACES[:rnd], _OPENER_2027),
         standings=(*ROWS.standings, *standings),
     )
 
@@ -675,9 +693,9 @@ def test_a_season_with_only_top_rows_names_no_champion_on_a_sprint_finale() -> N
 
 
 def test_standings_stored_past_the_last_result_still_name_their_leader() -> None:
-    # Round 4's tables are stored, its Grand Prix win included, though its
-    # results aren't yet: the latest stored round still names the champion (B
-    # on 27), not an order rebuilt to round 3
+    # 2026 ends at round 4, whose tables are stored, its Grand Prix win
+    # included, though its results aren't yet: the latest stored round still
+    # names the champion (B on 27), not an order rebuilt to round 3
     rows = _whole_tables(4, ((_B, 27, 3), (_A, 25, 1), (_C, 15, 0)), 67)
     moment = assemble(rows, _RACE_WEEK_2027)
     reigning = moment.snapshot.reigning

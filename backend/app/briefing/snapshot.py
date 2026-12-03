@@ -876,8 +876,11 @@ def _last_year(rows: Rows, races: Sequence[_Race], race: _Race) -> LastYear | No
 def _reigning(rows: Rows, season: int) -> Reigning | None:
     """Last season's champions: P1 of each table after its last stored round.
 
-    None unless both tables reach the season's last round with results:
-    standings that stop before the finale could name the wrong champion. None
+    None unless the season has results and both tables reach its last round on
+    the calendar: standings that stop before the finale could name the wrong
+    champion, and the last round with results can't stand in for the finale,
+    since a refresh that failed outright leaves the finale with none. A finale
+    on the calendar that was never run names none, which claims less. None
     too when that stored round is a sprint weekend and the table's wins fall
     short of the season's rounds up to it, with results or not (a round whose
     results are missing would otherwise hide the gap): stored after the
@@ -887,10 +890,9 @@ def _reigning(rows: Rows, season: int) -> Reigning | None:
     yet can't be told apart.
     """
     round_of = {r["id"]: r["round"] for r in rows.races if r["season"] == season}
-    run = {round_of[x["race_id"]] for x in rows.results if x["race_id"] in round_of}
-    finale = max(run, default=None)
-    if finale is None:
+    if not any(x["race_id"] in round_of for x in rows.results):
         return None
+    finale = max(round_of.values())
 
     def champion(kind: str) -> dict | None:
         rows_ = [
