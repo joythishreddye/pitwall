@@ -36,8 +36,8 @@ export function HeroFrame({
       <div aria-hidden="true" className="absolute inset-y-0 right-0 hidden w-[52%] min-[1200px]:block">
         <Slab from={from} to={to} numeral={numeral} photo={photo} art={art} wide />
       </div>
-      {/* Above them, below 1200px */}
-      <div aria-hidden="true" className="relative h-[250px] min-[1200px]:hidden">
+      {/* Above them, below 1200px; the band clips the 1's foot, as the section clips the wide one's */}
+      <div aria-hidden="true" className="relative h-[250px] overflow-hidden min-[1200px]:hidden">
         <div className="absolute inset-y-0 right-0 w-[80%]">
           <Slab from={from} to={to} numeral={numeral} photo={photo} art={art} />
         </div>
@@ -81,7 +81,7 @@ function Slab({
       >
         <div className="slab-stripes absolute inset-0" />
       </div>
-      {numeral && <OutlinedOne className={cn("absolute", wide ? "right-[6%] -bottom-10 h-[640px]" : "right-[8%] -bottom-6 h-[300px]")} />}
+      {numeral && <OutlinedOne className={cn("absolute", wide ? "right-[6%] -bottom-10 h-[640px]" : "right-[8%] -bottom-6 h-[256px]")} />}
       {art && (
         <div className={cn("absolute inset-0 flex items-center justify-center", wide ? "pl-[18%]" : "pl-[14%]")}>
           <div className={wide ? "w-[340px]" : "w-[190px]"}>{art}</div>
