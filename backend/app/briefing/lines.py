@@ -682,7 +682,9 @@ def _after_race(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[
             )
         else:
             lines.append(_open_title(s, f, leader))
-    if latest.climber is not None:
+    # A climber who finished on the podium is in the hero already, with the
+    # slot he started from ("from P17"), so a line would only repeat him
+    if latest.climber is not None and latest.climber.position > 3:
         lines.append(_climber_line(latest.climber))
     if latest.retired is not None:
         lines.append(_out_line(latest.retired, at, latest.laps))

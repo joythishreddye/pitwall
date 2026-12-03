@@ -481,6 +481,20 @@ def test_a_climber_from_the_pit_lane_reads_as_the_pit_lane() -> None:
     assert b.lines[1].detail.endswith("up 1 place.")
 
 
+def test_a_climber_on_the_podium_is_left_to_the_hero() -> None:
+    # The hero's podium says where each of the three started, so a climber
+    # among them gets no line (2025-26: 7 of 46 races)
+    latest = replace(
+        AFTER_VEGAS.latest, climber=Climber("RUS", "Russell", "Mercedes", 5, 3, 2)
+    )
+    b = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, latest=latest), "UTC")
+    assert _tags(b) == ["TITLE", "OUT"]
+
+    fourth = replace(latest, climber=Climber("LEC", "Leclerc", "Ferrari", 12, 4, 8))
+    b = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, latest=fourth), "UTC")
+    assert _tags(b) == ["TITLE", "CLIMBER", "OUT"]
+
+
 def test_after_the_last_race_with_no_later_race_in_the_data() -> None:
     latest = replace(AFTER_VEGAS.latest, race=ABU_DHABI)
     snap = replace(

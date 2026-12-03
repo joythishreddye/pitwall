@@ -416,7 +416,9 @@ async def test_each_face_carries_its_drivers_team_for_the_tile_colour(
 async def test_after_a_race_the_faces_take_the_podiums_teams(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    example = BY_SLUG["after-race-las-vegas"]
+    # Abu Dhabi: the champion's TITLE face is on the podium (P2), so the test
+    # reads the podium's team (a podium climber no longer gets a line)
+    example = BY_SLUG["after-race-abu-dhabi"]
     response = await _get(
         monkeypatch, FakeSupabase(example_tables(example)), example.now
     )
@@ -424,7 +426,7 @@ async def test_after_a_race_the_faces_take_the_podiums_teams(
     body = response.json()
     team_of = {p["code"]: p["teamId"] for p in body["picture"]["podium"]}
     faces = [f for line in body["lines"] for f in line["drivers"]]
-    assert faces
+    assert any(f["code"] in team_of for f in faces)
     assert all(f["teamId"] == team_of.get(f["code"], f["teamId"]) for f in faces)
     assert all(f["teamId"] for f in faces)
 

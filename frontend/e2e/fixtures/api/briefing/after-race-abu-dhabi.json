@@ -22,20 +22,6 @@
       "teamId": null
     },
     {
-      "tag": "CLIMBER",
-      "call": "Antonelli gained the most places: 3rd on the grid to 2nd.",
-      "detail": "Antonelli started from 3rd on the grid and finished 2nd for Mercedes, up 1 place.",
-      "drivers": [
-        {
-          "code": "ANT",
-          "headshotUrl": null,
-          "teamId": "mercedes"
-        }
-      ],
-      "icon": null,
-      "teamId": null
-    },
-    {
       "tag": "OUT",
       "call": "No retirements in Abu Dhabi.",
       "detail": "Nobody retired from the race in Abu Dhabi.",

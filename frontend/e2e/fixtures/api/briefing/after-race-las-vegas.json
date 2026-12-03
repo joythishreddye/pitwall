@@ -22,20 +22,6 @@
       "teamId": null
     },
     {
-      "tag": "CLIMBER",
-      "call": "Piastri gained the most places: 17th on the grid to 3rd.",
-      "detail": "Piastri started from 17th on the grid and finished 3rd for McLaren, up 14 places.",
-      "drivers": [
-        {
-          "code": "PIA",
-          "headshotUrl": null,
-          "teamId": "mclaren"
-        }
-      ],
-      "icon": null,
-      "teamId": null
-    },
-    {
       "tag": "OUT",
       "call": "Pérez retired after 17 laps, Lindblad after 19, Alonso after 49.",
       "detail": "Retired in Las Vegas: Pérez (Cadillac F1 Team) after 17 of 50 laps, Lindblad (RB F1 Team) after 19 and Alonso (Aston Martin) after 49.",
