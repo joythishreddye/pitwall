@@ -281,6 +281,10 @@ class Moment:
     # Each driver's championship points by driver ref, which the title fight
     # picture must end on
     points_by_ref: Mapping[str, float]
+    # The drivers' table the homepage shows, by code in its order: the
+    # season's standings, or before its first result last season's last
+    # stored table (race week shows that one); the page sends each one's photo
+    table: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -836,6 +840,29 @@ def assemble(rows: Rows, now: datetime) -> Moment:
             for did, points, _ in drivers
             if (ref := rows.drivers.get(did, {}).get("ref"))
         },
+        table=(
+            tuple(d.code for d in standings)
+            if standings
+            else _last_table(rows, season_no - 1)
+        ),
+    )
+
+
+def _last_table(rows: Rows, season: int) -> tuple[str, ...]:
+    """``season``'s drivers in its last stored table, by code in order, or
+    none: the table the homepage shows in race week before the next season's
+    first result."""
+    table = [
+        s for s in rows.standings if s["season"] == season and s["type"] == "driver"
+    ]
+    if not table:
+        return ()
+    last = max(s["round"] for s in table)
+    return tuple(
+        _code(rows.drivers.get(s["entity_id"], {}))
+        for s in sorted(
+            (s for s in table if s["round"] == last), key=lambda s: s["position"]
+        )
     )
 
 

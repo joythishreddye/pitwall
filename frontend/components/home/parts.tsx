@@ -175,11 +175,12 @@ export function Face({
   );
 }
 
-const BOX_LABELS = ["DAYS", "HRS", "MIN"] as const;
+const BOX_LABELS = ["DAYS", "HRS", "MIN", "SEC"] as const;
 
 /**
- * LIGHTS OUT IN over three boxes (days, hours, minutes), counting on the page's own clock to an instant
- * ("2026-12-06T13:00:00Z"). `large` is the race week hero's size; the next race panel's is smaller.
+ * LIGHTS OUT IN over four boxes (days, hours, minutes, seconds), ticking each second on the page's own clock to an
+ * instant ("2026-12-06T13:00:00Z"). `large` is the race week hero's size; the next race panel's is smaller. Phones
+ * get narrower boxes, so all four fit at 360px (the hero's 4 × 72 + 3 × 8 = 312, the panel's 4 × 64 + 24 = 280).
  */
 export function CountdownBoxes({ start, large }: { start: string; large?: boolean }) {
   // The hook takes the instant's date and its zoned time
@@ -195,7 +196,9 @@ export function CountdownBoxes({ start, large }: { start: string; large?: boolea
             key={BOX_LABELS[i]}
             className={cn(
               "flex flex-col items-center justify-center border border-pw-rule",
-              large ? "h-[88px] w-[84px] bg-pw-panel md:h-[96px] md:w-[104px]" : "h-[72px] w-[76px] bg-pw-ground",
+              large
+                ? "h-[84px] w-[72px] bg-pw-panel md:h-[96px] md:w-[104px]"
+                : "h-[68px] w-16 bg-pw-ground md:h-[72px] md:w-[76px]",
             )}
           >
             <span

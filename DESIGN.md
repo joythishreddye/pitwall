@@ -199,10 +199,12 @@ on file ahead and no fresh news, see open question 6.
   (17px 600, `meta`, letter spacing 0.09em: "QATAR GRAND PRIX · ROUND 22 OF 23 · SUN 29 NOV"), the name in
   capitals at hero size and a subline in the story's colour (the team's, `red-text` for the race week, `news`
   for a top story), a one-paragraph standfirst (Barlow 21px 500, `secondary`, at most 760px wide), then either
-  three stats (38px 700 numbers over 14px labels) or the countdown, and two buttons: a filled white one (FULL
-  RESULT, RACE WEEKEND) and an outline one (ASK ABOUT THIS RACE). On the right: the team slab (52% wide, a
-  diagonal clip, the team colour fading to clear, thin white stripes at 7%), the driver photo fading into the
-  ground, and the outlined numeral.
+  three stats (38px 700 numbers over 14px labels) or the countdown (four boxes, DAYS, HRS, MIN and SEC, ticking
+  each second), and two buttons: a filled white one (FULL RESULT, RACE WEEKEND) and an outline one (ASK ABOUT THIS
+  RACE). On the right: the team slab (52% wide, a diagonal clip, the team colour fading to clear, thin white stripes
+  at 7%), the driver photo fading into the ground, and the outlined numeral; in race week, the circuit's outline on
+  a square up to 520px wide (the drawings are square, so a tall track takes the height), and most of the band's
+  height above the words on tablets and phones.
 - **After a race,** the podium sits in the hero (P2 and P3 beside the winner: a 48px numeral, the face tile, the
   name in 28px 800 italic, team and grid slot in 14px muted, the time or gap in 23px 700). Under it, the race in
   four moments on a lap-by-lap leader bar, hidden until the race's lap and pit data is in.
@@ -217,8 +219,8 @@ on file ahead and no fresh news, see open question 6.
   stored standings reach the season's last raced round, never a partial table); FULL STANDINGS links on.
 - **The next race:** ROUND n OF n, the name (48px 800 italic) over "Grand Prix" or, at the last round, "The season
   finale" (22px 800 italic, `text`), as the hero says it, so "Hungarian" still reads as its race; the circuit line (15px 600 muted), LIGHTS OUT IN
-  in `red-text` over the countdown (36 to 48px 800 digits, 13px labels), the local start time (16px 600) and the
-  circuit's outline.
+  in `red-text` over the countdown (the hero's four boxes; 36 to 48px 800 digits, 13px labels), the local start time
+  (16px 600) and the circuit's outline.
 - On a phone the same sections stack in the same order, at the phone sizes above.
 
 ## Checks

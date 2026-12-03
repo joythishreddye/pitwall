@@ -127,6 +127,9 @@ class BriefingPage(_Out):
     meta: str
     intro: str
     lines: list[BriefingLine]
+    # Every driver in the drivers' table the page shows, in its order, with
+    # his photo: a face on each row, not only where a line names him
+    faces: list[Face]
     chips: list[str]
     picture: Picture
     # The next instant the clock alone changes this page: refetch then. None
@@ -304,6 +307,10 @@ def briefing_page(
                 team_id=line.team_id,
             )
             for line in briefing.lines
+        ],
+        faces=[
+            Face(code=c, headshot_url=headshot(c), team_id=team_of.get(c))
+            for c in moment.table
         ],
         chips=list(briefing.chips),
         picture=picture,

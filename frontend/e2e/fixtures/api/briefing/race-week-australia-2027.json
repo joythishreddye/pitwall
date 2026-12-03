@@ -52,6 +52,133 @@
       "teamId": null
     }
   ],
+  "faces": [
+    {
+      "code": "ANT",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "VER",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "RUS",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "NOR",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "HAM",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "LEC",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "PIA",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "HAD",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "LAW",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "GAS",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "LIN",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "COL",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "BEA",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "BOR",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "HUL",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "SAI",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "OCO",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "ALO",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "ALB",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "TSU",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "HIR",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "STR",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "BOT",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "PER",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "CAM",
+      "headshotUrl": null,
+      "teamId": null
+    }
+  ],
   "chips": [
     "When does the race start?",
     "How did Antonelli win the 2026 title?",

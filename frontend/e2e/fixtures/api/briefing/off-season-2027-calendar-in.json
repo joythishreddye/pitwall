@@ -57,6 +57,133 @@
       "teamId": null
     }
   ],
+  "faces": [
+    {
+      "code": "ANT",
+      "headshotUrl": null,
+      "teamId": "mercedes"
+    },
+    {
+      "code": "VER",
+      "headshotUrl": null,
+      "teamId": "red_bull"
+    },
+    {
+      "code": "RUS",
+      "headshotUrl": null,
+      "teamId": "mercedes"
+    },
+    {
+      "code": "NOR",
+      "headshotUrl": null,
+      "teamId": "mclaren"
+    },
+    {
+      "code": "HAM",
+      "headshotUrl": null,
+      "teamId": "ferrari"
+    },
+    {
+      "code": "LEC",
+      "headshotUrl": null,
+      "teamId": "ferrari"
+    },
+    {
+      "code": "PIA",
+      "headshotUrl": null,
+      "teamId": "mclaren"
+    },
+    {
+      "code": "HAD",
+      "headshotUrl": null,
+      "teamId": "red_bull"
+    },
+    {
+      "code": "LAW",
+      "headshotUrl": null,
+      "teamId": "rb"
+    },
+    {
+      "code": "GAS",
+      "headshotUrl": null,
+      "teamId": "alpine"
+    },
+    {
+      "code": "LIN",
+      "headshotUrl": null,
+      "teamId": "rb"
+    },
+    {
+      "code": "COL",
+      "headshotUrl": null,
+      "teamId": "alpine"
+    },
+    {
+      "code": "BEA",
+      "headshotUrl": null,
+      "teamId": "haas"
+    },
+    {
+      "code": "BOR",
+      "headshotUrl": null,
+      "teamId": "audi"
+    },
+    {
+      "code": "HUL",
+      "headshotUrl": null,
+      "teamId": "audi"
+    },
+    {
+      "code": "SAI",
+      "headshotUrl": null,
+      "teamId": "williams"
+    },
+    {
+      "code": "OCO",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "ALO",
+      "headshotUrl": null,
+      "teamId": "aston_martin"
+    },
+    {
+      "code": "ALB",
+      "headshotUrl": null,
+      "teamId": "williams"
+    },
+    {
+      "code": "TSU",
+      "headshotUrl": null,
+      "teamId": null
+    },
+    {
+      "code": "HIR",
+      "headshotUrl": null,
+      "teamId": "haas"
+    },
+    {
+      "code": "STR",
+      "headshotUrl": null,
+      "teamId": "aston_martin"
+    },
+    {
+      "code": "BOT",
+      "headshotUrl": null,
+      "teamId": "cadillac"
+    },
+    {
+      "code": "PER",
+      "headshotUrl": null,
+      "teamId": "cadillac"
+    },
+    {
+      "code": "CAM",
+      "headshotUrl": null,
+      "teamId": "haas"
+    }
+  ],
   "chips": [
     "How did Antonelli win the 2026 title?",
     "Who's second overall?",

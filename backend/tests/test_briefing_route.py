@@ -413,6 +413,68 @@ async def test_each_face_carries_its_drivers_team_for_the_tile_colour(
     assert all(faces.values())
 
 
+@pytest.mark.parametrize(
+    "slug",
+    [
+        "race-week-abu-dhabi",
+        "after-race-abu-dhabi",
+        "off-season-2026",
+        # Before 2027's first result: the page shows 2026's final table
+        "race-week-australia-2027",
+    ],
+)
+async def test_every_driver_in_the_table_gets_a_face(
+    monkeypatch: pytest.MonkeyPatch, slug: str
+) -> None:
+    # The homepage's tables show each row's photo, not only the drivers a line
+    # names (live race week on Dec 2 showed ANT's and VER's alone)
+    example = BY_SLUG[slug]
+    rows = example_tables(example)
+    response = await _get(monkeypatch, FakeSupabase(rows), example.now)
+
+    body = response.json()
+    faces = body["faces"]
+    codes = [f["code"] for f in faces]
+    named = {f["code"] for line in body["lines"] for f in line["drivers"]}
+    assert len(codes) == len(set(codes)) >= 20
+    assert set(codes[:5]) - named, "a driver no line names still gets his face"
+    # The shipped 2026 photo links file has every one of the examples' top 5
+    assert all(f["headshotUrl"] for f in faces[:5])
+
+
+@pytest.mark.parametrize("slug", ["race-week-abu-dhabi", "race-week-australia-2027"])
+async def test_the_faces_follow_the_table_the_page_shows(
+    monkeypatch: pytest.MonkeyPatch, slug: str
+) -> None:
+    example = BY_SLUG[slug]
+    db = FakeSupabase(example_tables(example))
+    response = await _get(monkeypatch, db, example.now)
+
+    faces = [f["code"] for f in response.json()["faces"]]
+    moment = assemble(load_rows(db), example.now)
+    if moment.snapshot.standings:
+        assert faces == [d.code for d in moment.snapshot.standings]
+    else:
+        # Last season's final table, in its order
+        last = max(
+            s["round"]
+            for s in db.tables["standings"]
+            if s["season"] == moment.snapshot.season - 1 and s["type"] == "driver"
+        )
+        final = sorted(
+            (
+                s
+                for s in db.tables["standings"]
+                if s["season"] == moment.snapshot.season - 1
+                and s["type"] == "driver"
+                and s["round"] == last
+            ),
+            key=lambda s: s["position"],
+        )
+        drivers = {d["id"]: d for d in db.tables["drivers"]}
+        assert faces == [drivers[s["entity_id"]]["code"] for s in final]
+
+
 async def test_after_a_race_the_faces_take_the_podiums_teams(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -213,10 +213,12 @@ export function formatPoints(points: number): string {
   return Number.isInteger(points) ? String(points) : points.toFixed(1);
 }
 
-/** The countdown's three boxes, two digits each: days, hours, minutes. */
-export function countdownBoxes(left: { days: number; hours: number; minutes: number } | null): string[] {
-  const parts = left ?? { days: 0, hours: 0, minutes: 0 };
-  return [parts.days, parts.hours, parts.minutes].map((n) => String(Math.max(0, n)).padStart(2, "0"));
+/** The countdown's four boxes, two digits each: days, hours, minutes, seconds. */
+export function countdownBoxes(
+  left: { days: number; hours: number; minutes: number; seconds: number } | null,
+): string[] {
+  const parts = left ?? { days: 0, hours: 0, minutes: 0, seconds: 0 };
+  return [parts.days, parts.hours, parts.minutes, parts.seconds].map((n) => String(Math.max(0, n)).padStart(2, "0"));
 }
 
 /** A calendar race's start as an instant, from its UTC date and time ("2026-12-06", "13:00:00"); null with no time. */

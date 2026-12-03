@@ -21,8 +21,18 @@ export function raceStart(date: string, time?: string | null): number {
 }
 
 /**
+ * How long to wait, in milliseconds, before the next tick when `diff` milliseconds are left: just past the next whole
+ * second to the start, so the shown seconds step one at a time. A plain 1 s interval drifts across those boundaries
+ * and can skip or repeat a second, which the SEC box would show.
+ */
+export function msToNextTick(diff: number): number {
+  return (diff % 1000) + 20;
+}
+
+/**
  * Returns a live countdown to a race's start: its ISO date (YYYY-MM-DD) and its UTC start time,
- * when there is one. Updates every second. Returns null until mounted (SSR-safe).
+ * when there is one. Updates each second, just past each whole second to the start, until it reaches zero.
+ * Returns null until mounted (SSR-safe).
  */
 export function useCountdown(
   targetDate: string | undefined,
@@ -34,14 +44,16 @@ export function useCountdown(
     if (!targetDate) return;
     const target = raceStart(targetDate, targetTime);
 
+    let id: ReturnType<typeof setTimeout> | undefined;
+
     const tick = () => {
       const diff = target - Date.now();
       setRemaining(Math.max(0, diff));
+      if (diff > 0) id = setTimeout(tick, msToNextTick(diff));
     };
 
     tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
+    return () => clearTimeout(id);
   }, [targetDate, targetTime]);
 
   if (remaining === null) return null;

@@ -69,7 +69,7 @@ function stats(scope: Locator) {
   );
 }
 
-/** The countdown's three boxes: days, hours, minutes. */
+/** The countdown's four boxes: days, hours, minutes, seconds. */
 function countdown(scope: Locator) {
   return scope.getByRole("timer", { name: "Time to the race" }).locator("[data-value]").allTextContents();
 }
@@ -111,7 +111,7 @@ test("after a race: the winner's hero with the podium, the engineer's three line
   // The name in two lines, as the hero's: the finale's over "The season finale", any other race's over "Grand Prix"
   await expect(next).toContainText("ABU DHABI THE SEASON FINALE");
   await expect(next).toContainText("YAS MARINA CIRCUIT · 5.281 KM · 16 TURNS");
-  expect(await countdown(next)).toEqual(["06", "17", "00"]);
+  expect(await countdown(next)).toEqual(["06", "17", "00", "00"]);
   await expect(next).toContainText("Sun 6 Dec · 5:00 am PST");
   await page.waitForLoadState("networkidle");
   await expect(page).toHaveScreenshot("home-after-race.png", { fullPage: true });
@@ -124,7 +124,7 @@ test("race week: the race's hero with its countdown and stakes, the sessions, th
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("ABU DHABI THE SEASON FINALE");
   await expect(hero(page)).toContainText("ROUND 23 OF 23 · FRI 4 TO SUN 6 DEC");
   await expect(hero(page)).toContainText("YAS MARINA CIRCUIT · 5.281 KM · 16 TURNS");
-  expect(await countdown(hero(page))).toEqual(["03", "21", "00"]);
+  expect(await countdown(hero(page))).toEqual(["03", "21", "00", "00"]);
   await expect(hero(page)).toContainText("WHAT'S AT STAKE · NO SPRINT THIS WEEKEND");
   expect(await stats(hero(page))).toEqual([
     ["MOST POINTS A DRIVER CAN SCORE", "25"],
@@ -224,7 +224,7 @@ test("race week before 2027's opener counts down with no session times yet, over
 }) => {
   await openBriefing(page, "race-week-australia-2027", "2027-02-22T04:00:00Z");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("AUSTRALIAN GRAND PRIX");
-  expect(await countdown(hero(page))).toEqual(["13", "00", "00"]);
+  expect(await countdown(hero(page))).toEqual(["13", "00", "00", "00"]);
   await expect(weekend(page)).toContainText("The session times aren't out yet.");
   // With no session times the weekend's shape isn't known, so its stakes wait
   await expect(hero(page)).not.toContainText("WHAT'S AT STAKE");
@@ -638,6 +638,65 @@ async function stepUntil(page: Page, ready: Locator, count: number) {
   }).toPass({ timeout: 10_000 });
 }
 
+test("the race week countdown ticks each second", async ({ page }) => {
+  const at = "2026-12-02T16:00:00Z";
+  const saved = await savedBriefing<RaceWeek>("race-week-abu-dhabi");
+  await openPausedAt(page, at, saved, () => saved, "race-week-abu-dhabi");
+  const boxes = hero(page).getByRole("timer", { name: "Time to the race" }).locator("[data-value]");
+  await stepUntil(page, boxes, 4);
+  // Stepping to the page's first frames moves the clock a few milliseconds past 3 days 21 hours, so it may read 20:59:59
+  await expect(boxes).toHaveText(["03", /^2[01]$/, /^\d\d$/, /^\d\d$/]);
+  await expect(hero(page).getByRole("timer")).toContainText("SEC");
+
+  // Each second the SEC box steps down by exactly one, without a new briefing
+  const sec = boxes.nth(3);
+  for (let i = 0; i < 3; i += 1) {
+    const before = Number(await sec.textContent());
+    await page.clock.runFor(1000);
+    await expect(sec).toHaveText(String((before + 59) % 60).padStart(2, "0"));
+  }
+  await expect(boxes.first()).toHaveText("03");
+});
+
+test("the race week hero draws the circuit large: up to 520px beside the words, most of the band above them", async ({
+  page,
+}) => {
+  // Dec 2: Yas Marina, a tall track, took about 110 × 245px of a 750px slab in a 4:3 box; the drawings are square
+  await openBriefing(page, "race-week-abu-dhabi", "2026-12-02T16:00:00Z");
+  const outline = hero(page).locator("[data-outline]").filter({ visible: true });
+  await expect(outline).toHaveCount(1);
+  const box = await outline.boundingBox();
+  const track = await outline.locator("path").first().boundingBox();
+  if (!box || !track) throw new Error("the outline isn't on screen");
+  expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(1);
+  if ((page.viewportSize()?.width ?? 1440) >= 1200) {
+    expect(box.width).toBeGreaterThanOrEqual(500);
+    expect(track.height).toBeGreaterThanOrEqual(400);
+  } else {
+    expect(box.height).toBeGreaterThanOrEqual(210);
+    expect(track.height).toBeGreaterThanOrEqual(170);
+  }
+});
+
+test("the four countdown boxes fit a 360px phone, in the hero and the next race panel", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const fits = async (scope: Locator) => {
+    const timer = scope.getByRole("timer", { name: "Time to the race" });
+    await expect(timer.locator("[data-value]")).toHaveCount(4);
+    const box = await timer.evaluate((el) => {
+      const last = el.lastElementChild?.getBoundingClientRect();
+      return { scroll: el.scrollWidth, client: el.clientWidth, right: last?.right ?? 0, page: innerWidth };
+    });
+    expect(box.scroll).toBeLessThanOrEqual(box.client);
+    expect(box.right).toBeLessThanOrEqual(box.page - 16);
+  };
+
+  await openBriefing(page, "race-week-abu-dhabi", "2026-12-02T16:00:00Z");
+  await fits(hero(page));
+  await openBriefing(page, "after-race-qatar", "2026-11-29T20:00:00Z");
+  await fits(page.locator('section[aria-labelledby="next-race-heading"]'));
+});
+
 // A session's tags hold only until the briefing's validUntil, its next session start or end. The page asks again at
 // most once a minute and keeps its briefing through a failed ask, so at that moment it stops showing LIVE and NEXT
 // on its own clock and says it's updating, until a newer briefing comes (DESIGN.md: no LIVE label outside a session)
@@ -803,6 +862,52 @@ test("a face whose photo failed tries the newer link a later briefing brings", a
   await stepUntil(page, face.locator(`img[src="${newer}"]`), 1);
   await expect.poll(() => face.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
   await expect(code).toHaveCount(0);
+});
+
+// Live race week on Dec 2 showed photos for ANT and VER alone, the two the lines name; Russell (P3) had his code.
+// Before 2027's first result the table is 2026's final one, and Verstappen (P2) is in no line.
+for (const { example, at, code } of [
+  { example: "race-week-abu-dhabi", at: "2026-12-02T16:00:00Z", code: "RUS" },
+  { example: "race-week-australia-2027", at: "2027-02-22T04:00:00Z", code: "VER" },
+]) {
+  test(`the drivers' table shows the photo of a driver no line names (${example})`, async ({ page }) => {
+    type WithFaces = { faces: { code: string; headshotUrl: string | null }[] };
+    const photo = `https://media.formula1.com/drivers/${code.toLowerCase()}.png`;
+    await page.route(photo, (route) => route.fulfill({ contentType: "image/png", body: PHOTO }));
+    await openChangedBriefing<WithFaces>(page, example, at, (b) => ({
+      ...b,
+      faces: b.faces.map((f) => (f.code === code ? { ...f, headshotUrl: photo } : f)),
+    }));
+
+    const face = drivers(page).locator(`[data-face="${code}"]`);
+    await expect(face.locator(`img[src="${photo}"]`)).toHaveCount(1);
+    // The table's faces show from 640px (a phone row has no room); there the photo loads
+    if ((page.viewportSize()?.width ?? 1440) >= 640) {
+      await face.scrollIntoViewIfNeeded();
+      await expect.poll(() => face.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
+    }
+  });
+}
+
+test("the drivers' table still shows the lines' faces from an API that sends no faces list", async ({ page }) => {
+  // The page may deploy before the API: an older briefing has the lines' faces alone
+  type WithFaces = { faces?: unknown; lines: { drivers: { code: string; headshotUrl: string | null }[] }[] };
+  const antonelli = "https://media.formula1.com/drivers/antonelli.png";
+  await page.route(antonelli, (route) => route.fulfill({ contentType: "image/png", body: PHOTO }));
+  await openChangedBriefing<WithFaces>(page, "race-week-abu-dhabi", "2026-12-02T16:00:00Z", (b) => {
+    const older = { ...b };
+    delete older.faces;
+    return {
+      ...older,
+      lines: b.lines.map((l) => ({
+        ...l,
+        drivers: l.drivers.map((d) => (d.code === "ANT" ? { ...d, headshotUrl: antonelli } : d)),
+      })),
+    };
+  });
+
+  await expect(drivers(page).locator(`[data-face="ANT"] img[src="${antonelli}"]`)).toHaveCount(1);
+  await expect(drivers(page).locator('[data-face="RUS"]').getByText("RUS", { exact: true })).toHaveCount(1);
 });
 
 test("the hero photo falls back to F1's plain link when its bigger sizes fail", async ({ page }) => {
