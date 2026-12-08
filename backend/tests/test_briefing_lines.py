@@ -339,7 +339,7 @@ def test_race_week_before_a_seasons_first_result() -> None:
     assert b.chips == (
         "When does the race start?",
         "How did Antonelli win the 2026 title?",
-        "Who won the teams' title?",
+        "Who won the 2026 teams' title?",
         "Who won here last year?",
     )
 
@@ -601,7 +601,7 @@ def test_the_off_season_with_no_next_season_in_the_data() -> None:
     assert b.chips == (
         "How did Antonelli win the 2026 title?",
         "Who's second overall?",
-        "Who won the teams' title?",
+        "Who won the 2026 teams' title?",
         "Who won the 2026 Abu Dhabi Grand Prix?",
     )
 
@@ -688,7 +688,8 @@ def test_the_off_season_crowns_no_one_a_race_without_a_result_could_still_change
     assert b.chips[0] == "Can anyone catch Antonelli?"
     # 142 clear with 43 left: the teams' title is decided all the same
     assert b.lines[2].call == "Mercedes won the teams' title: 652 points."
-    assert b.chips[2] == "Who won the teams' title?"
+    # Named with its season, since the chat gets the chip's text alone
+    assert b.chips[2] == "Who won the 2026 teams' title?"
 
     # A lead bigger than what's left still names the champion
     clear = build_briefing(View.OFF_SEASON, replace(snap, standings=STANDINGS), "UTC")
@@ -701,7 +702,7 @@ def test_the_off_season_crowns_no_one_a_race_without_a_result_could_still_change
         View.OFF_SEASON, replace(snap, constructors=teams), "UTC"
     )
     assert "TEAMS" not in _tags(open_teams)
-    assert open_teams.chips[2] == "Who leads the teams' title?"
+    assert open_teams.chips[2] == "Who leads the 2026 teams' title?"
 
 
 def test_the_off_season_counts_every_race_without_a_result() -> None:

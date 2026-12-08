@@ -148,7 +148,7 @@ The lines in each view (from the approved mockup; the wording can tighten, the f
 the lines and chips that need them change. TITLE says "{champion} is the reigning champion." and TEAMS says "{team}
 are the reigning team champions." (both last season's). SECOND PLACE drops. The chips "Can anyone catch
 {leader}?" and "Who's fighting for second?" become "How did {champion} win the {last season} title?" and "Who won
-the teams' title?".
+the {last season} teams' title?".
 
 **TRY ASKING chips** (four per view; tapping one sends it):
 - **Race week:** When does the race start? · Can anyone catch {leader}? (once the title is decided: How did {champion}
@@ -160,7 +160,8 @@ the teams' title?".
   data has no story: the engineer couldn't say that Russell lost Qatar's win to floor damage from debris. It names the
   season and the race, since "in Lusail" alone fetched five Lusail races and only the top of 2026's notes.)
 - **Off-season:** How did {champion} win the {season} title? (named in full: the chat gets the chip's text alone) ·
-  Who's second overall? · Who won the teams' title? · When does {next season} start? once next season has a race in
+  Who's second overall? · Who won the {season} teams' title? (Dec 8, 2026: the season named, since in January
+  "the teams' title" could be next season's) · When does {next season} start? once next season has a race in
   the data, and until then Who won the {season} {last race}? ("the 2026 Abu Dhabi Grand Prix")
   (Dec 8, 2026: the data listed no 2027 race, so the chat could only say it didn't know when 2027 starts.)
 

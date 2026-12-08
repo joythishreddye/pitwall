@@ -563,7 +563,7 @@ def _race_week(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[s
         chips = [
             "When does the race start?",
             f"How did {reigning.champion.last} win the {reigning.season} title?",
-            "Who won the teams' title?",
+            f"Who won the {reigning.season} teams' title?",
             "Who won here last year?",
         ]
     else:
@@ -847,9 +847,11 @@ def _off_season(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[
         if f.decided
         else f"Can anyone catch {champion}?",
         "Who's second overall?",
-        "Who won the teams' title?"
+        # The season named too: in January "the teams' title" could be next
+        # season's, and the chat gets the chip's text alone
+        f"Who won the {s.season} teams' title?"
         if f.cons_decided
-        else "Who leads the teams' title?",
+        else f"Who leads the {s.season} teams' title?",
         # Until next season has a race in the data, the chat couldn't say
         # when it starts: ask about the season's last race instead
         f"Who won the {s.last_race.season} {s.last_race.name}?"
