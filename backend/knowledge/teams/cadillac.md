@@ -22,16 +22,16 @@ tags:
 - **Points:** 0
 - **Wins:** 0
 - **Podiums:** 0
-- **DNFs:** 16
+- **DNFs:** 17
 
 ## 2026 Driver Breakdown (points include sprints)
 
-- **Sergio Pérez:** 0 pts, best P14 in 22 races
-- **Valtteri Bottas:** 0 pts, best P13 in 22 races
+- **Sergio Pérez:** 0 pts, best P14 in 23 races
+- **Valtteri Bottas:** 0 pts, best P13 in 23 races
 
 ## Statistics since 2018 (not full team history)
 
-- **Race Entries:** 44
+- **Race Entries:** 46
 - **Wins:** 0
 - **Podiums:** 0
 - **Total Points (including sprints):** 0.0

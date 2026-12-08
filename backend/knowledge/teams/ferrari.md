@@ -19,19 +19,19 @@ tags:
 ## 2026 Season Performance
 
 - **Championship Position:** P2
-- **Points:** 531
+- **Points:** 545
 - **Wins:** 2
 - **Podiums:** 13
 - **DNFs:** 4
 
 ## 2026 Driver Breakdown (points include sprints)
 
-- **Lewis Hamilton:** 275 pts, best P1 in 22 races
-- **Charles Leclerc:** 256 pts, best P1 in 22 races
+- **Lewis Hamilton:** 283 pts, best P1 in 23 races
+- **Charles Leclerc:** 262 pts, best P1 in 23 races
 
 ## Statistics since 2018 (not full team history)
 
-- **Race Entries:** 390
+- **Race Entries:** 392
 - **Wins:** 21
 - **Podiums:** 122
-- **Total Points (including sprints):** 4070.5
+- **Total Points (including sprints):** 4084.5

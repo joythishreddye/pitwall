@@ -20,7 +20,7 @@ tags:
 
 ## Statistics since 2018 (not full career totals)
 
-- **Races:** 3
+- **Races:** 4
 - **Wins:** 0
 - **Podiums:** 0
 - **Pole Positions:** 0
@@ -32,12 +32,13 @@ tags:
 - **Points (including sprints):** 0
 - **Wins:** 0
 - **Podiums:** 0
-- **Best Finish:** P16
+- **Best Finish:** P15
 - **DNFs:** 0
-- **Races Entered:** 3
+- **Races Entered:** 4
 
 ## Recent Results (2026)
 
 - Round 20 Brazilian Grand Prix: P20 (started P11)
 - Round 21 Las Vegas Grand Prix: P16 (started P15)
 - Round 22 Qatar Grand Prix: P16 (started P18)
+- Round 23 Abu Dhabi Grand Prix: P15 (started P18)

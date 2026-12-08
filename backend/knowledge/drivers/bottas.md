@@ -20,7 +20,7 @@ tags:
 
 ## Statistics since 2018 (not full career totals)
 
-- **Races:** 171
+- **Races:** 172
 - **Wins:** 7
 - **Podiums:** 45
 - **Pole Positions:** 15
@@ -33,13 +33,13 @@ tags:
 - **Wins:** 0
 - **Podiums:** 0
 - **Best Finish:** P13
-- **DNFs:** 10
-- **Races Entered:** 22
+- **DNFs:** 11
+- **Races Entered:** 23
 
 ## Recent Results (2026)
 
-- Round 18 United States Grand Prix: retired (started P19)
 - Round 19 Mexico City Grand Prix: retired (started P21)
 - Round 20 Brazilian Grand Prix: did not start
 - Round 21 Las Vegas Grand Prix: P18 (started P19)
 - Round 22 Qatar Grand Prix: P19 (started P21)
+- Round 23 Abu Dhabi Grand Prix: retired (started P21)

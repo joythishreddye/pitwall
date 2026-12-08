@@ -19,19 +19,19 @@ tags:
 ## 2026 Season Performance
 
 - **Championship Position:** P6
-- **Points:** 87
+- **Points:** 89
 - **Wins:** 0
 - **Podiums:** 0
 - **DNFs:** 5
 
 ## 2026 Driver Breakdown (points include sprints)
 
-- **Pierre Gasly:** 52 pts, best P5 in 22 races
-- **Franco Colapinto:** 35 pts, best P6 in 22 races
+- **Pierre Gasly:** 54 pts, best P5 in 23 races
+- **Franco Colapinto:** 35 pts, best P6 in 23 races
 
 ## Statistics since 2018 (not full team history)
 
-- **Race Entries:** 272
+- **Race Entries:** 274
 - **Wins:** 1
 - **Podiums:** 6
-- **Total Points (including sprints):** 622.0
+- **Total Points (including sprints):** 624.0
