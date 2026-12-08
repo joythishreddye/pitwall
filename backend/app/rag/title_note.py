@@ -1,8 +1,10 @@
-"""The chat's title note: one line saying whether the drivers' title is decided.
+"""The chat's title notes: whether the drivers' title is decided, and who won
+the teams' title once it is.
 
-The chat's standings context lists the points; this adds the sum a reader asks
-about ("Has Antonelli won the title?"), from brief 001's title maths
-(app/briefing/title.py) and the season's schedule (app/data/schedule).
+The chat's standings context lists the points; these add the sum a reader asks
+about ("Has Antonelli won the title?", "Who won the teams' title?"), from brief
+001's title maths (app/briefing/title.py) and the season's schedule
+(app/data/schedule).
 """
 
 from __future__ import annotations
@@ -19,6 +21,17 @@ def _pts(points: float) -> str:
 
 def _count(n: int, word: str) -> str:
     return f"1 {word}" if n == 1 else f"{n} {word}s"
+
+
+def _left(
+    rnd: int, schedule: Sequence[RoundSchedule], done: Set[int]
+) -> tuple[int, int]:
+    """The races left after round ``rnd`` (the rounds not in ``done``) and the
+    sprints still to run among them."""
+    left = [r for r in schedule if r.round not in done]
+    # Round rnd's standings are in, so its sprint has run; any other round left
+    # still has its sprint to run
+    return len(left), sum(1 for r in left if r.sprint and r.round != rnd)
 
 
 def title_note(
@@ -47,16 +60,13 @@ def title_note(
     if len(standings) < 2 or not any(r.round == rnd for r in schedule):
         return None
     (leader, first), (second, runner_up) = standings[0], standings[1]
-    left = [r for r in schedule if r.round not in done]
-    if not left:
+    races, sprints = _left(rnd, schedule, done)
+    if not races:
         return f"The {season} season is over: {leader} is the {season} World Champion."
-    # Round rnd's standings are in, so its sprint has run; any other round left
-    # still has its sprint to run
-    sprints = sum(1 for r in left if r.sprint and r.round != rnd)
-    most = points_left("driver", len(left), sprints)
+    most = points_left("driver", races, sprints)
     sprint_text = _count(sprints, "sprint") if sprints else "no sprints"
     span = (
-        f"with {_count(len(left), 'race')} left, where a driver can score at most "
+        f"with {_count(races, 'race')} left, where a driver can score at most "
         f"{most} more points in total ({sprint_text})"
     )
     if first == runner_up:
@@ -69,3 +79,45 @@ def title_note(
             f"so {leader} is the {season} World Champion."
         )
     return f"The {season} drivers' title is still open: {gap} {span}."
+
+
+def team_title_note(
+    season: int,
+    rnd: int,
+    standings: Sequence[tuple[str, float]],
+    schedule: Sequence[RoundSchedule],
+    done: Set[int],
+) -> str | None:
+    """Who won the season's constructors' (teams') title, once it's decided.
+
+    Decided as the briefing decides it (``cons_decided`` in
+    app/briefing/lines.py): no race left, where the final order names the
+    champions even level on points (countback), or a lead bigger than the most
+    a team can score in the races left (a one-two: 43 a race, 15 a sprint).
+
+    Args:
+        season:    The standings' season.
+        rnd:       The round the standings are after.
+        standings: The teams' (name, points) in championship order.
+        schedule:  The season's rounds, as for ``title_note``.
+        done:      The rounds whose Grand Prix the teams' standings include, as
+                   for ``title_note``.
+
+    Returns:
+        One line, or None while the title is open, without two teams, or with a
+        schedule that doesn't list ``rnd``.
+    """
+    if len(standings) < 2 or not any(r.round == rnd for r in schedule):
+        return None
+    (team, first), (second, runner_up) = standings[0], standings[1]
+    races, sprints = _left(rnd, schedule, done)
+    if not races:
+        return f"{team} won the {season} constructors' (teams') title."
+    most = points_left("constructor", races, sprints)
+    if not title_decided([Standing(team, first), Standing(second, runner_up)], most):
+        return None
+    return (
+        f"{team} have won the {season} constructors' (teams') title: "
+        f"{_pts(first - runner_up)} clear of {second} with {_count(races, 'race')} "
+        f"left, where a team can score at most {most} more points."
+    )

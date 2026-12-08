@@ -5,7 +5,7 @@ import json
 import logging
 import math
 import time
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Sequence
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -24,7 +24,8 @@ from app.rag.prompt import build_rag_prompt
 from app.rag.query_embedder import QueryEmbedder
 from app.rag.race_calendar import race_calendar_note, reader_zone, season_rounds
 from app.rag.retriever import RaceRef, Retriever
-from app.rag.title_note import title_note
+from app.rag.title_note import team_title_note, title_note
+from app.schedule import RoundSchedule
 
 logger = logging.getLogger(__name__)
 
@@ -305,15 +306,14 @@ def _season_rounds_run(db: Client, season: int) -> tuple[set[int], set[int]]:
     return set(round_of.values()), {round_of[row["race_id"]] for row in winners}
 
 
-def _title_line(
-    db: Client,
-    season: int,
-    rnd: int,
-    ranked: list[tuple[str, float]],
-    wins: int,
-) -> str | None:
-    """The title note for the standings after round ``rnd``, or None. A failure
-    here skips only the note, never the standings."""
+# The season's schedule and the rounds whose Grand Prix result is stored
+_TitleRounds = tuple[Sequence[RoundSchedule], set[int]]
+
+
+def _title_rounds(db: Client, season: int, rnd: int) -> _TitleRounds | None:
+    """What the title notes for the standings after round ``rnd`` need, or None
+    without a schedule or with a stale one. A failure here skips only the
+    notes, never the standings."""
     try:
         schedule = season_rounds(season)
         if not schedule:
@@ -321,21 +321,108 @@ def _title_line(
         rounds, with_results = _season_rounds_run(db, season)
         if rounds - {r.round for r in schedule}:
             return None  # the races table lists a round the file doesn't: stale
-        done = {r for r in with_results if r <= rnd}
-        # Standings stored after round rnd's sprint carry its number, and stay
-        # one win short of the Grands Prix stored if its result came in first
-        # (the ingest's _has_its_grand_prix check)
-        if rnd in done and wins < len(done):
-            done.discard(rnd)
-        return title_note(season, rnd, ranked, schedule, done)
+        return schedule, with_results
     except Exception:
         logger.warning("Title note skipped for %s round %s", season, rnd, exc_info=True)
         return None
 
 
+def _rounds_done(rnd: int, with_results: set[int], wins: int) -> set[int]:
+    """The rounds whose Grand Prix one kind of standings after round ``rnd``
+    include, from that kind's own ``wins`` (the refresh stores each kind on its
+    own)."""
+    done = {r for r in with_results if r <= rnd}
+    # Standings stored after round rnd's sprint carry its number, and stay
+    # one win short of the Grands Prix stored if its result came in first
+    # (the ingest's _has_its_grand_prix check)
+    if rnd in done and wins < len(done):
+        done.discard(rnd)
+    return done
+
+
+def _title_line(
+    season: int,
+    rnd: int,
+    ranked: list[tuple[str, float]],
+    wins: int,
+    rounds: _TitleRounds | None,
+) -> str | None:
+    """The drivers' title note for the standings after round ``rnd``, or None.
+    A failure here skips only the note, never the standings."""
+    if rounds is None:
+        return None
+    schedule, with_results = rounds
+    try:
+        return title_note(
+            season, rnd, ranked, schedule, _rounds_done(rnd, with_results, wins)
+        )
+    except Exception:
+        logger.warning("Title note skipped for %s round %s", season, rnd, exc_info=True)
+        return None
+
+
+def _constructors_lines(
+    db: Client, season: int, rnd: int, rounds: _TitleRounds | None
+) -> list[str]:
+    """The constructors' standings after the drivers' round, then who won the
+    teams' title once it's decided. Empty when that round has no team rows (the
+    refresh stores each kind on its own, so they can trail by a round) or a read
+    fails: a failure skips only these lines, never the drivers'."""
+    try:
+        standings = (
+            db.table("standings")
+            .select("entity_id, position, points, wins")
+            .eq("type", "constructor")
+            .eq("season", season)
+            .eq("round", rnd)
+            .order("position")
+            .execute()
+        )
+        if not standings.data:
+            return []
+        teams = (
+            db.table("constructors")
+            .select("id, name")
+            .in_("id", [r["entity_id"] for r in standings.data])
+            .execute()
+        )
+        name_of = {t["id"]: t.get("name") or "?" for t in teams.data}
+
+        lines = [f"Constructors' standings, Season {season}, Round {rnd}:"]
+        ranked: list[tuple[str, float]] = []
+        for row in standings.data:
+            name = name_of.get(row["entity_id"], "?")
+            lines.append(
+                f"P{row['position']}. {name} — {row['points']} pts ({row['wins']} wins)"
+            )
+            ranked.append((name, float(row["points"] or 0)))
+        # The refresh stores standings with the teams it knows, so a missing
+        # P2 would make P3's points read as the runner-up's: no title line then
+        top_two = [row["position"] for row in standings.data[:2]] == [1, 2]
+        # and never crown a team whose name didn't come back ("?")
+        named = all(name != "?" for name, _ in ranked[:2])
+        if rounds is not None and top_two and named:
+            schedule, with_results = rounds
+            wins = sum(int(row.get("wins") or 0) for row in standings.data)
+            done = _rounds_done(rnd, with_results, wins)
+            note = team_title_note(season, rnd, ranked, schedule, done)
+            if note:
+                lines.append(note)
+        return lines
+    except Exception:
+        logger.warning(
+            "Constructors' standings skipped for %s round %s",
+            season,
+            rnd,
+            exc_info=True,
+        )
+        return []
+
+
 def _fetch_current_standings_sync(db: Client) -> str | None:
-    """Fetch latest driver standings for context injection (sync): every
-    driver with standings, then whether the title is decided."""
+    """Fetch the latest standings for context injection (sync): every driver
+    with standings, then whether the title is decided, then the constructors'
+    standings after the same round."""
     try:
         result = (
             db.table("standings")
@@ -375,7 +462,7 @@ def _fetch_current_standings_sync(db: Client) -> str | None:
         )
         driver_map = {d["id"]: d for d in drivers.data}
 
-        lines = [f"Season {season}, Round {rnd}:"]
+        lines = [f"Drivers' standings, Season {season}, Round {rnd}:"]
         ranked: list[tuple[str, float]] = []
         for row in standings.data:
             d = driver_map.get(row["entity_id"], {})
@@ -385,9 +472,11 @@ def _fetch_current_standings_sync(db: Client) -> str | None:
             )
             ranked.append((name, float(row["points"] or 0)))
         wins = sum(int(row.get("wins") or 0) for row in standings.data)
-        note = _title_line(db, season, rnd, ranked, wins)
+        rounds = _title_rounds(db, season, rnd)
+        note = _title_line(season, rnd, ranked, wins, rounds)
         if note:
             lines.append(note)
+        lines.extend(_constructors_lines(db, season, rnd, rounds))
         return "\n".join(lines)
     except Exception:
         logger.exception("Failed to fetch standings for chat context")
