@@ -619,6 +619,27 @@ def _climber_line(c: Climber) -> Line:
     )
 
 
+def _out_when(out: Sequence[Retired], laps: int | None = None) -> list[str]:
+    """When each driver retired, first out first: "after 17 laps", then the
+    rest leaning on its word ("after 19"). One out before a lap was done went
+    out on lap 1 ("after 0 laps" read like a bug, Dec 8); the others read as
+    before, since a unit on each would cost a long call its names. With the
+    race's ``laps`` the first driver's reads against them: "after 17 of 50
+    laps", "on lap 1 of 50"."""
+    words: list[str] = []
+    for i, r in enumerate(out):
+        whole = laps if i == 0 else None
+        if r.laps == 0:
+            words.append(f"on lap 1 of {whole}" if whole else "on lap 1")
+        elif whole:
+            words.append(f"after {_pts(r.laps)} of {_count(whole, 'lap')}")
+        elif i == 0:
+            words.append(f"after {_count(r.laps, 'lap')}")
+        else:
+            words.append(f"after {_pts(r.laps)}")
+    return words
+
+
 def _out_line(out: Sequence[Retired], at: str, laps: int | None) -> Line:
     if not out:
         return Line(
@@ -631,22 +652,20 @@ def _out_line(out: Sequence[Retired], at: str, laps: int | None) -> Line:
     n = len(out)
     # Every name up to three, else the count (his answer, Dec 2): the detail
     # always names them all
+    when, *later = _out_when(out)
     listed = (
-        f"{first.last} retired after {_count(first.laps, 'lap')}"
-        + "".join(f", {r.last} after {_pts(r.laps)}" for r in rest)
+        f"{first.last} retired {when}"
+        + "".join(f", {r.last} {w}" for r, w in zip(rest, later, strict=True))
         + "."
     )
     variants = [listed] if n <= 3 else []
     variants += [f"{n} retirements {at}.", f"{n} retirements."]
     if n == 1:
         variants = [listed, f"{first.last} retired {at}.", f"{first.last} retired."]
-    distance = (
-        f"{_pts(first.laps)} of {_count(laps, 'lap')}"
-        if laps
-        else _count(first.laps, "lap")
-    )
-    parts = [f"{first.last} ({first.team}) after {distance}"]
-    parts += [f"{r.last} ({r.team}) after {_pts(r.laps)}" for r in rest]
+    parts = [
+        f"{r.last} ({r.team}) {w}"
+        for r, w in zip(out, _out_when(out, laps), strict=True)
+    ]
     return Line(
         "OUT",
         fit_call(*variants, limit=WIDE_CALL_MAX),

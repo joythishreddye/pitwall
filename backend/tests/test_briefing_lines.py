@@ -414,6 +414,63 @@ def test_one_lap_reads_in_the_singular_and_no_data_gives_no_out_line() -> None:
     assert _tags(b) == ["TITLE"]
 
 
+def _out(*retired: Retired, laps: int | None = 50) -> Line:
+    """The OUT line after Las Vegas with these retirements and race distance."""
+    latest = replace(AFTER_VEGAS.latest, retired=retired, laps=laps)
+    b = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, latest=latest), "UTC")
+    return b.lines[-1]
+
+
+LIN_0 = Retired("LIN", "Lindblad", "RB F1 Team", 0)
+
+
+def test_a_retirement_before_a_lap_is_done_reads_as_lap_1() -> None:
+    # "Lindblad retired after 0 laps" read like a bug on the live page after
+    # Abu Dhabi (post-finale audit, Dec 8): out before a lap is done is out on
+    # lap 1
+    alone = _out(LIN_0)
+    assert alone.call == "Lindblad retired on lap 1."
+    assert alone.detail == (
+        "Retired in Las Vegas: Lindblad (RB F1 Team) on lap 1 of 50."
+    )
+    # Without the race's distance the detail just says the lap
+    assert _out(LIN_0, laps=None).detail == (
+        "Retired in Las Vegas: Lindblad (RB F1 Team) on lap 1."
+    )
+
+
+def test_after_a_lap_1_retirement_the_others_read_as_before() -> None:
+    # Only the first out's words change: "after 23 laps" for the next one would
+    # cost a long call its names (fit_call's 72 characters)
+    out = _out(
+        LIN_0,
+        Retired("BOT", "Bottas", "Cadillac F1 Team", 23),
+        Retired("BOR", "Bortoleto", "Audi", 36),
+        laps=58,
+    )
+    assert out.call == (
+        "Lindblad retired on lap 1, Bottas after 23, Bortoleto after 36."
+    )
+    assert out.detail == (
+        "Retired in Las Vegas: Lindblad (RB F1 Team) on lap 1 of 58, Bottas "
+        "(Cadillac F1 Team) after 23 and Bortoleto (Audi) after 36."
+    )
+
+
+def test_two_out_on_lap_1_both_read_as_lap_1() -> None:
+    # A first-corner crash: retirements come first out first, so both lead
+    out = _out(
+        LIN_0,
+        Retired("STR", "Stroll", "Aston Martin", 0),
+        Retired("ALO", "Alonso", "Aston Martin", 1),
+    )
+    assert out.call == "Lindblad retired on lap 1, Stroll on lap 1, Alonso after 1."
+    assert out.detail == (
+        "Retired in Las Vegas: Lindblad (RB F1 Team) on lap 1 of 50, Stroll "
+        "(Aston Martin) on lap 1 and Alonso (Aston Martin) after 1."
+    )
+
+
 def test_after_a_race_without_its_points_drops_the_points_scored() -> None:
     latest = replace(AFTER_VEGAS.latest, points_this_round=None)
     b = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, latest=latest), "UTC")
