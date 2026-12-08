@@ -506,16 +506,29 @@ def test_after_the_last_race_with_no_later_race_in_the_data() -> None:
     # No next-race line: the page's next-race panel says when 2027's dates are due
     assert _tags(b) == ["TITLE", "CLIMBER", "OUT"]
     assert b.lines[0].call == "Antonelli is champion: 111 points clear."
+    # No later race in the data, so the chat couldn't say when the next one
+    # is: the last chip asks how the title was won, named in full
     assert b.chips == (
         "Who won in Abu Dhabi?",
         "Who scored points in the 2026 Abu Dhabi Grand Prix?",
         "Who gained the most places?",
-        "When's the next race?",
+        "How did Antonelli win the 2026 title?",
     )
     assert b.lines[0].detail == (
         "Antonelli scored 25 points in Abu Dhabi and has 390. "
         "That was the season's last race."
     )
+    # With 2027's opener in the data, the next race is a fair question again
+    opener_in = build_briefing(
+        View.AFTER_RACE, replace(snap, next_race=OPENER_2027), "UTC"
+    )
+    assert opener_in.chips[-1] == "When's the next race?"
+    # A title the data can't call yet (a race left without a result) keeps it too
+    close = (replace(STANDINGS[0], points=300), *STANDINGS[1:])
+    undecided = build_briefing(
+        View.AFTER_RACE, replace(snap, standings=close, remaining=(QATAR,)), "UTC"
+    )
+    assert undecided.chips[-1] == "When's the next race?"
 
 
 def test_one_win_or_one_point_reads_in_the_singular() -> None:

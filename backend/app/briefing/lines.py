@@ -701,7 +701,11 @@ def _after_race(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[
         f"Who won {at}?",
         f"Who scored points in the {race.season} {race.name}?",
         latest.biggest_moment or "Who gained the most places?",
-        "When's the next race?",
+        # After the season's last race, with no later race in the data, the
+        # chat couldn't say when the next one is: ask how the title was won
+        f"How did {f.leader.last} win the {s.season} title?"
+        if s.next_race is None and f.decided and f.leader is not None
+        else "When's the next race?",
     ]
     return lines, chips
 

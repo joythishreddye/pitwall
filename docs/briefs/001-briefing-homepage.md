@@ -155,7 +155,9 @@ the {last season} teams' title?".
   win the {season} title?, since TITLE already says he can't be caught) · Who's fighting for second? · Who won here last year?
 - **After a race:** Who won in {race}? · Who scored points in the {season} {race} ("the 2026 Qatar Grand Prix")? · one question
   about the race's biggest moment (rain, a safety car, a red flag) when the data has one, else Who gained the most
-  places? · When's the next race?
+  places? · When's the next race? (after the season's last race, with no later race in the data and the title
+  decided: How did {champion} win the {season} title?, since the chat can't say when a race not in the data is; Dec 8,
+  2026)
   (Nov 30, 2026: "Who scored points" replaced "How did {P2} get to second?", which asked for the race's story. The
   data has no story: the engineer couldn't say that Russell lost Qatar's win to floor damage from debris. It names the
   season and the race, since "in Lusail" alone fetched five Lusail races and only the top of 2026's notes.)
