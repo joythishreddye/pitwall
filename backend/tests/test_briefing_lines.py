@@ -154,6 +154,7 @@ SEASON_OVER = Snapshot(
     standings=STANDINGS,
     constructors=CONSTRUCTORS,
     remaining=(),
+    last_race=ABU_DHABI,
 )
 OPENER_WEEK = Snapshot(
     season=2027,
@@ -594,12 +595,36 @@ def test_the_off_season_with_no_next_season_in_the_data() -> None:
         "Ferrari have 510, Red Bull 415 and McLaren 398, after round 23."
     )
     # The chat gets a chip's text alone, so the title chip names the season
-    # and the title in full, as the opener's chip names last season's
+    # and the title in full, as the opener's chip names last season's. With
+    # no 2027 race in the data, the chat couldn't say when 2027 starts, so the
+    # last chip asks about the season's last race, named in full too
     assert b.chips == (
         "How did Antonelli win the 2026 title?",
         "Who's second overall?",
         "Who won the teams' title?",
-        "When does 2027 start?",
+        "Who won the 2026 Abu Dhabi Grand Prix?",
+    )
+
+
+def test_the_off_season_asks_when_next_season_starts_only_once_its_in_the_data() -> (
+    None
+):
+    opener_in = build_briefing(
+        View.OFF_SEASON, replace(SEASON_OVER, next_race=OPENER_2027), "UTC"
+    )
+    assert opener_in.chips[-1] == "When does 2027 start?"
+
+    # No race with a result to name (an empty season in the data): the
+    # question stays the calendar one rather than naming no race
+    nothing = build_briefing(
+        View.OFF_SEASON, replace(SEASON_OVER, last_race=None), "UTC"
+    )
+    assert nothing.chips[-1] == "When does 2027 start?"
+
+    # A finale with no result yet: the latest race that has one is named
+    late = replace(SEASON_OVER, after_round=22, remaining=(ABU_DHABI,), last_race=QATAR)
+    assert build_briefing(View.OFF_SEASON, late, "UTC").chips[-1] == (
+        "Who won the 2026 Qatar Grand Prix?"
     )
 
 
@@ -614,7 +639,12 @@ def test_the_off_season_gives_round_one_when_its_in_the_data() -> None:
     without = build_briefing(View.OFF_SEASON, SEASON_OVER, "America/Los_Angeles")
     assert _tags(full) == _tags(without)
     assert _calls(full)[:3] == _calls(without)[:3]
-    assert full.chips == without.chips
+    # Only the last chip changes: once round 1 is in, it asks when 2027 starts
+    assert full.chips[:3] == without.chips[:3]
+    assert (full.chips[3], without.chips[3]) == (
+        "When does 2027 start?",
+        "Who won the 2026 Abu Dhabi Grand Prix?",
+    )
     assert la.detail == (
         "Round 1 is the Australian Grand Prix, at the Albert Park Grand Prix "
         "Circuit: lights out Sat 6 Mar, 8:00 pm PST."

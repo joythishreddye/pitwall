@@ -186,6 +186,9 @@ class Snapshot:
     last_year: LastYear | None = None  # race week
     latest: LatestRace | None = None  # after a race
     reigning: Reigning | None = None  # race week before the first result
+    # The off-season: the season's latest race with a result, which the last
+    # chip names while next season has no race in the data
+    last_race: RaceInfo | None = None
 
 
 # ── What the page renders ──
@@ -847,7 +850,11 @@ def _off_season(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[
         "Who won the teams' title?"
         if f.cons_decided
         else "Who leads the teams' title?",
-        f"When does {coming} start?",
+        # Until next season has a race in the data, the chat couldn't say
+        # when it starts: ask about the season's last race instead
+        f"Who won the {s.last_race.season} {s.last_race.name}?"
+        if opener is None and s.last_race is not None
+        else f"When does {coming} start?",
     ]
     return lines, chips
 

@@ -497,6 +497,10 @@ def test_the_off_season_gives_next_seasons_first_date_before_its_start_times() -
     b = build_briefing(View.OFF_SEASON, moment.snapshot, "Pacific/Auckland")
     assert b.lines[-1].tag == "NEXT SEASON"
     assert b.lines[-1].call == "2027 starts Sun 7 Mar at the Round 1 Grand Prix."
+    # The season's last race with a result rides along for the off-season
+    last = moment.snapshot.last_race
+    assert last is not None
+    assert (last.season, last.round) == (2026, 3)
 
 
 def test_the_off_season_opens_on_an_untimed_first_race_before_a_timed_second() -> None:
