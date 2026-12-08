@@ -158,9 +158,11 @@ export function AfterRaceHero({
             const from = p.grid === 0 ? "from the pit lane" : `from P${p.grid}`;
             const fastest = r?.fastest_lap_rank === 1;
             return (
+              // Below 390px the gaps and right padding tighten (12 to 8px, 24 to 16px), so a winner's "from the pit
+              // lane" fits beside his race time on a 360px phone
               <li
                 key={p.driverRef}
-                className="slant flex h-16 items-center gap-3 bg-pw-raised/95 pr-6 [--slant:10px] md:h-[72px] md:gap-4 md:pr-8 md:[--slant:12px]"
+                className="slant flex h-16 items-center gap-3 bg-pw-raised/95 pr-6 [--slant:10px] max-[390px]:gap-2 max-[390px]:pr-4 md:h-[72px] md:gap-4 md:pr-8 md:[--slant:12px]"
               >
                 <span
                   className={cn(

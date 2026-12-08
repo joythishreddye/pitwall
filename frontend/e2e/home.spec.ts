@@ -812,6 +812,35 @@ test("a podium row keeps where he started whole when the team name is long", asy
   expect(await from.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
+for (const width of [360, 390]) {
+  test(`on a ${width}px phone, a podium row's start from the pit lane stays clear of the time`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "w390", "one phone run is enough: the test sets its own width");
+    await page.setViewportSize({ width, height: 900 });
+    type Podium = { picture: { podium: { team: string; grid: number }[] } };
+    await openChangedBriefing<Podium>(page, "after-race-qatar", "2026-11-29T20:00:00Z", (b) => ({
+      ...b,
+      picture: {
+        ...b.picture,
+        podium: b.picture.podium.map((p, i) => (i === 0 ? { ...p, team: "Cadillac F1 Team", grid: 0 } : p)),
+      },
+    }));
+    const first = hero(page).getByRole("list", { name: "Podium" }).getByRole("listitem").first();
+    const from = first.getByText("· from the pit lane");
+    await expect(from).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const start = await from.boundingBox();
+    const line = await from.locator("xpath=..").boundingBox();
+    const time = await first.locator("span.font-num").last().boundingBox();
+    if (!start || !line || !time) throw new Error("the podium row isn't on screen");
+    // Dec 2, at 360px: the start text ended at 236.2 and the time began at 234.4. It now fits inside its own column
+    // (only the team name gives way; half a pixel for rounding), so it ends before the race time begins
+    expect(start.x + start.width).toBeLessThanOrEqual(line.x + line.width + 0.5);
+    expect(start.x + start.width).toBeLessThanOrEqual(time.x);
+  });
+}
+
 // ── Photos and a failed load ─────────────────────────────────────────────────
 
 /** The after-race example's fields the changed copies below touch. */
