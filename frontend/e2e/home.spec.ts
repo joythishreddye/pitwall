@@ -678,6 +678,49 @@ test("the race week hero draws the circuit large: up to 520px beside the words, 
   }
 });
 
+// The words' column wraps its lines at 760px after the 40px gutter, so any name can run to its right edge (x=800 up to
+// 1440px wide; 2026's names reach 783): the drawn track, stroke included, stays right of that edge, not just right
+// of today's words. Dec 2 review: from 1200 to about 1320px the square could reach under them.
+for (const width of [1200, 1280]) {
+  test(`at ${width}px, the race week circuit stays right of the words, with the widest drawing and the longest names`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "w1440", "one desktop run is enough: the test sets its own width");
+    await page.setViewportSize({ width, height: 900 });
+    type RaceWeekName = { title: string; picture: { circuit: string } };
+    // Zandvoort's drawing is the widest (470 of its 500 units, from 15 in). Of 2026's names, the Bahrain Grand Prix in
+    // Malaysia reaches furthest at 1200px (777) and the United States at 1280px (783)
+    for (const title of ["Bahrain Grand Prix in Malaysia", "United States Grand Prix"]) {
+      await openChangedBriefing<RaceWeekName>(page, "race-week-abu-dhabi", "2026-12-02T16:00:00Z", (b) => ({
+        ...b,
+        title,
+        picture: { ...b.picture, circuit: "Circuit Park Zandvoort" },
+      }));
+      await expect(hero(page)).toContainText("CIRCUIT PARK ZANDVOORT");
+      await page.evaluate(() => document.fonts.ready);
+      const column = hero(page).getByRole("heading", { level: 1 }).locator("xpath=..");
+      const edge = await column.boundingBox();
+      // The furthest right any of the column's text reaches
+      const words = await column.evaluate((el) => {
+        let right = 0;
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (!node.textContent?.trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          for (const rect of range.getClientRects()) right = Math.max(right, rect.right);
+        }
+        return right;
+      });
+      const track = await hero(page).locator("[data-outline]").filter({ visible: true }).locator("path").first().boundingBox();
+      if (!edge || !track) throw new Error("the words or the outline aren't on screen");
+      const columnRight = edge.x + edge.width;
+      expect(words, `${title}: the words stay in their column`).toBeLessThanOrEqual(columnRight);
+      expect(track.x, `${title}: the track starts right of the column (${columnRight}px)`).toBeGreaterThan(columnRight);
+    }
+  });
+}
+
 test("the four countdown boxes fit a 360px phone, in the hero and the next race panel", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   const fits = async (scope: Locator) => {

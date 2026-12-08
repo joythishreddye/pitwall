@@ -83,7 +83,16 @@ function Slab({
       </div>
       {numeral && <OutlinedOne className={cn("absolute", wide ? "right-[6%] -bottom-10 h-[640px]" : "right-[8%] -bottom-6 h-[256px]")} />}
       {art && (
-        <div className={cn("absolute inset-0 flex items-center justify-center", wide ? "pl-[18%]" : "pl-[14%]")}>
+        // Beside the words, the square never starts left of their column's right edge (x=800 up to 1440px: a 40px
+        // gutter and 760px). The slab starts 12/13 of its own width from the left, and the square is centred in 85%
+        // of what the inset leaves, so its left edge is 99.8% + 0.925 × inset: an inset of at least 865px − 107.9%.
+        // That takes over from 18% below about 1320px, shrinking the square there (367px at 1200px instead of 435px).
+        <div
+          className={cn(
+            "absolute inset-0 flex items-center justify-center",
+            wide ? "pl-[max(18%,calc(865px_-_107.9%))]" : "pl-[14%]",
+          )}
+        >
           {/* A square, as the outlines are drawn: up to 520px beside the words, most of the band's height above them */}
           <div className={cn("aspect-square", wide ? "w-[min(520px,85%)]" : "h-[88%]")}>{art}</div>
         </div>
