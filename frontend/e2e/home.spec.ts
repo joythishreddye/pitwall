@@ -685,6 +685,7 @@ for (const width of [1200, 1280]) {
   test(`at ${width}px, the race week circuit stays right of the words, with the widest drawing and the longest names`, async ({
     page,
   }, testInfo) => {
+    // floor-ok: it sets its own width, so it runs in the 1440 project only (the brief asked for one run per width)
     test.skip(testInfo.project.name !== "w1440", "one desktop run is enough: the test sets its own width");
     await page.setViewportSize({ width, height: 900 });
     type RaceWeekName = { title: string; picture: { circuit: string } };
@@ -859,6 +860,7 @@ for (const width of [360, 390]) {
   test(`on a ${width}px phone, a podium row's start from the pit lane stays clear of the time`, async ({
     page,
   }, testInfo) => {
+    // floor-ok: it sets its own width, so it runs in the 390 project only (the brief asked for one run per width)
     test.skip(testInfo.project.name !== "w390", "one phone run is enough: the test sets its own width");
     await page.setViewportSize({ width, height: 900 });
     type Podium = { picture: { podium: { team: string; grid: number }[] } };
