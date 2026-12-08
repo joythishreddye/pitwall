@@ -693,14 +693,17 @@ def _after_race(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[
         lines.append(_out_line(latest.retired, at, latest.laps))
 
     # Every race doc lists the top 10 with their points, so the engineer can always
-    # answer the second chip. It names the season and the race: "in Lusail" alone
-    # fetched five Lusail races and only the top of this one's doc (live, Nov 30).
-    # "How did {P2} get to second?" asked for the race's story, which the data
-    # doesn't hold (Russell's lap 2 floor damage in Qatar)
+    # answer the second chip. The chat gets a chip's text alone, so each race chip
+    # names the season and the race: "in Lusail" alone fetched five Lusail races
+    # and only the top of this one's doc (live, Nov 30), and "Who gained the most
+    # places?" named no race at all (post-finale audit, Dec 8). Their first words
+    # keep the four apart. "How did {P2} get to second?" asked for the race's
+    # story, which the data doesn't hold (Russell's lap 2 floor damage in Qatar)
+    named = f"the {race.season} {race.name}"
     chips = [
-        f"Who won {at}?",
-        f"Who scored points in the {race.season} {race.name}?",
-        latest.biggest_moment or "Who gained the most places?",
+        f"Who won {named}?",
+        f"Who scored points in {named}?",
+        latest.biggest_moment or f"Who gained the most places in {named}?",
         # After the season's last race, with no later race in the data, the
         # chat couldn't say when the next one is: ask how the title was won
         f"How did {f.leader.last} win the {s.season} title?"
