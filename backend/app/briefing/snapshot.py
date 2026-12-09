@@ -786,7 +786,15 @@ def assemble(rows: Rows, now: datetime) -> Moment:
     last_year = None
     latest = None
     reigning = None
+    last_race = None
     podium: tuple[PodiumPlace, ...] = ()
+    if choice.view is View.OFF_SEASON:
+        final = max(
+            (r for r in season.races if _result_in(r, now)),
+            key=lambda r: r.row["round"],
+            default=None,
+        )
+        last_race = _race_info(rows, final) if final else None
     if choice.view is View.RACE_WEEK and view_race is not None:
         last_year = _last_year(rows, races, view_race)
         if not standings:
@@ -827,6 +835,7 @@ def assemble(rows: Rows, now: datetime) -> Moment:
         last_year=last_year,
         latest=latest,
         reigning=reigning,
+        last_race=last_race,
     )
     return Moment(
         choice=choice,

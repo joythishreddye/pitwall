@@ -186,6 +186,9 @@ class Snapshot:
     last_year: LastYear | None = None  # race week
     latest: LatestRace | None = None  # after a race
     reigning: Reigning | None = None  # race week before the first result
+    # The off-season: the season's latest race with a result, which the last
+    # chip names while next season has no race in the data
+    last_race: RaceInfo | None = None
 
 
 # ── What the page renders ──
@@ -560,7 +563,7 @@ def _race_week(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[s
         chips = [
             "When does the race start?",
             f"How did {reigning.champion.last} win the {reigning.season} title?",
-            "Who won the teams' title?",
+            f"Who won the {reigning.season} teams' title?",
             "Who won here last year?",
         ]
     else:
@@ -698,7 +701,11 @@ def _after_race(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[
         f"Who won {at}?",
         f"Who scored points in the {race.season} {race.name}?",
         latest.biggest_moment or "Who gained the most places?",
-        "When's the next race?",
+        # After the season's last race, with no later race in the data, the
+        # chat couldn't say when the next one is: ask how the title was won
+        f"How did {f.leader.last} win the {s.season} title?"
+        if s.next_race is None and f.decided and f.leader is not None
+        else "When's the next race?",
     ]
     return lines, chips
 
@@ -844,10 +851,16 @@ def _off_season(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[
         if f.decided
         else f"Can anyone catch {champion}?",
         "Who's second overall?",
-        "Who won the teams' title?"
+        # The season named too: in January "the teams' title" could be next
+        # season's, and the chat gets the chip's text alone
+        f"Who won the {s.season} teams' title?"
         if f.cons_decided
-        else "Who leads the teams' title?",
-        f"When does {coming} start?",
+        else f"Who leads the {s.season} teams' title?",
+        # Until next season has a race in the data, the chat couldn't say
+        # when it starts: ask about the season's last race instead
+        f"Who won the {s.last_race.season} {s.last_race.name}?"
+        if opener is None and s.last_race is not None
+        else f"When does {coming} start?",
     ]
     return lines, chips
 

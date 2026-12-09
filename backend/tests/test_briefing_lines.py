@@ -154,6 +154,7 @@ SEASON_OVER = Snapshot(
     standings=STANDINGS,
     constructors=CONSTRUCTORS,
     remaining=(),
+    last_race=ABU_DHABI,
 )
 OPENER_WEEK = Snapshot(
     season=2027,
@@ -338,7 +339,7 @@ def test_race_week_before_a_seasons_first_result() -> None:
     assert b.chips == (
         "When does the race start?",
         "How did Antonelli win the 2026 title?",
-        "Who won the teams' title?",
+        "Who won the 2026 teams' title?",
         "Who won here last year?",
     )
 
@@ -505,16 +506,29 @@ def test_after_the_last_race_with_no_later_race_in_the_data() -> None:
     # No next-race line: the page's next-race panel says when 2027's dates are due
     assert _tags(b) == ["TITLE", "CLIMBER", "OUT"]
     assert b.lines[0].call == "Antonelli is champion: 111 points clear."
+    # No later race in the data, so the chat couldn't say when the next one
+    # is: the last chip asks how the title was won, named in full
     assert b.chips == (
         "Who won in Abu Dhabi?",
         "Who scored points in the 2026 Abu Dhabi Grand Prix?",
         "Who gained the most places?",
-        "When's the next race?",
+        "How did Antonelli win the 2026 title?",
     )
     assert b.lines[0].detail == (
         "Antonelli scored 25 points in Abu Dhabi and has 390. "
         "That was the season's last race."
     )
+    # With 2027's opener in the data, the next race is a fair question again
+    opener_in = build_briefing(
+        View.AFTER_RACE, replace(snap, next_race=OPENER_2027), "UTC"
+    )
+    assert opener_in.chips[-1] == "When's the next race?"
+    # A title the data can't call yet (a race left without a result) keeps it too
+    close = (replace(STANDINGS[0], points=300), *STANDINGS[1:])
+    undecided = build_briefing(
+        View.AFTER_RACE, replace(snap, standings=close, remaining=(QATAR,)), "UTC"
+    )
+    assert undecided.chips[-1] == "When's the next race?"
 
 
 def test_one_win_or_one_point_reads_in_the_singular() -> None:
@@ -594,12 +608,36 @@ def test_the_off_season_with_no_next_season_in_the_data() -> None:
         "Ferrari have 510, Red Bull 415 and McLaren 398, after round 23."
     )
     # The chat gets a chip's text alone, so the title chip names the season
-    # and the title in full, as the opener's chip names last season's
+    # and the title in full, as the opener's chip names last season's. With
+    # no 2027 race in the data, the chat couldn't say when 2027 starts, so the
+    # last chip asks about the season's last race, named in full too
     assert b.chips == (
         "How did Antonelli win the 2026 title?",
         "Who's second overall?",
-        "Who won the teams' title?",
-        "When does 2027 start?",
+        "Who won the 2026 teams' title?",
+        "Who won the 2026 Abu Dhabi Grand Prix?",
+    )
+
+
+def test_the_off_season_asks_when_next_season_starts_only_once_its_in_the_data() -> (
+    None
+):
+    opener_in = build_briefing(
+        View.OFF_SEASON, replace(SEASON_OVER, next_race=OPENER_2027), "UTC"
+    )
+    assert opener_in.chips[-1] == "When does 2027 start?"
+
+    # No race with a result to name (an empty season in the data): the
+    # question stays the calendar one rather than naming no race
+    nothing = build_briefing(
+        View.OFF_SEASON, replace(SEASON_OVER, last_race=None), "UTC"
+    )
+    assert nothing.chips[-1] == "When does 2027 start?"
+
+    # A finale with no result yet: the latest race that has one is named
+    late = replace(SEASON_OVER, after_round=22, remaining=(ABU_DHABI,), last_race=QATAR)
+    assert build_briefing(View.OFF_SEASON, late, "UTC").chips[-1] == (
+        "Who won the 2026 Qatar Grand Prix?"
     )
 
 
@@ -614,7 +652,12 @@ def test_the_off_season_gives_round_one_when_its_in_the_data() -> None:
     without = build_briefing(View.OFF_SEASON, SEASON_OVER, "America/Los_Angeles")
     assert _tags(full) == _tags(without)
     assert _calls(full)[:3] == _calls(without)[:3]
-    assert full.chips == without.chips
+    # Only the last chip changes: once round 1 is in, it asks when 2027 starts
+    assert full.chips[:3] == without.chips[:3]
+    assert (full.chips[3], without.chips[3]) == (
+        "When does 2027 start?",
+        "Who won the 2026 Abu Dhabi Grand Prix?",
+    )
     assert la.detail == (
         "Round 1 is the Australian Grand Prix, at the Albert Park Grand Prix "
         "Circuit: lights out Sat 6 Mar, 8:00 pm PST."
@@ -658,7 +701,8 @@ def test_the_off_season_crowns_no_one_a_race_without_a_result_could_still_change
     assert b.chips[0] == "Can anyone catch Antonelli?"
     # 142 clear with 43 left: the teams' title is decided all the same
     assert b.lines[2].call == "Mercedes won the teams' title: 652 points."
-    assert b.chips[2] == "Who won the teams' title?"
+    # Named with its season, since the chat gets the chip's text alone
+    assert b.chips[2] == "Who won the 2026 teams' title?"
 
     # A lead bigger than what's left still names the champion
     clear = build_briefing(View.OFF_SEASON, replace(snap, standings=STANDINGS), "UTC")
@@ -671,7 +715,7 @@ def test_the_off_season_crowns_no_one_a_race_without_a_result_could_still_change
         View.OFF_SEASON, replace(snap, constructors=teams), "UTC"
     )
     assert "TEAMS" not in _tags(open_teams)
-    assert open_teams.chips[2] == "Who leads the teams' title?"
+    assert open_teams.chips[2] == "Who leads the 2026 teams' title?"
 
 
 def test_the_off_season_counts_every_race_without_a_result() -> None:

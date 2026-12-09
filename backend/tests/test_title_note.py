@@ -1,11 +1,12 @@
-"""The chat's title note: whether the drivers' title is decided, from brief
-001's title maths and the season's schedule."""
+"""The chat's title notes: whether the drivers' title is decided, and who won
+the teams' title once it is, from brief 001's title maths and the season's
+schedule; and the constructors' standings in the chat's context."""
 
 from datetime import datetime
 from unittest.mock import MagicMock
 
 from app.api.routes import chat as chat_route
-from app.rag.title_note import title_note
+from app.rag.title_note import team_title_note, title_note
 from app.schedule import RoundSchedule, Session
 
 
@@ -173,6 +174,56 @@ def test_a_postponed_sprint_weekend_keeps_its_sprint() -> None:
     )
 
 
+# The teams' title: a line only once it's decided. A team scores at most 43
+# a race (a one-two) and 15 a sprint
+
+
+def test_a_team_lead_bigger_than_a_one_two_in_every_race_left_is_decided() -> None:
+    note = team_title_note(
+        2026, 21, [("Mercedes", 600), ("Ferrari", 513)], SEASON, _upto(21)
+    )
+
+    assert note == (
+        "Mercedes have won the 2026 constructors' (teams') title: 87 points clear "
+        "of Ferrari with 2 races left, where a team can score at most 86 more points."
+    )
+
+
+def test_a_team_lead_the_points_left_can_close_gets_no_line() -> None:
+    # 86 left: a tie at the end goes to countback, which they could lose
+    teams = [("Mercedes", 599), ("Ferrari", 513)]
+    assert team_title_note(2026, 21, teams, SEASON, _upto(21)) is None
+
+
+def test_a_sprint_left_adds_a_teams_sprint_points() -> None:
+    season = [*SEASON[:3], _round(23, "2026-12-06T13:00:00Z", sprint=True)]
+
+    # 100 clear: decided with no sprint left (86), open with one (101)
+    teams = [("Mercedes", 613), ("Ferrari", 513)]
+    assert team_title_note(2026, 21, teams, SEASON, _upto(21)) is not None
+    assert team_title_note(2026, 21, teams, season, _upto(21)) is None
+
+
+def test_after_the_last_race_the_leading_team_won_the_title() -> None:
+    # Even level on points: the final order has the countback
+    for teams in ([("Mercedes", 736), ("Ferrari", 545)], [("A", 500), ("B", 500)]):
+        note = team_title_note(2026, 23, teams, SEASON, _upto(23))
+        assert note == f"{teams[0][0]} won the 2026 constructors' (teams') title."
+
+
+def test_a_round_without_a_result_keeps_the_teams_title_open() -> None:
+    # Round 22 postponed: standings after 23 aren't the end, and 43 is left
+    teams = [("Mercedes", 540), ("Ferrari", 500)]
+    assert team_title_note(2026, 23, teams, SEASON, _upto(23, {22})) is None
+
+
+def test_no_team_line_without_a_schedule_round_or_a_second_team() -> None:
+    teams = [("Mercedes", 736), ("Ferrari", 545)]
+    assert team_title_note(2026, 23, teams, [], _upto(23)) is None
+    assert team_title_note(2026, 24, teams, SEASON, _upto(24)) is None
+    assert team_title_note(2026, 23, teams[:1], SEASON, _upto(23)) is None
+
+
 class _Table:
     """One table query: eq and in filters, order, limit."""
 
@@ -217,8 +268,14 @@ class _DB:
 
 
 class _BrokenDB(_DB):
+    """Every read of the ``broken`` table times out."""
+
+    def __init__(self, tables: dict[str, list[dict]], broken: str) -> None:
+        super().__init__(tables)
+        self.broken = broken
+
     def table(self, name: str) -> _Table:
-        if name == "race_results":
+        if name == self.broken:
             raise RuntimeError("PostgREST timed out")
         return super().table(name)
 
@@ -227,25 +284,43 @@ def _chat_db(
     results: set[int] | None = None,
     wins: int = 21,
     extra_round: bool = False,
-    broken: bool = False,
+    broken: str | None = None,
+    teams: list[tuple[str, float, int]] | None = None,
+    after_round: int = 21,
+    teams_round: int | None = None,
 ) -> _DB:
-    """2026 after round 21 (Las Vegas): 25 drivers, 402 to 304 at the top. The
-    races table holds rounds 1 to 23 (24 with ``extra_round``); ``results`` are
-    the rounds with a stored winner (1 to 21 unless given); the leader holds all
-    ``wins``."""
+    """2026 after round ``after_round`` (21, Las Vegas, unless given): 25
+    drivers, 402 to 304 at the top. The races table holds rounds 1 to 23 (24
+    with ``extra_round``); ``results`` are the rounds with a stored winner (1 to
+    21 unless given); the leading driver holds all ``wins``. ``teams`` are the
+    constructors' standings, (name, points, wins) in order, after
+    ``teams_round`` (``after_round`` unless given); none unless given. Reads of the
+    ``broken`` table fail."""
     points = [402, 304, *range(250, 0, -11)][:25]
     points += [0] * (25 - len(points))
     standings = [
         {
             "type": "driver",
             "season": 2026,
-            "round": 21,
+            "round": after_round,
             "entity_id": i,
             "position": i,
             "points": pts,
             "wins": wins if i == 1 else 0,
         }
         for i, pts in enumerate(points, start=1)
+    ]
+    standings += [
+        {
+            "type": "constructor",
+            "season": 2026,
+            "round": after_round if teams_round is None else teams_round,
+            "entity_id": 100 + i,
+            "position": i,
+            "points": pts,
+            "wins": team_wins,
+        }
+        for i, (_name, pts, team_wins) in enumerate(teams or [], start=1)
     ]
     rounds = range(1, 25 if extra_round else 24)
     won = _upto(21) if results is None else results
@@ -255,19 +330,24 @@ def _chat_db(
             {"id": i, "forename": "Driver", "surname": str(i), "code": None}
             for i in range(1, 26)
         ],
+        "constructors": [
+            {"id": 100 + i, "name": name}
+            for i, (name, _pts, _wins) in enumerate(teams or [], start=1)
+        ],
         "races": [{"id": 149 + rnd, "season": 2026, "round": rnd} for rnd in rounds],
         "race_results": [
             {"id": rnd, "race_id": 149 + rnd, "position": 1} for rnd in sorted(won)
         ],
     }
-    return _BrokenDB(tables) if broken else _DB(tables)
+    return _BrokenDB(tables, broken) if broken else _DB(tables)
 
 
 def test_the_chat_sees_every_driver_and_the_title_note() -> None:
     context = chat_route._fetch_current_standings_sync(_chat_db())
 
     lines = context.splitlines()
-    assert lines[0] == "Season 2026, Round 21:"
+    # Labelled, now that the constructors' block follows it
+    assert lines[0] == "Drivers' standings, Season 2026, Round 21:"
     assert len(lines) == 1 + 25 + 1
     assert lines[25].startswith("P25. Driver 25")
     # The shipped 2026 schedule: Qatar and Abu Dhabi left, neither a sprint
@@ -322,8 +402,132 @@ def test_no_note_when_the_races_table_lists_a_round_the_schedule_does_not() -> N
 
 
 def test_a_failed_race_read_skips_only_the_note(caplog) -> None:
-    context = chat_route._fetch_current_standings_sync(_chat_db(broken=True))
+    context = chat_route._fetch_current_standings_sync(_chat_db(broken="race_results"))
 
     assert context is not None
     assert len(context.splitlines()) == 1 + 25
+    assert "Title note skipped for 2026 round 21" in caplog.text
+
+
+# The constructors' standings after the drivers', for "Who won the teams' title?"
+
+TEAMS = [("Mercedes", 600, 12), ("Ferrari", 400, 5), ("Red Bull", 380, 4)]
+
+
+def test_the_chat_sees_the_constructors_after_the_drivers() -> None:
+    context = chat_route._fetch_current_standings_sync(_chat_db(teams=TEAMS))
+
+    lines = context.splitlines()
+    # The drivers' block and its note come first, as before
+    assert (
+        lines[:27] == chat_route._fetch_current_standings_sync(_chat_db()).splitlines()
+    )
+    assert lines[27:] == [
+        "Constructors' standings, Season 2026, Round 21:",
+        "P1. Mercedes — 600 pts (12 wins)",
+        "P2. Ferrari — 400 pts (5 wins)",
+        "P3. Red Bull — 380 pts (4 wins)",
+        "Mercedes have won the 2026 constructors' (teams') title: 200 points clear "
+        "of Ferrari with 2 races left, where a team can score at most 86 more points.",
+    ]
+
+
+def test_an_open_teams_title_lists_the_teams_alone() -> None:
+    teams = [("Mercedes", 450, 12), ("Ferrari", 400, 5), ("Red Bull", 380, 4)]
+    context = chat_route._fetch_current_standings_sync(_chat_db(teams=teams))
+
+    lines = context.splitlines()
+    assert lines[27] == "Constructors' standings, Season 2026, Round 21:"
+    assert lines[-1] == "P3. Red Bull — 380 pts (4 wins)"
+    assert "teams') title" not in context
+
+
+def test_after_the_last_race_the_chat_names_both_champions() -> None:
+    teams = [("Mercedes", 736, 13), ("Ferrari", 545, 6), ("Red Bull", 485, 4)]
+    context = chat_route._fetch_current_standings_sync(
+        _chat_db(results=_upto(23), wins=23, teams=teams, after_round=23)
+    )
+
+    assert "The 2026 season is over: Driver 1 is the 2026 World Champion." in context
+    assert context.splitlines()[-1] == (
+        "Mercedes won the 2026 constructors' (teams') title."
+    )
+
+
+def test_team_standings_missing_their_second_place_name_no_champion() -> None:
+    # The refresh stores standings with the teams it knows: without P2's row,
+    # P3's points would read as the runner-up's and overstate the lead
+    teams = [("Mercedes", 450, 12), ("Ferrari", 440, 5), ("Red Bull", 300, 4)]
+    db = _chat_db(teams=teams)
+    db.tables["standings"] = [
+        r
+        for r in db.tables["standings"]
+        if not (r["type"] == "constructor" and r["position"] == 2)
+    ]
+    context = chat_route._fetch_current_standings_sync(db)
+
+    assert context.splitlines()[-2:] == [
+        "P1. Mercedes — 450 pts (12 wins)",
+        "P3. Red Bull — 300 pts (4 wins)",
+    ]
+    assert "teams') title" not in context
+
+
+def test_a_team_without_a_name_crowns_no_one() -> None:
+    # A partial read of the constructors' names lists the row as "?": never
+    # "? won the 2026 constructors' (teams') title."
+    teams = [("Mercedes", 736, 13), ("Ferrari", 545, 6), ("Red Bull", 485, 4)]
+    db = _chat_db(results=_upto(23), wins=23, teams=teams, after_round=23)
+    db.tables["constructors"] = [
+        t for t in db.tables["constructors"] if t["name"] != "Mercedes"
+    ]
+    context = chat_route._fetch_current_standings_sync(db)
+
+    assert "P1. ? — 736 pts (13 wins)" in context
+    assert "teams') title" not in context
+
+
+def test_team_standings_a_win_short_keep_their_grand_prix_left() -> None:
+    # The refresh stores each kind on its own: the drivers' standings hold round
+    # 23's Grand Prix, the teams' (one win short of the 23 stored) don't yet
+    teams = [("Mercedes", 700, 12), ("Ferrari", 545, 6), ("Red Bull", 485, 4)]
+    context = chat_route._fetch_current_standings_sync(
+        _chat_db(results=_upto(23), wins=23, teams=teams, after_round=23)
+    )
+
+    assert "The 2026 season is over: Driver 1 is the 2026 World Champion." in context
+    assert context.splitlines()[-1] == (
+        "Mercedes have won the 2026 constructors' (teams') title: 155 points clear "
+        "of Ferrari with 1 race left, where a team can score at most 43 more points."
+    )
+
+
+def test_team_standings_from_another_round_are_left_out() -> None:
+    # The teams' standings still trail the drivers' by a round
+    context = chat_route._fetch_current_standings_sync(
+        _chat_db(teams=TEAMS, teams_round=20)
+    )
+
+    assert "Constructors'" not in context
+    assert len(context.splitlines()) == 1 + 25 + 1
+
+
+def test_a_failed_constructors_read_keeps_the_drivers_block(caplog) -> None:
+    context = chat_route._fetch_current_standings_sync(
+        _chat_db(teams=TEAMS, broken="constructors")
+    )
+
+    assert context == chat_route._fetch_current_standings_sync(_chat_db())
+    assert "Constructors' standings skipped for 2026 round 21" in caplog.text
+
+
+def test_a_failed_race_read_still_lists_the_teams(caplog) -> None:
+    context = chat_route._fetch_current_standings_sync(
+        _chat_db(teams=TEAMS, broken="race_results")
+    )
+
+    lines = context.splitlines()
+    assert len(lines) == 1 + 25 + 1 + 3
+    assert lines[26] == "Constructors' standings, Season 2026, Round 21:"
+    assert "title" not in context
     assert "Title note skipped for 2026 round 21" in caplog.text

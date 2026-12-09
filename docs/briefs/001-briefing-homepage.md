@@ -148,19 +148,24 @@ The lines in each view (from the approved mockup; the wording can tighten, the f
 the lines and chips that need them change. TITLE says "{champion} is the reigning champion." and TEAMS says "{team}
 are the reigning team champions." (both last season's). SECOND PLACE drops. The chips "Can anyone catch
 {leader}?" and "Who's fighting for second?" become "How did {champion} win the {last season} title?" and "Who won
-the teams' title?".
+the {last season} teams' title?".
 
 **TRY ASKING chips** (four per view; tapping one sends it):
 - **Race week:** When does the race start? · Can anyone catch {leader}? (once the title is decided: How did {champion}
   win the {season} title?, since TITLE already says he can't be caught) · Who's fighting for second? · Who won here last year?
 - **After a race:** Who won in {race}? · Who scored points in the {season} {race} ("the 2026 Qatar Grand Prix")? · one question
   about the race's biggest moment (rain, a safety car, a red flag) when the data has one, else Who gained the most
-  places? · When's the next race?
+  places? · When's the next race? (after the season's last race, with no later race in the data and the title
+  decided: How did {champion} win the {season} title?, since the chat can't say when a race not in the data is; Dec 8,
+  2026)
   (Nov 30, 2026: "Who scored points" replaced "How did {P2} get to second?", which asked for the race's story. The
   data has no story: the engineer couldn't say that Russell lost Qatar's win to floor damage from debris. It names the
   season and the race, since "in Lusail" alone fetched five Lusail races and only the top of 2026's notes.)
 - **Off-season:** How did {champion} win the {season} title? (named in full: the chat gets the chip's text alone) ·
-  Who's second overall? · Who won the teams' title? · When does {next season} start?
+  Who's second overall? · Who won the {season} teams' title? (Dec 8, 2026: the season named, since in January
+  "the teams' title" could be next season's) · When does {next season} start? once next season has a race in
+  the data, and until then Who won the {season} {last race}? ("the 2026 Abu Dhabi Grand Prix")
+  (Dec 8, 2026: the data listed no 2027 race, so the chat could only say it didn't know when 2027 starts.)
 
 ## The big picture
 - **Race week:**
