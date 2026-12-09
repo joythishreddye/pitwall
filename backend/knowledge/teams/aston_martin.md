@@ -26,12 +26,12 @@ tags:
 
 ## 2026 Driver Breakdown (points include sprints)
 
-- **Fernando Alonso:** 7 pts, best P8 in 22 races
-- **Lance Stroll:** 0 pts, best P12 in 22 races
+- **Fernando Alonso:** 7 pts, best P8 in 23 races
+- **Lance Stroll:** 0 pts, best P12 in 23 races
 
 ## Statistics since 2018 (not full team history)
 
-- **Race Entries:** 271
+- **Race Entries:** 273
 - **Wins:** 0
 - **Podiums:** 9
 - **Total Points (including sprints):** 602.0

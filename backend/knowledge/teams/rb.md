@@ -23,17 +23,17 @@ tags:
 - **Points:** 116
 - **Wins:** 0
 - **Podiums:** 0
-- **DNFs:** 4
+- **DNFs:** 5
 
 ## 2026 Driver Breakdown (points include sprints)
 
-- **Liam Lawson:** 70 pts (Grand Prix points only: also drove for another team), best P5 in 19 races
-- **Arvid Lindblad:** 38 pts, best P6 in 22 races
+- **Liam Lawson:** 70 pts (Grand Prix points only: also drove for another team), best P5 in 20 races
+- **Arvid Lindblad:** 38 pts, best P6 in 23 races
 - **Yuki Tsunoda:** 1 pts, best P10 in 3 races
 
 ## Statistics since 2018 (not full team history)
 
-- **Race Entries:** 140
+- **Race Entries:** 142
 - **Wins:** 0
 - **Podiums:** 1
 - **Total Points (including sprints):** 254.0

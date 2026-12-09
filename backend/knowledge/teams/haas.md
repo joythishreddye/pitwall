@@ -19,21 +19,21 @@ tags:
 ## 2026 Season Performance
 
 - **Championship Position:** P7
-- **Points:** 31
+- **Points:** 32
 - **Wins:** 0
 - **Podiums:** 0
 - **DNFs:** 7
 
 ## 2026 Driver Breakdown (points include sprints)
 
-- **Oliver Bearman:** 23 pts, best P5 in 22 races
+- **Oliver Bearman:** 24 pts, best P5 in 23 races
 - **Esteban Ocon:** 7 pts, best P8 in 18 races
 - **Ryo Hirakawa:** 1 pts, best P10 in 1 races
-- **Rafael Camara:** 0 pts, best P16 in 3 races
+- **Rafael Camara:** 0 pts, best P15 in 4 races
 
 ## Statistics since 2018 (not full team history)
 
-- **Race Entries:** 390
+- **Race Entries:** 392
 - **Wins:** 0
 - **Podiums:** 0
-- **Total Points (including sprints):** 341.0
+- **Total Points (including sprints):** 342.0
