@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { preconnect } from "react-dom";
 import { SiteHeader } from "@/components/site-header";
@@ -89,6 +89,13 @@ export const metadata: Metadata = {
     description: DESCRIPTION,
   },
   twitter: { card: "summary_large_image" },
+};
+
+// The browser's own parts match the dark page: a phone's toolbar takes the ground colour (--color-pw-ground in
+// globals.css), and scrollbars and form controls draw dark (Firefox and Windows drew light scrollbars)
+export const viewport: Viewport = {
+  themeColor: "#0A0B0F",
+  colorScheme: "dark",
 };
 
 // The photo host of every driver headshot (backend/app/data/headshots)

@@ -107,21 +107,23 @@ body {
 }
 
 /* ── Scrollbar ── */
+/* The new look's colours (DESIGN.md): the ground under a rule-coloured thumb, muted on hover. Browsers without
+   ::-webkit-scrollbar (Firefox) draw their own dark one, from the layout's color-scheme */
 ::-webkit-scrollbar {
   width: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--color-f1-dark);
+  background: var(--color-pw-ground);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-f1-grid);
+  background: var(--color-pw-rule);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-f1-muted);
+  background: var(--color-pw-muted);
 }
 
 /* ── Focus ring ── */
