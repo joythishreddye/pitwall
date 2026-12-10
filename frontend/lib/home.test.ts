@@ -227,9 +227,13 @@ describe("the championships", () => {
     expect(championStandfirst({ surname: "Antonelli", points: 445.5 }, { surname: "Verstappen", points: 441 })).toBe(
       "Antonelli finished the season on 445.5 points, 4.5 clear of Verstappen.",
     );
-    // Level on points (won on countback) or no runner-up: the engineer's line says it
-    expect(championStandfirst(champion, { surname: "Verstappen", points: 445 })).toBeNull();
+    // Level on points: won on countback, the wins left to the stats (the engineer's line would say them twice)
+    expect(championStandfirst(champion, { surname: "Verstappen", points: 445 })).toBe(
+      "Antonelli finished the season level with Verstappen on 445 points and took the title on countback.",
+    );
+    // No runner-up, or a table that isn't the final order: the engineer's line says it
     expect(championStandfirst(champion, undefined)).toBeNull();
+    expect(championStandfirst(champion, { surname: "Verstappen", points: 450 })).toBeNull();
   });
 
   it("gives the champion's wins, podiums and starts from pole, all three or none", () => {

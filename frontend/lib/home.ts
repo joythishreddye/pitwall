@@ -157,8 +157,9 @@ export function decidedChampion(lines: BriefingLine[]): string | null {
 
 /**
  * The champion hero's sentence once its stats carry his wins: his final total and his margin, "Antonelli finished the
- * season on 445 points, 104 clear of Verstappen." Null with no runner-up or a title won on countback (level on
- * points): the engineer's own line says it then.
+ * season on 445 points, 104 clear of Verstappen." Level on points, the title went on countback, and the sentence
+ * says so without his wins (the stats say them). Null with no runner-up, or a runner-up ahead (not the final order):
+ * the engineer's own line says it then.
  */
 export function championStandfirst(
   champion: { surname: string; points: number },
@@ -166,7 +167,10 @@ export function championStandfirst(
 ): string | null {
   if (!runnerUp) return null;
   const gap = Math.round((champion.points - runnerUp.points) * 10) / 10;
-  if (gap <= 0) return null;
+  if (gap < 0) return null;
+  if (gap === 0) {
+    return `${champion.surname} finished the season level with ${runnerUp.surname} on ${formatPoints(champion.points)} points and took the title on countback.`;
+  }
   return `${champion.surname} finished the season on ${formatPoints(champion.points)} points, ${formatPoints(gap)} clear of ${runnerUp.surname}.`;
 }
 
