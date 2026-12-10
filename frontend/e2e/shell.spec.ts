@@ -204,6 +204,9 @@ test.describe("the shell", () => {
     await openHome(page);
     const line = page.getByRole("list", { name: "The briefing" }).getByRole("button").first();
     const box = page.getByRole("textbox", { name: "Ask the race engineer" });
+    // Each control keeps its own border when focused: a focus rule once turned it a retired grey (#2B2B2B)
+    const border = (el: Locator) => el.evaluate((node) => getComputedStyle(node).borderTopColor);
+    const boxBorder = await border(box);
 
     await line.focus();
     await page.keyboard.press("Shift+Tab");
@@ -222,6 +225,7 @@ test.describe("the shell", () => {
     await box.click();
     await expect(box).toBeFocused();
     await expect.poll(() => ring(box)).toMatchObject({ style: "none" });
+    expect(await border(box), "the question box keeps its border when clicked").toBe(boxBorder);
     await line.click();
     await expect(line).toBeFocused();
     await expect.poll(() => ring(line)).toMatchObject({ style: "none" });

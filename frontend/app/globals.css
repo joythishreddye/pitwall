@@ -132,14 +132,9 @@ body {
   outline: none;
   box-shadow: none;
 }
-/* 2. Form controls keep one border colour when focused: plain, no flash. Only the border: an outline here (0,1,1)
-      would beat the ring below (0,1,0), and buttons and inputs showed none */
-select:focus,
-input:focus,
-textarea:focus,
-button:focus {
-  border-color: var(--color-f1-grid);
-}
+/* 2. Form controls keep their own border when focused: no rule here, so no flash. A border-color set here would
+      sit outside every layer and beat each control's border class (it turned the question box's border to a retired
+      grey); an outline here (0,1,1) would beat the ring below (0,1,0) */
 /* 3. Restore a ring only for keyboard navigation: 2px solid white, 2px offset (DESIGN.md, Accessibility) */
 *:focus-visible {
   outline: 2px solid var(--color-pw-strong);

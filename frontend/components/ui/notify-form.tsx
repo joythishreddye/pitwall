@@ -69,7 +69,7 @@ export function NotifyForm({ source, heading, description, className = "" }: Not
           placeholder="your@email.com"
           required
           disabled={status === "submitting"}
-          className="flex-1 min-w-[200px] bg-f1-dark border border-f1-grid px-3 py-2 text-[11px] font-mono text-f1-text placeholder:text-f1-grid focus:outline-none focus:border-f1-cyan/50 disabled:opacity-50"
+          className="flex-1 min-w-[200px] bg-f1-dark border border-f1-grid px-3 py-2 text-[11px] font-mono text-f1-text placeholder:text-f1-grid focus:outline-none disabled:opacity-50"
           aria-label="Email address"
         />
         <button
