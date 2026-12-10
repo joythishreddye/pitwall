@@ -180,7 +180,9 @@ export function RaceWeekView({
   return (
     <>
       <RaceWeekHero briefing={briefing} picture={picture} stale={stale} />
-      <Weekend sessions={picture.sessions} stale={stale} />
+      <div className="mx-auto w-full max-w-[1440px] px-4 pt-8 md:px-10 md:pt-10">
+        <Weekend sessions={picture.sessions} stale={stale} />
+      </div>
       {/* The hero and the sessions tell the RACE WEEK line: the race, its round, its circuit and its times */}
       <MainGrid briefing={briefing} lines={radioLines(briefing.lines, ["RACE WEEK"])}>
         <DriversPanel briefing={briefing} standings={data} season={year} failed={standings.isError} />

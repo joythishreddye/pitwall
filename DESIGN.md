@@ -216,6 +216,10 @@ on file ahead and no fresh news, see open question 6.
   sit under FROM THE PADDOCK; on a news day the top story leads and the lines carry the next 3. A story shows
   once on the page. Under the lines, ASK THE ENGINEER and 4 question chips (Barlow 15px 500, `secondary`), then
   the question box.
+- **Race week's sessions (BEFORE THE RACE):** a panel with a row per session: its day (13 to 14px 700, `muted`), its
+  name (20 to 22px 800 italic, `muted` once it's done), NEXT, LIVE or DONE, and its local time (17 to 18px). The
+  race's row is raised like a table's leader, its day in `red-text`, its name 28 to 32px and its time 700 in white.
+  On a phone the day sits over the name.
 - **The championships:** the drivers' top 5 (and the constructors' in race week), each row a position numeral
   (26 to 28px 800 italic; the leader's in a filled tile), the face tile, the code, the full name, the gap to the
   leader, the points (28px 700) and a CHAMPION badge (13px 700, `ground` text on `title`) once it's settled (the

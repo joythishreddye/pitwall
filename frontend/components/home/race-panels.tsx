@@ -81,50 +81,70 @@ function shownState(state: SessionSlot["state"], stale: boolean): SessionSlot["s
   return stale && (state === "live" || state === "next") ? "later" : state;
 }
 
-/** BEFORE THE RACE: a card per session with its day, name and local time, and NEXT, LIVE or DONE from the briefing. */
+/**
+ * BEFORE THE RACE: the weekend's timetable, a row per session with its day, name, NEXT, LIVE or DONE from the briefing,
+ * and its local time. The race's row stands out as the drivers' table's leader does (a raised row, a bigger name, its
+ * time in white), its day in the race week's `red-text`, and a session that's done steps back to muted. A list, so no
+ * session sits alone on a row. On a phone the day goes over the name, so "SPRINT QUALIFYING" keeps the room it needs
+ * beside its tag and time; from 768px the day is a column of its own.
+ */
 export function Weekend({ sessions, stale }: { sessions: SessionSlot[]; stale: boolean }) {
   // One zone for the whole weekend, else (across a clock change) each time names its own
   const zone = weekendZone(sessions);
   return (
-    <section
+    <Panel
       id="weekend"
-      aria-labelledby="weekend-heading"
-      className="mx-auto w-full max-w-[1440px] scroll-mt-4 px-4 pt-8 md:px-10 md:pt-10"
+      title={stale ? "BEFORE THE RACE · UPDATING" : "BEFORE THE RACE"}
+      subtitle={zone ? `ALL TIMES ${zone}` : null}
+      titleId="weekend-heading"
+      className="scroll-mt-4"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-pw-rule pt-4">
-        <h2
-          id="weekend-heading"
-          className="font-display text-[17px] font-bold italic tracking-[0.06em] text-pw-text md:text-[20px]"
-        >
-          {stale ? "BEFORE THE RACE · UPDATING" : "BEFORE THE RACE"}
-        </h2>
-        {zone && (
-          <p className="font-display text-[13px] font-semibold tracking-[0.08em] text-pw-muted md:text-[14px]">
-            ALL TIMES {zone}
-          </p>
-        )}
-      </div>
       {sessions.length === 0 ? (
-        <p className="mt-4 font-body text-[15px] text-pw-muted">
+        <p className="px-4 py-6 font-body text-[15px] text-pw-muted md:px-6">
           The session times aren&apos;t out yet. They show here once the calendar has them.
         </p>
       ) : (
-        <ol className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3 md:grid-cols-[repeat(auto-fill,minmax(220px,1fr))]">
+        <ol className="flex flex-col">
           {sessions.map((s) => {
             const parts = splitStartText(s.startText);
             const state = shownState(s.state, stale);
+            const race = s.name === "race";
             return (
-              <li key={s.name} className="flex flex-col gap-1.5 border border-pw-rule bg-pw-panel px-4 py-4 md:px-5">
-                <span className="flex min-h-6 items-center justify-between gap-2">
-                  <span className="font-display text-[13px] font-bold tracking-[0.08em] text-pw-muted md:text-[14px]">
+              <li
+                key={s.name}
+                className={cn(
+                  "flex items-center gap-3 border-t border-pw-rule px-4 py-2.5 first:border-t-0 md:gap-4 md:px-6 md:py-1.5",
+                  race ? "min-h-[76px] bg-pw-raised md:min-h-[68px]" : "min-h-[60px] md:min-h-[52px]",
+                )}
+              >
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5 md:flex-row md:items-center md:gap-4">
+                  <span
+                    className={cn(
+                      "font-display text-[13px] font-bold tracking-[0.08em] md:w-[92px] md:shrink-0 md:text-[14px]",
+                      race ? "text-pw-red-text" : "text-pw-muted",
+                    )}
+                  >
                     {caps(parts?.day ?? s.date)}
                   </span>
-                  <SessionTag state={state} />
+                  <span
+                    className={cn(
+                      "min-w-0 font-display leading-tight font-extrabold break-words italic",
+                      race ? "text-[28px] md:text-[32px]" : "text-[20px] md:text-[22px]",
+                      state === "done" ? "text-pw-muted" : "text-pw-strong",
+                    )}
+                  >
+                    {caps(s.label)}
+                  </span>
                 </span>
-                <span className="font-display text-[24px] leading-tight font-extrabold italic text-pw-strong md:text-[28px]">
-                  {caps(s.label)}
-                </span>
-                <span className="font-num text-[17px] font-semibold text-pw-secondary md:text-[18px]">
+                <SessionTag state={state} />
+                <span
+                  className={cn(
+                    "shrink-0 text-right font-num",
+                    race
+                      ? "text-[19px] font-bold text-pw-strong md:text-[21px]"
+                      : "text-[17px] font-semibold text-pw-secondary md:text-[18px]",
+                  )}
+                >
                   {parts ? (zone ? parts.time : `${parts.time} ${parts.zone}`) : "Time to be confirmed"}
                 </span>
               </li>
@@ -132,7 +152,7 @@ export function Weekend({ sessions, stale }: { sessions: SessionSlot[]; stale: b
           })}
         </ol>
       )}
-    </section>
+    </Panel>
   );
 }
 

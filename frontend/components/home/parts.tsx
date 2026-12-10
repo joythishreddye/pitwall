@@ -34,6 +34,7 @@ export function Panel({
   children,
   footer,
   className,
+  id,
 }: {
   title: string;
   subtitle?: string | null;
@@ -41,9 +42,15 @@ export function Panel({
   children: ReactNode;
   footer?: ReactNode;
   className?: string;
+  /** A jump target (#weekend). */
+  id?: string;
 }) {
   return (
-    <section aria-labelledby={titleId} className={cn("flex flex-col border border-pw-rule bg-pw-panel", className)}>
+    <section
+      id={id}
+      aria-labelledby={titleId}
+      className={cn("flex flex-col border border-pw-rule bg-pw-panel", className)}
+    >
       <div className="flex min-h-[60px] flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-pw-rule px-4 py-2 md:px-6">
         <h2
           id={titleId}
