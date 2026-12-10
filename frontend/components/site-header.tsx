@@ -1,6 +1,6 @@
 "use client";
 
-import { type MouseEvent, useEffect, useId, useState } from "react";
+import { type MouseEvent, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu, Mic, Radio, X } from "lucide-react";
@@ -103,11 +103,17 @@ export function SiteHeader() {
   // The menu belongs to the page it was opened on, so moving to another page closes it without an effect
   const open = menuFor === pathname;
 
-  // Escape closes the open menu
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLElement>(null);
+
+  // Escape closes the open menu. From one of its links, focus goes back to the Menu button: the links unmount, and
+  // focus would otherwise drop to the top of the page
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuFor(null);
+      if (e.key !== "Escape") return;
+      if (menu.current?.contains(document.activeElement)) menuButton.current?.focus();
+      setMenuFor(null);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -147,6 +153,7 @@ export function SiteHeader() {
       <div className="flex h-[60px] items-center gap-2 px-4 md:px-10 min-[1100px]:hidden">
         <Wordmark small />
         <button
+          ref={menuButton}
           type="button"
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
@@ -159,7 +166,12 @@ export function SiteHeader() {
         <AskButton pathname={pathname} short />
       </div>
       {open && (
-        <nav id={menuId} aria-label="Menu" className="border-t border-pw-rule bg-pw-ground min-[1100px]:hidden">
+        <nav
+          ref={menu}
+          id={menuId}
+          aria-label="Menu"
+          className="border-t border-pw-rule bg-pw-ground min-[1100px]:hidden"
+        >
           <ul className="flex flex-col py-2">
             {NAV_ITEMS.map(({ href, label }) => {
               const active = isActive(pathname, href);

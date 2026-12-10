@@ -245,6 +245,20 @@ test.describe("the shell", () => {
     );
   });
 
+  test("Escape in the open menu takes focus back to the Menu button", async ({ page }) => {
+    await openHome(page);
+    if (wide(page)) {
+      await expect(page.getByRole("button", { name: "Open menu" })).toBeHidden();
+      return;
+    }
+    await page.getByRole("button", { name: "Open menu" }).click();
+    const link = page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "STANDINGS" });
+    await link.focus();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("navigation", { name: "Menu" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Open menu" })).toBeFocused();
+  });
+
   test("no text in the shell is under 13 px, or 12 px on a phone", async ({ page }) => {
     await openHome(page);
     const floor = (page.viewportSize()?.width ?? 0) < 768 ? 12 : 13;
