@@ -1,7 +1,7 @@
 # Where the copied skills come from
 
 `issue` is PitWall's own. The others are copied byte for byte from upstream, under their own licenses; don't edit
-them here. How PitWall uses them: `.claude/rules/design.md`, "Design skills".
+them here. How PitWall uses them: `.claude/rules/design-skills.md`.
 
 | Folder | Upstream | Commit | License | Left out |
 |---|---|---|---|---|
@@ -12,7 +12,8 @@ them here. How PitWall uses them: `.claude/rules/design.md`, "Design skills".
 Vercel's other skills (deploy-to-vercel, vercel-cli-with-tokens, vercel-optimize and the rest) were not copied.
 
 Playground isn't copied: it's Anthropic's plugin, enabled in `.claude/settings.json`
-(`playground@claude-plugins-official`).
+(`playground@claude-plugins-official`). It follows the marketplace's updates rather than a pinned commit: after one,
+recheck `claude plugin details playground@claude-plugins-official` (one skill, no hooks, no MCP servers).
 
 ## Updating one
 1. Clone the upstream repo at its newest commit into a scratch folder.

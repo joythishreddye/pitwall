@@ -113,4 +113,4 @@ curl https://pitwall-api-dfyi.onrender.com/health/ready     # deep: ?deep=true +
 - **Python:** Ruff (lint + format), Pydantic v2, async I/O; providers raise `LLMError`, and routes never import a vendor SDK
 - **Commits:** `feat|fix|refactor|test|docs|chore|data: description (closes #N)`
 - **Branches:** `main` (production; pull requests only, see Critical Rules), `feature/*`, `fix/*`, and `claude/*` from cloud sessions
-- **Claude Code:** the `/issue` skill. Rules auto-load by path from `.claude/rules/`: `frontend.md`, `design.md`, `backend.md`, `security.md`, `testing.md`, `workflow.md`
+- **Claude Code:** the `/issue` skill, and the design skills listed in `.claude/skills/SOURCES.md`. Rules auto-load by path from `.claude/rules/`: `frontend.md`, `design.md`, `backend.md`, `security.md`, `testing.md`, `workflow.md`; `design-skills.md` loads in every session

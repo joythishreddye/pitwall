@@ -74,5 +74,6 @@ screenshots/
 .Rhistory
 .brain/
 
-# Impeccable's per-project files (critique history, seeds), if its engine is ever added
+# Impeccable's own files (config, design sidecar, critique history), kept out of git while it's on trial:
+# DESIGN.md stays the one design source (.claude/rules/design-skills.md)
 .impeccable/
