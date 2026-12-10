@@ -6,10 +6,10 @@ import { AlertTriangle, RefreshCw } from "lucide-react";
 
 export default function ErrorPage({
   error,
-  unstable_retry,
+  retry,
 }: {
   error: Error & { digest?: string };
-  unstable_retry: () => void;
+  retry: () => void;
 }) {
   useEffect(() => {
     // Log to error reporting in production
@@ -63,7 +63,7 @@ export default function ErrorPage({
       {/* Actions */}
       <div className="flex gap-3">
         <button
-          onClick={() => unstable_retry()}
+          onClick={() => retry()}
           className="flex items-center gap-2 px-4 py-2 border border-f1-red bg-f1-red/10 text-f1-red text-sm font-data tracking-wide transition-colors duration-100 hover:bg-f1-red/20 cursor-pointer"
           aria-label="Retry loading the page"
         >

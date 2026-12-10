@@ -619,6 +619,27 @@ def _climber_line(c: Climber) -> Line:
     )
 
 
+def _out_when(out: Sequence[Retired], laps: int | None = None) -> list[str]:
+    """When each driver retired, first out first: "after 17 laps", then the
+    rest leaning on its word ("after 19"). One out before a lap was done went
+    out on lap 1 ("after 0 laps" read like a bug, Dec 8); the others read as
+    before, since a unit on each would cost a long call its names. With the
+    race's ``laps`` the first driver's reads against them: "after 17 of 50
+    laps", "on lap 1 of 50"."""
+    words: list[str] = []
+    for i, r in enumerate(out):
+        whole = laps if i == 0 else None
+        if r.laps == 0:
+            words.append(f"on lap 1 of {whole}" if whole else "on lap 1")
+        elif whole:
+            words.append(f"after {_pts(r.laps)} of {_count(whole, 'lap')}")
+        elif i == 0:
+            words.append(f"after {_count(r.laps, 'lap')}")
+        else:
+            words.append(f"after {_pts(r.laps)}")
+    return words
+
+
 def _out_line(out: Sequence[Retired], at: str, laps: int | None) -> Line:
     if not out:
         return Line(
@@ -631,22 +652,20 @@ def _out_line(out: Sequence[Retired], at: str, laps: int | None) -> Line:
     n = len(out)
     # Every name up to three, else the count (his answer, Dec 2): the detail
     # always names them all
+    when, *later = _out_when(out)
     listed = (
-        f"{first.last} retired after {_count(first.laps, 'lap')}"
-        + "".join(f", {r.last} after {_pts(r.laps)}" for r in rest)
+        f"{first.last} retired {when}"
+        + "".join(f", {r.last} {w}" for r, w in zip(rest, later, strict=True))
         + "."
     )
     variants = [listed] if n <= 3 else []
     variants += [f"{n} retirements {at}.", f"{n} retirements."]
     if n == 1:
         variants = [listed, f"{first.last} retired {at}.", f"{first.last} retired."]
-    distance = (
-        f"{_pts(first.laps)} of {_count(laps, 'lap')}"
-        if laps
-        else _count(first.laps, "lap")
-    )
-    parts = [f"{first.last} ({first.team}) after {distance}"]
-    parts += [f"{r.last} ({r.team}) after {_pts(r.laps)}" for r in rest]
+    parts = [
+        f"{r.last} ({r.team}) {w}"
+        for r, w in zip(out, _out_when(out, laps), strict=True)
+    ]
     return Line(
         "OUT",
         fit_call(*variants, limit=WIDE_CALL_MAX),
@@ -693,14 +712,19 @@ def _after_race(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[
         lines.append(_out_line(latest.retired, at, latest.laps))
 
     # Every race doc lists the top 10 with their points, so the engineer can always
-    # answer the second chip. It names the season and the race: "in Lusail" alone
-    # fetched five Lusail races and only the top of this one's doc (live, Nov 30).
-    # "How did {P2} get to second?" asked for the race's story, which the data
-    # doesn't hold (Russell's lap 2 floor damage in Qatar)
+    # answer the second chip. The chat gets a chip's text alone, so each race chip
+    # names the season and the race: "in Lusail" alone fetched five Lusail races
+    # and only the top of this one's doc (live, Nov 30), and "Who gained the most
+    # places?" named no race at all (post-finale audit, Dec 8). Their first words
+    # keep the four apart. "How did {P2} get to second?" asked for the race's
+    # story, which the data doesn't hold (Russell's lap 2 floor damage in Qatar)
+    named = f"the {race.season} {race.name}"
     chips = [
-        f"Who won {at}?",
-        f"Who scored points in the {race.season} {race.name}?",
-        latest.biggest_moment or "Who gained the most places?",
+        f"Who won {named}?",
+        f"Who scored points in {named}?",
+        _naming_the_race(latest.biggest_moment, named)
+        if latest.biggest_moment
+        else f"Who gained the most places in {named}?",
         # After the season's last race, with no later race in the data, the
         # chat couldn't say when the next one is: ask how the title was won
         f"How did {f.leader.last} win the {s.season} title?"
@@ -708,6 +732,27 @@ def _after_race(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[
         else "When's the next race?",
     ]
     return lines, chips
+
+
+def _naming_the_race(question: str, named: str) -> str:
+    """A question about the race's biggest moment, naming the race.
+
+    The chat gets a chip's text alone, so "When did the safety car come out?"
+    becomes "When did the safety car come out in the 2026 Las Vegas Grand
+    Prix?". A question that already names the race, as `named` says it, is
+    asked as it is.
+
+    Args:
+        question: The moment's question, as the data gives it.
+        named: The race as the chips name it ("the 2026 Las Vegas Grand Prix").
+
+    Returns:
+        The question with the race named once.
+    """
+    race = named.removeprefix("the ")
+    if race in question:
+        return question
+    return f"{question.rstrip().rstrip('?').rstrip()} in {named}?"
 
 
 def _no_result_yet(s: Snapshot, f: _Facts) -> str:

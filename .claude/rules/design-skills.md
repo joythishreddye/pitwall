@@ -18,3 +18,14 @@ repo root before any frontend file is read.
 - **web-design-guidelines reads code;** it doesn't replace verify-outcome.
 - **Playground pages go in the session's scratchpad,** never in the repo.
 - Never add Vercel's deploy-to-vercel, vercel-cli-with-tokens or vercel-optimize.
+
+## The routine for UI work (his ask, 2026-12-09)
+These run without being asked. Name each one, with what it found, in the change's report.
+- **React or Next.js code** (any `frontend/**/*.{ts,tsx}` change): read react-best-practices' SKILL.md first and
+  follow the rules that apply. Where it disagrees with `frontend.md` or the lint rules, those win.
+- **Before a UI change counts as done:** run web-design-guidelines on the changed files under `frontend/`, then fix
+  or list what it finds, before verify-outcome. It reads code; verify-outcome still judges the rendered page.
+- **A choice between looks** (layouts, screens, colours, spacing, motion): build a Playground page in the
+  session's scratchpad so Joythish can compare them, instead of describing them. `open` it for him: viewing a file
+  in his own browser is fine, since the rule above bans dev servers and browser automation. While he's away, put
+  its full path in the report instead. When Playground doesn't fit the choice, use an artifact page or images.

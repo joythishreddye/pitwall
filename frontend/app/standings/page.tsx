@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { gsap, useGSAP, respectsReducedMotion } from "@/lib/gsap";
 import { cn } from "@/lib/utils";
 import { CURRENT_SEASON } from "@/lib/constants/season";
+import { standingsSubtitle } from "@/lib/standings";
 import {
   useStandings,
   useStandingsProgression,
@@ -142,7 +143,7 @@ export default function StandingsPage() {
             <SeasonSelector value={season} onChange={setSeason} />
           </div>
           <p className="text-f1-muted text-sm mt-1 font-data tabular-nums">
-            {data ? `Round ${data.round} · ${season} season` : error ? `${season} season` : "Loading..."}
+            {data ? standingsSubtitle(data, races, season) : error ? `${season} season` : "Loading..."}
           </p>
         </div>
 

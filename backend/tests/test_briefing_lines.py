@@ -372,10 +372,13 @@ def test_after_a_race_reads_the_title_the_climber_and_who_retired() -> None:
         "Lindblad (RB F1 Team) after 19."
     )
     assert (b.lines[2].icon, b.lines[2].drivers) == ("out", ())
+    # The chat gets a chip's text alone, so each race chip names the season and
+    # the race in full: "Who won in Las Vegas?" left the season open, and "Who
+    # gained the most places?" the race (post-finale audit, Dec 8)
     assert b.chips == (
-        "Who won in Las Vegas?",
+        "Who won the 2026 Las Vegas Grand Prix?",
         "Who scored points in the 2026 Las Vegas Grand Prix?",
-        "Who gained the most places?",
+        "Who gained the most places in the 2026 Las Vegas Grand Prix?",
         "When's the next race?",
     )
 
@@ -411,6 +414,63 @@ def test_one_lap_reads_in_the_singular_and_no_data_gives_no_out_line() -> None:
     assert _tags(b) == ["TITLE"]
 
 
+def _out(*retired: Retired, laps: int | None = 50) -> Line:
+    """The OUT line after Las Vegas with these retirements and race distance."""
+    latest = replace(AFTER_VEGAS.latest, retired=retired, laps=laps)
+    b = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, latest=latest), "UTC")
+    return b.lines[-1]
+
+
+LIN_0 = Retired("LIN", "Lindblad", "RB F1 Team", 0)
+
+
+def test_a_retirement_before_a_lap_is_done_reads_as_lap_1() -> None:
+    # "Lindblad retired after 0 laps" read like a bug on the live page after
+    # Abu Dhabi (post-finale audit, Dec 8): out before a lap is done is out on
+    # lap 1
+    alone = _out(LIN_0)
+    assert alone.call == "Lindblad retired on lap 1."
+    assert alone.detail == (
+        "Retired in Las Vegas: Lindblad (RB F1 Team) on lap 1 of 50."
+    )
+    # Without the race's distance the detail just says the lap
+    assert _out(LIN_0, laps=None).detail == (
+        "Retired in Las Vegas: Lindblad (RB F1 Team) on lap 1."
+    )
+
+
+def test_after_a_lap_1_retirement_the_others_read_as_before() -> None:
+    # Only the first out's words change: "after 23 laps" for the next one would
+    # cost a long call its names (fit_call's 72 characters)
+    out = _out(
+        LIN_0,
+        Retired("BOT", "Bottas", "Cadillac F1 Team", 23),
+        Retired("BOR", "Bortoleto", "Audi", 36),
+        laps=58,
+    )
+    assert out.call == (
+        "Lindblad retired on lap 1, Bottas after 23, Bortoleto after 36."
+    )
+    assert out.detail == (
+        "Retired in Las Vegas: Lindblad (RB F1 Team) on lap 1 of 58, Bottas "
+        "(Cadillac F1 Team) after 23 and Bortoleto (Audi) after 36."
+    )
+
+
+def test_two_out_on_lap_1_both_read_as_lap_1() -> None:
+    # A first-corner crash: retirements come first out first, so both lead
+    out = _out(
+        LIN_0,
+        Retired("STR", "Stroll", "Aston Martin", 0),
+        Retired("ALO", "Alonso", "Aston Martin", 1),
+    )
+    assert out.call == "Lindblad retired on lap 1, Stroll on lap 1, Alonso after 1."
+    assert out.detail == (
+        "Retired in Las Vegas: Lindblad (RB F1 Team) on lap 1 of 50, Stroll "
+        "(Aston Martin) on lap 1 and Alonso (Aston Martin) after 1."
+    )
+
+
 def test_after_a_race_without_its_points_drops_the_points_scored() -> None:
     latest = replace(AFTER_VEGAS.latest, points_this_round=None)
     b = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, latest=latest), "UTC")
@@ -431,13 +491,21 @@ def test_after_a_race_asks_about_its_biggest_moment_when_the_data_has_one() -> N
     moment = "When did the safety car come out?"
     latest = replace(AFTER_VEGAS.latest, biggest_moment=moment)
     b = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, latest=latest), "UTC")
+    # The chat gets a question's text alone, so the moment's question names the race too
     assert b.chips == (
-        "Who won in Las Vegas?",
+        "Who won the 2026 Las Vegas Grand Prix?",
         "Who scored points in the 2026 Las Vegas Grand Prix?",
-        moment,
+        "When did the safety car come out in the 2026 Las Vegas Grand Prix?",
         "When's the next race?",
     )
     assert _calls(b) == _calls(build_briefing(View.AFTER_RACE, AFTER_VEGAS, "UTC"))
+
+
+def test_a_moment_question_that_names_the_race_already_is_asked_as_it_is() -> None:
+    moment = "Why was the 2026 Las Vegas Grand Prix red-flagged?"
+    latest = replace(AFTER_VEGAS.latest, biggest_moment=moment)
+    b = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, latest=latest), "UTC")
+    assert b.chips[2] == moment
 
 
 BRITISH = RaceInfo(
@@ -455,13 +523,14 @@ def test_a_race_named_for_its_country_is_placed_by_its_town() -> None:
     b = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, latest=latest), "UTC")
     assert b.lines[0].detail.startswith("Antonelli scored 25 points in Silverstone")
     assert b.lines[2].detail.startswith("Retired in Silverstone: Pérez")
-    assert b.chips[0] == "Who won in Silverstone?"
+    # The chip names the race in full, town or not
+    assert b.chips[0] == "Who won the 2026 British Grand Prix?"
 
     no_town = replace(latest, race=replace(BRITISH, locality=""))
     b = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, latest=no_town), "UTC")
     assert b.lines[0].detail.startswith("Antonelli scored 25 points at the British")
     assert b.lines[2].detail.startswith("Retired at the British Grand Prix: Pérez")
-    assert b.chips[0] == "Who won at the British Grand Prix?"
+    assert b.chips[0] == "Who won the 2026 British Grand Prix?"
     texts = [t for x in b.lines for t in (x.call, x.detail)] + list(b.chips)
     assert not [t for t in texts if re.search(r"\bBritish\b(?! Grand Prix)", t)]
 
@@ -509,9 +578,9 @@ def test_after_the_last_race_with_no_later_race_in_the_data() -> None:
     # No later race in the data, so the chat couldn't say when the next one
     # is: the last chip asks how the title was won, named in full
     assert b.chips == (
-        "Who won in Abu Dhabi?",
+        "Who won the 2026 Abu Dhabi Grand Prix?",
         "Who scored points in the 2026 Abu Dhabi Grand Prix?",
-        "Who gained the most places?",
+        "Who gained the most places in the 2026 Abu Dhabi Grand Prix?",
         "How did Antonelli win the 2026 title?",
     )
     assert b.lines[0].detail == (
@@ -930,6 +999,8 @@ def test_every_call_fits_and_nothing_prints_a_missing_value(
 
     assert b.lines
     assert len(b.chips) == 4
+    # Each chip asks its own question (and is its button's key on the page)
+    assert len(set(b.chips)) == 4, b.chips
     for line in b.lines:
         limit = WIDE_CALL_MAX if line.tag in ("CLIMBER", "OUT") else CALL_MAX
         assert 0 < len(line.call) <= limit, line.call
