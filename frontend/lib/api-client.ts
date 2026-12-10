@@ -1,5 +1,14 @@
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
+/** The API's origin, for the root layout's preconnect hint, or null when the base isn't a full URL. */
+export function apiOrigin(base: string = API_BASE): string | null {
+  try {
+    return new URL(base).origin;
+  } catch {
+    return null;
+  }
+}
+
 /** A response that came back with an error status; `status` lets a page tell a missing record (404) from a failure. */
 export class ApiError extends Error {
   readonly status: number;
@@ -36,14 +45,12 @@ class ApiClient {
     const { params, ...fetchOptions } = options;
     const url = this.buildUrl(path, params);
 
+    // No Content-Type: a GET has no body, and that header isn't one the browser allows without asking first, so it
+    // made every read from another origin wait for a CORS preflight (an OPTIONS round trip) before the GET itself
     const response = await fetch(url, {
       ...fetchOptions,
       method: "GET",
       signal: fetchOptions.signal ?? AbortSignal.timeout(5000),
-      headers: {
-        "Content-Type": "application/json",
-        ...fetchOptions.headers,
-      },
     });
 
     if (!response.ok) {

@@ -1,19 +1,25 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { preconnect } from "react-dom";
 import { SiteHeader } from "@/components/site-header";
 import { Providers } from "@/components/providers";
 import { SiteFooter } from "@/components/site-footer";
 import { TabFocus } from "@/components/tab-focus";
+import { apiOrigin } from "@/lib/api-client";
 import "./globals.css";
 
 // The fonts ship in app/fonts/ (Google Fonts' latin subsets, SIL OFL), so a
 // build never downloads them: an offline build works, and a Google update can't move
 // the screenshot baselines. Weights match what next/font/google declared.
+// Inter, IBM Plex Sans and JetBrains Mono serve only the pages not rebuilt yet (DESIGN.md, Known departures), so
+// they aren't preloaded: a preload in the root layout goes out on every page, the homepage included, ahead of its
+// scripts. Those pages still load them when they draw text in them, swapping from the fallback font.
 const inter = localFont({
   src: "./fonts/inter-latin.woff2",
   weight: "100 900",
   style: "normal",
   variable: "--font-inter",
+  preload: false,
 });
 
 // One variable file serves all four weights, as Google serves it. next/font needs
@@ -26,6 +32,7 @@ const ibmPlexSans = localFont({
     { path: "./fonts/ibm-plex-sans-latin.woff2", weight: "700", style: "normal" },
   ],
   variable: "--font-ibm-plex",
+  preload: false,
 });
 
 const jetbrainsMono = localFont({
@@ -33,6 +40,7 @@ const jetbrainsMono = localFont({
   weight: "100 800",
   style: "normal",
   variable: "--font-jetbrains",
+  preload: false,
 });
 
 // The new look's two families (DESIGN.md): static files, one per weight and style, as Google serves them.
@@ -82,11 +90,21 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 
+// The photo host of every driver headshot (backend/app/data/headshots)
+const PHOTO_ORIGIN = "https://media.formula1.com";
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Open the connections the homepage needs while its scripts load: the API (the briefing comes after hydration;
+  // its fetches go without credentials, so the hint is anonymous too, or the browser couldn't reuse it) and the
+  // photo host (plain images, no CORS)
+  const api = apiOrigin();
+  if (api) preconnect(api, { crossOrigin: "anonymous" });
+  preconnect(PHOTO_ORIGIN);
+
   return (
     <html
       lang="en"
