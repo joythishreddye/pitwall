@@ -722,7 +722,9 @@ def _after_race(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[
     chips = [
         f"Who won {named}?",
         f"Who scored points in {named}?",
-        latest.biggest_moment or f"Who gained the most places in {named}?",
+        _naming_the_race(latest.biggest_moment, named)
+        if latest.biggest_moment
+        else f"Who gained the most places in {named}?",
         # After the season's last race, with no later race in the data, the
         # chat couldn't say when the next one is: ask how the title was won
         f"How did {f.leader.last} win the {s.season} title?"
@@ -730,6 +732,27 @@ def _after_race(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[
         else "When's the next race?",
     ]
     return lines, chips
+
+
+def _naming_the_race(question: str, named: str) -> str:
+    """A question about the race's biggest moment, naming the race.
+
+    The chat gets a chip's text alone, so "When did the safety car come out?"
+    becomes "When did the safety car come out in the 2026 Las Vegas Grand
+    Prix?". A question that already names the race, as `named` says it, is
+    asked as it is.
+
+    Args:
+        question: The moment's question, as the data gives it.
+        named: The race as the chips name it ("the 2026 Las Vegas Grand Prix").
+
+    Returns:
+        The question with the race named once.
+    """
+    race = named.removeprefix("the ")
+    if race in question:
+        return question
+    return f"{question.rstrip().rstrip('?').rstrip()} in {named}?"
 
 
 def _no_result_yet(s: Snapshot, f: _Facts) -> str:

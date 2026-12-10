@@ -491,13 +491,21 @@ def test_after_a_race_asks_about_its_biggest_moment_when_the_data_has_one() -> N
     moment = "When did the safety car come out?"
     latest = replace(AFTER_VEGAS.latest, biggest_moment=moment)
     b = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, latest=latest), "UTC")
+    # The chat gets a question's text alone, so the moment's question names the race too
     assert b.chips == (
         "Who won the 2026 Las Vegas Grand Prix?",
         "Who scored points in the 2026 Las Vegas Grand Prix?",
-        moment,
+        "When did the safety car come out in the 2026 Las Vegas Grand Prix?",
         "When's the next race?",
     )
     assert _calls(b) == _calls(build_briefing(View.AFTER_RACE, AFTER_VEGAS, "UTC"))
+
+
+def test_a_moment_question_that_names_the_race_already_is_asked_as_it_is() -> None:
+    moment = "Why was the 2026 Las Vegas Grand Prix red-flagged?"
+    latest = replace(AFTER_VEGAS.latest, biggest_moment=moment)
+    b = build_briefing(View.AFTER_RACE, replace(AFTER_VEGAS, latest=latest), "UTC")
+    assert b.chips[2] == moment
 
 
 BRITISH = RaceInfo(
