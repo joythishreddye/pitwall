@@ -59,13 +59,26 @@ const barlowCondensed = localFont({
   variable: "--font-barlow-condensed",
 });
 
+// What the site does today: the predictions and live pages still read "Not yet active".
+const DESCRIPTION =
+  "Formula 1 results, standings and history, with an AI race engineer who answers your questions.";
+
 // Section layouts (and /dashboard's page) name their tab ("Standings · PitWall"),
 // and a page inside a section inherits its title (a race page reads "Races ·
 // PitWall"). Only pages outside a titled section, like home, keep the default.
+// A shared link shows a card: app/opengraph-image.png (1200x630, with its .alt.txt) on every
+// page, under the site's name. Next writes the image's address against the deployment's own
+// (Vercel's production domain in production), so no metadataBase is set.
 export const metadata: Metadata = {
   title: { default: "PitWall — AI Race Engineer", template: "%s · PitWall" },
-  description:
-    "AI-powered Formula 1 intelligence platform with predictions, live data, and race companion.",
+  description: DESCRIPTION,
+  openGraph: {
+    type: "website",
+    siteName: "PitWall",
+    title: "PitWall — AI Race Engineer",
+    description: DESCRIPTION,
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({
