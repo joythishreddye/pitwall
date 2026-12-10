@@ -7,10 +7,9 @@ import { formatGap, formatRaceTime } from "@/lib/format";
 import {
   afterRaceMeta,
   afterRaceStandfirst,
-  formatPoints,
-  hasSprint,
+  championStandfirst,
+  championStats,
   holdsGrandPrix,
-  pointsAtStake,
   raceWeekName,
   roundOf,
   splitStartText,
@@ -18,7 +17,13 @@ import {
   standingsRound,
   weekendSpan,
 } from "@/lib/home";
-import type { Briefing, BriefingLine, PodiumPicture, SessionsPicture } from "@/lib/schemas/briefing";
+import type {
+  Briefing,
+  BriefingLine,
+  PodiumPicture,
+  SessionsPicture,
+  TitleFightDriver,
+} from "@/lib/schemas/briefing";
 import type { RaceDetail } from "@/lib/schemas/races";
 import type { StandingsResponse } from "@/lib/schemas/standings";
 import { cn } from "@/lib/utils";
@@ -266,7 +271,6 @@ export function RaceWeekHero({
   const { name, sub } = raceWeekName(briefing.title, round);
   const span = weekendSpan(picture.sessions) ?? splitStartText(picture.raceStartText)?.day ?? null;
   const meta = [round ? `Round ${round.round} of ${round.of}` : null, span].filter(Boolean).join(" · ");
-  const stake = pointsAtStake(picture.sessions);
   const start = picture.raceStartText.replace(", ", " · ");
 
   return (
@@ -295,16 +299,6 @@ export function RaceWeekHero({
           {briefing.phase === "countdown" ? start : `Lights out ${start}`}
         </p>
       </div>
-      {/* With no session times the weekend's shape isn't known yet, so its stakes wait too */}
-      {picture.sessions.length > 0 && (
-        <Stats
-          label={`WHAT'S AT STAKE · ${hasSprint(picture.sessions) ? "SPRINT WEEKEND" : "NO SPRINT THIS WEEKEND"}`}
-          stats={[
-            { value: String(stake.driver), label: "MOST POINTS A DRIVER CAN SCORE" },
-            { value: String(stake.team), label: "MOST POINTS A TEAM CAN SCORE" },
-          ]}
-        />
-      )}
       <Buttons>
         <HeroButton href="#weekend" filled>
           RACE WEEKEND
@@ -320,18 +314,20 @@ export function RaceWeekHero({
 /**
  * The champion's hero once the standings are complete (`champion`, from offSeasonChampion: the season's last round,
  * never a partial table); else the season's name. The briefing's intro is TEAM RADIO's greeting, so neither hero
- * repeats it.
+ * repeats it. `tally` is the champion's line in the title fight, with his wins, podiums and starts from pole.
  */
 export function OffSeasonHero({
   briefing,
   season,
   rows,
   champion,
+  tally,
 }: {
   briefing: Briefing;
   season: number;
   rows: DriverRow[];
   champion: { code: string; line: BriefingLine | undefined } | null;
+  tally: TitleFightDriver | undefined;
 }) {
   const top = rows[0];
   const r = roundOf(briefing.meta);
@@ -355,16 +351,11 @@ export function OffSeasonHero({
   const line = champion.line;
   const face = line?.drivers.find((d) => d.code === champion.code);
   const teamId = top.teamRef;
-  const points = top.points;
-  const runnerUp = rows[1];
-  const stats = [{ value: formatPoints(points), label: "POINTS" }];
-  if (runnerUp) {
-    stats.push({
-      value: formatPoints(points - runnerUp.points),
-      label: caps(`Ahead of ${runnerUp.surname}`),
-    });
-  }
-  stats.push({ value: String(r.of), label: "ROUNDS" });
+  // Said once: the stats carry his wins, podiums and starts from pole, and the sentence his total and margin. Without
+  // the stats' wins (an older API), the engineer's line says wins, total and margin together
+  const stats = championStats(tally);
+  const standfirst =
+    (stats.some((s) => s.label.startsWith("WIN")) ? championStandfirst(top, rows[1]) : null) ?? line?.detail ?? null;
 
   return (
     <HeroFrame
@@ -377,8 +368,8 @@ export function OffSeasonHero({
       <Tag>CHAMPION</Tag>
       <Meta>{briefing.meta}</Meta>
       <HeroTitle name={top.surname} sub={`${season} champion`} subColor={sublineColor(teamId)} />
-      {line && <Standfirst>{line.detail}</Standfirst>}
-      <Stats label={`THE ${season} SEASON`} stats={stats} />
+      {standfirst && <Standfirst>{standfirst}</Standfirst>}
+      {stats.length > 0 && <Stats label={`THE ${season} SEASON`} stats={stats} />}
       <Buttons>
         <HeroButton href="/standings" filled>
           FINAL STANDINGS

@@ -247,7 +247,13 @@ export function OffSeasonView({ briefing, picture }: { briefing: Briefing; pictu
   const lines = radioLines(briefing.lines, [champion?.line?.tag, "NEXT SEASON"]);
   return (
     <>
-      <OffSeasonHero briefing={briefing} season={picture.season} rows={rows} champion={champion} />
+      <OffSeasonHero
+        briefing={briefing}
+        season={picture.season}
+        rows={rows}
+        champion={champion}
+        tally={champion ? picture.drivers.find((d) => d.code === champion.code) : undefined}
+      />
       <MainGrid briefing={briefing} lines={lines}>
         {rows.length > 0 ? (
           <DriversTable

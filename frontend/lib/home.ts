@@ -64,26 +64,6 @@ export function weekendSpan(sessions: SessionSlot[]): string | null {
   return `${from} to ${lastWeekday} ${lastDate} ${lastMonth}`;
 }
 
-/** Whether the weekend has a sprint, from its session names. */
-export function hasSprint(sessions: SessionSlot[]): boolean {
-  return sessions.some((s) => s.name === "sprint");
-}
-
-// A Grand Prix win is 25 and a one-two 25 + 18 = 43; a sprint adds 8 and 8 + 7 = 15 (no fastest-lap point from 2025)
-const GP_DRIVER = 25;
-const GP_TEAM = 43;
-const SPRINT_DRIVER = 8;
-const SPRINT_TEAM = 15;
-
-/** The most points one driver and one team can score this weekend. */
-export function pointsAtStake(sessions: SessionSlot[]): { driver: number; team: number } {
-  const sprint = hasSprint(sessions);
-  return {
-    driver: GP_DRIVER + (sprint ? SPRINT_DRIVER : 0),
-    team: GP_TEAM + (sprint ? SPRINT_TEAM : 0),
-  };
-}
-
 /** "Antonelli wins in Lusail" as the hero's name and its subline; a title with no "wins" is all name. */
 export function splitWinTitle(title: string): { name: string; sub: string | null } {
   const at = title.indexOf(" wins ");
@@ -173,6 +153,40 @@ export function decidedChampion(lines: BriefingLine[]): string | null {
     return line.drivers[0]?.code ?? null;
   }
   return null;
+}
+
+/**
+ * The champion hero's sentence once its stats carry his wins: his final total and his margin, "Antonelli finished the
+ * season on 445 points, 104 clear of Verstappen." Null with no runner-up or a title won on countback (level on
+ * points): the engineer's own line says it then.
+ */
+export function championStandfirst(
+  champion: { surname: string; points: number },
+  runnerUp: { surname: string; points: number } | undefined,
+): string | null {
+  if (!runnerUp) return null;
+  const gap = Math.round((champion.points - runnerUp.points) * 10) / 10;
+  if (gap <= 0) return null;
+  return `${champion.surname} finished the season on ${formatPoints(champion.points)} points, ${formatPoints(gap)} clear of ${runnerUp.surname}.`;
+}
+
+/**
+ * The champion's season in the numbers his sentence doesn't say: Grand Prix wins, podiums and starts from pole (grid
+ * 1, not qualifying: a grid penalty moves a pole), each one the API sends. An older API sends none.
+ */
+export function championStats(
+  season: { wins?: number | null; podiums?: number | null; poles?: number | null } | undefined,
+): { value: string; label: string }[] {
+  if (!season) return [];
+  const stats: { value: string; label: string }[] = [];
+  if (season.wins != null) stats.push({ value: String(season.wins), label: season.wins === 1 ? "WIN" : "WINS" });
+  if (season.podiums != null) {
+    stats.push({ value: String(season.podiums), label: season.podiums === 1 ? "PODIUM" : "PODIUMS" });
+  }
+  if (season.poles != null) {
+    stats.push({ value: String(season.poles), label: season.poles === 1 ? "START ON POLE" : "STARTS ON POLE" });
+  }
+  return stats;
 }
 
 /** A line by its tag. */

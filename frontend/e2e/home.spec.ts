@@ -117,7 +117,7 @@ test("after a race: the winner's hero with the podium, the engineer's three line
   await expect(page).toHaveScreenshot("home-after-race.png", { fullPage: true });
 });
 
-test("race week: the race's hero with its countdown and stakes, the sessions, the engineer and both tables", async ({
+test("race week: the race's hero with its countdown, the sessions, the engineer and both tables", async ({
   page,
 }) => {
   await openBriefing(page, "race-week-abu-dhabi", "2026-12-02T16:00:00Z");
@@ -125,11 +125,8 @@ test("race week: the race's hero with its countdown and stakes, the sessions, th
   await expect(hero(page)).toContainText("ROUND 23 OF 23 · FRI 4 TO SUN 6 DEC");
   await expect(hero(page)).toContainText("YAS MARINA CIRCUIT · 5.281 KM · 16 TURNS");
   expect(await countdown(hero(page))).toEqual(["03", "21", "00", "00"]);
-  await expect(hero(page)).toContainText("WHAT'S AT STAKE · NO SPRINT THIS WEEKEND");
-  expect(await stats(hero(page))).toEqual([
-    ["MOST POINTS A DRIVER CAN SCORE", "25"],
-    ["MOST POINTS A TEAM CAN SCORE", "43"],
-  ]);
+  // The countdown is race week's story: the hero shows it or stats, never both (DESIGN.md)
+  expect(await stats(hero(page))).toEqual([]);
   await expect(hero(page).getByRole("link", { name: "RACE WEEKEND" })).toHaveAttribute("href", "#weekend");
 
   const sessions = weekend(page).getByRole("listitem");
@@ -159,10 +156,12 @@ test("the off-season: the champion's hero, the final table and the title fight r
   await openBriefing(page, "off-season-2026", "2026-12-09T13:00:00Z");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("ANTONELLI 2026 CHAMPION");
   await expect(hero(page)).toContainText("FINAL STANDINGS AFTER ROUND 23 OF 23");
+  // Each number said once: the sentence his total and margin, the stats what it doesn't say
+  await expect(hero(page)).toContainText("Antonelli finished the season on 445 points, 104 clear of Verstappen.");
   expect(await stats(hero(page))).toEqual([
-    ["POINTS", "445"],
-    ["AHEAD OF VERSTAPPEN", "104"],
-    ["ROUNDS", "23"],
+    ["WINS", "10"],
+    ["PODIUMS", "18"],
+    ["STARTS ON POLE", "9"],
   ]);
   await expect(drivers(page)).toContainText("FINAL STANDINGS");
   await expect(drivers(page).getByRole("listitem").first()).toContainText("CHAMPION");
@@ -226,8 +225,6 @@ test("race week before 2027's opener counts down with no session times yet, over
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("AUSTRALIAN GRAND PRIX");
   expect(await countdown(hero(page))).toEqual(["13", "00", "00", "00"]);
   await expect(weekend(page)).toContainText("The session times aren't out yet.");
-  // With no session times the weekend's shape isn't known, so its stakes wait
-  await expect(hero(page)).not.toContainText("WHAT'S AT STAKE");
   await expect(drivers(page)).toContainText("2026 FINAL STANDINGS");
   // A reigning champion is last season's, so this season's table gives no badge
   await expect(drivers(page).getByText("CHAMPION", { exact: true })).toHaveCount(0);
@@ -448,11 +445,9 @@ test("a title fight with no drivers says its chart isn't ready, and the table an
   await expect(titleFight(page).locator("svg")).toHaveCount(0);
   // The chart is optional; the season's final table isn't
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("ANTONELLI 2026 CHAMPION");
-  expect(await stats(hero(page))).toEqual([
-    ["POINTS", "445"],
-    ["AHEAD OF VERSTAPPEN", "104"],
-    ["ROUNDS", "23"],
-  ]);
+  // With no title fight there are no season counts, so the engineer's line tells wins, total and margin together
+  await expect(hero(page)).toContainText("Antonelli has 10 wins and 445 points after round 23, 104 clear of Verstappen.");
+  expect(await stats(hero(page))).toEqual([]);
   await expect(drivers(page)).toContainText("FINAL STANDINGS");
   await expect(drivers(page)).toContainText("2026 · AFTER ROUND 23 OF 23");
   await expect(drivers(page).getByRole("listitem").first()).toContainText("CHAMPION");

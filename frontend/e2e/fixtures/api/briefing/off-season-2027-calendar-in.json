@@ -251,7 +251,10 @@
           402.0,
           427.0,
           445.0
-        ]
+        ],
+        "wins": 10,
+        "podiums": 18,
+        "poles": 9
       },
       {
         "driverRef": "max_verstappen",
@@ -308,7 +311,10 @@
           304.0,
           316.0,
           341.0
-        ]
+        ],
+        "wins": 5,
+        "podiums": 14,
+        "poles": 4
       },
       {
         "driverRef": "russell",
@@ -365,7 +371,10 @@
           264.0,
           282.0,
           292.0
-        ]
+        ],
+        "wins": 3,
+        "podiums": 9,
+        "poles": 4
       },
       {
         "driverRef": "norris",
@@ -422,7 +431,10 @@
           264.0,
           274.0,
           286.0
-        ]
+        ],
+        "wins": 3,
+        "podiums": 7,
+        "poles": 3
       },
       {
         "driverRef": "hamilton",
@@ -479,7 +491,10 @@
           267.0,
           275.0,
           283.0
-        ]
+        ],
+        "wins": 1,
+        "podiums": 7,
+        "poles": 2
       }
     ]
   },

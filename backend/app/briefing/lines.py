@@ -69,6 +69,10 @@ class Driver:
     ref: str = ""  # "antonelli": the title fight's key
     team_id: str = ""  # "mercedes": his face tile's colour
     name: str = ""  # "Andrea Kimi Antonelli": the off-season's final table
+    # His Grand Prix podiums and starts from pole (grid 1) this season, for the
+    # champion's hero; None when a round so far has no results to count
+    podiums: int | None = None
+    poles: int | None = None
 
 
 @dataclass(frozen=True)

@@ -199,8 +199,8 @@ on file ahead and no fresh news, see open question 6.
   (17px 600, `meta`, letter spacing 0.09em: "QATAR GRAND PRIX · ROUND 22 OF 23 · SUN 29 NOV"), the name in
   capitals at hero size and a subline in the story's colour (the team's, `red-text` for the race week, `news`
   for a top story), a one-paragraph standfirst (Barlow 21px 500, `secondary`, at most 760px wide), then either
-  three stats (38px 700 numbers over 14px labels) or the countdown (four boxes, DAYS, HRS, MIN and SEC, ticking
-  each second), and two buttons: a filled white one (FULL RESULT, RACE WEEKEND) and an outline one (ASK ABOUT THIS
+  three stats (38px 700 numbers over 14px labels; numbers the standfirst doesn't already say) or, in race week, the
+  countdown alone (four boxes, DAYS, HRS, MIN and SEC, ticking each second), and two buttons: a filled white one (FULL RESULT, RACE WEEKEND) and an outline one (ASK ABOUT THIS
   RACE). On the right: the team slab (52% wide, a diagonal clip, the team colour fading to clear, thin white stripes
   at 7%), the driver photo fading into the ground, and the outlined numeral; in race week, the circuit's outline on
   a square up to 520px wide (the drawings are square, so a tall track takes the height; it never starts left of the
@@ -283,4 +283,5 @@ briefing can't be reached (`components/data-link-down.tsx`: a `rounded-sm` panel
   6. *The off-season:* no board draws the weeks after the last race, when no race is on file ahead and the news
      is quiet. Default: the hero holds the champion (a CHAMPION tag, the title's final points and margin, only
      once the stored standings reach the season's last raced round), and the next-race panel says when the next
-     calendar is due instead of a countdown.
+     calendar is due instead of a countdown. Each number is said once (Dec 10): the standfirst gives his final
+     points and margin, and the three stats what it doesn't, his Grand Prix wins, podiums and starts from pole.
