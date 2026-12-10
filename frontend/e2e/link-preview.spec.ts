@@ -28,3 +28,10 @@ for (const path of ["/", "/standings"]) {
     expect(response.headers()["content-type"]).toBe("image/png");
   });
 }
+
+// The homepage keeps the site's default title, and a shared link's card shows the same words
+test("/ names PitWall in its title and in its card's title", async ({ request }) => {
+  const html = await (await request.get("/")).text();
+  expect(html.match(/<title>([^<]*)<\/title>/)?.[1]).toBe("PitWall — AI Race Engineer");
+  expect(meta(html, "og:title")).toBe("PitWall — AI Race Engineer");
+});
