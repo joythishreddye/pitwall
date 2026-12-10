@@ -163,6 +163,7 @@ function AskBox({ chips }: { chips: string[] }) {
   const { messages, sendMessage, isLoading, error } = useChat({ storageKey: STORAGE_KEY });
   const [draft, setDraft] = useState("");
   const thread = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLInputElement>(null);
   const shown = messages.slice(-SHOWN);
 
   // Newest at the bottom: keep the thread scrolled to it as answers stream in
@@ -173,7 +174,12 @@ function AskBox({ chips }: { chips: string[] }) {
 
   const ask = (event: React.FormEvent) => {
     event.preventDefault();
-    if (!draft.trim() || isLoading) return;
+    if (isLoading) return;
+    // Send on an empty box puts the cursor in it, so Send never looks ready and does nothing
+    if (!draft.trim()) {
+      box.current?.focus();
+      return;
+    }
     void sendMessage(draft);
     setDraft("");
   };
@@ -208,6 +214,8 @@ function AskBox({ chips }: { chips: string[] }) {
           ref={thread}
           role="log"
           aria-label="Answers"
+          // A screen reader reads an answer once it's whole, not token by token
+          aria-busy={isLoading}
           className="mt-4 flex max-h-[320px] flex-col gap-3 overflow-y-auto border-t border-pw-rule pt-4"
         >
           {shown.map((m) =>
@@ -227,14 +235,22 @@ function AskBox({ chips }: { chips: string[] }) {
           )}
         </div>
       )}
-      {error && <p className="mt-3 font-body text-[15px] text-pw-red-text">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-3 font-body text-[15px] text-pw-red-text">
+          {error}
+        </p>
+      )}
 
       <form onSubmit={ask} className="mt-4 flex">
         <label htmlFor="ask-input" className="sr-only">
           Ask the race engineer
         </label>
         <input
+          ref={box}
           id="ask-input"
+          name="question"
+          // A question box, not a form field the browser should offer past entries for (they'd cover the chips)
+          autoComplete="off"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           maxLength={2000}
@@ -243,14 +259,15 @@ function AskBox({ chips }: { chips: string[] }) {
         />
         <button
           type="submit"
-          disabled={isLoading || !draft.trim()}
+          // Off only while an answer comes in, and it looks off then, as the chips do
+          disabled={isLoading}
           aria-label="Send"
-          className="group flex h-[52px] w-14 shrink-0 cursor-pointer text-pw-strong [--slant:8px] disabled:cursor-not-allowed"
+          className="group flex h-[52px] w-14 shrink-0 cursor-pointer text-pw-strong [--slant:8px] disabled:cursor-not-allowed disabled:text-pw-muted"
         >
           {/* The red face carries the slant (the board's left end only), so the button keeps its focus ring */}
           <SlantFace
             start
-            className="justify-center bg-pw-red transition-colors duration-100 ease-out group-hover:bg-pw-red-text group-disabled:bg-pw-red"
+            className="justify-center bg-pw-red transition-colors duration-100 ease-out group-hover:bg-pw-red-text group-disabled:bg-pw-raised-2"
           >
             <Send aria-hidden="true" className="h-5 w-5" />
           </SlantFace>

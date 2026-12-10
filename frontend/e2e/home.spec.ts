@@ -522,6 +522,68 @@ test("the page asks the chat nothing until someone does, and a chip goes alone, 
   ]);
 });
 
+test("Send on an empty box puts the cursor in it and asks nothing", async ({ page }) => {
+  const asked: string[] = [];
+  await page.route("**/api/v1/chat", (route) => {
+    asked.push(route.request().url());
+    return route.abort();
+  });
+  await openBriefing(page, "race-week-qatar", "2026-11-25T19:00:00Z");
+  const send = radio(page).getByRole("button", { name: "Send" });
+  await expect(send).toBeEnabled();
+  await send.click();
+  await expect(radio(page).getByRole("textbox", { name: "Ask the race engineer" })).toBeFocused();
+  expect(asked).toEqual([]);
+});
+
+// A screen reader hears an answer once it's whole (aria-busy on the log while it streams) and hears a failed
+// question (role="alert"); Send is off while an answer comes in and looks it, as the chips do
+test("while an answer comes in the answers are busy and Send is off, and a failed question is announced", async ({
+  page,
+}) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let asks = 0;
+  await page.route("**/api/v1/chat", async (route) => {
+    asks += 1;
+    if (asks > 1) return route.fulfill({ status: 500, json: { detail: "down" } });
+    await held;
+    const events = [{ type: "token", data: "Lights out is at 8:00 am on Sunday." }, { type: "done" }];
+    return route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""),
+    });
+  });
+  await openBriefing(page, "race-week-qatar", "2026-11-25T19:00:00Z");
+  const box = radio(page).getByRole("textbox", { name: "Ask the race engineer" });
+  const send = radio(page).getByRole("button", { name: "Send" });
+  const face = (el: Locator) => el.locator("span").first().evaluate((node) => getComputedStyle(node).backgroundColor);
+  const ready = await face(send);
+
+  await box.fill("Who is on pole?");
+  await send.click();
+  // Off Send, so its face shows its state, not its hover
+  await page.mouse.move(0, 0);
+  const log = radio(page).getByRole("log", { name: "Answers" });
+  await expect(log).toHaveAttribute("aria-busy", "true");
+  await expect(send).toBeDisabled();
+  // raised-2, as a chip that's off
+  await expect.poll(() => face(send)).toBe("rgb(31, 35, 44)");
+
+  release();
+  await expect(log).toContainText("Lights out is at 8:00 am on Sunday.");
+  await expect(log).toHaveAttribute("aria-busy", "false");
+  await expect(send).toBeEnabled();
+  await expect.poll(() => face(send)).toBe(ready);
+
+  await box.fill("And the weather?");
+  await send.click();
+  await expect(radio(page).getByRole("alert")).toHaveText(
+    "Can't reach PitWall's race engineer right now. Try again in a minute.",
+  );
+});
+
 test("the top bar's ASK THE ENGINEER jumps to the question box", async ({ page }) => {
   await openBriefing(page, "after-race-qatar", "2026-11-29T20:00:00Z");
   const ask = page.getByRole("banner").getByRole("link", { name: /ask/i }).filter({ visible: true });
