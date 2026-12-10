@@ -8,6 +8,15 @@ import { readerTimeZone } from "@/lib/time-zone";
 const OFFLINE_MESSAGE =
   "Can't reach PitWall's race engineer right now. Try again in a minute.";
 
+// What a visitor reads when an answer fails for a reason the page can't name, in the engineer's own voice
+// (DESIGN.md): what happened, then what to do. Never a developer's error text.
+const NO_ANSWER_MESSAGE = "My answer didn't come through. Try asking again.";
+const CUT_OFF_MESSAGE = "My answer was cut off. Try asking again.";
+const UNKNOWN_FAILURE_MESSAGE = "I couldn't answer that just now. Try again in a minute.";
+
+/** A failure whose message was written for the visitor (describeChatFailure, the empty stream). */
+class ChatFailure extends Error {}
+
 const ErrorDetailSchema = z.object({ detail: z.string() });
 
 /** Turn a failed chat response into a sentence the reader can act on. */
@@ -166,11 +175,11 @@ export function useChat({ storageKey = SESSION_KEY }: UseChatOptions = {}) {
         });
 
         if (!response.ok) {
-          throw new Error(await describeChatFailure(response));
+          throw new ChatFailure(await describeChatFailure(response));
         }
 
         const reader = response.body?.getReader();
-        if (!reader) throw new Error("No response body");
+        if (!reader) throw new ChatFailure(NO_ANSWER_MESSAGE);
 
         const decoder = new TextDecoder();
         let buffer = "";
@@ -206,7 +215,7 @@ export function useChat({ storageKey = SESSION_KEY }: UseChatOptions = {}) {
                   ),
                 );
               } else if (event.type === "error") {
-                const errMsg = (event.data as string) || "Stream interrupted";
+                const errMsg = (event.data as string) || CUT_OFF_MESSAGE;
                 accumulatedContent += `\n\n${errMsg}`;
                 setMessages((prev) =>
                   prev.map((m) =>
@@ -241,13 +250,14 @@ export function useChat({ storageKey = SESSION_KEY }: UseChatOptions = {}) {
       } catch (err) {
         if ((err as Error).name === "AbortError") return;
 
-        // fetch() rejects with a TypeError when the API can't be reached at all
+        // fetch() rejects with a TypeError when the API can't be reached at all; any other error's own text was
+        // written for a developer, so the visitor reads a plain sentence instead
         const errorMsg =
           err instanceof TypeError
             ? OFFLINE_MESSAGE
-            : err instanceof Error
+            : err instanceof ChatFailure
               ? err.message
-              : "Something went wrong";
+              : UNKNOWN_FAILURE_MESSAGE;
         setError(errorMsg);
 
         setMessages((prev) => prev.filter((m) => m.id !== assistantMessage.id));
