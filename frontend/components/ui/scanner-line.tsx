@@ -10,12 +10,18 @@ interface ScannerLineProps {
   paused?: boolean;
   /** Speed multiplier (1 = normal, 2 = twice as fast) */
   speed?: number;
+  /**
+   * The scan's colour, as the gradient's middle stop (a Tailwind `via-` class). The old pages keep their cyan; the
+   * new look passes a pw-* token (DESIGN.md retires cyan)
+   */
+  via?: string;
 }
 
 export function ScannerLine({
   className,
   paused = false,
   speed = 1,
+  via = "via-f1-cyan/80",
 }: ScannerLineProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const lineRef = useRef<HTMLDivElement>(null);
@@ -56,7 +62,7 @@ export function ScannerLine({
     >
       <div
         ref={lineRef}
-        className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-f1-cyan/80 to-transparent"
+        className={cn("absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent to-transparent", via)}
       />
     </div>
   );

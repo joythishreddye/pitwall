@@ -32,7 +32,7 @@ export default function HomePage() {
   if (!data) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 px-4 py-32">
-        <ScannerLine className="w-full max-w-md" />
+        <ScannerLine className="w-full max-w-md" via="via-pw-red" />
         <p className="font-display text-[14px] font-semibold tracking-[0.12em] text-pw-muted">LOADING THE BRIEFING</p>
       </div>
     );

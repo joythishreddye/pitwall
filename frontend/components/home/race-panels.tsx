@@ -152,8 +152,8 @@ function SessionTag({ state }: { state: SessionSlot["state"] }) {
 }
 
 /**
- * Shown only while a session runs (its start to its scheduled end) and the briefing saying so is in date; the dot
- * pulses unless motion is reduced.
+ * Shown only while a session runs (its start to its scheduled end) and the briefing saying so is in date: a filled
+ * red tag (DESIGN.md: red fills tags; white on it is 5.29:1), its white dot pulsing unless motion is reduced.
  */
 function LiveTag() {
   const scope = useRef<HTMLSpanElement>(null);
@@ -167,9 +167,9 @@ function LiveTag() {
   return (
     <span
       ref={scope}
-      className="flex items-center gap-1.5 font-display text-[13px] font-bold tracking-[0.1em] text-f1-green"
+      className="slant inline-flex h-6 items-center gap-1.5 bg-pw-red px-2.5 font-display text-[13px] font-bold tracking-[0.1em] text-pw-strong [--slant:5px]"
     >
-      <span data-dot className="h-2 w-2 rounded-full bg-f1-green" />
+      <span data-dot aria-hidden="true" className="h-2 w-2 rounded-full bg-pw-strong" />
       LIVE
     </span>
   );
