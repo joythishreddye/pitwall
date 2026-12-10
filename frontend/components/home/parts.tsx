@@ -26,7 +26,10 @@ export function Tag({ children, className }: { children: ReactNode; className?: 
   );
 }
 
-/** A square panel opening with a 1px rule and its title (20px italic 700) beside a muted subtitle (14px 600). */
+/**
+ * A square panel opening with a 1px rule and its title (20px italic 700) beside a muted subtitle (14px 600). Its
+ * footer stays at its foot when the page stretches it to end level with the column beside it.
+ */
 export function Panel({
   title,
   subtitle,
@@ -70,12 +73,12 @@ export function Panel({
   );
 }
 
-/** The link at a panel's foot: FULL STANDINGS → (56px tall). */
+/** The link at a panel's foot: FULL STANDINGS → (56px tall), held there when the panel is stretched. */
 export function PanelLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <Link
       href={href}
-      className="flex min-h-14 cursor-pointer items-center justify-between border-t border-pw-rule px-4 font-display text-[16px] font-bold italic tracking-[0.08em] text-pw-text transition-colors duration-100 ease-out hover:bg-pw-hover md:px-6"
+      className="mt-auto flex min-h-14 cursor-pointer items-center justify-between border-t border-pw-rule px-4 font-display text-[16px] font-bold italic tracking-[0.08em] text-pw-text transition-colors duration-100 ease-out hover:bg-pw-hover md:px-6"
     >
       {children}
       <ArrowRight aria-hidden="true" className="h-5 w-5" strokeWidth={2} />

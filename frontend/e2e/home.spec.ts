@@ -76,7 +76,7 @@ function countdown(scope: Locator) {
 
 // ── The three views ──────────────────────────────────────────────────────────
 
-test("after a race: the winner's hero with the podium, the engineer's three lines, the table and the next race", async ({
+test("after a race: the winner's hero with the podium, the engineer's three lines, both tables and the next race", async ({
   page,
 }) => {
   await openBriefing(page, "after-race-qatar", "2026-11-29T20:00:00Z");
@@ -106,6 +106,10 @@ test("after a race: the winner's hero with the podium, the engineer's three line
   await expect(drivers(page)).toContainText("AFTER ROUND 22 OF 23");
   await expect(drivers(page).getByRole("listitem").first()).toContainText("CHAMPION");
   await expect(drivers(page).getByRole("listitem").nth(1)).toContainText("−111");
+  // Both championships, as in race week: the same standings answer holds them
+  const teams = page.locator('section[aria-labelledby="constructors-heading"]');
+  await expect(teams).toContainText("AFTER ROUND 22 OF 23");
+  await expect(teams.getByRole("listitem").first()).toContainText("MERCEDES");
   const next = page.locator('section[aria-labelledby="next-race-heading"]');
   await expect(next).toContainText("ROUND 23 OF 23");
   // The name in two lines, as the hero's: the finale's over "The season finale", any other race's over "Grand Prix"
@@ -840,6 +844,50 @@ for (const width of [1200, 1280]) {
     }
   });
 }
+
+// Dec 10 review: at 1440px TEAM RADIO ended 220 to 500px above the panels beside it, leaving a hole under the
+// engineer. From 1100px the two columns end level, and a table stretched to get there spreads its rows down to its
+// FULL STANDINGS link rather than leaving a gap above it. The test sets its own widths, so each project runs the same
+// check
+test("from 1100px, TEAM RADIO's column and the championships' end level in every view, with no gap in a table", async ({
+  page,
+}) => {
+  for (const width of [1100, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const views = [
+      { example: "after-race-qatar", at: "2026-11-29T20:00:00Z", ready: "next-race-heading" },
+      { example: "race-week-abu-dhabi", at: "2026-12-02T16:00:00Z", ready: "constructors-heading" },
+      { example: "off-season-2026", at: "2026-12-09T13:00:00Z", ready: "next-race-heading" },
+    ];
+    for (const { example, at, ready } of views) {
+      await openBriefing(page, example, at);
+      await expect(page.locator(`section[aria-labelledby="${ready}"]`)).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await page.evaluate(() => document.fonts.ready);
+      const layout = await radio(page).evaluate((radioPanel) => {
+        const grid = radioPanel.parentElement?.parentElement;
+        if (!grid) throw new Error("TEAM RADIO isn't in the grid");
+        const x = radioPanel.getBoundingClientRect().left;
+        const panels = [...grid.querySelectorAll<HTMLElement>(":scope > div > section")];
+        const left = panels.filter((p) => Math.abs(p.getBoundingClientRect().left - x) < 1);
+        const right = panels.filter((p) => !left.includes(p));
+        const foot = (ps: HTMLElement[]) => Math.max(...ps.map((p) => p.getBoundingClientRect().bottom));
+        // In each table, the space between its last row and its FULL STANDINGS link
+        const gaps = right.flatMap((p) => {
+          const row = p.querySelector("ol > li:last-child");
+          const link = p.querySelector(":scope > a");
+          return row && link ? [link.getBoundingClientRect().top - row.getBoundingClientRect().bottom] : [];
+        });
+        return { left: foot(left), right: foot(right), columns: [left.length, right.length], gaps };
+      });
+      expect(layout.columns[0], `${example} at ${width}px: TEAM RADIO's column`).toBeGreaterThanOrEqual(2);
+      expect(layout.columns[1], `${example} at ${width}px: the championships' column`).toBe(2);
+      expect(Math.abs(layout.left - layout.right), `${example} at ${width}px: the columns end level`).toBeLessThanOrEqual(1);
+      expect(layout.gaps.length, `${example} at ${width}px: the tables`).toBeGreaterThanOrEqual(1);
+      for (const gap of layout.gaps) expect(Math.abs(gap), `${example} at ${width}px: a table's last row meets its link`).toBeLessThanOrEqual(1);
+    }
+  }
+});
 
 test("the four countdown boxes fit a 360px phone, in the hero and the next race panel", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });

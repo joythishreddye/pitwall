@@ -173,7 +173,8 @@ export interface ChampionshipChartProps {
   fillHeight?: boolean;
   /**
    * Leave the legend out: the homepage's title fight lists each driver's points with his line's mark under the
-   * chart, which would say the legend twice. Not with fillHeight, whose height the legend settles.
+   * chart, which would say the legend twice. In fill mode, whatever takes the legend's place under the chart must be
+   * in the layout from the first render too, so the chart's height is settled before its lines draw.
    */
   hideLegend?: boolean;
 }
@@ -664,9 +665,9 @@ export function ChampionshipChart({
         </>
       )}
 
-      {/* Legend — always shown, from the first render, so in fill mode the chart's height is settled before its
-          lines draw. Compact = static labels; full = clickable toggles */}
-      {lines.length > 0 && !(hideLegend && !fillHeight) && (
+      {/* Legend — shown unless the page lists it itself (hideLegend), from the first render, so in fill mode the
+          chart's height is settled before its lines draw. Compact = static labels; full = clickable toggles */}
+      {lines.length > 0 && !hideLegend && (
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 px-1">
           {lines.map((l) => {
             const hex = getTeamHexColor(l.teamRef);

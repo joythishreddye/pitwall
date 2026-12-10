@@ -23,6 +23,7 @@ import type {
   TitleFightPicture,
 } from "@/lib/schemas/briefing";
 import type { StandingsResponse } from "@/lib/schemas/standings";
+import { cn } from "@/lib/utils";
 import { ConstructorsTable, DriversTable, driverRow, TablePending, type DriverRow } from "./championships";
 import { AfterRaceHero, OffSeasonHero, RaceWeekHero } from "./heroes";
 import { NextRacePanel, NextSeasonPanel, TitleFightPanel, Weekend } from "./race-panels";
@@ -32,16 +33,53 @@ import { TeamRadio } from "./team-radio";
 // next race. The briefing picks the view; each view asks only for what its panels show.
 
 /**
- * TEAM RADIO on the left (7 parts), the panels on the right (5); stacked in the same order below about 1080px.
- * `lines` are the ones no hero or panel tells (radioLines).
+ * From 1100px, two columns that end level: TEAM RADIO's (7 parts), with `above` or `below` it, and the panels' (5),
+ * `children`. Each view gives TEAM RADIO's column what balances it (race week's sessions above, the next race or next
+ * season below). When the panels' column is the longer, the part beside TEAM RADIO (`below`, else `above`) stretches
+ * to its foot; when TEAM RADIO's is, the panels share the extra height (their rows grow). Either way no column
+ * leaves a hole. Narrower, one column in the page's own order: `above`, TEAM RADIO, the panels, then `below`, so
+ * the championships come before what's next, for a screen reader too. `lines` are the ones no hero or panel tells
+ * (radioLines).
  */
-function MainGrid({ briefing, lines, children }: { briefing: Briefing; lines: BriefingLine[]; children: ReactNode }) {
+function MainGrid({
+  briefing,
+  lines,
+  above,
+  below,
+  children,
+}: {
+  briefing: Briefing;
+  lines: BriefingLine[];
+  above?: ReactNode;
+  below?: ReactNode;
+  children: ReactNode;
+}) {
+  // One row per part of TEAM RADIO's column; the part that stretches sits in the 1fr row. TEAM RADIO itself never
+  // stretches, since its question box would float above an empty foot
+  const rows =
+    above && below
+      ? "min-[1100px]:grid-rows-[auto_auto_1fr]"
+      : below
+        ? "min-[1100px]:grid-rows-[auto_1fr]"
+        : above
+          ? "min-[1100px]:grid-rows-[1fr_auto]"
+          : "min-[1100px]:grid-rows-[auto]";
+  const part = "flex min-w-0 flex-col min-[1100px]:col-start-1 min-[1100px]:[&>*]:grow";
   return (
-    <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-start gap-6 px-4 py-8 md:px-10 md:py-10">
-      <div className="min-w-0 flex-[7_1_560px]">
+    <div
+      className={cn(
+        "mx-auto grid w-full max-w-[1440px] grid-cols-1 gap-6 px-4 py-8 md:px-10 md:py-10 min-[1100px]:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]",
+        rows,
+      )}
+    >
+      {above ? <div className={part}>{above}</div> : null}
+      <div className="flex min-w-0 flex-col min-[1100px]:col-start-1">
         <TeamRadio intro={briefing.intro} lines={lines} chips={briefing.chips} />
       </div>
-      <div className="flex min-w-0 flex-[5_1_420px] flex-col gap-6">{children}</div>
+      <div className="flex min-w-0 flex-col gap-6 min-[1100px]:col-start-2 min-[1100px]:row-span-full min-[1100px]:[&>*]:grow">
+        {children}
+      </div>
+      {below ? <div className={part}>{below}</div> : null}
     </div>
   );
 }
@@ -137,19 +175,33 @@ export function AfterRaceView({ briefing, picture }: { briefing: Briefing; pictu
   // of what's ahead, so mid-season it gets no panel; after the last round it waits for next season's answer
   const nextSeason = !ahead && (lookAhead ? nextCalendar.isError || !!nextCalendar.data : !!calendar.data);
 
+  const data = standings.data;
   return (
     <>
-      <AfterRaceHero briefing={briefing} picture={picture} detail={detail.data} standings={standings.data} />
-      <MainGrid briefing={briefing} lines={radioLines(briefing.lines, nextSeason ? ["NEXT SEASON"] : [])}>
+      <AfterRaceHero briefing={briefing} picture={picture} detail={detail.data} standings={data} />
+      <MainGrid
+        briefing={briefing}
+        lines={radioLines(briefing.lines, nextSeason ? ["NEXT SEASON"] : [])}
+        below={
+          ahead ? (
+            <NextRacePanel race={ahead.race} total={ahead.total} />
+          ) : nextSeason ? (
+            <NextSeasonPanel line={lineByTag(briefing.lines, "NEXT SEASON")} />
+          ) : null
+        }
+      >
         {season != null ? (
-          <DriversPanel briefing={briefing} standings={standings.data} season={season} failed={standings.isError} />
+          <DriversPanel briefing={briefing} standings={data} season={season} failed={standings.isError} />
         ) : (
           <TablePending title="DRIVERS' CHAMPIONSHIP" titleId="drivers-heading" failed={detail.isError} />
         )}
-        {ahead ? (
-          <NextRacePanel race={ahead.race} total={ahead.total} />
-        ) : nextSeason ? (
-          <NextSeasonPanel line={lineByTag(briefing.lines, "NEXT SEASON")} />
+        {/* Both championships after the race, as in race week: the same standings answer holds them */}
+        {season != null && data?.constructor_standings?.length ? (
+          <ConstructorsTable
+            rows={data.constructor_standings}
+            subtitle={standingsSubtitle(data, season, roundOf(briefing.eyebrow)?.of ?? null)}
+            champion={settledTeamChampion(briefing, data)}
+          />
         ) : null}
       </MainGrid>
     </>
@@ -180,11 +232,12 @@ export function RaceWeekView({
   return (
     <>
       <RaceWeekHero briefing={briefing} picture={picture} stale={stale} />
-      <div className="mx-auto w-full max-w-[1440px] px-4 pt-8 md:px-10 md:pt-10">
-        <Weekend sessions={picture.sessions} stale={stale} />
-      </div>
       {/* The hero and the sessions tell the RACE WEEK line: the race, its round, its circuit and its times */}
-      <MainGrid briefing={briefing} lines={radioLines(briefing.lines, ["RACE WEEK"])}>
+      <MainGrid
+        briefing={briefing}
+        lines={radioLines(briefing.lines, ["RACE WEEK"])}
+        above={<Weekend sessions={picture.sessions} stale={stale} />}
+      >
         <DriversPanel briefing={briefing} standings={data} season={year} failed={standings.isError} />
         {data?.constructor_standings?.length ? (
           <ConstructorsTable
@@ -256,7 +309,12 @@ export function OffSeasonView({ briefing, picture }: { briefing: Briefing; pictu
         champion={champion}
         tally={champion ? picture.drivers.find((d) => d.code === champion.code) : undefined}
       />
-      <MainGrid briefing={briefing} lines={lines}>
+      <MainGrid
+        briefing={briefing}
+        lines={lines}
+        // DESIGN.md call 6: the next-race panel says when the next season starts, or that its dates aren't in
+        below={<NextSeasonPanel line={lineByTag(briefing.lines, "NEXT SEASON")} />}
+      >
         {rows.length > 0 ? (
           <DriversTable
             rows={rows}
@@ -272,8 +330,6 @@ export function OffSeasonView({ briefing, picture }: { briefing: Briefing; pictu
           />
         ) : null}
         <TitleFightPanel picture={picture} />
-        {/* DESIGN.md call 6: the next-race panel says when the next season starts, or that its dates aren't in */}
-        <NextSeasonPanel line={lineByTag(briefing.lines, "NEXT SEASON")} />
       </MainGrid>
     </>
   );

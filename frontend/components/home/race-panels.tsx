@@ -17,51 +17,58 @@ import { caps, CountdownBoxes, Panel } from "./parts";
 /**
  * NEXT RACE: its round, name, circuit line, LIGHTS OUT IN with the countdown, the local start and the outline. The
  * name is the hero's two lines at panel size ("Hungarian" over "Grand Prix", "Abu Dhabi" over "The season finale"),
- * so a name like "Hungarian" still reads as its race.
+ * so a name like "Hungarian" still reads as its race. The panel sizes itself by its own width (a size container):
+ * from 700px, under TEAM RADIO on a desktop, the outline, the name and the countdown sit in one row; narrower, the
+ * countdown goes under them. Stretched to end level with the column beside it, the row stays in the middle.
  */
 export function NextRacePanel({ race, total }: { race: RaceCalendarItem; total: number }) {
   const start = raceStartInstant(race.date, race.time);
   const { name, sub } = raceWeekName(race.name, { round: race.round, of: total });
   return (
     <Panel title="NEXT RACE" subtitle={`ROUND ${race.round} OF ${total}`} titleId="next-race-heading">
-      <div className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-4 px-4 pt-5 md:grid-cols-[150px_minmax(0,1fr)] md:gap-6 md:px-6">
-        <div className="w-full">
-          <CircuitOutline circuit={race.circuit.name} duration={2} />
-        </div>
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <p className="flex flex-col font-display leading-none font-extrabold italic text-pw-strong">
-            <span className="text-[36px] md:text-[48px]">{caps(name)}</span>
-            {/* A space between the two lines, so the name reads "ABU DHABI THE SEASON FINALE" */}{" "}
-            <span className="mt-1 text-[18px] text-pw-text md:text-[22px]">{caps(sub)}</span>
-          </p>
-          <p className="font-display text-[14px] font-semibold tracking-[0.06em] text-pw-muted md:text-[15px]">
-            {circuitLine(race.circuit.name)}
-          </p>
-        </div>
-      </div>
-      <div className="flex flex-col gap-3 px-4 pt-5 pb-6 md:px-6">
-        {start ? (
-          <>
-            <CountdownBoxes start={start.toISOString()} />
-            <p className="font-display text-[16px] font-semibold tracking-[0.04em] text-pw-text">
-              {startInZone(start, readerTimeZone() ?? undefined)}
+      <div className="@container flex flex-1 flex-col justify-center">
+        <div className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-x-4 gap-y-5 px-4 pt-5 pb-6 md:gap-x-6 md:px-6 @min-[560px]:grid-cols-[150px_minmax(0,1fr)] @min-[700px]:grid-cols-[120px_minmax(0,1fr)_auto] @min-[700px]:py-6">
+          <div className="w-full">
+            <CircuitOutline circuit={race.circuit.name} duration={2} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <p className="flex flex-col font-display leading-none font-extrabold italic text-pw-strong">
+              <span className="text-[36px] md:text-[48px]">{caps(name)}</span>
+              {/* A space between the two lines, so the name reads "ABU DHABI THE SEASON FINALE" */}{" "}
+              <span className="mt-1 text-[18px] text-pw-text md:text-[22px]">{caps(sub)}</span>
             </p>
-          </>
-        ) : (
-          <p className="font-body text-[15px] text-pw-muted">
-            The start time isn&apos;t out yet. The countdown starts once the calendar has it.
-          </p>
-        )}
+            <p className="font-display text-[14px] font-semibold tracking-[0.06em] text-pw-muted md:text-[15px]">
+              {circuitLine(race.circuit.name)}
+            </p>
+          </div>
+          <div className="col-span-2 flex flex-col gap-3 @min-[700px]:col-span-1">
+            {start ? (
+              <>
+                <CountdownBoxes start={start.toISOString()} />
+                <p className="font-display text-[16px] font-semibold tracking-[0.04em] text-pw-text">
+                  {startInZone(start, readerTimeZone() ?? undefined)}
+                </p>
+              </>
+            ) : (
+              <p className="max-w-[328px] font-body text-[15px] text-pw-muted">
+                The start time isn&apos;t out yet. The countdown starts once the calendar has it.
+              </p>
+            )}
+          </div>
+        </div>
       </div>
     </Panel>
   );
 }
 
-/** With no race ahead on file: the engineer's NEXT SEASON line, or what's coming. */
+/**
+ * With no race ahead on file: the engineer's NEXT SEASON line, or what's coming. Stretched to end level with the column
+ * beside it, the words stay in the middle, as the next race's do.
+ */
 export function NextSeasonPanel({ line }: { line: BriefingLine | undefined }) {
   return (
     <Panel title="NEXT SEASON" titleId="next-race-heading">
-      <div className="flex flex-col gap-2 px-4 py-6 md:px-6">
+      <div className="flex flex-1 flex-col justify-center gap-2 px-4 py-6 md:px-6">
         <p className="font-body text-[18px] leading-snug font-semibold text-pw-text md:text-[20px]">
           {line?.call ?? "The next calendar isn't in yet. Its first race shows here once it is."}
         </p>
@@ -86,7 +93,8 @@ function shownState(state: SessionSlot["state"], stale: boolean): SessionSlot["s
  * and its local time. The race's row stands out as the drivers' table's leader does (a raised row, a bigger name, its
  * time in white), its day in the race week's `red-text`, and a session that's done steps back to muted. A list, so no
  * session sits alone on a row. On a phone the day goes over the name, so "SPRINT QUALIFYING" keeps the room it needs
- * beside its tag and time; from 768px the day is a column of its own.
+ * beside its tag and time; from 768px the day is a column of its own. Stretched to end level with the column beside
+ * it, the rows share the extra height (and a weekend with no times yet keeps its words in the middle).
  */
 export function Weekend({ sessions, stale }: { sessions: SessionSlot[]; stale: boolean }) {
   // One zone for the whole weekend, else (across a clock change) each time names its own
@@ -100,11 +108,11 @@ export function Weekend({ sessions, stale }: { sessions: SessionSlot[]; stale: b
       className="scroll-mt-4"
     >
       {sessions.length === 0 ? (
-        <p className="px-4 py-6 font-body text-[15px] text-pw-muted md:px-6">
+        <p className="flex flex-1 flex-col justify-center px-4 py-6 font-body text-[15px] text-pw-muted md:px-6">
           The session times aren&apos;t out yet. They show here once the calendar has them.
         </p>
       ) : (
-        <ol className="flex flex-col">
+        <ol className="flex grow flex-col">
           {sessions.map((s) => {
             const parts = splitStartText(s.startText);
             const state = shownState(s.state, stale);
@@ -113,7 +121,7 @@ export function Weekend({ sessions, stale }: { sessions: SessionSlot[]; stale: b
               <li
                 key={s.name}
                 className={cn(
-                  "flex items-center gap-3 border-t border-pw-rule px-4 py-2.5 first:border-t-0 md:gap-4 md:px-6 md:py-1.5",
+                  "flex grow items-center gap-3 border-t border-pw-rule px-4 py-2.5 first:border-t-0 md:gap-4 md:px-6 md:py-1.5",
                   race ? "min-h-[76px] bg-pw-raised md:min-h-[68px]" : "min-h-[60px] md:min-h-[52px]",
                 )}
               >
@@ -216,7 +224,8 @@ function toProgressions(picture: TitleFightPicture): DriverProgression[] {
 export function TitleFightPanel({ picture }: { picture: TitleFightPicture }) {
   return (
     <Panel title="THE TITLE FIGHT" subtitle={`ROUND BY ROUND · ${picture.season}`} titleId="title-fight-heading">
-      <div className={cn("flex flex-col gap-4 px-4 pt-4 pb-6 md:px-6")}>
+      {/* Stretched to end level with the column beside it, the chart takes the height (at least 240px) */}
+      <div className="flex flex-1 flex-col gap-4 px-4 pt-4 pb-6 md:px-6">
         {picture.drivers.length === 0 ? (
           <p className="font-body text-[15px] text-pw-muted">
             {picture.afterRound < 1
@@ -238,7 +247,7 @@ function TitleFightChart({ picture }: { picture: TitleFightPicture }) {
   const dashed = dashedDriverRefs(progressions);
   return (
     <>
-      <ChampionshipChart progressions={progressions} compact drawSeconds={2.4} hideLegend />
+      <ChampionshipChart progressions={progressions} compact drawSeconds={2.4} hideLegend fillHeight />
       <ol aria-label={`Points after round ${picture.afterRound}`} className="flex flex-wrap gap-x-5 gap-y-2">
         {/* Each driver's points carry their line's legend mark, so a number matches its line */}
         {picture.drivers.map((d) => (

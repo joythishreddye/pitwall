@@ -120,8 +120,9 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   Purple text sits on `ground` or `panel` only (4.97:1 and 4.61:1; it's 4.26:1 on `raised`); elsewhere it's a
   purple badge with `ground` text.
 - **Tyres:** red soft, yellow medium, white hard, green intermediate, blue wet, as dots or tags.
-- **Tables:** sticky header, rows 48 to 64px with a 1px `rule` between them, the leader's position in a filled
-  tile (`ground` text on white), names as a 24px code over a 15px muted full name.
+- **Tables:** sticky header, rows 48 to 64px with a 1px `rule` between them (a homepage table stretched to end level
+  with TEAM RADIO's column shares the extra height among its rows), the leader's position in a filled tile (`ground`
+  text on white), names as a 24px code over a 15px muted full name.
 - **Empty and error states say why and what's coming,** never just "No data".
 - **The engineer says only what the data shows.** No guessed reasons, no hype. A reason from the news names the
   outlet. If the data can't answer, say so.
@@ -216,18 +217,25 @@ on file ahead and no fresh news, see open question 6.
   sit under FROM THE PADDOCK; on a news day the top story leads and the lines carry the next 3. A story shows
   once on the page. Under the lines, ASK THE ENGINEER and 4 question chips (Barlow 15px 500, `secondary`), then
   the question box.
+- **Under the hero, from 1100px,** two columns that end level: TEAM RADIO's (7 parts) and the championships' (5). Race
+  week puts its sessions above TEAM RADIO; after a race the next race (or next season) sits under it, and in the
+  off-season NEXT SEASON does. When the championships' column is the longer, the part beside TEAM RADIO stretches to
+  its foot, its words in the middle; when TEAM RADIO's is, the championships' rows share the extra height. Neither
+  column leaves a hole. Narrower, one column: the sessions, TEAM RADIO, the championships, then what's next.
 - **Race week's sessions (BEFORE THE RACE):** a panel with a row per session: its day (13 to 14px 700, `muted`), its
   name (20 to 22px 800 italic, `muted` once it's done), NEXT, LIVE or DONE, and its local time (17 to 18px). The
   race's row is raised like a table's leader, its day in `red-text`, its name 28 to 32px and its time 700 in white.
   On a phone the day sits over the name.
-- **The championships:** the drivers' top 5 (and the constructors' in race week), each row a position numeral
-  (26 to 28px 800 italic; the leader's in a filled tile), the face tile, the code, the full name, the gap to the
-  leader, the points (28px 700) and a CHAMPION badge (13px 700, `ground` text on `title`) once it's settled (the
-  stored standings reach the season's last raced round, never a partial table); FULL STANDINGS links on.
+- **The championships:** the drivers' top 5 (and the constructors', after a race and in race week), each row a
+  position numeral (26 to 28px 800 italic; the leader's in a filled tile), the face tile, the code, the full name,
+  the gap to the leader, the points (28px 700) and a CHAMPION badge (13px 700, `ground` text on `title`) once it's
+  settled (the stored standings reach the season's last raced round, never a partial table); FULL STANDINGS links
+  on.
 - **The next race:** ROUND n OF n, the name (48px 800 italic) over "Grand Prix" or, at the last round, "The season
   finale" (22px 800 italic, `text`), as the hero says it, so "Hungarian" still reads as its race; the circuit line (15px 600 muted), LIGHTS OUT IN
   in `red-text` over the countdown (the hero's four boxes; 36 to 48px 800 digits, 13px labels), the local start time
-  (16px 600) and the circuit's outline.
+  (16px 600) and the circuit's outline. From 700px wide (under TEAM RADIO on a desktop) the outline, the name and the
+  countdown share one row; narrower, the countdown goes under them.
 - On a phone the same sections stack in the same order, at the phone sizes above.
 
 ## Checks
