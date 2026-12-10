@@ -5,6 +5,7 @@ import { gsap, useGSAP, DrawSVGPlugin, respectsReducedMotion } from "@/lib/gsap"
 import { getTeamHexColor } from "@/lib/constants/teams";
 import { cn } from "@/lib/utils";
 import { formatPoints } from "@/lib/format";
+import { pointsAxis } from "@/lib/standings";
 import type { ConstructorProgression, DriverProgression } from "@/lib/schemas/standings";
 
 void DrawSVGPlugin;
@@ -233,7 +234,9 @@ export function ChampionshipChart({
   const allRounds = lines.flatMap((l) => l.rounds);
   const maxRound = allRounds.length ? Math.max(...allRounds) : 20;
   const allPts = lines.flatMap((l) => l.points);
-  const maxPts = allPts.length ? Math.max(...allPts) : 400;
+  // The axis runs to a round number past the leader, with a gridline at each round step
+  const axis = pointsAxis(allPts.length ? Math.max(...allPts) : 400);
+  const maxPts = axis.max;
   const hasLines = lines.length > 0;
 
   // ── Fill mode: the height left for the lines ─────────────────────────────
@@ -477,11 +480,11 @@ export function ChampionshipChart({
             aria-label="Championship points progression"
             role="img"
           >
-            {/* Grid lines — always shown (compact only hides controls) */}
-            {[0.25, 0.5, 0.75, 1].map((frac) => {
-              const y = PAD.t + iH * (1 - frac);
+            {/* Grid lines at the axis's round steps — always shown (compact only hides controls) */}
+            {axis.ticks.map((tick) => {
+              const y = PAD.t + iH * (1 - tick / maxPts);
               return (
-                <g key={frac}>
+                <g key={tick}>
                   <line
                     x1={PAD.l}
                     y1={y}
@@ -499,7 +502,7 @@ export function ChampionshipChart({
                     textAnchor="end"
                     fontFamily={axisFamily}
                   >
-                    {Math.round(maxPts * frac)}
+                    {tick}
                   </text>
                 </g>
               );
