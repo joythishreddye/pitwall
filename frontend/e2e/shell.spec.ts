@@ -227,6 +227,24 @@ test.describe("the shell", () => {
     await expect.poll(() => ring(line)).toMatchObject({ style: "none" });
   });
 
+  test("the first Tab reaches SKIP TO CONTENT, seen only then, and it jumps past the top bar", async ({ page }) => {
+    await openHome(page);
+    const skip = page.getByRole("link", { name: "SKIP TO CONTENT" });
+    // Out of sight until the keyboard reaches it
+    expect((await skip.boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
+    await page.keyboard.press("Tab");
+    await expect(skip).toBeFocused();
+    await expect.poll(async () => (await skip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await expect.poll(() => ring(skip)).toEqual(RING);
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/#main$/);
+    // The next stop is on the page, past the bar's
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => document.activeElement?.closest("main") != null), "focus is on the page").toBe(
+      true,
+    );
+  });
+
   test("no text in the shell is under 13 px, or 12 px on a phone", async ({ page }) => {
     await openHome(page);
     const floor = (page.viewportSize()?.width ?? 0) < 768 ? 12 : 13;

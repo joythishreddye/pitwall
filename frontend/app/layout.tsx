@@ -4,6 +4,7 @@ import { preconnect } from "react-dom";
 import { SiteHeader } from "@/components/site-header";
 import { Providers } from "@/components/providers";
 import { SiteFooter } from "@/components/site-footer";
+import { SkipLink } from "@/components/skip-link";
 import { TabFocus } from "@/components/tab-focus";
 import { apiOrigin } from "@/lib/api-client";
 import "./globals.css";
@@ -111,13 +112,16 @@ export default function RootLayout({
       className={`${inter.variable} ${ibmPlexSans.variable} ${jetbrainsMono.variable} ${barlow.variable} ${barlowCondensed.variable} h-full antialiased`}
     >
       <body className="h-full bg-pw-ground text-f1-text">
+        <SkipLink />
         <TabFocus />
         <Providers>
           {/* The new look's shell (DESIGN.md): the top bar over every page, no sidebar, breadcrumb or tab bar */}
           <div className="flex min-h-screen flex-col">
             <SiteHeader />
             {/* Inter for the pages not rebuilt yet (DESIGN.md, Known departures); the homepage sets Barlow itself */}
-            <main className="flex-1 font-sans">{children}</main>
+            <main id="main" className="flex-1 font-sans">
+              {children}
+            </main>
             <SiteFooter />
           </div>
         </Providers>
