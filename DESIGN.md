@@ -208,10 +208,10 @@ on file ahead and no fresh news, see open question 6.
   words' column, so it shrinks below about 1320px, to about 370px at 1200px), and most of the band's
   height above the words on tablets and phones.
 - **After a race,** the podium sits in the hero: three rows, P1 to P3, so it reads as a podium (each a 48px numeral,
-  the winner's in a filled tile, the face tile, the name in 28px 800 italic, team and grid slot in 14px muted, the
-  time or gap in 23px 700). Beside the slab the rows stop short of its foot, so they never run onto the colour; a row
-  under 600px wide shows the surname. Under it, the race in four moments on a lap-by-lap leader bar, hidden until
-  the race's lap and pit data is in.
+  32px on a phone, the winner's in a filled tile, the face tile, the name in 28px 800 italic, team and grid slot in
+  14px muted, the time or gap in 23px 700). Beside the slab the rows stop short of its foot, so they never run onto
+  the colour; a row under 600px wide shows the surname. Under it, the race in four moments on a lap-by-lap leader bar,
+  hidden until the race's lap and pit data is in.
 - **TEAM RADIO,** the engineer's panel: its title, "YOUR AI RACE ENGINEER" in muted, an italic 18px greeting,
   then up to 5 lines (above) with the driver's face where one is named. After a race and in race week, news lines
   sit under FROM THE PADDOCK; on a news day the top story leads and the lines carry the next 3. A story shows
@@ -235,7 +235,7 @@ on file ahead and no fresh news, see open question 6.
 - **The next race:** ROUND n OF n, the name (48px 800 italic) over "Grand Prix" or, at the last round, "The season
   finale" (22px 800 italic, `text`), as the hero says it, so "Hungarian" still reads as its race; the circuit line (15px 600 muted), LIGHTS OUT IN
   in `red-text` over the countdown (the hero's four boxes; 36 to 48px 800 digits, 13px labels), the local start time
-  (16px 600) and the circuit's outline. From 700px wide (under TEAM RADIO on a desktop) the outline, the name and the
+  (16px 600) and the circuit's outline. From 760px wide (under TEAM RADIO on a desktop) the outline, the name and the
   countdown share one row; narrower, the countdown goes under them.
 - On a phone the same sections stack in the same order, at the phone sizes above.
 

@@ -159,6 +159,24 @@ test("race week: the race's hero with its countdown, the sessions, the engineer 
   await expect(page).toHaveScreenshot("home-race-week.png", { fullPage: true });
 });
 
+// The page and the API deploy separately: a briefing from before teamsChampion badges the teams' champion from race
+// week's TEAMS line, as it always did
+test("race week from an API without teamsChampion badges the teams' champion from its TEAMS line", async ({ page }) => {
+  await openChangedBriefing<{ teamsChampion?: string | null }>(
+    page,
+    "race-week-abu-dhabi",
+    "2026-12-02T16:00:00Z",
+    (b) => {
+      const older = { ...b };
+      delete older.teamsChampion;
+      return older;
+    },
+  );
+  const teams = page.locator('section[aria-labelledby="constructors-heading"]');
+  await expect(teams.getByRole("listitem").first()).toContainText("MERCEDES");
+  await expect(teams.getByRole("listitem").first()).toContainText("CHAMPION");
+});
+
 test("the off-season: the champion's hero, the final table and the title fight round by round", async ({ page }) => {
   await openBriefing(page, "off-season-2026", "2026-12-09T13:00:00Z");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("ANTONELLI 2026 CHAMPION");
@@ -384,7 +402,7 @@ test("after a race with rounds to go, a calendar that didn't load says so in the
   expect((await calendar).status()).toBe(500);
   await expect(drivers(page)).toContainText("AFTER ROUND 22 OF 23");
   const next = page.locator('section[aria-labelledby="next-race-heading"]');
-  await expect(next).toContainText("The calendar didn't load.");
+  await expect(next).toContainText("The next race didn't load.");
   await expect(next).toContainText("NEXT RACE");
   await expect(next).not.toContainText("NEXT SEASON");
 });

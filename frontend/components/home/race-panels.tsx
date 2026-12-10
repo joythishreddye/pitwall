@@ -18,8 +18,9 @@ import { caps, CountdownBoxes, Panel } from "./parts";
  * NEXT RACE: its round, name, circuit line, LIGHTS OUT IN with the countdown, the local start and the outline. The
  * name is the hero's two lines at panel size ("Hungarian" over "Grand Prix", "Abu Dhabi" over "The season finale"),
  * so a name like "Hungarian" still reads as its race. The panel sizes itself by its own width (a size container):
- * from 700px, under TEAM RADIO on a desktop, the outline, the name and the countdown sit in one row; narrower, the
- * countdown goes under them. Stretched to end level with the column beside it, the row stays in the middle.
+ * from 760px, under TEAM RADIO on a desktop, the outline, the name and the countdown sit in one row; narrower, the
+ * countdown goes under them (from 700px a one-word name like "AUSTRALIAN" ran into it at about 1305 to 1340px wide).
+ * Stretched to end level with the column beside it, the row stays in the middle.
  */
 export function NextRacePanel({ race, total }: { race: RaceCalendarItem; total: number }) {
   const start = raceStartInstant(race.date, race.time);
@@ -27,7 +28,7 @@ export function NextRacePanel({ race, total }: { race: RaceCalendarItem; total: 
   return (
     <Panel title="NEXT RACE" subtitle={`ROUND ${race.round} OF ${total}`} titleId="next-race-heading">
       <div className="@container flex flex-1 flex-col justify-center">
-        <div className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-x-4 gap-y-5 px-4 pt-5 pb-6 md:gap-x-6 md:px-6 @min-[560px]:grid-cols-[150px_minmax(0,1fr)] @min-[700px]:grid-cols-[120px_minmax(0,1fr)_auto] @min-[700px]:py-6">
+        <div className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-x-4 gap-y-5 px-4 pt-5 pb-6 md:gap-x-6 md:px-6 @min-[560px]:grid-cols-[150px_minmax(0,1fr)] @min-[760px]:grid-cols-[120px_minmax(0,1fr)_auto] @min-[760px]:py-6">
           <div className="w-full">
             <CircuitOutline circuit={race.circuit.name} duration={2} />
           </div>
@@ -41,7 +42,7 @@ export function NextRacePanel({ race, total }: { race: RaceCalendarItem; total: 
               {circuitLine(race.circuit.name)}
             </p>
           </div>
-          <div className="col-span-2 flex flex-col gap-3 @min-[700px]:col-span-1">
+          <div className="col-span-2 flex flex-col gap-3 @min-[760px]:col-span-1">
             {start ? (
               <>
                 <CountdownBoxes start={start.toISOString()} />
@@ -89,7 +90,7 @@ export function NextRacePending({ failed }: { failed: boolean }) {
       <div className="flex flex-1 flex-col justify-center px-4 py-6 md:px-6">
         <p className="font-body text-[15px] text-pw-muted">
           {failed
-            ? "The calendar didn't load. The next race comes back on the next refresh, or on the Races page."
+            ? "The next race didn't load. It comes back on the next refresh, or on the Races page."
             : "Loading the next race…"}
         </p>
       </div>
