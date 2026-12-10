@@ -172,21 +172,18 @@ export function championStandfirst(
 
 /**
  * The champion's season in the numbers his sentence doesn't say: Grand Prix wins, podiums and starts from pole (grid
- * 1, not qualifying: a grid penalty moves a pole), each one the API sends. An older API sends none.
+ * 1, not qualifying: a grid penalty moves a pole). All three or none (DESIGN.md: three stats): a round without
+ * results leaves podiums and poles uncounted, and an older API sends none, so the engineer's line says his wins.
  */
 export function championStats(
   season: { wins?: number | null; podiums?: number | null; poles?: number | null } | undefined,
 ): { value: string; label: string }[] {
-  if (!season) return [];
-  const stats: { value: string; label: string }[] = [];
-  if (season.wins != null) stats.push({ value: String(season.wins), label: season.wins === 1 ? "WIN" : "WINS" });
-  if (season.podiums != null) {
-    stats.push({ value: String(season.podiums), label: season.podiums === 1 ? "PODIUM" : "PODIUMS" });
-  }
-  if (season.poles != null) {
-    stats.push({ value: String(season.poles), label: season.poles === 1 ? "START ON POLE" : "STARTS ON POLE" });
-  }
-  return stats;
+  if (season?.wins == null || season.podiums == null || season.poles == null) return [];
+  return [
+    { value: String(season.wins), label: season.wins === 1 ? "WIN" : "WINS" },
+    { value: String(season.podiums), label: season.podiums === 1 ? "PODIUM" : "PODIUMS" },
+    { value: String(season.poles), label: season.poles === 1 ? "START ON POLE" : "STARTS ON POLE" },
+  ];
 }
 
 /** A line by its tag. */

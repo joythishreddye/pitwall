@@ -232,7 +232,7 @@ describe("the championships", () => {
     expect(championStandfirst(champion, undefined)).toBeNull();
   });
 
-  it("gives the champion's wins, podiums and starts from pole, each one the API sends", () => {
+  it("gives the champion's wins, podiums and starts from pole, all three or none", () => {
     expect(championStats({ wins: 10, podiums: 18, poles: 9 })).toEqual([
       { value: "10", label: "WINS" },
       { value: "18", label: "PODIUMS" },
@@ -243,8 +243,10 @@ describe("the championships", () => {
       "PODIUM",
       "START ON POLE",
     ]);
-    // A round without results leaves podiums and poles uncounted; an older API sends none
-    expect(championStats({ wins: 4, podiums: null, poles: null })).toEqual([{ value: "4", label: "WINS" }]);
+    // A round without results leaves podiums and poles uncounted: then none show, and the engineer's line says his
+    // wins (DESIGN.md: three stats). An older API sends none
+    expect(championStats({ wins: 4, podiums: null, poles: null })).toEqual([]);
+    expect(championStats({ wins: 4, podiums: 9, poles: null })).toEqual([]);
     expect(championStats({})).toEqual([]);
     expect(championStats(undefined)).toEqual([]);
   });

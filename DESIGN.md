@@ -219,13 +219,14 @@ on file ahead and no fresh news, see open question 6.
   the question box.
 - **Under the hero, from 1100px,** two columns that end level: TEAM RADIO's (7 parts) and the championships' (5). Race
   week puts its sessions above TEAM RADIO; after a race the next race (or next season) sits under it, and in the
-  off-season NEXT SEASON does. When the championships' column is the longer, the part beside TEAM RADIO stretches to
-  its foot, its words in the middle; when TEAM RADIO's is, the championships' rows share the extra height. Neither
-  column leaves a hole. Narrower, one column: the sessions, TEAM RADIO, the championships, then what's next.
+  off-season NEXT SEASON does. While the calendar loads, or if it fails, a NEXT RACE panel there says so. When the
+  championships' column is the longer, the part beside TEAM RADIO stretches to its foot, its words in the middle; when
+  TEAM RADIO's is, the championships' rows share the extra height. Neither column leaves a hole. Narrower, one column:
+  the sessions, TEAM RADIO, the championships, then what's next.
 - **Race week's sessions (BEFORE THE RACE):** a panel with a row per session: its day (13 to 14px 700, `muted`), its
   name (20 to 22px 800 italic, `muted` once it's done), NEXT, LIVE or DONE, and its local time (17 to 18px). The
-  race's row is raised like a table's leader, its day in `red-text`, its name 28 to 32px and its time 700 in white.
-  On a phone the day sits over the name.
+  race's row is raised like a table's leader, its day in `red-text`, its name 28 to 32px and its time 19 to 21px 700
+  in white. On a phone the day sits over the name.
 - **The championships:** the drivers' top 5 (and the constructors', after a race and in race week), each row a
   position numeral (26 to 28px 800 italic; the leader's in a filled tile), the face tile, the code, the full name,
   the gap to the leader, the points (28px 700) and a CHAMPION badge (13px 700, `ground` text on `title`) once it's

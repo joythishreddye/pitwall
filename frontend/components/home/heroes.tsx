@@ -364,7 +364,7 @@ export function OffSeasonHero({
   const face = line?.drivers.find((d) => d.code === champion.code);
   const teamId = top.teamRef;
   // Said once: the stats carry his wins, podiums and starts from pole, and the sentence his total and margin. Without
-  // the stats' wins (an older API), the engineer's line says wins, total and margin together
+  // the stats (an older API, or a round without results), the engineer's line says wins, total and margin together
   const stats = championStats(tally);
   const standfirst =
     (stats.some((s) => s.label.startsWith("WIN")) ? championStandfirst(top, rows[1]) : null) ?? line?.detail ?? null;
