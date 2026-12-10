@@ -203,7 +203,8 @@ on file ahead and no fresh news, see open question 6.
   each second), and two buttons: a filled white one (FULL RESULT, RACE WEEKEND) and an outline one (ASK ABOUT THIS
   RACE). On the right: the team slab (52% wide, a diagonal clip, the team colour fading to clear, thin white stripes
   at 7%), the driver photo fading into the ground, and the outlined numeral; in race week, the circuit's outline on
-  a square up to 520px wide (the drawings are square, so a tall track takes the height), and most of the band's
+  a square up to 520px wide (the drawings are square, so a tall track takes the height; it never starts left of the
+  words' column, so it shrinks below about 1320px, to about 370px at 1200px), and most of the band's
   height above the words on tablets and phones.
 - **After a race,** the podium sits in the hero (P2 and P3 beside the winner: a 48px numeral, the face tile, the
   name in 28px 800 italic, team and grid slot in 14px muted, the time or gap in 23px 700). Under it, the race in

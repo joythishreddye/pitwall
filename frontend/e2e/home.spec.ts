@@ -678,6 +678,50 @@ test("the race week hero draws the circuit large: up to 520px beside the words, 
   }
 });
 
+// The words' column wraps its lines at 760px after the 40px gutter, so any name can run to its right edge (x=800 up to
+// 1440px wide; 2026's names reach 783): the drawn track, stroke included, stays right of that edge, not just right
+// of today's words. Dec 2 review: from 1200 to about 1320px the square could reach under them.
+for (const width of [1200, 1280]) {
+  test(`at ${width}px, the race week circuit stays right of the words, with the widest drawing and the longest names`, async ({
+    page,
+  }, testInfo) => {
+    // floor-ok: it sets its own width, so it runs in the 1440 project only (the brief asked for one run per width)
+    test.skip(testInfo.project.name !== "w1440", "one desktop run is enough: the test sets its own width");
+    await page.setViewportSize({ width, height: 900 });
+    type RaceWeekName = { title: string; picture: { circuit: string } };
+    // Zandvoort's drawing is the widest (470 of its 500 units, from 15 in). Of 2026's names, the Bahrain Grand Prix in
+    // Malaysia reaches furthest at 1200px (777) and the United States at 1280px (783)
+    for (const title of ["Bahrain Grand Prix in Malaysia", "United States Grand Prix"]) {
+      await openChangedBriefing<RaceWeekName>(page, "race-week-abu-dhabi", "2026-12-02T16:00:00Z", (b) => ({
+        ...b,
+        title,
+        picture: { ...b.picture, circuit: "Circuit Park Zandvoort" },
+      }));
+      await expect(hero(page)).toContainText("CIRCUIT PARK ZANDVOORT");
+      await page.evaluate(() => document.fonts.ready);
+      const column = hero(page).getByRole("heading", { level: 1 }).locator("xpath=..");
+      const edge = await column.boundingBox();
+      // The furthest right any of the column's text reaches
+      const words = await column.evaluate((el) => {
+        let right = 0;
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (!node.textContent?.trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          for (const rect of range.getClientRects()) right = Math.max(right, rect.right);
+        }
+        return right;
+      });
+      const track = await hero(page).locator("[data-outline]").filter({ visible: true }).locator("path").first().boundingBox();
+      if (!edge || !track) throw new Error("the words or the outline aren't on screen");
+      const columnRight = edge.x + edge.width;
+      expect(words, `${title}: the words stay in their column`).toBeLessThanOrEqual(columnRight);
+      expect(track.x, `${title}: the track starts right of the column (${columnRight}px)`).toBeGreaterThan(columnRight);
+    }
+  });
+}
+
 test("the four countdown boxes fit a 360px phone, in the hero and the next race panel", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   const fits = async (scope: Locator) => {
@@ -811,6 +855,36 @@ test("a podium row keeps where he started whole when the team name is long", asy
   // Only the team name gives way: the text holding the grid slot isn't cut (a truncated line is wider inside than out)
   expect(await from.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
+
+for (const width of [360, 390]) {
+  test(`on a ${width}px phone, a podium row's start from the pit lane stays clear of the time`, async ({
+    page,
+  }, testInfo) => {
+    // floor-ok: it sets its own width, so it runs in the 390 project only (the brief asked for one run per width)
+    test.skip(testInfo.project.name !== "w390", "one phone run is enough: the test sets its own width");
+    await page.setViewportSize({ width, height: 900 });
+    type Podium = { picture: { podium: { team: string; grid: number }[] } };
+    await openChangedBriefing<Podium>(page, "after-race-qatar", "2026-11-29T20:00:00Z", (b) => ({
+      ...b,
+      picture: {
+        ...b.picture,
+        podium: b.picture.podium.map((p, i) => (i === 0 ? { ...p, team: "Cadillac F1 Team", grid: 0 } : p)),
+      },
+    }));
+    const first = hero(page).getByRole("list", { name: "Podium" }).getByRole("listitem").first();
+    const from = first.getByText("· from the pit lane");
+    await expect(from).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const start = await from.boundingBox();
+    const line = await from.locator("xpath=..").boundingBox();
+    const time = await first.locator("span.font-num").last().boundingBox();
+    if (!start || !line || !time) throw new Error("the podium row isn't on screen");
+    // Dec 2, at 360px: the start text ended at 236.2 and the time began at 234.4. It now fits inside its own column
+    // (only the team name gives way; half a pixel for rounding), so it ends before the race time begins
+    expect(start.x + start.width).toBeLessThanOrEqual(line.x + line.width + 0.5);
+    expect(start.x + start.width).toBeLessThanOrEqual(time.x);
+  });
+}
 
 // ── Photos and a failed load ─────────────────────────────────────────────────
 
