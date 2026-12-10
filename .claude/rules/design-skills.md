@@ -6,7 +6,7 @@ repo root before any frontend file is read.
 - **DESIGN.md wins over every design skill,** including the lines Impeccable's `craft-floor.md` marks as bans: the
   hero's slanted tag and meta line above the name, and ROUND n OF n above the next race, come from DESIGN.md and
   stay. Impeccable's `document`, `init` and `extract`, and any redesign, write DESIGN.md, PRODUCT.md or
-  `.impeccable/`: never write or change DESIGN.md, or add PRODUCT.md or `.impeccable/` files, without his OK,
+  `.impeccable/`: never write or change DESIGN.md or PRODUCT.md, or add or change `.impeccable/` files, without his OK,
   even when a question goes unanswered (an away run parks it instead).
 - **Impeccable runs without its engine here.** Skip every `scripts/impeccable` step (context, detect, shot, live,
   live-server, critique-storage) and take its "launcher unavailable" path: read DESIGN.md directly. Never run
