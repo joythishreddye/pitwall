@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { SiteHeader } from "@/components/site-header";
 import { Providers } from "@/components/providers";
 import { SiteFooter } from "@/components/site-footer";
+import { TabFocus } from "@/components/tab-focus";
 import "./globals.css";
 
 // The fonts ship in app/fonts/ (Google Fonts' latin subsets, SIL OFL), so a
@@ -92,6 +93,7 @@ export default function RootLayout({
       className={`${inter.variable} ${ibmPlexSans.variable} ${jetbrainsMono.variable} ${barlow.variable} ${barlowCondensed.variable} h-full antialiased`}
     >
       <body className="h-full bg-pw-ground text-f1-text">
+        <TabFocus />
         <Providers>
           {/* The new look's shell (DESIGN.md): the top bar over every page, no sidebar, breadcrumb or tab bar */}
           <div className="flex min-h-screen flex-col">

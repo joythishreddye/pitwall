@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // The site's shell (DESIGN.md, The shell): the top bar with the wordmark, 7 items and ASK THE ENGINEER, a phone bar
 // with a Menu below 1100px, and the footer.
@@ -28,6 +28,15 @@ async function openHome(page: Page) {
 }
 
 const wide = (page: Page) => (page.viewportSize()?.width ?? 0) >= FULL_BAR;
+
+// DESIGN.md's focus ring (Accessibility): 2px solid white
+const RING = { width: "2px", style: "solid", colour: "rgb(255, 255, 255)" };
+const ring = (el: Locator) =>
+  el.evaluate((node) => {
+    const style = getComputedStyle(node);
+    return { width: style.outlineWidth, style: style.outlineStyle, colour: style.outlineColor };
+  });
+
 
 test.describe("the shell", () => {
   test("no request leaves the machine, and none goes to the chat", async ({ page, baseURL }) => {
@@ -187,6 +196,35 @@ test.describe("the shell", () => {
         }),
       )
       .toEqual({ width: "2px", style: "solid", colour: "rgb(255, 255, 255)" });
+  });
+
+  // Buttons and text boxes too (globals.css, Focus ring): an outline rule for form controls once outranked the ring,
+  // so none of them showed it. A click shows no ring, a text box's included (browsers count that as keyboard focus)
+  test("Tab shows the focus ring on a button and on the question box, and a click shows none", async ({ page }) => {
+    await openHome(page);
+    const line = page.getByRole("list", { name: "The briefing" }).getByRole("button").first();
+    const box = page.getByRole("textbox", { name: "Ask the race engineer" });
+
+    await line.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(line).toBeFocused();
+    await expect.poll(() => ring(line)).toEqual(RING);
+
+    await box.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(box).toBeFocused();
+    await expect.poll(() => ring(box)).toEqual(RING);
+
+    // Clicks: the top-left corner of the bar first, so the box's focus comes from the click alone
+    await page.mouse.click(1, 1);
+    await box.click();
+    await expect(box).toBeFocused();
+    await expect.poll(() => ring(box)).toMatchObject({ style: "none" });
+    await line.click();
+    await expect(line).toBeFocused();
+    await expect.poll(() => ring(line)).toMatchObject({ style: "none" });
   });
 
   test("no text in the shell is under 13 px, or 12 px on a phone", async ({ page }) => {
