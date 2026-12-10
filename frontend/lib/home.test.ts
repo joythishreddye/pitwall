@@ -2,18 +2,18 @@ import { describe, expect, it } from "vitest";
 import {
   afterRaceMeta,
   afterRaceStandfirst,
+  championStandfirst,
+  championStats,
   countdownBoxes,
   decidedChampion,
   formatPoints,
   gridWords,
-  hasSprint,
   heroPhotoSrcSet,
   holdsGrandPrix,
   nextRace,
   offSeasonChampion,
   racesAfter,
   ordinal,
-  pointsAtStake,
   pointsBehind,
   raceStartInstant,
   raceWeekName,
@@ -96,13 +96,8 @@ describe("the weekend", () => {
     expect(weekendZone([])).toBeNull();
   });
 
-  it("puts 25 and 43 points at stake, 33 and 58 with a sprint", () => {
-    expect(hasSprint(ABU_DHABI)).toBe(false);
-    expect(pointsAtStake(ABU_DHABI)).toEqual({ driver: 25, team: 43 });
-    const sprint = [...ABU_DHABI, session("sprint", "Sat 5 Dec, 1:00 am PST")];
-    expect(hasSprint(sprint)).toBe(true);
-    expect(pointsAtStake(sprint)).toEqual({ driver: 33, team: 58 });
-  });
+  // floor-ok: race week's hero no longer shows what's at stake (DESIGN.md: the stats or the countdown, not both; the
+  // brief's change 2), so the stakes helpers and their test went with it
 });
 
 describe("the hero's words", () => {
@@ -222,6 +217,42 @@ describe("the championships", () => {
     expect(pointsBehind(99.5, 100)).toBe("−0.5");
     expect(formatPoints(427)).toBe("427");
     expect(formatPoints(12.5)).toBe("12.5");
+  });
+
+  it("says the champion's total and margin once his stats carry the wins", () => {
+    const champion = { surname: "Antonelli", points: 445 };
+    expect(championStandfirst(champion, { surname: "Verstappen", points: 341 })).toBe(
+      "Antonelli finished the season on 445 points, 104 clear of Verstappen.",
+    );
+    expect(championStandfirst({ surname: "Antonelli", points: 445.5 }, { surname: "Verstappen", points: 441 })).toBe(
+      "Antonelli finished the season on 445.5 points, 4.5 clear of Verstappen.",
+    );
+    // Level on points: won on countback, the wins left to the stats (the engineer's line would say them twice)
+    expect(championStandfirst(champion, { surname: "Verstappen", points: 445 })).toBe(
+      "Antonelli finished the season level with Verstappen on 445 points and took the title on countback.",
+    );
+    // No runner-up, or a table that isn't the final order: the engineer's line says it
+    expect(championStandfirst(champion, undefined)).toBeNull();
+    expect(championStandfirst(champion, { surname: "Verstappen", points: 450 })).toBeNull();
+  });
+
+  it("gives the champion's wins, podiums and starts from pole, all three or none", () => {
+    expect(championStats({ wins: 10, podiums: 18, poles: 9 })).toEqual([
+      { value: "10", label: "WINS" },
+      { value: "18", label: "PODIUMS" },
+      { value: "9", label: "STARTS ON POLE" },
+    ]);
+    expect(championStats({ wins: 1, podiums: 1, poles: 1 }).map((s) => s.label)).toEqual([
+      "WIN",
+      "PODIUM",
+      "START ON POLE",
+    ]);
+    // A round without results leaves podiums and poles uncounted: then none show, and the engineer's line says his
+    // wins (DESIGN.md: three stats). An older API sends none
+    expect(championStats({ wins: 4, podiums: null, poles: null })).toEqual([]);
+    expect(championStats({ wins: 4, podiums: 9, poles: null })).toEqual([]);
+    expect(championStats({})).toEqual([]);
+    expect(championStats(undefined)).toEqual([]);
   });
 });
 

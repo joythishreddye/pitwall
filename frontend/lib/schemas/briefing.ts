@@ -62,6 +62,11 @@ export const TitleFightDriverSchema = z.object({
   constructorRef: z.string().nullable(),
   rounds: z.array(z.number()),
   points: z.array(z.number()),
+  // His season, for the champion's hero: Grand Prix wins, podiums and starts from pole (grid 1). Optional: the page
+  // may deploy before the API sends them; null when the API can't count them
+  wins: z.number().nullish(),
+  podiums: z.number().nullish(),
+  poles: z.number().nullish(),
 });
 
 export const TitleFightPictureSchema = z.object({
@@ -91,6 +96,9 @@ export const BriefingSchema = z.object({
   faces: z.array(FaceSchema).optional(),
   chips: z.array(z.string()),
   picture: PictureSchema,
+  // The constructors' title winner's team id once it's decided: the tables' CHAMPION badge (the after-race lines carry
+  // no TEAMS line). An older API sends none
+  teamsChampion: z.string().nullish(),
   validUntil: z.string().nullable(),
   generatedAt: z.string(),
 });
@@ -100,5 +108,6 @@ export type BriefingLine = z.infer<typeof BriefingLineSchema>;
 export type SessionSlot = z.infer<typeof SessionSlotSchema>;
 export type SessionsPicture = z.infer<typeof SessionsPictureSchema>;
 export type PodiumPicture = z.infer<typeof PodiumPictureSchema>;
+export type TitleFightDriver = z.infer<typeof TitleFightDriverSchema>;
 export type TitleFightPicture = z.infer<typeof TitleFightPictureSchema>;
 export type Briefing = z.infer<typeof BriefingSchema>;

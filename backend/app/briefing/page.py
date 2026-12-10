@@ -103,6 +103,12 @@ class TitleFightDriver(_Out):
     constructor_ref: str | None
     rounds: list[int]
     points: list[float]
+    # His season so far, for the champion's hero: Grand Prix wins, podiums and
+    # starts from pole (grid 1). None: not in the standings, or (podiums and
+    # poles) a round so far has no results to count
+    wins: int | None = None
+    podiums: int | None = None
+    poles: int | None = None
 
 
 class TitleFightPicture(_Out):
@@ -132,6 +138,9 @@ class BriefingPage(_Out):
     faces: list[Face]
     chips: list[str]
     picture: Picture
+    # The constructors' title winner's team id once it's decided: the table's
+    # CHAMPION badge in every view, the after-race one with no TEAMS line
+    teams_champion: str | None = None
     # The next instant the clock alone changes this page: refetch then. None
     # when only new data can change it
     valid_until: str | None
@@ -257,13 +266,25 @@ def briefing_page(
             meta = f"Standings after round {snap.after_round} of {snap.rounds}"
         else:
             meta = f"Final standings after round {snap.after_round} of {snap.rounds}"
-        # Each line's code and full name from the standings, None off them
+        # Each line's code, full name and season counts from the standings,
+        # None off them
         by_ref = {d.ref: d for d in snap.standings if d.ref}
+        off_table = dict.fromkeys(("code", "name", "wins", "podiums", "poles"))
         fight = []
         for d in title_fight(snap.season):
             row = by_ref.get(d.driver_ref)
-            update = {"code": row.code, "name": row.name or None} if row else {}
-            fight.append(d.model_copy(update={"code": None, "name": None, **update}))
+            update = (
+                {
+                    "code": row.code,
+                    "name": row.name or None,
+                    "wins": row.wins,
+                    "podiums": row.podiums,
+                    "poles": row.poles,
+                }
+                if row
+                else {}
+            )
+            fight.append(d.model_copy(update={**off_table, **update}))
         # The standings' order (ties broken on wins), since the final table reads
         # its positions off this list; a driver off them goes last
         place = {d.ref: i for i, d in enumerate(snap.standings) if d.ref}
@@ -314,6 +335,7 @@ def briefing_page(
         ],
         chips=list(briefing.chips),
         picture=picture,
+        teams_champion=briefing.teams_champion,
         valid_until=iso(valid_until) if valid_until else None,
         generated_at=iso(now),
     )

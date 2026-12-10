@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { SlantFace } from "@/components/ui/slant-face";
 import { getTeamDarkHexColor, getTeamHexColor } from "@/lib/constants/teams";
 import { useCountdown } from "@/lib/hooks/use-countdown";
-import { countdownBoxes } from "@/lib/home";
+import { ASK_BOX_ID, countdownBoxes } from "@/lib/home";
 import { cn } from "@/lib/utils";
 
 // The homepage's small parts in the new look (DESIGN.md, option A): slanted tags and buttons, square panels, face
@@ -26,7 +26,10 @@ export function Tag({ children, className }: { children: ReactNode; className?: 
   );
 }
 
-/** A square panel opening with a 1px rule and its title (20px italic 700) beside a muted subtitle (14px 600). */
+/**
+ * A square panel opening with a 1px rule and its title (20px italic 700) beside a muted subtitle (14px 600). Its
+ * footer stays at its foot when the page stretches it to end level with the column beside it.
+ */
 export function Panel({
   title,
   subtitle,
@@ -34,6 +37,7 @@ export function Panel({
   children,
   footer,
   className,
+  id,
 }: {
   title: string;
   subtitle?: string | null;
@@ -41,9 +45,15 @@ export function Panel({
   children: ReactNode;
   footer?: ReactNode;
   className?: string;
+  /** A jump target (#weekend). */
+  id?: string;
 }) {
   return (
-    <section aria-labelledby={titleId} className={cn("flex flex-col border border-pw-rule bg-pw-panel", className)}>
+    <section
+      id={id}
+      aria-labelledby={titleId}
+      className={cn("flex flex-col border border-pw-rule bg-pw-panel", className)}
+    >
       <div className="flex min-h-[60px] flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-pw-rule px-4 py-2 md:px-6">
         <h2
           id={titleId}
@@ -63,12 +73,12 @@ export function Panel({
   );
 }
 
-/** The link at a panel's foot: FULL STANDINGS → (56px tall). */
+/** The link at a panel's foot: FULL STANDINGS → (56px tall), held there when the panel is stretched. */
 export function PanelLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <Link
       href={href}
-      className="flex min-h-14 cursor-pointer items-center justify-between border-t border-pw-rule px-4 font-display text-[16px] font-bold italic tracking-[0.08em] text-pw-text transition-colors duration-100 ease-out hover:bg-pw-hover md:px-6"
+      className="mt-auto flex min-h-14 cursor-pointer items-center justify-between border-t border-pw-rule px-4 font-display text-[16px] font-bold italic tracking-[0.08em] text-pw-text transition-colors duration-100 ease-out hover:bg-pw-hover md:px-6"
     >
       {children}
       <ArrowRight aria-hidden="true" className="h-5 w-5" strokeWidth={2} />
@@ -107,7 +117,7 @@ export function HeroButton({
   // A jump within the page (#ask, #weekend) is a plain anchor; a page is a Link
   if (href.startsWith("#")) {
     return (
-      <a href={href} className={className}>
+      <a href={href} className={className} onClick={href === `#${ASK_BOX_ID}` ? focusAskBox : undefined}>
         {face}
       </a>
     );
@@ -117,6 +127,18 @@ export function HeroButton({
       {face}
     </Link>
   );
+}
+
+/**
+ * A jump to the question box (#ask) also puts the cursor in its input, so a question can be typed at once. The browser
+ * jumps first (its scroll, the URL and its own focus handling), then the input takes focus without scrolling again. A
+ * click that opens a new tab or window stays the browser's.
+ */
+function focusAskBox(e: MouseEvent<HTMLAnchorElement>) {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  requestAnimationFrame(() => {
+    document.getElementById(ASK_BOX_ID)?.querySelector("input")?.focus({ preventScroll: true });
+  });
 }
 
 /** The face tile's team gradient (160deg, the team colour to its dark end), or a plain raised tile. */

@@ -522,6 +522,39 @@ async def test_the_title_fight_gives_each_drivers_full_name_for_the_final_table(
     assert all(d["name"] for d in drivers)
 
 
+async def test_the_title_fight_gives_each_drivers_wins_podiums_and_pole_starts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The champion's hero shows his season in numbers its sentence doesn't
+    # say: wins from the standings, podiums and starts from pole (grid 1) from
+    # the season's Grand Prix results
+    example = BY_SLUG["off-season-2026"]
+    rows = example_tables(example)
+    response = await _get(monkeypatch, FakeSupabase(rows), example.now)
+
+    ref_of = {d["id"]: d["ref"] for d in rows["drivers"]}
+    season = {r["id"] for r in rows["races"] if r["season"] == 2026}
+    results = [x for x in rows["race_results"] if x["race_id"] in season]
+    wins = {
+        ref_of[s["entity_id"]]: s["wins"]
+        for s in rows["standings"]
+        if s["type"] == "driver" and s["round"] == 23
+    }
+    drivers = response.json()["picture"]["drivers"]
+    assert drivers[0]["wins"] == 10
+    for d in drivers:
+        ref = d["driverRef"]
+        assert d["wins"] == wins[ref]
+        assert d["podiums"] == sum(
+            ref_of[x["driver_id"]] == ref and x["position"] in (1, 2, 3)
+            for x in results
+        )
+        assert d["poles"] == sum(
+            ref_of[x["driver_id"]] == ref and x["grid"] == 1 for x in results
+        )
+    assert drivers[0]["podiums"] > drivers[0]["wins"]
+
+
 # A finished race keeps the day it ran at its circuit, as the races list, race
 # and driver pages show it (app/race_days.py): Las Vegas's Saturday night race
 # is a Sunday in UTC and in Tokyo, and Qatar's evening race is a Monday in Tokyo

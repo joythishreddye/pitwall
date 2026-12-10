@@ -7,10 +7,9 @@ import { formatGap, formatRaceTime } from "@/lib/format";
 import {
   afterRaceMeta,
   afterRaceStandfirst,
-  formatPoints,
-  hasSprint,
+  championStandfirst,
+  championStats,
   holdsGrandPrix,
-  pointsAtStake,
   raceWeekName,
   roundOf,
   splitStartText,
@@ -18,7 +17,13 @@ import {
   standingsRound,
   weekendSpan,
 } from "@/lib/home";
-import type { Briefing, BriefingLine, PodiumPicture, SessionsPicture } from "@/lib/schemas/briefing";
+import type {
+  Briefing,
+  BriefingLine,
+  PodiumPicture,
+  SessionsPicture,
+  TitleFightDriver,
+} from "@/lib/schemas/briefing";
 import type { RaceDetail } from "@/lib/schemas/races";
 import type { StandingsResponse } from "@/lib/schemas/standings";
 import { cn } from "@/lib/utils";
@@ -147,7 +152,12 @@ export function AfterRaceHero({
       <HeroTitle name={name} sub={sub} subColor={sublineColor(winner?.teamId)} />
       {standfirst && <Standfirst>{standfirst}</Standfirst>}
       {picture.podium.length > 0 && (
-        <ol aria-label="Podium" className="mt-8 flex w-full flex-col gap-2">
+        // Beside the slab (from 1200px) the rows stop 24px short of its foot, 48% of the hero's width (HeroFrame): the
+        // slab's edge leans left as it falls, so that's where it comes closest. The row's own width picks the name
+        <ol
+          aria-label="Podium"
+          className="@container mt-8 flex w-full flex-col gap-2 min-[1200px]:max-w-[min(760px,calc(48cqw_-_max(0px,(100cqw_-_1440px)/2)_-_64px))]"
+        >
           {picture.podium.map((p) => {
             const r = results.get(p.driverRef);
             const time = !r
@@ -166,7 +176,7 @@ export function AfterRaceHero({
               >
                 <span
                   className={cn(
-                    "flex h-full w-12 shrink-0 items-center justify-center pl-2 font-display text-[32px] font-extrabold italic md:w-16 md:text-[44px]",
+                    "flex h-full w-12 shrink-0 items-center justify-center pl-2 font-display text-[32px] font-extrabold italic md:w-16 md:text-[48px]",
                     p.position === 1 ? "bg-pw-strong text-pw-ground" : "bg-pw-tile text-pw-strong",
                   )}
                 >
@@ -179,17 +189,20 @@ export function AfterRaceHero({
                   size={60}
                   className="size-12! md:size-[60px]!"
                 />
-                {/* A phone has room for the surname and the grid slot; from 640px, the full name and the fastest lap */}
+                {/* A row under 600px (a phone, or beside a narrow slab) has room for the surname and the grid slot; a
+                    wider one, the full name and the fastest lap */}
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-display text-[20px] leading-tight font-extrabold italic text-pw-strong md:text-[28px]">
-                    <span className="sm:hidden">{caps(surname(p.driverRef, p.name))}</span>
-                    <span className="hidden sm:inline">{caps(p.name)}</span>
+                    <span className="@min-[600px]:hidden">{caps(surname(p.driverRef, p.name))}</span>
+                    <span className="hidden @min-[600px]:inline">{caps(p.name)}</span>
                   </span>
                   {/* Only the team name gives way, so a phone always shows where he started */}
                   <span className="flex min-w-0 font-body text-[13px] text-pw-muted md:text-[14px]">
                     <span className="truncate">{p.team}</span>
                     <span className="shrink-0 whitespace-pre"> · {from}</span>
-                    {fastest && <span className="hidden shrink-0 whitespace-pre sm:inline"> · fastest lap</span>}
+                    {fastest && (
+                      <span className="hidden shrink-0 whitespace-pre @min-[600px]:inline"> · fastest lap</span>
+                    )}
                   </span>
                 </span>
                 {time && (
@@ -212,13 +225,17 @@ export function AfterRaceHero({
 
 // ── Race week ────────────────────────────────────────────────────────────────
 
-/** The circuit's line: "YAS MARINA CIRCUIT · 5.281 KM · 16 TURNS" (length and turns from circuits.ts). */
+/**
+ * The circuit's line: "YAS MARINA CIRCUIT · 5.281 KM · 16 TURNS" (length and turns from circuits.ts). Each number
+ * keeps its unit, and each dot the part before it, so a narrow line breaks only between parts ("16 TURNS" never
+ * leaves "TURNS" alone on a phone).
+ */
 export function circuitLine(circuit: string): string {
   const meta = getCircuitMeta(circuit);
   const parts = [circuit];
-  if (meta?.lengthKm) parts.push(`${meta.lengthKm.toFixed(3)} km`);
-  if (meta?.turns) parts.push(`${meta.turns} turns`);
-  return caps(parts.join(" · "));
+  if (meta?.lengthKm) parts.push(`${meta.lengthKm.toFixed(3)}\u00a0km`);
+  if (meta?.turns) parts.push(`${meta.turns}\u00a0turns`);
+  return caps(parts.join("\u00a0· "));
 }
 
 /**
@@ -266,7 +283,6 @@ export function RaceWeekHero({
   const { name, sub } = raceWeekName(briefing.title, round);
   const span = weekendSpan(picture.sessions) ?? splitStartText(picture.raceStartText)?.day ?? null;
   const meta = [round ? `Round ${round.round} of ${round.of}` : null, span].filter(Boolean).join(" · ");
-  const stake = pointsAtStake(picture.sessions);
   const start = picture.raceStartText.replace(", ", " · ");
 
   return (
@@ -295,16 +311,6 @@ export function RaceWeekHero({
           {briefing.phase === "countdown" ? start : `Lights out ${start}`}
         </p>
       </div>
-      {/* With no session times the weekend's shape isn't known yet, so its stakes wait too */}
-      {picture.sessions.length > 0 && (
-        <Stats
-          label={`WHAT'S AT STAKE · ${hasSprint(picture.sessions) ? "SPRINT WEEKEND" : "NO SPRINT THIS WEEKEND"}`}
-          stats={[
-            { value: String(stake.driver), label: "MOST POINTS A DRIVER CAN SCORE" },
-            { value: String(stake.team), label: "MOST POINTS A TEAM CAN SCORE" },
-          ]}
-        />
-      )}
       <Buttons>
         <HeroButton href="#weekend" filled>
           RACE WEEKEND
@@ -320,18 +326,20 @@ export function RaceWeekHero({
 /**
  * The champion's hero once the standings are complete (`champion`, from offSeasonChampion: the season's last round,
  * never a partial table); else the season's name. The briefing's intro is TEAM RADIO's greeting, so neither hero
- * repeats it.
+ * repeats it. `tally` is the champion's line in the title fight, with his wins, podiums and starts from pole.
  */
 export function OffSeasonHero({
   briefing,
   season,
   rows,
   champion,
+  tally,
 }: {
   briefing: Briefing;
   season: number;
   rows: DriverRow[];
   champion: { code: string; line: BriefingLine | undefined } | null;
+  tally: TitleFightDriver | undefined;
 }) {
   const top = rows[0];
   const r = roundOf(briefing.meta);
@@ -355,16 +363,11 @@ export function OffSeasonHero({
   const line = champion.line;
   const face = line?.drivers.find((d) => d.code === champion.code);
   const teamId = top.teamRef;
-  const points = top.points;
-  const runnerUp = rows[1];
-  const stats = [{ value: formatPoints(points), label: "POINTS" }];
-  if (runnerUp) {
-    stats.push({
-      value: formatPoints(points - runnerUp.points),
-      label: caps(`Ahead of ${runnerUp.surname}`),
-    });
-  }
-  stats.push({ value: String(r.of), label: "ROUNDS" });
+  // Said once: the stats carry his wins, podiums and starts from pole, and the sentence his total and margin. Without
+  // the stats (an older API, or a round without results), the engineer's line says wins, total and margin together
+  const stats = championStats(tally);
+  const standfirst =
+    (stats.some((s) => s.label.startsWith("WIN")) ? championStandfirst(top, rows[1]) : null) ?? line?.detail ?? null;
 
   return (
     <HeroFrame
@@ -377,8 +380,8 @@ export function OffSeasonHero({
       <Tag>CHAMPION</Tag>
       <Meta>{briefing.meta}</Meta>
       <HeroTitle name={top.surname} sub={`${season} champion`} subColor={sublineColor(teamId)} />
-      {line && <Standfirst>{line.detail}</Standfirst>}
-      <Stats label={`THE ${season} SEASON`} stats={stats} />
+      {standfirst && <Standfirst>{standfirst}</Standfirst>}
+      {stats.length > 0 && <Stats label={`THE ${season} SEASON`} stats={stats} />}
       <Buttons>
         <HeroButton href="/standings" filled>
           FINAL STANDINGS

@@ -151,6 +151,47 @@ _FIVE_DRIVERS = {
 }
 
 
+def test_each_driver_counts_his_grand_prix_podiums_and_starts_from_pole() -> None:
+    # As ROWS, but B starts round 3 fourth and still wins it, while D starts
+    # it from pole and finishes fourth: a podium and a pole start each count
+    # on their own
+    rows = replace(
+        ROWS,
+        results=(
+            *_RESULTS[:6],
+            {**_result(3, _B, 1, 2), "grid": 4},
+            *_RESULTS[7:],
+            {**_result(3, _D, 4, 0), "grid": 1},
+        ),
+        drivers=_FIVE_DRIVERS,
+    )
+    moment = assemble(rows, NOW)
+    counts = {d.code: (d.podiums, d.poles) for d in moment.snapshot.standings}
+    assert counts["AAA"] == (3, 1)
+    assert counts["BBB"] == (3, 1)
+    assert counts["CCC"] == (3, 0)
+    assert counts["DDD"] == (0, 1)
+
+
+def test_a_round_without_results_leaves_the_podiums_and_poles_uncounted() -> None:
+    # Round 1 is in the calendar with no result, as in the void round above:
+    # its podium can't be told, so no count is given rather than a short one
+    rows = replace(
+        ROWS,
+        results=(_result(2, _A, 1, 25), _result(2, _B, 2, 18), _result(2, _C, 3, 15)),
+        standings=(
+            _stored("driver", 2, _A, 1, 25, 1),
+            _stored("driver", 2, _B, 2, 18, 0),
+            _stored("driver", 2, _C, 3, 15, 0),
+            _stored("constructor", 2, 1, 1, 58, 1),
+        ),
+    )
+    moment = assemble(rows, datetime(2026, 3, 9, 14, tzinfo=UTC))
+    assert [(d.podiums, d.poles) for d in moment.snapshot.standings] == [
+        (None, None)
+    ] * 3
+
+
 def test_standings_rebuilt_over_rounds_without_results_refuse_rather_than_guess() -> (
     None
 ):

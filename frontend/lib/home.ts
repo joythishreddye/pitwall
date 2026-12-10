@@ -64,26 +64,6 @@ export function weekendSpan(sessions: SessionSlot[]): string | null {
   return `${from} to ${lastWeekday} ${lastDate} ${lastMonth}`;
 }
 
-/** Whether the weekend has a sprint, from its session names. */
-export function hasSprint(sessions: SessionSlot[]): boolean {
-  return sessions.some((s) => s.name === "sprint");
-}
-
-// A Grand Prix win is 25 and a one-two 25 + 18 = 43; a sprint adds 8 and 8 + 7 = 15 (no fastest-lap point from 2025)
-const GP_DRIVER = 25;
-const GP_TEAM = 43;
-const SPRINT_DRIVER = 8;
-const SPRINT_TEAM = 15;
-
-/** The most points one driver and one team can score this weekend. */
-export function pointsAtStake(sessions: SessionSlot[]): { driver: number; team: number } {
-  const sprint = hasSprint(sessions);
-  return {
-    driver: GP_DRIVER + (sprint ? SPRINT_DRIVER : 0),
-    team: GP_TEAM + (sprint ? SPRINT_TEAM : 0),
-  };
-}
-
 /** "Antonelli wins in Lusail" as the hero's name and its subline; a title with no "wins" is all name. */
 export function splitWinTitle(title: string): { name: string; sub: string | null } {
   const at = title.indexOf(" wins ");
@@ -173,6 +153,41 @@ export function decidedChampion(lines: BriefingLine[]): string | null {
     return line.drivers[0]?.code ?? null;
   }
   return null;
+}
+
+/**
+ * The champion hero's sentence once its stats carry his wins: his final total and his margin, "Antonelli finished the
+ * season on 445 points, 104 clear of Verstappen." Level on points, the title went on countback, and the sentence
+ * says so without his wins (the stats say them). Null with no runner-up, or a runner-up ahead (not the final order):
+ * the engineer's own line says it then.
+ */
+export function championStandfirst(
+  champion: { surname: string; points: number },
+  runnerUp: { surname: string; points: number } | undefined,
+): string | null {
+  if (!runnerUp) return null;
+  const gap = Math.round((champion.points - runnerUp.points) * 10) / 10;
+  if (gap < 0) return null;
+  if (gap === 0) {
+    return `${champion.surname} finished the season level with ${runnerUp.surname} on ${formatPoints(champion.points)} points and took the title on countback.`;
+  }
+  return `${champion.surname} finished the season on ${formatPoints(champion.points)} points, ${formatPoints(gap)} clear of ${runnerUp.surname}.`;
+}
+
+/**
+ * The champion's season in the numbers his sentence doesn't say: Grand Prix wins, podiums and starts from pole (grid
+ * 1, not qualifying: a grid penalty moves a pole). All three or none (DESIGN.md: three stats): a round without
+ * results leaves podiums and poles uncounted, and an older API sends none, so the engineer's line says his wins.
+ */
+export function championStats(
+  season: { wins?: number | null; podiums?: number | null; poles?: number | null } | undefined,
+): { value: string; label: string }[] {
+  if (season?.wins == null || season.podiums == null || season.poles == null) return [];
+  return [
+    { value: String(season.wins), label: season.wins === 1 ? "WIN" : "WINS" },
+    { value: String(season.podiums), label: season.podiums === 1 ? "PODIUM" : "PODIUMS" },
+    { value: String(season.poles), label: season.poles === 1 ? "START ON POLE" : "STARTS ON POLE" },
+  ];
 }
 
 /** A line by its tag. */

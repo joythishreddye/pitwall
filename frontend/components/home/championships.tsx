@@ -9,7 +9,8 @@ import { Face, Panel, PanelLink } from "./parts";
 
 // The championships (DESIGN.md, The homepage): the top 5, each row a position numeral (the leader's in a filled
 // tile), a team bar, the face, the code over the full name, the gap to the leader and the points; a CHAMPION badge
-// once it's settled.
+// once it's settled. Stretched to end level with TEAM RADIO's column, a table's rows share the extra height, so it
+// never opens a gap above FULL STANDINGS.
 
 export interface DriverRow {
   position: number;
@@ -87,14 +88,14 @@ export function DriversTable({
       titleId="drivers-heading"
       footer={<PanelLink href={link.href}>{link.label}</PanelLink>}
     >
-      <ol aria-label="Top 5 drivers" className="flex flex-col">
+      <ol aria-label="Top 5 drivers" className="flex grow flex-col">
         {rows.slice(0, 5).map((row) => {
           const gap = pointsBehind(row.points, leader);
           return (
             <li
               key={row.code}
               className={cn(
-                "flex items-center gap-3 border-t border-pw-rule px-4 first:border-t-0 md:gap-4 md:px-6",
+                "flex grow items-center gap-3 border-t border-pw-rule px-4 first:border-t-0 md:gap-4 md:px-6",
                 row.position === 1 ? "min-h-[68px] bg-pw-raised" : "min-h-16",
               )}
             >
@@ -146,14 +147,14 @@ export function ConstructorsTable({
       titleId="constructors-heading"
       footer={<PanelLink href="/standings">FULL STANDINGS</PanelLink>}
     >
-      <ol aria-label="Top 5 teams" className="flex flex-col">
+      <ol aria-label="Top 5 teams" className="flex grow flex-col">
         {rows.slice(0, 5).map((row) => {
           const gap = pointsBehind(row.points, leader);
           return (
             <li
               key={row.constructor_ref}
               className={cn(
-                "flex items-center gap-3 border-t border-pw-rule px-4 first:border-t-0 md:gap-4 md:px-6",
+                "flex grow items-center gap-3 border-t border-pw-rule px-4 first:border-t-0 md:gap-4 md:px-6",
                 row.position === 1 ? "min-h-[68px] bg-pw-raised" : "min-h-16",
               )}
             >

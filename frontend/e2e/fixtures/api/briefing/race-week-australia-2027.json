@@ -193,6 +193,7 @@
     "raceStartText": "Sat 6 Mar, 8:00 pm PST",
     "sessions": []
   },
+  "teamsChampion": null,
   "validUntil": "2027-03-07T04:00:00Z",
   "generatedAt": "2027-02-22T04:00:00Z"
 }

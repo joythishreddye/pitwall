@@ -418,6 +418,24 @@ def _gaps(season: _Season, upto: int) -> list[int]:
     ]
 
 
+def _podiums_and_poles(season: _Season, upto: int) -> dict[int, tuple[int, int]] | None:
+    """Each driver's Grand Prix podiums and starts from pole (grid 1) up to
+    round ``upto``, by driver id; None when a round so far has no results (a
+    Grand Prix cancelled or not stored yet), since its podium can't be told."""
+    if _gaps(season, upto):
+        return None
+    podiums: dict[int, int] = defaultdict(int)
+    poles: dict[int, int] = defaultdict(int)
+    for x in season.results:
+        if season.round_of[x["race_id"]] > upto:
+            continue
+        if x.get("position") in (1, 2, 3):
+            podiums[x["driver_id"]] += 1
+        if x.get("grid") == 1:
+            poles[x["driver_id"]] += 1
+    return {d: (podiums[d], poles[d]) for d in {*podiums, *poles}}
+
+
 def _covered(season: _Season, base_round: int, by_round: dict[int, list[dict]]) -> int:
     """The last round whose Grand Prix the standings stored after
     ``base_round`` hold: the round of their wins-th Grand Prix with results,
@@ -713,6 +731,7 @@ def assemble(rows: Rows, now: datetime) -> Moment:
     # for both until both hold it: one kind's points left run high, never low
     sprint_in = drivers_sprint_in and teams_sprint_in
     team_of = season.latest_team()
+    counts = _podiums_and_poles(season, after_round)
     standings = tuple(
         Driver(
             code=_code(rows.drivers.get(did, {})),
@@ -723,6 +742,8 @@ def assemble(rows: Rows, now: datetime) -> Moment:
             ref=rows.drivers.get(did, {}).get("ref") or "",
             team_id=rows.constructors.get(team_of.get(did, -1), {}).get("ref") or "",
             name=_full_name(rows.drivers.get(did, {})),
+            podiums=None if counts is None else counts.get(did, (0, 0))[0],
+            poles=None if counts is None else counts.get(did, (0, 0))[1],
         )
         for did, points, wins in drivers
     )

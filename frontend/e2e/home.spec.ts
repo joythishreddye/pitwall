@@ -76,7 +76,7 @@ function countdown(scope: Locator) {
 
 // ── The three views ──────────────────────────────────────────────────────────
 
-test("after a race: the winner's hero with the podium, the engineer's three lines, the table and the next race", async ({
+test("after a race: the winner's hero with the podium, the engineer's three lines, both tables and the next race", async ({
   page,
 }) => {
   await openBriefing(page, "after-race-qatar", "2026-11-29T20:00:00Z");
@@ -106,6 +106,13 @@ test("after a race: the winner's hero with the podium, the engineer's three line
   await expect(drivers(page)).toContainText("AFTER ROUND 22 OF 23");
   await expect(drivers(page).getByRole("listitem").first()).toContainText("CHAMPION");
   await expect(drivers(page).getByRole("listitem").nth(1)).toContainText("−111");
+  // Both championships, as in race week: the same standings answer holds them
+  const teams = page.locator('section[aria-labelledby="constructors-heading"]');
+  await expect(teams).toContainText("AFTER ROUND 22 OF 23");
+  await expect(teams.getByRole("listitem").first()).toContainText("MERCEDES");
+  // The teams' title is decided (178 clear, 43 left): the after-race lines carry no TEAMS line, so the briefing's
+  // teamsChampion badges it, as race week's TEAMS line does
+  await expect(teams.getByRole("listitem").first()).toContainText("CHAMPION");
   const next = page.locator('section[aria-labelledby="next-race-heading"]');
   await expect(next).toContainText("ROUND 23 OF 23");
   // The name in two lines, as the hero's: the finale's over "The season finale", any other race's over "Grand Prix"
@@ -117,7 +124,7 @@ test("after a race: the winner's hero with the podium, the engineer's three line
   await expect(page).toHaveScreenshot("home-after-race.png", { fullPage: true });
 });
 
-test("race week: the race's hero with its countdown and stakes, the sessions, the engineer and both tables", async ({
+test("race week: the race's hero with its countdown, the sessions, the engineer and both tables", async ({
   page,
 }) => {
   await openBriefing(page, "race-week-abu-dhabi", "2026-12-02T16:00:00Z");
@@ -125,11 +132,8 @@ test("race week: the race's hero with its countdown and stakes, the sessions, th
   await expect(hero(page)).toContainText("ROUND 23 OF 23 · FRI 4 TO SUN 6 DEC");
   await expect(hero(page)).toContainText("YAS MARINA CIRCUIT · 5.281 KM · 16 TURNS");
   expect(await countdown(hero(page))).toEqual(["03", "21", "00", "00"]);
-  await expect(hero(page)).toContainText("WHAT'S AT STAKE · NO SPRINT THIS WEEKEND");
-  expect(await stats(hero(page))).toEqual([
-    ["MOST POINTS A DRIVER CAN SCORE", "25"],
-    ["MOST POINTS A TEAM CAN SCORE", "43"],
-  ]);
+  // The countdown is race week's story: the hero shows it or stats, never both (DESIGN.md)
+  expect(await stats(hero(page))).toEqual([]);
   await expect(hero(page).getByRole("link", { name: "RACE WEEKEND" })).toHaveAttribute("href", "#weekend");
 
   const sessions = weekend(page).getByRole("listitem");
@@ -155,14 +159,34 @@ test("race week: the race's hero with its countdown and stakes, the sessions, th
   await expect(page).toHaveScreenshot("home-race-week.png", { fullPage: true });
 });
 
+// The page and the API deploy separately: a briefing from before teamsChampion badges the teams' champion from race
+// week's TEAMS line, as it always did
+test("race week from an API without teamsChampion badges the teams' champion from its TEAMS line", async ({ page }) => {
+  await openChangedBriefing<{ teamsChampion?: string | null }>(
+    page,
+    "race-week-abu-dhabi",
+    "2026-12-02T16:00:00Z",
+    (b) => {
+      const older = { ...b };
+      delete older.teamsChampion;
+      return older;
+    },
+  );
+  const teams = page.locator('section[aria-labelledby="constructors-heading"]');
+  await expect(teams.getByRole("listitem").first()).toContainText("MERCEDES");
+  await expect(teams.getByRole("listitem").first()).toContainText("CHAMPION");
+});
+
 test("the off-season: the champion's hero, the final table and the title fight round by round", async ({ page }) => {
   await openBriefing(page, "off-season-2026", "2026-12-09T13:00:00Z");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("ANTONELLI 2026 CHAMPION");
   await expect(hero(page)).toContainText("FINAL STANDINGS AFTER ROUND 23 OF 23");
+  // Each number said once: the sentence his total and margin, the stats what it doesn't say
+  await expect(hero(page)).toContainText("Antonelli finished the season on 445 points, 104 clear of Verstappen.");
   expect(await stats(hero(page))).toEqual([
-    ["POINTS", "445"],
-    ["AHEAD OF VERSTAPPEN", "104"],
-    ["ROUNDS", "23"],
+    ["WINS", "10"],
+    ["PODIUMS", "18"],
+    ["STARTS ON POLE", "9"],
   ]);
   await expect(drivers(page)).toContainText("FINAL STANDINGS");
   await expect(drivers(page).getByRole("listitem").first()).toContainText("CHAMPION");
@@ -226,8 +250,6 @@ test("race week before 2027's opener counts down with no session times yet, over
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("AUSTRALIAN GRAND PRIX");
   expect(await countdown(hero(page))).toEqual(["13", "00", "00", "00"]);
   await expect(weekend(page)).toContainText("The session times aren't out yet.");
-  // With no session times the weekend's shape isn't known, so its stakes wait
-  await expect(hero(page)).not.toContainText("WHAT'S AT STAKE");
   await expect(drivers(page)).toContainText("2026 FINAL STANDINGS");
   // A reigning champion is last season's, so this season's table gives no badge
   await expect(drivers(page).getByText("CHAMPION", { exact: true })).toHaveCount(0);
@@ -340,6 +362,22 @@ test("an off-season whose standings stop short of the last round shows the seaso
   await expect(hero(page)).not.toContainText("Radio check");
 });
 
+// A round without results leaves podiums and poles uncounted (the API sends null): all three stats or none
+test("an off-season with podiums and poles uncounted shows no stats, and the engineer's line says his wins", async ({
+  page,
+}) => {
+  await openChangedBriefing<OffSeason>(page, "off-season-2026", "2026-12-09T13:00:00Z", (b) => ({
+    ...b,
+    picture: {
+      ...b.picture,
+      drivers: b.picture.drivers.map((d) => ({ ...(d as object), podiums: null, poles: null })),
+    },
+  }));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("ANTONELLI 2026 CHAMPION");
+  await expect(hero(page)).toContainText("Antonelli has 10 wins and 445 points after round 23, 104 clear of Verstappen.");
+  expect(await stats(hero(page))).toEqual([]);
+});
+
 // The page and the API deploy separately: a briefing from before the title fight carried names still renders
 test("an off-season briefing without the drivers' full names shows their surnames in the final table", async ({
   page,
@@ -353,7 +391,9 @@ test("an off-season briefing without the drivers' full names shows their surname
   await expect(drivers(page).getByRole("listitem")).toHaveCount(5);
 });
 
-test("after a race with rounds to go, a calendar that didn't load shows no next-race or next-season panel", async ({
+// Under TEAM RADIO the next race's panel says the calendar didn't load, so the column leaves no hole; never NEXT SEASON,
+// since a calendar that didn't load says nothing of what's ahead
+test("after a race with rounds to go, a calendar that didn't load says so in the next race's place", async ({
   page,
 }) => {
   await page.route("**/api/v1/seasons/*/races", (route) => route.fulfill({ status: 500, json: { detail: "down" } }));
@@ -361,9 +401,10 @@ test("after a race with rounds to go, a calendar that didn't load shows no next-
   await openBriefing(page, "after-race-qatar", "2026-11-29T20:00:00Z");
   expect((await calendar).status()).toBe(500);
   await expect(drivers(page)).toContainText("AFTER ROUND 22 OF 23");
-  // Two frames for the failed ask to reach the page
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  await expect(page.locator('section[aria-labelledby="next-race-heading"]')).toHaveCount(0);
+  const next = page.locator('section[aria-labelledby="next-race-heading"]');
+  await expect(next).toContainText("The next race didn't load.");
+  await expect(next).toContainText("NEXT RACE");
+  await expect(next).not.toContainText("NEXT SEASON");
 });
 
 test("after the season's last race, a calendar that didn't load still shows the next-season panel", async ({ page }) => {
@@ -448,11 +489,9 @@ test("a title fight with no drivers says its chart isn't ready, and the table an
   await expect(titleFight(page).locator("svg")).toHaveCount(0);
   // The chart is optional; the season's final table isn't
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("ANTONELLI 2026 CHAMPION");
-  expect(await stats(hero(page))).toEqual([
-    ["POINTS", "445"],
-    ["AHEAD OF VERSTAPPEN", "104"],
-    ["ROUNDS", "23"],
-  ]);
+  // With no title fight there are no season counts, so the engineer's line tells wins, total and margin together
+  await expect(hero(page)).toContainText("Antonelli has 10 wins and 445 points after round 23, 104 clear of Verstappen.");
+  expect(await stats(hero(page))).toEqual([]);
   await expect(drivers(page)).toContainText("FINAL STANDINGS");
   await expect(drivers(page)).toContainText("2026 · AFTER ROUND 23 OF 23");
   await expect(drivers(page).getByRole("listitem").first()).toContainText("CHAMPION");
@@ -646,6 +685,15 @@ test("the top bar's ASK THE ENGINEER jumps to the question box", async ({ page }
   await expect(page.getByRole("textbox", { name: "Ask the race engineer" })).toBeInViewport();
 });
 
+test("the hero's ASK ABOUT THIS RACE jumps to the question box and puts the cursor in it", async ({ page }) => {
+  await openBriefing(page, "race-week-abu-dhabi", "2026-12-02T16:00:00Z");
+  await hero(page).getByRole("link", { name: "ASK ABOUT THIS RACE" }).click();
+  await expect(page).toHaveURL(/#ask$/);
+  const input = page.getByRole("textbox", { name: "Ask the race engineer" });
+  await expect(input).toBeFocused();
+  await expect(input).toBeInViewport();
+});
+
 // While the briefing can't load the homepage holds no question box, so ASK opens the chat, which still works
 test("the top bar's ASK opens the chat while the briefing can't load", async ({ page }) => {
   await routeData(page, "race-week-qatar");
@@ -836,6 +884,52 @@ for (const width of [1200, 1280]) {
     }
   });
 }
+
+// Dec 10 review: at 1440px TEAM RADIO ended 220 to 500px above the panels beside it, leaving a hole under the
+// engineer. From 1100px the two columns end level, and a table stretched to get there spreads its rows down to its
+// FULL STANDINGS link rather than leaving a gap above it. The test sets its own widths, so each project runs the same
+// check
+test("from 1100px, TEAM RADIO's column and the championships' end level in every view, with no gap in a table", async ({
+  page,
+}) => {
+  for (const width of [1100, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const views = [
+      // After a race the next race's place says "Loading" until the calendar is in: wait for the race itself
+      { example: "after-race-qatar", at: "2026-11-29T20:00:00Z", ready: "next-race-heading", text: "ROUND 23 OF 23" },
+      { example: "race-week-abu-dhabi", at: "2026-12-02T16:00:00Z", ready: "constructors-heading", text: "" },
+      { example: "off-season-2026", at: "2026-12-09T13:00:00Z", ready: "next-race-heading", text: "" },
+    ];
+    for (const { example, at, ready, text } of views) {
+      await openBriefing(page, example, at);
+      await expect(page.locator(`section[aria-labelledby="${ready}"]`)).toBeVisible();
+      await expect(page.locator(`section[aria-labelledby="${ready}"]`)).toContainText(text);
+      await page.waitForLoadState("networkidle");
+      await page.evaluate(() => document.fonts.ready);
+      const layout = await radio(page).evaluate((radioPanel) => {
+        const grid = radioPanel.parentElement?.parentElement;
+        if (!grid) throw new Error("TEAM RADIO isn't in the grid");
+        const x = radioPanel.getBoundingClientRect().left;
+        const panels = [...grid.querySelectorAll<HTMLElement>(":scope > div > section")];
+        const left = panels.filter((p) => Math.abs(p.getBoundingClientRect().left - x) < 1);
+        const right = panels.filter((p) => !left.includes(p));
+        const foot = (ps: HTMLElement[]) => Math.max(...ps.map((p) => p.getBoundingClientRect().bottom));
+        // In each table, the space between its last row and its FULL STANDINGS link
+        const gaps = right.flatMap((p) => {
+          const row = p.querySelector("ol > li:last-child");
+          const link = p.querySelector(":scope > a");
+          return row && link ? [link.getBoundingClientRect().top - row.getBoundingClientRect().bottom] : [];
+        });
+        return { left: foot(left), right: foot(right), columns: [left.length, right.length], gaps };
+      });
+      expect(layout.columns[0], `${example} at ${width}px: TEAM RADIO's column`).toBeGreaterThanOrEqual(2);
+      expect(layout.columns[1], `${example} at ${width}px: the championships' column`).toBe(2);
+      expect(Math.abs(layout.left - layout.right), `${example} at ${width}px: the columns end level`).toBeLessThanOrEqual(1);
+      expect(layout.gaps.length, `${example} at ${width}px: the tables`).toBeGreaterThanOrEqual(1);
+      for (const gap of layout.gaps) expect(Math.abs(gap), `${example} at ${width}px: a table's last row meets its link`).toBeLessThanOrEqual(1);
+    }
+  }
+});
 
 test("the four countdown boxes fit a 360px phone, in the hero and the next race panel", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
