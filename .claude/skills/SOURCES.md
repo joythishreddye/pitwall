@@ -1,0 +1,22 @@
+# Where the copied skills come from
+
+`issue` is PitWall's own. The others are copied byte for byte from upstream, under their own licenses; don't edit
+them here. How PitWall uses them: `.claude/rules/design.md`, "Design skills".
+
+| Folder | Upstream | Commit | License | Left out |
+|---|---|---|---|---|
+| `react-best-practices/` | github.com/vercel-labs/agent-skills, `skills/react-best-practices` | `5a37a6329fbad3666c3207392a6a7c0110e92efb` (2026-11-20) | MIT, per the repo's README | nothing |
+| `web-design-guidelines/` | same repo, `skills/web-design-guidelines` | same | MIT, per the repo's README | nothing (its rules are pinned by SHA-256 in its SKILL.md) |
+| `impeccable/` | github.com/pbakaus/impeccable, `plugin/skills/impeccable` (SKILL.md, `reference/`) plus the root `LICENSE` and `NOTICE.md` | `6b31da1dc1b88259f599e00dd33099cf17b0dda2` (v4.13.1, 2026-12-09) | Apache-2.0 | `scripts/` (the launcher, which downloads the engine program and sends usage data unless turned off), the plugin's agents and hooks |
+
+Vercel's other skills (deploy-to-vercel, vercel-cli-with-tokens, vercel-optimize and the rest) were not copied.
+
+Playground isn't copied: it's Anthropic's plugin, enabled in `.claude/settings.json`
+(`playground@claude-plugins-official`).
+
+## Updating one
+1. Clone the upstream repo at its newest commit into a scratch folder.
+2. Replace the folder here with the same files (same list, same files left out), then `diff -r` against upstream:
+   no differences.
+3. Read what changed upstream (`git diff <old commit> <new commit> -- <path>`) for new commands, downloads or
+   network calls before committing, and update the commit column above.

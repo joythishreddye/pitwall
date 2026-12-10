@@ -73,3 +73,6 @@ temp/
 screenshots/
 .Rhistory
 .brain/
+
+# Impeccable's per-project files (critique history, seeds), if its engine is ever added
+.impeccable/
