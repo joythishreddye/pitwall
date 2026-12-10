@@ -522,6 +522,121 @@ test("the page asks the chat nothing until someone does, and a chip goes alone, 
   ]);
 });
 
+test("Send on an empty box puts the cursor in it and asks nothing", async ({ page }) => {
+  const asked: string[] = [];
+  await page.route("**/api/v1/chat", (route) => {
+    asked.push(route.request().url());
+    return route.abort();
+  });
+  await openBriefing(page, "race-week-qatar", "2026-11-25T19:00:00Z");
+  const send = radio(page).getByRole("button", { name: "Send" });
+  await expect(send).toBeEnabled();
+  await send.click();
+  await expect(radio(page).getByRole("textbox", { name: "Ask the race engineer" })).toBeFocused();
+  expect(asked).toEqual([]);
+});
+
+// A screen reader hears an answer once it's whole (aria-busy on the log while it streams) and hears a failed
+// question (role="alert"); Send is off while an answer comes in and looks it, as the chips do
+test("while an answer comes in the answers are busy and Send is off, and a failed question is announced", async ({
+  page,
+}) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let asks = 0;
+  await page.route("**/api/v1/chat", async (route) => {
+    asks += 1;
+    if (asks > 1) return route.fulfill({ status: 500, json: { detail: "down" } });
+    await held;
+    const events = [{ type: "token", data: "Lights out is at 8:00 am on Sunday." }, { type: "done" }];
+    return route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""),
+    });
+  });
+  await openBriefing(page, "race-week-qatar", "2026-11-25T19:00:00Z");
+  const box = radio(page).getByRole("textbox", { name: "Ask the race engineer" });
+  const send = radio(page).getByRole("button", { name: "Send" });
+  const face = (el: Locator) => el.locator("span").first().evaluate((node) => getComputedStyle(node).backgroundColor);
+  const ready = await face(send);
+
+  await box.fill("Who is on pole?");
+  await send.click();
+  // Off Send, so its face shows its state, not its hover
+  await page.mouse.move(0, 0);
+  const log = radio(page).getByRole("log", { name: "Answers" });
+  await expect(log).toHaveAttribute("aria-busy", "true");
+  await expect(send).toBeDisabled();
+  // raised-2, as a chip that's off
+  await expect.poll(() => face(send)).toBe("rgb(31, 35, 44)");
+
+  release();
+  await expect(log).toContainText("Lights out is at 8:00 am on Sunday.");
+  await expect(log).toHaveAttribute("aria-busy", "false");
+  await expect(send).toBeEnabled();
+  await expect.poll(() => face(send)).toBe(ready);
+
+  await box.fill("And the weather?");
+  await send.click();
+  await expect(radio(page).getByRole("alert")).toHaveText(
+    "Can't reach PitWall's race engineer right now. Try again in a minute.",
+  );
+});
+
+// The API can answer 200 and then fail inside the stream (an error event, backend/app/api/routes/chat.py). That's
+// announced as a failed question is, and said once: in the alert, not in the answers too. An answer that never
+// started leaves the answers; one cut off part-way keeps what came through.
+test("an answer that ends in an error is announced once, and a part-way answer keeps its text", async ({ page }) => {
+  const busy = "PitWall is busy right now. Try again in a minute.";
+  const cut = "The answer was cut off. Please ask again.";
+  let asks = 0;
+  await page.route("**/api/v1/chat", (route) => {
+    asks += 1;
+    const sources = { type: "sources", data: [], knowledge_level: "beginner", retrieval: "vector" };
+    const events =
+      asks === 1
+        ? [sources, { type: "error", data: busy }]
+        : [sources, { type: "token", data: "Lights out is at 8:00 am" }, { type: "error", data: cut }];
+    return route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""),
+    });
+  });
+  await openBriefing(page, "race-week-qatar", "2026-11-25T19:00:00Z");
+  const box = radio(page).getByRole("textbox", { name: "Ask the race engineer" });
+  const send = radio(page).getByRole("button", { name: "Send" });
+  const log = radio(page).getByRole("log", { name: "Answers" });
+  const alert = radio(page).getByRole("alert");
+
+  await box.fill("Who is on pole?");
+  await send.click();
+  await expect(alert).toHaveText(busy);
+  // Only the question is left: no empty answer, no "No answer came back", no second copy of the sentence
+  await expect(log).toHaveText("Who is on pole?");
+  await expect(send).toBeEnabled();
+
+  await box.fill("When is lights out?");
+  await send.click();
+  await expect(alert).toHaveText(cut);
+  await expect(log).toContainText("Lights out is at 8:00 am");
+  await expect(log).not.toContainText(cut);
+  await expect(log).not.toContainText(busy);
+});
+
+// A refusal for too many questions reads as the engineer's own sentence, never the API's text. The API refuses
+// for a minute or for the day, and the page can't tell which, so the sentence promises neither.
+test("a question refused for too many asks reads as the engineer's sentence", async ({ page }) => {
+  await page.route("**/api/v1/chat", (route) =>
+    route.fulfill({ status: 429, json: { detail: "Rate limit exceeded: 10 per 1 minute" } }),
+  );
+  await openBriefing(page, "race-week-qatar", "2026-11-25T19:00:00Z");
+  await radio(page).getByRole("textbox", { name: "Ask the race engineer" }).fill("Who is on pole?");
+  await radio(page).getByRole("button", { name: "Send" }).click();
+  await expect(radio(page).getByRole("alert")).toHaveText("I've had too many questions for now. Try again later.");
+});
+
 test("the top bar's ASK THE ENGINEER jumps to the question box", async ({ page }) => {
   await openBriefing(page, "after-race-qatar", "2026-11-29T20:00:00Z");
   const ask = page.getByRole("banner").getByRole("link", { name: /ask/i }).filter({ visible: true });

@@ -107,21 +107,23 @@ body {
 }
 
 /* ── Scrollbar ── */
+/* The new look's colours (DESIGN.md): the ground under a rule-coloured thumb, muted on hover. Browsers without
+   ::-webkit-scrollbar (Firefox) draw their own dark one, from the layout's color-scheme */
 ::-webkit-scrollbar {
   width: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--color-f1-dark);
+  background: var(--color-pw-ground);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-f1-grid);
+  background: var(--color-pw-rule);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-f1-muted);
+  background: var(--color-pw-muted);
 }
 
 /* ── Focus ring ── */
@@ -130,15 +132,12 @@ body {
   outline: none;
   box-shadow: none;
 }
-/* 2. Form controls need a higher-specificity rule (0,1,1) to beat the
-      browser UA stylesheet's select:focus / input:focus rules (also 0,1,1).
-      Keep border-color the same as the unfocused state — plain, no flash. */
+/* 2. Form controls keep one border colour when focused: plain, no flash. Only the border: an outline here (0,1,1)
+      would beat the ring below (0,1,0), and buttons and inputs showed none */
 select:focus,
 input:focus,
 textarea:focus,
 button:focus {
-  outline: none;
-  box-shadow: none;
   border-color: var(--color-f1-grid);
 }
 /* 3. Restore a ring only for keyboard navigation: 2px solid white, 2px offset (DESIGN.md, Accessibility) */
@@ -146,6 +145,11 @@ button:focus {
   outline: 2px solid var(--color-pw-strong);
   outline-offset: 2px;
   box-shadow: none;
+}
+/* 4. A browser counts a click into a text box as :focus-visible too, since typing goes there. The ring is for the
+      keyboard, so a text box shows it only while Tab is moving focus (components/tab-focus.tsx marks the page) */
+:root:not([data-tab-focus]) :is(input, textarea):focus-visible {
+  outline: none;
 }
 
 /* ── The new look's shapes and type (DESIGN.md) ── */
