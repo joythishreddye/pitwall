@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { z } from "zod/v4";
 import { API_BASE } from "@/lib/api-client";
 import { readerTimeZone } from "@/lib/time-zone";
 
@@ -13,21 +12,20 @@ const OFFLINE_MESSAGE =
 const NO_ANSWER_MESSAGE = "My answer didn't come through. Try asking again.";
 const CUT_OFF_MESSAGE = "My answer was cut off. Try asking again.";
 const UNKNOWN_FAILURE_MESSAGE = "I couldn't answer that just now. Try again in a minute.";
+// A 429 is a refusal for a minute (a burst) or for the day (a reader's share, the day's answers), and the page
+// can't tell which (the API doesn't expose Retry-After), so the sentence promises neither
+const TOO_MANY_MESSAGE = "I've had too many questions for now. Try again later.";
 
-/** A failure whose message was written for the visitor (describeChatFailure, the empty stream). */
+/**
+ * A failure whose message is for the visitor: the page's own sentences (describeChatFailure, the empty stream) or
+ * the API's stream error event, which the API writes as a sentence for the reader.
+ */
 class ChatFailure extends Error {}
 
-const ErrorDetailSchema = z.object({ detail: z.string() });
-
-/** Turn a failed chat response into a sentence the reader can act on. */
-async function describeChatFailure(response: Response): Promise<string> {
-  if (response.status === 429) {
-    const parsed = ErrorDetailSchema.safeParse(await response.json().catch(() => null));
-    return parsed.success
-      ? parsed.data.detail
-      : "Too many questions in a short time. Try again in a minute.";
-  }
-  if (response.status >= 500) return OFFLINE_MESSAGE;
+/** Turn a failed chat response's status into a sentence the reader can act on. */
+function describeChatFailure(status: number): string {
+  if (status === 429) return TOO_MANY_MESSAGE;
+  if (status >= 500) return OFFLINE_MESSAGE;
   return "That question couldn't be sent. Try rephrasing it.";
 }
 
@@ -159,6 +157,11 @@ export function useChat({ storageKey = SESSION_KEY }: UseChatOptions = {}) {
       const controller = new AbortController();
       abortRef.current = controller;
 
+      // Out here so a failure part-way through the answer can keep what already came through
+      let accumulatedContent = "";
+      let sources: ChatSource[] | undefined;
+      let knowledgeLevel: KnowledgeLevel | undefined;
+
       try {
         const response = await fetch(`${API_BASE}/api/v1/chat`, {
           method: "POST",
@@ -175,7 +178,7 @@ export function useChat({ storageKey = SESSION_KEY }: UseChatOptions = {}) {
         });
 
         if (!response.ok) {
-          throw new ChatFailure(await describeChatFailure(response));
+          throw new ChatFailure(describeChatFailure(response.status));
         }
 
         const reader = response.body?.getReader();
@@ -183,9 +186,6 @@ export function useChat({ storageKey = SESSION_KEY }: UseChatOptions = {}) {
 
         const decoder = new TextDecoder();
         let buffer = "";
-        let accumulatedContent = "";
-        let sources: ChatSource[] | undefined;
-        let knowledgeLevel: KnowledgeLevel | undefined;
 
         while (true) {
           const { done, value } = await reader.read();
@@ -199,42 +199,41 @@ export function useChat({ storageKey = SESSION_KEY }: UseChatOptions = {}) {
           for (const line of lines) {
             if (!line.startsWith("data: ")) continue;
 
+            let event: SSEEvent;
             try {
-              const event: SSEEvent = JSON.parse(line.slice(6));
-
-              if (event.type === "sources") {
-                sources = event.data as ChatSource[];
-                knowledgeLevel = event.knowledge_level;
-              } else if (event.type === "token") {
-                accumulatedContent += event.data as string;
-                setMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantMessage.id
-                      ? { ...m, content: accumulatedContent, sources, knowledgeLevel, isStreaming: true }
-                      : m,
-                  ),
-                );
-              } else if (event.type === "error") {
-                const errMsg = (event.data as string) || CUT_OFF_MESSAGE;
-                accumulatedContent += `\n\n${errMsg}`;
-                setMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantMessage.id
-                      ? { ...m, content: accumulatedContent, sources, knowledgeLevel, isStreaming: false }
-                      : m,
-                  ),
-                );
-              } else if (event.type === "done") {
-                setMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantMessage.id
-                      ? { ...m, content: accumulatedContent, sources, knowledgeLevel, isStreaming: false }
-                      : m,
-                  ),
-                );
-              }
+              event = JSON.parse(line.slice(6));
             } catch (err) {
               console.error("SSE parse error:", line, err);
+              continue;
+            }
+
+            if (event.type === "sources") {
+              sources = event.data as ChatSource[];
+              knowledgeLevel = event.knowledge_level;
+            } else if (event.type === "token") {
+              accumulatedContent += event.data as string;
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantMessage.id
+                    ? { ...m, content: accumulatedContent, sources, knowledgeLevel, isStreaming: true }
+                    : m,
+                ),
+              );
+            } else if (event.type === "error") {
+              // The API ends the stream after an error event; stop reading and fail as a refused request does,
+              // so the page announces it once (its alert) rather than inside the answer
+              reader.cancel().catch(() => {});
+              throw new ChatFailure(
+                typeof event.data === "string" && event.data ? event.data : CUT_OFF_MESSAGE,
+              );
+            } else if (event.type === "done") {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantMessage.id
+                    ? { ...m, content: accumulatedContent, sources, knowledgeLevel, isStreaming: false }
+                    : m,
+                ),
+              );
             }
           }
         }
@@ -260,7 +259,17 @@ export function useChat({ storageKey = SESSION_KEY }: UseChatOptions = {}) {
               : UNKNOWN_FAILURE_MESSAGE;
         setError(errorMsg);
 
-        setMessages((prev) => prev.filter((m) => m.id !== assistantMessage.id));
+        // The failure shows once, in the error: an answer that never started leaves the thread, and one cut off
+        // part-way keeps what came through, finished
+        setMessages((prev) =>
+          accumulatedContent
+            ? prev.map((m) =>
+                m.id === assistantMessage.id
+                  ? { ...m, content: accumulatedContent, sources, knowledgeLevel, isStreaming: false }
+                  : m,
+              )
+            : prev.filter((m) => m.id !== assistantMessage.id),
+        );
       } finally {
         setIsLoading(false);
         abortRef.current = null;
