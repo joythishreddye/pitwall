@@ -341,6 +341,22 @@ test("an off-season whose standings stop short of the last round shows the seaso
   await expect(hero(page)).not.toContainText("Radio check");
 });
 
+// A round without results leaves podiums and poles uncounted (the API sends null): all three stats or none
+test("an off-season with podiums and poles uncounted shows no stats, and the engineer's line says his wins", async ({
+  page,
+}) => {
+  await openChangedBriefing<OffSeason>(page, "off-season-2026", "2026-12-09T13:00:00Z", (b) => ({
+    ...b,
+    picture: {
+      ...b.picture,
+      drivers: b.picture.drivers.map((d) => ({ ...(d as object), podiums: null, poles: null })),
+    },
+  }));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("ANTONELLI 2026 CHAMPION");
+  await expect(hero(page)).toContainText("Antonelli has 10 wins and 445 points after round 23, 104 clear of Verstappen.");
+  expect(await stats(hero(page))).toEqual([]);
+});
+
 // The page and the API deploy separately: a briefing from before the title fight carried names still renders
 test("an off-season briefing without the drivers' full names shows their surnames in the final table", async ({
   page,
@@ -354,7 +370,9 @@ test("an off-season briefing without the drivers' full names shows their surname
   await expect(drivers(page).getByRole("listitem")).toHaveCount(5);
 });
 
-test("after a race with rounds to go, a calendar that didn't load shows no next-race or next-season panel", async ({
+// Under TEAM RADIO the next race's panel says the calendar didn't load, so the column leaves no hole; never NEXT SEASON,
+// since a calendar that didn't load says nothing of what's ahead
+test("after a race with rounds to go, a calendar that didn't load says so in the next race's place", async ({
   page,
 }) => {
   await page.route("**/api/v1/seasons/*/races", (route) => route.fulfill({ status: 500, json: { detail: "down" } }));
@@ -362,9 +380,10 @@ test("after a race with rounds to go, a calendar that didn't load shows no next-
   await openBriefing(page, "after-race-qatar", "2026-11-29T20:00:00Z");
   expect((await calendar).status()).toBe(500);
   await expect(drivers(page)).toContainText("AFTER ROUND 22 OF 23");
-  // Two frames for the failed ask to reach the page
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  await expect(page.locator('section[aria-labelledby="next-race-heading"]')).toHaveCount(0);
+  const next = page.locator('section[aria-labelledby="next-race-heading"]');
+  await expect(next).toContainText("The calendar didn't load.");
+  await expect(next).toContainText("NEXT RACE");
+  await expect(next).not.toContainText("NEXT SEASON");
 });
 
 test("after the season's last race, a calendar that didn't load still shows the next-season panel", async ({ page }) => {
@@ -855,13 +874,15 @@ test("from 1100px, TEAM RADIO's column and the championships' end level in every
   for (const width of [1100, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const views = [
-      { example: "after-race-qatar", at: "2026-11-29T20:00:00Z", ready: "next-race-heading" },
-      { example: "race-week-abu-dhabi", at: "2026-12-02T16:00:00Z", ready: "constructors-heading" },
-      { example: "off-season-2026", at: "2026-12-09T13:00:00Z", ready: "next-race-heading" },
+      // After a race the next race's place says "Loading" until the calendar is in: wait for the race itself
+      { example: "after-race-qatar", at: "2026-11-29T20:00:00Z", ready: "next-race-heading", text: "ROUND 23 OF 23" },
+      { example: "race-week-abu-dhabi", at: "2026-12-02T16:00:00Z", ready: "constructors-heading", text: "" },
+      { example: "off-season-2026", at: "2026-12-09T13:00:00Z", ready: "next-race-heading", text: "" },
     ];
-    for (const { example, at, ready } of views) {
+    for (const { example, at, ready, text } of views) {
       await openBriefing(page, example, at);
       await expect(page.locator(`section[aria-labelledby="${ready}"]`)).toBeVisible();
+      await expect(page.locator(`section[aria-labelledby="${ready}"]`)).toContainText(text);
       await page.waitForLoadState("networkidle");
       await page.evaluate(() => document.fonts.ready);
       const layout = await radio(page).evaluate((radioPanel) => {

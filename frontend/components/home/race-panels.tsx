@@ -78,6 +78,25 @@ export function NextSeasonPanel({ line }: { line: BriefingLine | undefined }) {
   );
 }
 
+/**
+ * The next race's place while the calendar loads, or when it didn't: it says why (DESIGN.md, Empty states), and fills
+ * the space under TEAM RADIO as the next race would. Never NEXT SEASON: a calendar that didn't load says nothing of
+ * what's ahead.
+ */
+export function NextRacePending({ failed }: { failed: boolean }) {
+  return (
+    <Panel title="NEXT RACE" titleId="next-race-heading">
+      <div className="flex flex-1 flex-col justify-center px-4 py-6 md:px-6">
+        <p className="font-body text-[15px] text-pw-muted">
+          {failed
+            ? "The calendar didn't load. The next race comes back on the next refresh, or on the Races page."
+            : "Loading the next race…"}
+        </p>
+      </div>
+    </Panel>
+  );
+}
+
 // ── Race week: the sessions ──────────────────────────────────────────────────
 
 /**

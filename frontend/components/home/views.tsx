@@ -26,7 +26,7 @@ import type { StandingsResponse } from "@/lib/schemas/standings";
 import { cn } from "@/lib/utils";
 import { ConstructorsTable, DriversTable, driverRow, TablePending, type DriverRow } from "./championships";
 import { AfterRaceHero, OffSeasonHero, RaceWeekHero } from "./heroes";
-import { NextRacePanel, NextSeasonPanel, TitleFightPanel, Weekend } from "./race-panels";
+import { NextRacePanel, NextRacePending, NextSeasonPanel, TitleFightPanel, Weekend } from "./race-panels";
 import { TeamRadio } from "./team-radio";
 
 // The homepage's three views (DESIGN.md, The homepage): the hero, then TEAM RADIO beside the championships and the
@@ -172,7 +172,8 @@ export function AfterRaceView({ briefing, picture }: { briefing: Briefing; pictu
         ? { race: opener, total: nextCalendar.data.length }
         : null;
   // With no race ahead, the next-season panel tells the NEXT SEASON line. A calendar that didn't load says nothing
-  // of what's ahead, so mid-season it gets no panel; after the last round it waits for next season's answer
+  // of what's ahead, so mid-season the next race's place says it didn't load; after the last round it waits for next
+  // season's answer
   const nextSeason = !ahead && (lookAhead ? nextCalendar.isError || !!nextCalendar.data : !!calendar.data);
 
   const data = standings.data;
@@ -187,7 +188,9 @@ export function AfterRaceView({ briefing, picture }: { briefing: Briefing; pictu
             <NextRacePanel race={ahead.race} total={ahead.total} />
           ) : nextSeason ? (
             <NextSeasonPanel line={lineByTag(briefing.lines, "NEXT SEASON")} />
-          ) : null
+          ) : (
+            <NextRacePending failed={detail.isError || calendar.isError} />
+          )
         }
       >
         {season != null ? (
