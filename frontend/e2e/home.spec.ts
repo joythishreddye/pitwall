@@ -641,6 +641,15 @@ test("the top bar's ASK THE ENGINEER jumps to the question box", async ({ page }
   await expect(page.getByRole("textbox", { name: "Ask the race engineer" })).toBeInViewport();
 });
 
+test("the hero's ASK ABOUT THIS RACE jumps to the question box and puts the cursor in it", async ({ page }) => {
+  await openBriefing(page, "race-week-abu-dhabi", "2026-12-02T16:00:00Z");
+  await hero(page).getByRole("link", { name: "ASK ABOUT THIS RACE" }).click();
+  await expect(page).toHaveURL(/#ask$/);
+  const input = page.getByRole("textbox", { name: "Ask the race engineer" });
+  await expect(input).toBeFocused();
+  await expect(input).toBeInViewport();
+});
+
 // While the briefing can't load the homepage holds no question box, so ASK opens the chat, which still works
 test("the top bar's ASK opens the chat while the briefing can't load", async ({ page }) => {
   await routeData(page, "race-week-qatar");

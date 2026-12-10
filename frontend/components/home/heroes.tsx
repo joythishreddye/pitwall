@@ -225,13 +225,17 @@ export function AfterRaceHero({
 
 // ── Race week ────────────────────────────────────────────────────────────────
 
-/** The circuit's line: "YAS MARINA CIRCUIT · 5.281 KM · 16 TURNS" (length and turns from circuits.ts). */
+/**
+ * The circuit's line: "YAS MARINA CIRCUIT · 5.281 KM · 16 TURNS" (length and turns from circuits.ts). Each number
+ * keeps its unit, and each dot the part before it, so a narrow line breaks only between parts ("16 TURNS" never
+ * leaves "TURNS" alone on a phone).
+ */
 export function circuitLine(circuit: string): string {
   const meta = getCircuitMeta(circuit);
   const parts = [circuit];
-  if (meta?.lengthKm) parts.push(`${meta.lengthKm.toFixed(3)} km`);
-  if (meta?.turns) parts.push(`${meta.turns} turns`);
-  return caps(parts.join(" · "));
+  if (meta?.lengthKm) parts.push(`${meta.lengthKm.toFixed(3)}\u00a0km`);
+  if (meta?.turns) parts.push(`${meta.turns}\u00a0turns`);
+  return caps(parts.join("\u00a0· "));
 }
 
 /**

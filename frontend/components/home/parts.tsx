@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { SlantFace } from "@/components/ui/slant-face";
 import { getTeamDarkHexColor, getTeamHexColor } from "@/lib/constants/teams";
 import { useCountdown } from "@/lib/hooks/use-countdown";
-import { countdownBoxes } from "@/lib/home";
+import { ASK_BOX_ID, countdownBoxes } from "@/lib/home";
 import { cn } from "@/lib/utils";
 
 // The homepage's small parts in the new look (DESIGN.md, option A): slanted tags and buttons, square panels, face
@@ -107,7 +107,7 @@ export function HeroButton({
   // A jump within the page (#ask, #weekend) is a plain anchor; a page is a Link
   if (href.startsWith("#")) {
     return (
-      <a href={href} className={className}>
+      <a href={href} className={className} onClick={href === `#${ASK_BOX_ID}` ? focusAskBox : undefined}>
         {face}
       </a>
     );
@@ -117,6 +117,18 @@ export function HeroButton({
       {face}
     </Link>
   );
+}
+
+/**
+ * A jump to the question box (#ask) also puts the cursor in its input, so a question can be typed at once. The browser
+ * jumps first (its scroll, the URL and its own focus handling), then the input takes focus without scrolling again. A
+ * click that opens a new tab or window stays the browser's.
+ */
+function focusAskBox(e: MouseEvent<HTMLAnchorElement>) {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  requestAnimationFrame(() => {
+    document.getElementById(ASK_BOX_ID)?.querySelector("input")?.focus({ preventScroll: true });
+  });
 }
 
 /** The face tile's team gradient (160deg, the team colour to its dark end), or a plain raised tile. */
