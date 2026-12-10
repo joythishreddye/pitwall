@@ -112,13 +112,19 @@ function settledChampion(briefing: Briefing, standings: StandingsResponse): stri
   return standings.round === standingsRound(briefing) && holdsGrandPrix(standings) ? code : null;
 }
 
-/** The constructors' champion, by the same rule: a TEAMS line that says the title is won ("have the teams' title"). */
+/**
+ * The constructors' champion, by the same rule: the briefing names the decided teams' title (its teamsChampion, in
+ * every view; from an older API, a TEAMS line that says the title is won, "have the teams' title"), the table's leader
+ * is that team, and the table has reached the round the briefing speaks for.
+ */
 function settledTeamChampion(briefing: Briefing, standings: StandingsResponse): string | null {
   const teams = lineByTag(briefing.lines, "TEAMS");
+  const won =
+    briefing.teamsChampion ??
+    (teams?.teamId && /\b(?:have|won) the teams' title\b/i.test(teams.call) ? teams.teamId : null);
   const leader = standings.constructor_standings?.[0];
-  if (!teams?.teamId || !leader || leader.constructor_ref !== teams.teamId) return null;
-  if (!/\b(?:have|won) the teams' title\b/i.test(teams.call)) return null;
-  return standings.round === standingsRound(briefing) && holdsGrandPrix(standings) ? teams.teamId : null;
+  if (!won || !leader || leader.constructor_ref !== won) return null;
+  return standings.round === standingsRound(briefing) && holdsGrandPrix(standings) ? won : null;
 }
 
 function DriversPanel({

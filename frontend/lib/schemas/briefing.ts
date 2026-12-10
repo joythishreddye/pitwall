@@ -96,6 +96,9 @@ export const BriefingSchema = z.object({
   faces: z.array(FaceSchema).optional(),
   chips: z.array(z.string()),
   picture: PictureSchema,
+  // The constructors' title winner's team id once it's decided: the tables' CHAMPION badge (the after-race lines carry
+  // no TEAMS line). An older API sends none
+  teamsChampion: z.string().nullish(),
   validUntil: z.string().nullable(),
   generatedAt: z.string(),
 });

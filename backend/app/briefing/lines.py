@@ -214,6 +214,10 @@ class Briefing:
     zone: str  # the zone the times are in
     lines: tuple[Line, ...]
     chips: tuple[str, ...]
+    # The constructors' title winner's team id once it's decided, in every
+    # view: the after-race lines carry no TEAMS line, and the page's
+    # constructors' table badges its champion from this
+    teams_champion: str | None = None
 
 
 # ── Wording helpers ──
@@ -964,4 +968,5 @@ def build_briefing(view: View | str, snapshot: Snapshot, zone: str | None) -> Br
         # even once pick_view has moved on from it: a cancelled race and a late
         # result look the same in the data, so a title it could change stays open
         lines, chips = _off_season(snapshot, facts, tz)
-    return Briefing(view, _zone_key(tz), tuple(lines), tuple(chips))
+    teams_champion = snapshot.constructors[0].team_id if facts.cons_decided else None
+    return Briefing(view, _zone_key(tz), tuple(lines), tuple(chips), teams_champion)

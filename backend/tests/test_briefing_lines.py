@@ -347,6 +347,19 @@ def test_race_week_before_a_seasons_first_result() -> None:
 # ── After a race ─────────────────────────────────────────────────
 
 
+def test_after_a_race_names_the_teams_champion_once_that_title_is_decided() -> None:
+    # The after-race lines carry no TEAMS line, so the page's constructors'
+    # table takes its CHAMPION badge from this: 142 clear with 2 races left
+    after = build_briefing(View.AFTER_RACE, AFTER_VEGAS, "UTC")
+    assert after.teams_champion == "mercedes"
+    near = (Team("Mercedes", "mercedes", 652), Team("Ferrari", "ferrari", 640))
+    close = replace(AFTER_VEGAS, constructors=near + CONSTRUCTORS[2:])
+    assert build_briefing(View.AFTER_RACE, close, "UTC").teams_champion is None
+    # The same fact race week's TEAMS line tells
+    week = build_briefing(View.RACE_WEEK, RACE_WEEK_VEGAS, "UTC")
+    assert week.teams_champion == "mercedes"
+
+
 def test_after_a_race_reads_the_title_the_climber_and_who_retired() -> None:
     # The podium is in the page's hero and the next race in its own panel, so
     # the lines say what no panel shows (his answer, Dec 2)

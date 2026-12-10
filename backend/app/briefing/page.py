@@ -138,6 +138,9 @@ class BriefingPage(_Out):
     faces: list[Face]
     chips: list[str]
     picture: Picture
+    # The constructors' title winner's team id once it's decided: the table's
+    # CHAMPION badge in every view, the after-race one with no TEAMS line
+    teams_champion: str | None = None
     # The next instant the clock alone changes this page: refetch then. None
     # when only new data can change it
     valid_until: str | None
@@ -332,6 +335,7 @@ def briefing_page(
         ],
         chips=list(briefing.chips),
         picture=picture,
+        teams_champion=briefing.teams_champion,
         valid_until=iso(valid_until) if valid_until else None,
         generated_at=iso(now),
     )

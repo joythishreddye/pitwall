@@ -110,6 +110,9 @@ test("after a race: the winner's hero with the podium, the engineer's three line
   const teams = page.locator('section[aria-labelledby="constructors-heading"]');
   await expect(teams).toContainText("AFTER ROUND 22 OF 23");
   await expect(teams.getByRole("listitem").first()).toContainText("MERCEDES");
+  // The teams' title is decided (178 clear, 43 left): the after-race lines carry no TEAMS line, so the briefing's
+  // teamsChampion badges it, as race week's TEAMS line does
+  await expect(teams.getByRole("listitem").first()).toContainText("CHAMPION");
   const next = page.locator('section[aria-labelledby="next-race-heading"]');
   await expect(next).toContainText("ROUND 23 OF 23");
   // The name in two lines, as the hero's: the finale's over "The season finale", any other race's over "Grand Prix"
