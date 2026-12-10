@@ -152,7 +152,12 @@ export function AfterRaceHero({
       <HeroTitle name={name} sub={sub} subColor={sublineColor(winner?.teamId)} />
       {standfirst && <Standfirst>{standfirst}</Standfirst>}
       {picture.podium.length > 0 && (
-        <ol aria-label="Podium" className="mt-8 flex w-full flex-col gap-2">
+        // Beside the slab (from 1200px) the rows stop 24px short of its foot, 48% of the hero's width (HeroFrame): the
+        // slab's edge leans left as it falls, so that's where it comes closest. The row's own width picks the name
+        <ol
+          aria-label="Podium"
+          className="@container mt-8 flex w-full flex-col gap-2 min-[1200px]:max-w-[min(760px,calc(48cqw_-_max(0px,(100cqw_-_1440px)/2)_-_64px))]"
+        >
           {picture.podium.map((p) => {
             const r = results.get(p.driverRef);
             const time = !r
@@ -171,7 +176,7 @@ export function AfterRaceHero({
               >
                 <span
                   className={cn(
-                    "flex h-full w-12 shrink-0 items-center justify-center pl-2 font-display text-[32px] font-extrabold italic md:w-16 md:text-[44px]",
+                    "flex h-full w-12 shrink-0 items-center justify-center pl-2 font-display text-[32px] font-extrabold italic md:w-16 md:text-[48px]",
                     p.position === 1 ? "bg-pw-strong text-pw-ground" : "bg-pw-tile text-pw-strong",
                   )}
                 >
@@ -184,17 +189,20 @@ export function AfterRaceHero({
                   size={60}
                   className="size-12! md:size-[60px]!"
                 />
-                {/* A phone has room for the surname and the grid slot; from 640px, the full name and the fastest lap */}
+                {/* A row under 600px (a phone, or beside a narrow slab) has room for the surname and the grid slot; a
+                    wider one, the full name and the fastest lap */}
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-display text-[20px] leading-tight font-extrabold italic text-pw-strong md:text-[28px]">
-                    <span className="sm:hidden">{caps(surname(p.driverRef, p.name))}</span>
-                    <span className="hidden sm:inline">{caps(p.name)}</span>
+                    <span className="@min-[600px]:hidden">{caps(surname(p.driverRef, p.name))}</span>
+                    <span className="hidden @min-[600px]:inline">{caps(p.name)}</span>
                   </span>
                   {/* Only the team name gives way, so a phone always shows where he started */}
                   <span className="flex min-w-0 font-body text-[13px] text-pw-muted md:text-[14px]">
                     <span className="truncate">{p.team}</span>
                     <span className="shrink-0 whitespace-pre"> · {from}</span>
-                    {fastest && <span className="hidden shrink-0 whitespace-pre sm:inline"> · fastest lap</span>}
+                    {fastest && (
+                      <span className="hidden shrink-0 whitespace-pre @min-[600px]:inline"> · fastest lap</span>
+                    )}
                   </span>
                 </span>
                 {time && (

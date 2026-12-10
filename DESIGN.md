@@ -206,9 +206,11 @@ on file ahead and no fresh news, see open question 6.
   a square up to 520px wide (the drawings are square, so a tall track takes the height; it never starts left of the
   words' column, so it shrinks below about 1320px, to about 370px at 1200px), and most of the band's
   height above the words on tablets and phones.
-- **After a race,** the podium sits in the hero (P2 and P3 beside the winner: a 48px numeral, the face tile, the
-  name in 28px 800 italic, team and grid slot in 14px muted, the time or gap in 23px 700). Under it, the race in
-  four moments on a lap-by-lap leader bar, hidden until the race's lap and pit data is in.
+- **After a race,** the podium sits in the hero: three rows, P1 to P3, so it reads as a podium (each a 48px numeral,
+  the winner's in a filled tile, the face tile, the name in 28px 800 italic, team and grid slot in 14px muted, the
+  time or gap in 23px 700). Beside the slab the rows stop short of its foot, so they never run onto the colour; a row
+  under 600px wide shows the surname. Under it, the race in four moments on a lap-by-lap leader bar, hidden until
+  the race's lap and pit data is in.
 - **TEAM RADIO,** the engineer's panel: its title, "YOUR AI RACE ENGINEER" in muted, an italic 18px greeting,
   then up to 5 lines (above) with the driver's face where one is named. After a race and in race week, news lines
   sit under FROM THE PADDOCK; on a news day the top story leads and the lines carry the next 3. A story shows

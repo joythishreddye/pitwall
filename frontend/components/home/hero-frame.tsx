@@ -31,7 +31,11 @@ export function HeroFrame({
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby={labelledBy} className="relative overflow-hidden border-b border-pw-rule bg-pw-ground">
+    // A size container, so the words can keep clear of the slab by the hero's own width (the podium's cap)
+    <section
+      aria-labelledby={labelledBy}
+      className="@container relative overflow-hidden border-b border-pw-rule bg-pw-ground"
+    >
       {/* Beside the words, from 1200px */}
       <div aria-hidden="true" className="absolute inset-y-0 right-0 hidden w-[52%] min-[1200px]:block">
         <Slab from={from} to={to} numeral={numeral} photo={photo} art={art} wide />
