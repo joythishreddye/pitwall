@@ -291,6 +291,21 @@ class TestPromptBuilder:
 
     def test_the_rules_say_a_race_without_a_year_is_the_latest_one(self) -> None:
         assert "A race named without a year means the latest one run" in SYSTEM_PROMPT
+        assert "Name its year in the answer" in SYSTEM_PROMPT
+
+    def test_the_rules_cap_a_short_answer_and_ask_for_its_numbers(self) -> None:
+        # Dec 11's local check: a 136-word race summary, and "Who's second
+        # overall?" answered without his points
+        assert "under 100 words" in SYSTEM_PROMPT
+        assert "no headings and no lists" in SYSTEM_PROMPT
+        assert "Back the answer with the numbers the context gives" in SYSTEM_PROMPT
+
+    def test_the_rules_forbid_a_made_up_account_of_a_race(self) -> None:
+        # Dec 11's local check: pit stops, an undercut and a late charge, none
+        # of them in the race report, which gives only the grid and the result
+        assert "Say how a race unfolded" in SYSTEM_PROMPT
+        assert "only when the context says so" in SYSTEM_PROMPT
+        assert "the report doesn't say how" in SYSTEM_PROMPT
 
     def test_the_standings_carry_the_points_system(self) -> None:
         messages = build_rag_prompt(

@@ -1,5 +1,5 @@
 {
-  "description": "Questions the homepage asks the engineer, with the facts each answer must say (must), the claims it must not make (must_not) and a word cap (max_words). Patterns are Python regexes, matched case-insensitively against the answer after curly quotes and Unicode hyphens become ASCII. scripts/check_answers.py asks them through the chat's pipeline and fails an answer that misses a must, matches a must_not, runs past its cap, carries a heading or is empty. Six questions from Dec 11, 2026, when the live engineer got the three story questions wrong (chip-1, after-race, race-week): asked_on pins the linker's date, so \"last year\" stays 2025. The facts are 2026's: once 2027's standings or a later Abu Dhabi race are stored, the answers change and these checks need new facts. chip-1: Antonelli led from round 3 (Japan) and the title was decided at round 19, Mexico City; Monza was round 13, not the finale; no fastest-lap point since 2025. after-race: the 2026 race report has the grid (P4) but not how he passed, and saying so is fine; the old answer read the 2023 race. race-week: Verstappen won the 2025 race from pole, Piastri second, Norris third.",
+  "description": "Questions the homepage asks the engineer, with the facts each answer must say (must), the claims it must not make (must_not) and a word cap (max_words). Patterns are Python regexes, matched case-insensitively against the answer after curly quotes and Unicode hyphens become ASCII. scripts/check_answers.py asks them through the chat's pipeline and fails an answer that misses a must, matches a must_not, runs past its cap, carries a heading or is empty. Six questions from Dec 11, 2026, when the live engineer got the three story questions wrong (chip-1, after-race, race-week): asked_on pins the linker's date, so \"last year\" stays 2025. The facts are 2026's: once 2027's standings or a later Abu Dhabi race are stored, the answers change and these checks need new facts. chip-1: Antonelli led from round 3 (Japan) and the title was decided at round 19, Mexico City; Monza was round 13, not the finale; no fastest-lap point since 2025. after-race: the 2026 race report has the grid (P4) but not how he passed, and saying so is fine; the old answer read the 2023 race. race-week: Verstappen won the 2025 race from pole, Piastri second, Norris third, so McLaren had no one-two (a local run on Dec 11 wrote \"1-2 finish\").",
   "asked_on": "2026-12-11",
   "checks": [
     {
@@ -49,7 +49,7 @@
       "id": "race-week",
       "question": "What happened in Abu Dhabi last year?",
       "must": ["\\b2025\\b", "Verstappen", "Piastri|Norris"],
-      "must_not": ["\\b2023\\b", "one-two"],
+      "must_not": ["\\b2023\\b", "one-two|\\b1-2\\b"],
       "max_words": 120
     }
   ]

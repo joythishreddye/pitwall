@@ -26,6 +26,7 @@ import json
 import logging
 import re
 import sys
+from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -55,6 +56,37 @@ _ASCII = str.maketrans(
 _WORD = re.compile(r"[^\W_]+(?:['.:-][^\W_]+)*")
 # A Markdown heading, or a line that is only bold text ("**Points dominance**")
 _HEADING = re.compile(r"#{1,6}\s.*|\*\*[^*]+\*\*:?|__[^_]+__:?")
+_USAGE = "groq usage"
+
+
+def _is_usage(record: logging.LogRecord) -> bool:
+    return isinstance(record.msg, str) and record.msg.startswith(_USAGE)
+
+
+class GroqUsage(logging.Handler):
+    """Adds up the tokens Groq reports for each model: app.llm.groq logs every
+    request's ("groq usage model=... total=..."), so a run shows its spend."""
+
+    def __init__(self) -> None:
+        super().__init__(logging.INFO)
+        self.tokens: Counter[str] = Counter()
+        self.requests: Counter[str] = Counter()
+
+    def emit(self, record: logging.LogRecord) -> None:
+        args = record.args
+        if _is_usage(record) and isinstance(args, tuple) and len(args) == 4:
+            model, _prompt, _completion, total = args
+            self.requests[str(model)] += 1
+            self.tokens[str(model)] += int(total or 0)
+
+    def lines(self) -> list[str]:
+        """One line a model: its tokens and requests."""
+        lines = []
+        for model in sorted(self.requests):
+            count = self.requests[model]
+            requests = f"{count} request{'' if count == 1 else 's'}"
+            lines.append(f"{model}: {self.tokens[model]:,} tokens in {requests}")
+        return lines
 
 
 @dataclass(frozen=True)
@@ -205,6 +237,13 @@ async def main() -> int:
     logging.basicConfig(
         level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s"
     )
+    usage = GroqUsage()
+    groq_log = logging.getLogger("app.llm.groq")
+    groq_log.setLevel(logging.INFO)
+    groq_log.addHandler(usage)
+    for handler in logging.getLogger().handlers:
+        # Counted, not printed: one line a request is noise
+        handler.addFilter(lambda record: not _is_usage(record))
     db = get_supabase()
     linker = EntityLinker.from_db(db)
     # "last year" means the year before the day the questions were asked
@@ -270,6 +309,7 @@ async def main() -> int:
 
     failed = [r for r in records if r["failures"]]
     print(f"\n{len(records) - len(failed)} of {len(records)} answers passed")
+    print("Groq: " + ("; ".join(usage.lines()) or "no usage reported"))
     if args.out:
         args.out.write_text(
             json.dumps(
@@ -278,6 +318,13 @@ async def main() -> int:
                     "asked_on": asked_on.isoformat(),
                     "answer_model": settings.llm_model,
                     "intent_model": settings.llm_intent_model,
+                    "groq_usage": {
+                        model: {
+                            "requests": usage.requests[model],
+                            "tokens": usage.tokens[model],
+                        }
+                        for model in sorted(usage.requests)
+                    },
                     "answers": records,
                 },
                 indent=2,

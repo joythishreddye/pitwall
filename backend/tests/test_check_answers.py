@@ -5,6 +5,7 @@ three it got right must pass. No network: the script's main() isn't run."""
 
 import importlib.util
 import json
+import logging
 import re
 import sys
 from datetime import date
@@ -109,6 +110,16 @@ def test_the_live_last_year_answer_fails_for_reading_2023() -> None:
     assert "'one-two'" in reasons
     assert "heading '**Abu Dhabi Grand Prix 2023 - Race Summary**'" in reasons
     assert "over the cap of 120" in reasons
+
+
+def test_a_mclaren_one_two_in_2025_fails_however_it_is_written() -> None:
+    # A local run on Dec 11: Verstappen won, so McLaren had second and third
+    answer = (
+        "At the 2025 Abu Dhabi Grand Prix Max Verstappen won from pole, and "
+        "McLaren secured a 1-2 finish with Oscar Piastri second."
+    )
+    assert "says '1-2'" in _reasons("race-week", answer)
+    assert "says '1-2'" in _reasons("race-week", answer.replace("-", "\u2011"))
 
 
 @pytest.mark.parametrize("check_id", ["chip-2", "chip-3", "chip-4"])
@@ -258,3 +269,35 @@ def test_a_repeated_id_and_a_bad_date_are_refused(tmp_path: Path) -> None:
         ca.load_checks(_write(tmp_path, [_check()], asked_on=None))
     with pytest.raises(ValueError, match="non-empty"):
         ca.load_checks(_write(tmp_path, []))
+
+
+# What a run spends
+
+
+def test_the_groq_tokens_add_up_by_model() -> None:
+    from types import SimpleNamespace
+
+    from app.llm.groq import _log_usage
+
+    usage = ca.GroqUsage()
+    log = logging.getLogger("app.llm.groq")
+    level = log.level
+    log.setLevel(logging.INFO)
+    log.addHandler(usage)
+    try:
+        for model, total in (("big", 3200), ("small", 900), ("big", 2800)):
+            _log_usage(
+                model,
+                SimpleNamespace(
+                    prompt_tokens=1, completion_tokens=1, total_tokens=total
+                ),
+            )
+        _log_usage("big", None)  # no usage reported: nothing logged
+        log.info("something else %s", "entirely")
+    finally:
+        log.removeHandler(usage)
+        log.setLevel(level)
+    assert usage.lines() == [
+        "big: 6,000 tokens in 2 requests",
+        "small: 900 tokens in 1 request",
+    ]
