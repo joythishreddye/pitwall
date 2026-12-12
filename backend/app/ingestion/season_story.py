@@ -360,7 +360,9 @@ def _has_its_grand_prix(data: SeasonData, rnd: int) -> bool:
     it; with it, the wins add up to the Grands Prix stored so far once it's in
     (the refresh's own check, jolpica_ingest._has_its_grand_prix). Standings
     read without their wins trust the result. A Grand Prix cancelled after its
-    sprint has no result, so its round waits for the next one.
+    sprint has no result, so its round is never counted: once a later round is
+    stored, season_page finds a round with no winner and writes no page (a
+    rare case to handle by hand).
     """
     won = {f.round for f in data.finishes if f.position == 1}
     if rnd not in won:

@@ -207,15 +207,18 @@ _YEAR = re.compile(r"\b(19[5-9]\d|20[0-9]\d)\b")
 _RELATIVE_YEAR = re.compile(r"\b(last|previous|this|current) (?:year|season)\b")
 # A question across a race's history keeps every season. Lap times are one
 # race's, and only "the first <race>" is its first running, not its first lap.
-# "Every" lap is one race's too, and "past" alone is also overtaking ("got past
-# Norris"), so only "in the past" and the past years, races or winners count.
+# "Every", "the last five" and "past" count only before years, races or
+# winners: "every lap", "the last few laps" and "got past two cars" are one
+# race's, and "the last Abu Dhabi GP" is its latest running.
+_COUNT = r"(?:\d+|two|three|four|five|six|seven|eight|nine|ten|few)"
 _HISTORY = re.compile(
     r"\b(?:most|ever|history|historic|historical|records?|(?<!lap )times"
-    r"|inaugural|all time|first time|last time|every(?! laps?\b)|winners"
+    r"|inaugural|all time|first time|last time|winners"
     r"|over the years|through the years|in the past"
-    r"|(?:past|previous) (?:\w+ )?(?:years|seasons|races|editions|winners|results)"
-    r"|(?:last|past|previous)"
-    r" (?:\d+|two|three|four|five|six|seven|eight|nine|ten|few))\b"
+    r"|every(?: \w+){0,4}? (?:years?|seasons?|races?|editions?|winners?"
+    r"|runnings?|grand prix|gps?)"
+    r"|(?:(?:last|past|previous) " + _COUNT + r"|past|previous)(?: \w+){0,4}?"
+    r" (?:years|seasons|races|editions|winners|results|runnings|grands prix|gps))\b"
     r"|\bfirst(?: \w+){0,3} (?:grand prix|gp)\b"
 )
 # A question about a race still to come means the next one, which has no race
@@ -429,8 +432,33 @@ class EntityLinker:
         season = raw_filter.get("season")
         stated_years = {int(y) for y in _YEAR.findall(question)}
         question_years = stated_years | _relative_years(question_text, self.today())
-        # The question's own years, else the classifier's: a season it guessed
-        # for "last year" (say 2017) mustn't drop the circuit that year names
+        latest_race = bool(
+            circuit_ref
+            and not question_years
+            and set(circuits) <= {circuit_ref}
+            and _names_a_race(question_text)
+            and not _HISTORY.search(question_text)
+            and not _UPCOMING.search(question_text)
+            and circuit_ref in self.latest_races
+        )
+        if latest_race:
+            # "The Abu Dhabi Grand Prix" is the latest one run. A season the
+            # classifier gave is a guess, however old: the question has no
+            # year in it
+            season = self.latest_races[circuit_ref]
+        elif (
+            circuit_ref
+            and not question_years
+            and _names_a_race(question_text)
+            and _UPCOMING.search(question_text)
+        ):
+            # A race still to come isn't stored yet, and a season the
+            # classifier gave is a guess (2023, for Abu Dhabi): the circuit's
+            # races and the race calendar answer it
+            season = None
+        # The question's own years, else the season chosen so far: a season
+        # the classifier guessed for "last year" (say 2017) mustn't drop the
+        # circuit that year names
         years = question_years or ({season} if isinstance(season, int) else set())
         if any(y < self.first_season for y in years):
             # No race docs that old: let unfiltered search find the history
@@ -443,19 +471,6 @@ class EntityLinker:
             # it can't know what "last year" means: it doesn't know the date
             season = next(iter(question_years))
             season_from_question = True
-        latest_race = bool(
-            circuit_ref
-            and not question_years
-            and set(circuits) <= {circuit_ref}
-            and _names_a_race(question_text)
-            and not _HISTORY.search(question_text)
-            and not _UPCOMING.search(question_text)
-            and circuit_ref in self.latest_races
-        )
-        if latest_race:
-            # "The Abu Dhabi Grand Prix" is the latest one run. A season the
-            # classifier gave is a guess: the question has no year in it
-            season = self.latest_races[circuit_ref]
 
         metadata_filter: dict = {}
         if circuit_ref:
@@ -468,6 +483,11 @@ class EntityLinker:
             metadata_filter["constructor_ref"] = team_ref
 
         seasons = raw_entities.get("seasons")
+        # The latest race's season is the linker's own; any other comes from
+        # the classifier
+        page_season = (
+            season if latest_race else _classifier_season(raw_filter, raw_entities)
+        )
         return {
             **intent,
             "metadata_filter": metadata_filter,
@@ -478,7 +498,7 @@ class EntityLinker:
             "season_page": self._season_page(
                 question_text,
                 question_years,
-                _classifier_season(raw_filter, raw_entities),
+                page_season,
             ),
             "entities": {
                 "drivers": drivers,
@@ -489,14 +509,14 @@ class EntityLinker:
         }
 
     def _season_page(
-        self, padded: str, question_years: set[int], classifier_season: int | None
+        self, padded: str, question_years: set[int], other_season: int | None
     ) -> int | None:
         """The season whose own page a title or standings question needs.
 
-        The year in the question (stated or relative), else the classifier's
-        season, else the newest page. A season with no page names none: "How
-        did Hamilton win his first title?" (2008) mustn't get the newest
-        season's page, about someone else.
+        The year in the question (stated or relative), else ``other_season``
+        (a latest race's, or the classifier's), else the newest page. A season
+        with no page names none: "How did Hamilton win his first title?" (2008)
+        mustn't get the newest season's page, about someone else.
         """
         if not self.season_pages or not _TITLE_WORDS.search(padded):
             return None
@@ -504,8 +524,8 @@ class EntityLinker:
             if len(question_years) > 1:
                 return None
             season = next(iter(question_years))
-        elif classifier_season is not None:
-            season = classifier_season
+        elif other_season is not None:
+            season = other_season
         else:
             season = max(self.season_pages)
         return season if season in self.season_pages else None

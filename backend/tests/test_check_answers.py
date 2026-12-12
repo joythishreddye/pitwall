@@ -107,7 +107,8 @@ def test_the_live_last_year_answer_fails_for_reading_2023() -> None:
     assert "doesn't say /\\b2025\\b/" in reasons
     assert "'2023'" in reasons
     # "a solid Red Bull one-two", which 2023's result wasn't either
-    assert "says 'solid Red Bull one-two'" in reasons
+    # The match runs from the sentence's start, so the reason shows the claim
+    assert 'combined with a solid Red Bull one-two"' in reasons
     assert "heading '**Abu Dhabi Grand Prix 2023 - Race Summary**'" in reasons
     assert "over the cap of 120" in reasons
 
@@ -118,17 +119,71 @@ def test_a_mclaren_one_two_in_2025_fails_however_it_is_written() -> None:
         "At the 2025 Abu Dhabi Grand Prix Max Verstappen won from pole, and "
         "McLaren secured a 1-2 finish with Oscar Piastri second."
     )
-    assert "says 'secured a 1-2'" in _reasons("race-week", answer)
+    assert "McLaren secured a 1-2'" in _reasons("race-week", answer)
     nb_hyphen = answer.replace("-", "\u2011")
-    assert "says 'secured a 1-2'" in _reasons("race-week", nb_hyphen)
+    assert "McLaren secured a 1-2'" in _reasons("race-week", nb_hyphen)
 
 
-def test_denying_a_one_two_is_fine() -> None:
+@pytest.mark.parametrize(
+    "claim",
+    [
+        "McLaren had a 1-2 finish",
+        "McLaren finished 1-2",
+        "McLaren went one-two",
+        "McLaren had their first one-two",
+        "McLaren finished one-two behind him",
+        "it was a Red Bull 1-2",
+    ],
+)
+def test_any_one_two_claimed_fails(claim: str) -> None:
     answer = (
-        "At the 2025 Abu Dhabi Grand Prix Max Verstappen won from pole, denying "
-        "McLaren a one-two: Oscar Piastri was second and Lando Norris third."
+        "Max Verstappen won the 2025 Abu Dhabi Grand Prix from pole, Oscar "
+        f"Piastri finished second, and {claim}."
+    )
+    failures = ca.failures(answer, CHECKS["race-week"])
+    assert any(r.startswith("says ") for r in failures), failures
+
+
+@pytest.mark.parametrize(
+    "denial",
+    [
+        "denying McLaren a one-two",
+        "so McLaren had no one-two",
+        "so McLaren didn\u2019t have a one-two",  # a curly apostrophe
+        "so McLaren did not have a 1-2 finish",
+        "so McLaren never had a one-two",
+        "so McLaren missed out on a one-two",
+        "1-2 seconds clear of McLaren",
+    ],
+)
+def test_denying_a_one_two_is_fine(denial: str) -> None:
+    answer = (
+        "At the 2025 Abu Dhabi Grand Prix Max Verstappen won from pole, "
+        f"{denial}: Oscar Piastri was second and Lando Norris third."
     )
     assert ca.failures(answer, CHECKS["race-week"]) == []
+
+
+def test_losing_the_championship_lead_is_not_losing_the_title() -> None:
+    answer = (
+        "Antonelli won the 2026 title with 442 points. Russell led after rounds 1 "
+        "and 2 but lost the championship lead to him at round 3 in Japan, and the "
+        "title was decided at round 19 in Mexico City."
+    )
+    assert not [r for r in ca.failures(answer, CHECKS["chip-1"]) if "lost" in r]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Verstappen started fourth, with Norris on pole position, and won.",
+        "Verstappen won from fourth on the grid, while Piastri started on pole.",
+    ],
+)
+def test_another_driver_on_pole_is_fine(answer: str) -> None:
+    assert not [
+        r for r in ca.failures(answer, CHECKS["after-race"]) if r.startswith("says")
+    ]
 
 
 @pytest.mark.parametrize(
