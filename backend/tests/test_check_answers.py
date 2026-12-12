@@ -133,6 +133,7 @@ def test_a_mclaren_one_two_in_2025_fails_however_it_is_written() -> None:
         "McLaren had their first one-two",
         "McLaren finished one-two behind him",
         "it was a Red Bull 1-2",
+        "McLaren's one-stop strategy delivered a 1-2 finish",
     ],
 )
 def test_any_one_two_claimed_fails(claim: str) -> None:
@@ -164,6 +165,27 @@ def test_denying_a_one_two_is_fine(denial: str) -> None:
     assert ca.failures(answer, CHECKS["race-week"]) == []
 
 
+def test_a_one_two_on_its_own_line_fails_after_a_no_on_another() -> None:
+    answer = (
+        "Max Verstappen won the 2025 Abu Dhabi Grand Prix from pole.\n"
+        "- No safety car\n- Oscar Piastri and Lando Norris finished 1-2 behind him"
+    )
+    assert any(r.startswith("says ") for r in ca.failures(answer, CHECKS["race-week"]))
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "In 2026, Verstappen started fourth and won from pole.",
+        "In 2026, Verstappen started fourth and led from pole to the flag.",
+        "In 2026, Verstappen, in pole position, controlled the race from fourth.",
+        "In 2026, Verstappen qualified in pole position and won from fourth.",
+    ],
+)
+def test_verstappen_on_pole_fails_however_it_is_written(answer: str) -> None:
+    assert any(r.startswith("says ") for r in ca.failures(answer, CHECKS["after-race"]))
+
+
 def test_losing_the_championship_lead_is_not_losing_the_title() -> None:
     answer = (
         "Antonelli won the 2026 title with 442 points. Russell led after rounds 1 "
@@ -178,6 +200,8 @@ def test_losing_the_championship_lead_is_not_losing_the_title() -> None:
     [
         "Verstappen started fourth, with Norris on pole position, and won.",
         "Verstappen won from fourth on the grid, while Piastri started on pole.",
+        "Verstappen didn't start from pole: he started fourth and won.",
+        "Verstappen started fourth and won; his teammate started on pole.",
     ],
 )
 def test_another_driver_on_pole_is_fine(answer: str) -> None:

@@ -752,6 +752,34 @@ def test_one_races_laps_and_overtakes_are_not_history() -> None:
         assert out["latest_race"] is True, question
 
 
+def test_one_races_laps_stay_its_latest_running_whatever_its_name() -> None:
+    # A one-word race name or "the race" must not reach a history word
+    linker = _year_linker()
+    for question, circuit, season in (
+        ("Did Verstappen lead every lap of the Monaco Grand Prix?", "monaco", 2025),
+        ("Who led every lap of the Monaco GP?", "monaco", 2025),
+        ("Did he lead every lap of the race at the Abu Dhabi GP?", "yas_marina", 2026),
+        ("What happened in the last few laps of the Monaco GP?", "monaco", 2025),
+    ):
+        out = linker.link(_intent({"circuit_ref": circuit, "season": 2023}), question)
+        assert out["metadata_filter"] == {
+            "circuit_ref": circuit,
+            "season": season,
+        }, question
+        assert out["latest_race"] is True, question
+
+
+def test_a_count_before_a_singular_race_name_is_history() -> None:
+    linker = _year_linker()
+    for question in (
+        "Who won the last three Monaco Grand Prix?",
+        "Who won the last 3 Abu Dhabi GP?",
+    ):
+        out = linker.link(_intent(), question)
+        assert "season" not in out["metadata_filter"], question
+        assert out["latest_race"] is False, question
+
+
 def test_a_race_still_to_come_is_not_the_latest_one_run() -> None:
     # In race week the latest Abu Dhabi race stored is last year's: the
     # question means the next one, which the race calendar covers

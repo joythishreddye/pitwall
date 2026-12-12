@@ -54,8 +54,8 @@ question means without writing them:
   does;
 * a question about a title, a championship, a champion or the standings names
   its season's page (``season_page``) for a slot: the year in the question,
-  else the classifier's season, else the newest page; a season with no page
-  names none.
+  else a latest race's season, else the classifier's, else the newest page; a
+  season with no page names none.
 """
 
 from __future__ import annotations
@@ -208,17 +208,31 @@ _RELATIVE_YEAR = re.compile(r"\b(last|previous|this|current) (?:year|season)\b")
 # A question across a race's history keeps every season. Lap times are one
 # race's, and only "the first <race>" is its first running, not its first lap.
 # "Every", "the last five" and "past" count only before years, races or
-# winners: "every lap", "the last few laps" and "got past two cars" are one
-# race's, and "the last Abu Dhabi GP" is its latest running.
+# winners, and never across one race's laps, cars or moves: "every lap of the
+# Monaco GP", "the last few laps" and "got past two cars" are one race's, and
+# "the last Abu Dhabi GP" is its latest running.
 _COUNT = r"(?:\d+|two|three|four|five|six|seven|eight|nine|ten|few)"
+_GAP = (
+    r"(?: (?!(?:of|in|at|on|during|from|for|to|with|by|laps?|corners?|turns?"
+    r"|sectors?|stints?|cars?|drivers?|teams?|overtakes?|moves?|pit|stops?"
+    r"|tyres?|tires?)\b)\w+){0,4}?"
+)
+_PAST_RUNNINGS = (
+    r"(?:years|seasons|races|editions|winners|results|runnings|grands prix|gps)"
+)
 _HISTORY = re.compile(
     r"\b(?:most|ever|history|historic|historical|records?|(?<!lap )times"
     r"|inaugural|all time|first time|last time|winners"
     r"|over the years|through the years|in the past"
-    r"|every(?: \w+){0,4}? (?:years?|seasons?|races?|editions?|winners?"
-    r"|runnings?|grand prix|gps?)"
-    r"|(?:(?:last|past|previous) " + _COUNT + r"|past|previous)(?: \w+){0,4}?"
-    r" (?:years|seasons|races|editions|winners|results|runnings|grands prix|gps))\b"
+    r"|every" + _GAP + r" (?:years?|seasons?|races?|editions?|winners?|runnings?"
+    r"|grand prix|gps?)"
+    r"|(?:last|past|previous) "
+    + _COUNT
+    + _GAP
+    + r" (?:"
+    + _PAST_RUNNINGS
+    + r"|grand prix|gp)"
+    r"|(?:past|previous)" + _GAP + r" " + _PAST_RUNNINGS + r")\b"
     r"|\bfirst(?: \w+){0,3} (?:grand prix|gp)\b"
 )
 # A question about a race still to come means the next one, which has no race
