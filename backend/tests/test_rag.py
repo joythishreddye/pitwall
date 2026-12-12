@@ -16,7 +16,7 @@ from app.config import settings
 from app.llm.base import LLMError, Message
 from app.rag.chunker import chunk_markdown
 from app.rag.entities import EntityLinker
-from app.rag.prompt import SYSTEM_PROMPT, build_rag_prompt
+from app.rag.prompt import POINTS_SYSTEM, SYSTEM_PROMPT, build_rag_prompt
 from app.rag.query_embedder import EmbeddingUnavailable
 from app.rag.retriever import RaceRef, RetrievedChunk, Retriever
 from app.schedule import RoundSchedule
@@ -278,6 +278,37 @@ class TestPromptBuilder:
         assert build_rag_prompt(
             query="What is DRS?", chunks=chunks
         ) == build_rag_prompt(query="What is DRS?", chunks=chunks, race_note=None)
+
+    # Live on Dec 11, "How did Antonelli win the 2026 title?" came back as about
+    # 350 words under headings, and credited him with fastest-lap points, which
+    # ended in 2025
+
+    def test_the_rules_ask_for_the_direct_answer_in_a_few_sentences(self) -> None:
+        assert "direct answer first" in SYSTEM_PROMPT
+        assert "2 to 4 sentences" in SYSTEM_PROMPT
+        assert "no headings" in SYSTEM_PROMPT
+        assert "concise but complete" not in SYSTEM_PROMPT
+
+    def test_the_rules_say_a_race_without_a_year_is_the_latest_one(self) -> None:
+        assert "A race named without a year means the latest one run" in SYSTEM_PROMPT
+
+    def test_the_standings_carry_the_points_system(self) -> None:
+        messages = build_rag_prompt(
+            query="How did Antonelli win the 2026 title?",
+            chunks=[],
+            standings_context="P1. Antonelli — 442 pts (6 wins)",
+        )
+        block = messages[0].content.split("[Current Championship Standings]\n")[1]
+        assert block.startswith(f"P1. Antonelli — 442 pts (6 wins)\n{POINTS_SYSTEM}")
+        assert "25-18-15-12-10-8-6-4-2-1" in POINTS_SYSTEM
+        assert "8-7-6-5-4-3-2-1" in POINTS_SYSTEM
+        assert "no point for the fastest lap" in POINTS_SYSTEM
+
+    def test_no_standings_no_points_line(self) -> None:
+        messages = build_rag_prompt(
+            query="What is DRS?", chunks=[{"content": "DRS info", "source": "a.md"}]
+        )
+        assert POINTS_SYSTEM not in messages[0].content
 
 
 # ---------------------------------------------------------------------------
