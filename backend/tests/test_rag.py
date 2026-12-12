@@ -4,6 +4,7 @@ import asyncio
 import json
 import re
 import time
+from datetime import date
 from pathlib import Path
 from typing import Self
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -1480,3 +1481,196 @@ class TestRacePageQuestions:
             RaceRef(season="2026", round=20)
         with pytest.raises(ValueError):
             RaceRef(season=2026, round=20, name="Brazil")
+
+
+# A season's page and a race named without a year. Live on Dec 11,
+# the 2023 Abu Dhabi race outscored 2025's and 2026's on the words, and "How did
+# Antonelli win the 2026 title?" got no page telling how.
+
+
+def _doc(source: str, n: int, top: float, **metadata: object) -> list[dict]:
+    """``n`` chunks of one doc, the first scoring ``top``."""
+    return [
+        {
+            "content": f"{source} part {i}",
+            "metadata": metadata,
+            "similarity": top - i / 100,
+            "source": source,
+        }
+        for i in range(n)
+    ]
+
+
+def _yas_marina(season: int, rnd: int, n: int, top: float) -> list[dict]:
+    return _doc(
+        f"races/{season}-r{rnd}-yas_marina.md",
+        n,
+        top,
+        category="race",
+        season=season,
+        round=rnd,
+        circuit_ref="yas_marina",
+    )
+
+
+SEASONS_KB = [
+    *_doc(
+        "drivers/antonelli.md",
+        5,
+        0.90,
+        category="driver",
+        driver_ref="antonelli",
+        constructor_ref="mercedes",
+    ),
+    *_doc("seasons/2026-season.md", 3, 0.60, category="season", season=2026),
+    *_yas_marina(2023, 22, 5, 0.85),
+    *_yas_marina(2025, 24, 4, 0.75),
+    *_yas_marina(2026, 23, 5, 0.70),
+]
+
+
+class TestSeasonsAndYears:
+    @pytest.fixture()
+    def retriever(self) -> Retriever:
+        embedder = MagicMock()
+        embedder.embed_query.return_value = [0.1] * 768
+        return Retriever(
+            db=MagicMock(), llm=AsyncMock(), embedder=embedder, rerank_enabled=False
+        )
+
+    @staticmethod
+    def _use(
+        retriever: Retriever, rows: list[dict], filter_: dict, **entities: list
+    ) -> FakeKnowledgeBase:
+        kb = FakeKnowledgeBase(rows)
+        retriever.db = kb
+        retriever.linker = EntityLinker.from_rows(
+            [r["metadata"] for r in rows],
+            [{"ref": "antonelli", "forename": "Andrea Kimi", "surname": "Antonelli"}],
+            [],
+            [
+                {
+                    "ref": "yas_marina",
+                    "name": "Yas Marina Circuit",
+                    "location": "Abu Dhabi",
+                    "country": "UAE",
+                }
+            ],
+        )
+        retriever.linker.today = lambda: date(2026, 12, 11)
+        retriever.llm.generate.return_value = _intent_json(filter_, **entities)
+        return kb
+
+    @pytest.mark.asyncio()
+    async def test_a_title_question_gets_its_seasons_page(
+        self, retriever: Retriever
+    ) -> None:
+        kb = self._use(
+            retriever, SEASONS_KB, {"driver_ref": "antonelli"}, drivers=["antonelli"]
+        )
+
+        chunks = await retriever.retrieve("How did Antonelli win the 2026 title?")
+
+        assert {"category": "season", "season": 2026} in kb.filters
+        assert [c.source for c in chunks] == [
+            *["drivers/antonelli.md"] * 4,
+            "seasons/2026-season.md",
+        ]
+
+    @pytest.mark.asyncio()
+    async def test_a_seasons_page_that_ranks_on_its_own_is_not_repeated(
+        self, retriever: Retriever
+    ) -> None:
+        rows = [
+            *_doc("seasons/2026-season.md", 3, 0.95, category="season", season=2026),
+            *SEASONS_KB[5:],
+        ]
+        self._use(retriever, rows, {})
+
+        chunks = await retriever.retrieve("Who won the 2026 title?")
+
+        assert [c.source for c in chunks][:3] == ["seasons/2026-season.md"] * 3
+        assert [c.source for c in chunks].count("seasons/2026-season.md") == 3
+
+    @pytest.mark.asyncio()
+    async def test_only_the_linker_names_a_seasons_page(
+        self, retriever: Retriever
+    ) -> None:
+        kb = FakeKnowledgeBase(SEASONS_KB)
+        retriever.db = kb
+        retriever.llm.generate.return_value = json.dumps(
+            {
+                **json.loads(_intent_json({"driver_ref": "antonelli"})),
+                "season_page": 2026,
+                "latest_race": True,
+            }
+        )
+
+        await retriever.retrieve("How did Antonelli win the 2026 title?")
+
+        assert {"category": "season", "season": 2026} not in kb.filters
+
+    @pytest.mark.asyncio()
+    async def test_a_race_named_without_a_year_gets_its_latest_running(
+        self, retriever: Retriever
+    ) -> None:
+        kb = self._use(
+            retriever,
+            SEASONS_KB,
+            {"circuit_ref": "yas_marina"},
+            circuits=["yas_marina"],
+        )
+
+        chunks = await retriever.retrieve(
+            "How did Verstappen win the Abu Dhabi Grand Prix from fourth?"
+        )
+
+        assert kb.filters[0] == {"circuit_ref": "yas_marina", "season": 2026}
+        assert [c.source for c in chunks] == ["races/2026-r23-yas_marina.md"] * 5
+
+    @pytest.mark.asyncio()
+    async def test_a_latest_race_with_few_chunks_is_topped_up_from_its_circuit(
+        self, retriever: Retriever
+    ) -> None:
+        # Its circuit's other races before the season's other races
+        rows = [
+            *_yas_marina(2023, 22, 5, 0.85),
+            *_yas_marina(2026, 23, 2, 0.70),
+            *_doc(
+                "races/2026-r22-losail.md",
+                5,
+                0.80,
+                category="race",
+                season=2026,
+                round=22,
+                circuit_ref="losail",
+            ),
+        ]
+        kb = self._use(
+            retriever, rows, {"circuit_ref": "yas_marina"}, circuits=["yas_marina"]
+        )
+
+        chunks = await retriever.retrieve("Who won the Abu Dhabi Grand Prix?")
+
+        assert kb.filters[:2] == [
+            {"circuit_ref": "yas_marina", "season": 2026},
+            {"circuit_ref": "yas_marina"},
+        ]
+        assert [c.source for c in chunks] == [
+            *["races/2026-r23-yas_marina.md"] * 2,
+            *["races/2023-r22-yas_marina.md"] * 3,
+        ]
+
+    @pytest.mark.asyncio()
+    async def test_last_year_gets_last_years_race(self, retriever: Retriever) -> None:
+        kb = self._use(
+            retriever,
+            SEASONS_KB,
+            {"circuit_ref": "yas_marina", "season": 2023},
+            circuits=["yas_marina"],
+        )
+
+        chunks = await retriever.retrieve("What happened in Abu Dhabi last year?")
+
+        assert kb.filters[0] == {"circuit_ref": "yas_marina", "season": 2025}
+        assert [c.source for c in chunks][:4] == ["races/2025-r24-yas_marina.md"] * 4
