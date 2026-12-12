@@ -31,6 +31,11 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
+# How the answer model is asked, here and by scripts/check_answers.py, which
+# checks the answers the chat would give
+ANSWER_TEMPERATURE = 0.4
+ANSWER_MAX_TOKENS = 2048  # reasoning models spend part of this thinking
+
 
 # ---------------------------------------------------------------------------
 # Dependencies
@@ -699,8 +704,8 @@ async def chat(
         try:
             async for token in llm.stream_chat(
                 messages,
-                temperature=0.4,
-                max_tokens=2048,  # reasoning models spend part of this thinking
+                temperature=ANSWER_TEMPERATURE,
+                max_tokens=ANSWER_MAX_TOKENS,
             ):
                 produced = True
                 yield _sse({"type": "token", "data": token})

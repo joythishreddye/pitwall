@@ -3,6 +3,9 @@
 Each case mirrors a miss from the first eval baseline (2026-11-01).
 """
 
+from collections.abc import Sequence
+from datetime import UTC, date, datetime
+
 from app.rag.entities import EntityLinker
 
 KB = [
@@ -585,3 +588,418 @@ def test_a_corner_beside_a_race_name_does_not_beat_the_classifiers_circuit() -> 
     ):
         out = linker.link(_intent({"circuit_ref": "suzuka"}), question)
         assert out["metadata_filter"] == {"circuit_ref": "suzuka"}, question
+
+
+# Years and seasons. The classifier doesn't know today's date: live
+# on Dec 11, "What happened in Abu Dhabi last year?" and "How did Verstappen win
+# the Abu Dhabi Grand Prix from fourth?" were both answered from the 2023 race.
+
+TODAY = date(2026, 12, 11)
+YEAR_KB = [
+    *(
+        {"category": "race", "season": y, "circuit_ref": "yas_marina"}
+        for y in (2021, 2023, 2025, 2026)
+    ),
+    *({"category": "race", "season": y, "circuit_ref": "monaco"} for y in (2024, 2025)),
+    {"category": "circuits", "circuit_ref": "monaco"},
+    # A circuit profile with no race doc
+    {"category": "circuits", "circuit_ref": "suzuka"},
+    {"category": "season", "season": 2026},
+    {
+        "category": "driver",
+        "driver_ref": "max_verstappen",
+        "constructor_ref": "red_bull",
+    },
+    {"category": "driver", "driver_ref": "antonelli", "constructor_ref": "mercedes"},
+    {"category": "team", "constructor_ref": "mercedes"},
+]
+YEAR_DRIVERS = [
+    {"ref": "max_verstappen", "forename": "Max", "surname": "Verstappen"},
+    {"ref": "antonelli", "forename": "Andrea Kimi", "surname": "Antonelli"},
+]
+YEAR_TEAMS = [
+    {"ref": "red_bull", "name": "Red Bull"},
+    {"ref": "mercedes", "name": "Mercedes"},
+]
+YEAR_CIRCUITS = [
+    {
+        "ref": "yas_marina",
+        "name": "Yas Marina Circuit",
+        "location": "Abu Dhabi",
+        "country": "UAE",
+    },
+    {
+        "ref": "monaco",
+        "name": "Circuit de Monaco",
+        "location": "Monte-Carlo",
+        "country": "Monaco",
+    },
+    {
+        "ref": "suzuka",
+        "name": "Suzuka Circuit",
+        "location": "Suzuka",
+        "country": "Japan",
+    },
+]
+
+
+def _year_linker(
+    today: date = TODAY, kb: Sequence[dict] = tuple(YEAR_KB)
+) -> EntityLinker:
+    linker = EntityLinker.from_rows(kb, YEAR_DRIVERS, YEAR_TEAMS, YEAR_CIRCUITS)
+    linker.today = lambda: today
+    return linker
+
+
+def test_a_race_named_without_a_year_is_the_latest_one_run() -> None:
+    linker = _year_linker()
+    for question in (
+        "How did Verstappen win the Abu Dhabi Grand Prix from fourth?",
+        "Who won the Abu Dhabi GP?",
+        "Who won the last Abu Dhabi Grand Prix?",
+    ):
+        out = linker.link(_intent(), question)
+        assert out["metadata_filter"] == {
+            "circuit_ref": "yas_marina",
+            "season": 2026,
+        }, question
+        assert out["latest_race"] is True, question
+    out = linker.link(
+        _intent(), "How did Verstappen win the Abu Dhabi Grand Prix from fourth?"
+    )
+    assert out["entities"]["drivers"] == ["max_verstappen"]
+
+
+def test_the_latest_race_is_the_newest_season_with_a_race_doc_there() -> None:
+    out = _year_linker().link(_intent(), "Who won the Monaco Grand Prix?")
+    assert out["metadata_filter"] == {"circuit_ref": "monaco", "season": 2025}
+    # The season narrowed the filter to one race: the profile keeps a slot (#44)
+    assert out["circuit_profile"] == "monaco"
+
+
+def test_the_latest_race_beats_a_season_the_classifier_guessed() -> None:
+    # No year in the question, so the classifier's season is a guess
+    out = _year_linker().link(
+        _intent({"circuit_ref": "yas_marina", "season": 2023}),
+        "Who won the Abu Dhabi Grand Prix?",
+    )
+    assert out["metadata_filter"] == {"circuit_ref": "yas_marina", "season": 2026}
+
+
+def test_the_latest_race_beats_a_guessed_season_older_than_the_docs() -> None:
+    # A 2017 guess would otherwise drop the circuit as a history question
+    linker = _year_linker()
+    assert linker.first_season > 2017
+    out = linker.link(
+        _intent({"circuit_ref": "yas_marina", "season": 2017}),
+        "Who won the Abu Dhabi Grand Prix?",
+    )
+    assert out["metadata_filter"] == {"circuit_ref": "yas_marina", "season": 2026}
+    assert out["latest_race"] is True
+
+
+def test_a_year_in_the_question_beats_the_latest_race() -> None:
+    out = _year_linker().link(_intent(), "Who won the 2023 Abu Dhabi Grand Prix?")
+    assert out["metadata_filter"] == {"circuit_ref": "yas_marina", "season": 2023}
+    assert out["latest_race"] is False
+
+
+def test_history_questions_keep_every_season() -> None:
+    linker = _year_linker()
+    for question in (
+        "Who has won the Abu Dhabi Grand Prix the most?",
+        "Has anyone ever won the Monaco GP from tenth?",
+        "What is the history of the Monaco Grand Prix?",
+        "What is the lap record at the Abu Dhabi Grand Prix?",
+        "How many times has Verstappen won the Abu Dhabi GP?",
+        "Who won the first Abu Dhabi Grand Prix?",
+        "Who won the inaugural Abu Dhabi GP?",
+        "When was the last time a Ferrari won the Monaco Grand Prix?",
+        "Who is the all-time best at the Monaco Grand Prix?",
+        "List every Abu Dhabi Grand Prix winner.",
+        "Who won the Monaco GP every year?",
+        "Who were the winners of the Abu Dhabi GP?",
+        "Who were the last five winners of the Monaco GP?",
+        "Who won the last 3 Abu Dhabi GP races?",
+        "How has Verstappen done at the Abu Dhabi GP over the years?",
+        "Who won the Monaco Grand Prix in the past?",
+        "Who won the past few Abu Dhabi GP races?",
+        "What happened in previous years at the Monaco GP?",
+    ):
+        out = linker.link(_intent(), question)
+        assert "season" not in out["metadata_filter"], question
+        assert out["latest_race"] is False, question
+
+
+def test_one_races_laps_and_overtakes_are_not_history() -> None:
+    linker = _year_linker()
+    for question in (
+        "Did Verstappen lead every lap of the Abu Dhabi Grand Prix?",
+        "How did Verstappen get past Piastri in the Abu Dhabi GP?",
+        "Who was the winner of the Abu Dhabi GP?",
+        "Who was on pole for the Abu Dhabi GP?",
+        "What happened in the last few laps of the Abu Dhabi GP?",
+        "Who led the last 10 laps of the Abu Dhabi Grand Prix?",
+        "How did Norris get past two cars at the Abu Dhabi GP?",
+        "Did Verstappen lead every single lap of the Abu Dhabi Grand Prix?",
+        "Is every corner at the Abu Dhabi GP flat out?",
+    ):
+        out = linker.link(_intent(), question)
+        assert out["metadata_filter"] == {
+            "circuit_ref": "yas_marina",
+            "season": 2026,
+        }, question
+        assert out["latest_race"] is True, question
+
+
+def test_one_races_laps_stay_its_latest_running_whatever_its_name() -> None:
+    # A one-word race name or "the race" must not reach a history word
+    linker = _year_linker()
+    for question, circuit, season in (
+        ("Did Verstappen lead every lap of the Monaco Grand Prix?", "monaco", 2025),
+        ("Who led every lap of the Monaco GP?", "monaco", 2025),
+        ("Did he lead every lap of the race at the Abu Dhabi GP?", "yas_marina", 2026),
+        ("What happened in the last few laps of the Monaco GP?", "monaco", 2025),
+    ):
+        out = linker.link(_intent({"circuit_ref": circuit, "season": 2023}), question)
+        assert out["metadata_filter"] == {
+            "circuit_ref": circuit,
+            "season": season,
+        }, question
+        assert out["latest_race"] is True, question
+
+
+def test_a_count_before_a_singular_race_name_is_history() -> None:
+    linker = _year_linker()
+    for question in (
+        "Who won the last three Monaco Grand Prix?",
+        "Who won the last 3 Abu Dhabi GP?",
+    ):
+        out = linker.link(_intent(), question)
+        assert "season" not in out["metadata_filter"], question
+        assert out["latest_race"] is False, question
+
+
+def test_a_race_still_to_come_is_not_the_latest_one_run() -> None:
+    # In race week the latest Abu Dhabi race stored is last year's: the
+    # question means the next one, which the race calendar covers
+    linker = _year_linker()
+    for question in (
+        "When does the Abu Dhabi Grand Prix start?",
+        "When's the Abu Dhabi GP?",
+        "What time is the Abu Dhabi GP?",
+        "Who will win the Abu Dhabi Grand Prix?",
+        "Who is going to win the Abu Dhabi GP?",
+        "Who's on pole for the Abu Dhabi Grand Prix?",
+        "Who is on pole for the Abu Dhabi GP?",
+        "Will it rain at the Abu Dhabi GP this weekend?",
+        "Is the Abu Dhabi GP tomorrow?",
+        "The Abu Dhabi GP starts at what time?",
+        "When is the next Abu Dhabi Grand Prix?",
+        "Is there an upcoming Abu Dhabi GP?",
+    ):
+        out = linker.link(_intent(), question)
+        assert out["latest_race"] is False, question
+        assert out["metadata_filter"] == {"circuit_ref": "yas_marina"}, question
+    # A season the classifier gave is a guess, and the race isn't stored yet:
+    # the circuit's races and the race calendar answer it
+    out = linker.link(
+        _intent({"circuit_ref": "yas_marina", "season": 2023}),
+        "Who's on pole for the Abu Dhabi Grand Prix?",
+    )
+    assert out["metadata_filter"] == {"circuit_ref": "yas_marina"}
+    assert out["latest_race"] is False
+    # A year in the question still counts
+    out = linker.link(_intent(), "When does the 2027 Abu Dhabi Grand Prix start?")
+    assert out["metadata_filter"] == {"circuit_ref": "yas_marina", "season": 2027}
+
+
+def test_lap_times_are_one_races_not_history() -> None:
+    out = _year_linker().link(
+        _intent(), "What were the lap times at the Abu Dhabi Grand Prix?"
+    )
+    assert out["metadata_filter"] == {"circuit_ref": "yas_marina", "season": 2026}
+
+
+def test_the_first_lap_of_a_race_is_not_its_first_running() -> None:
+    out = _year_linker().link(
+        _intent(), "Who led the first lap of the Abu Dhabi Grand Prix?"
+    )
+    assert out["metadata_filter"] == {"circuit_ref": "yas_marina", "season": 2026}
+
+
+def test_a_race_needs_grand_prix_or_gp_in_the_singular() -> None:
+    linker = _year_linker()
+    for question in (
+        "What happened in Abu Dhabi?",
+        "Which Grands Prix has Verstappen won in Abu Dhabi?",
+    ):
+        out = linker.link(_intent(), question)
+        assert out["metadata_filter"] == {"circuit_ref": "yas_marina"}, question
+        assert out["latest_race"] is False, question
+
+
+def test_a_second_circuit_means_no_latest_race() -> None:
+    out = _year_linker().link(
+        _intent({"circuit_ref": "monaco"}),
+        "Is the Monaco Grand Prix slower than Abu Dhabi?",
+    )
+    assert out["metadata_filter"] == {"circuit_ref": "monaco"}
+
+
+def test_a_circuit_without_race_docs_gets_no_season() -> None:
+    out = _year_linker().link(
+        _intent({"circuit_ref": "suzuka"}), "Who won the Japanese GP?"
+    )
+    assert out["metadata_filter"] == {"circuit_ref": "suzuka"}
+    assert out["latest_race"] is False
+
+
+def test_last_year_and_this_season_come_from_the_calendar() -> None:
+    linker = _year_linker()
+    cases = {
+        "What happened in Abu Dhabi last year?": 2025,
+        "Who won in Abu Dhabi last season?": 2025,
+        "How did this year's race in Abu Dhabi go?": 2026,
+        "Who was on the podium in Abu Dhabi this season?": 2026,
+    }
+    for question, season in cases.items():
+        out = linker.link(_intent(), question)
+        assert out["metadata_filter"] == {
+            "circuit_ref": "yas_marina",
+            "season": season,
+        }, question
+        assert out["latest_race"] is False, question
+
+
+def test_the_clock_decides_what_last_year_means() -> None:
+    out = _year_linker(today=date(2027, 3, 1)).link(
+        _intent(), "What happened in Abu Dhabi last year?"
+    )
+    assert out["metadata_filter"] == {"circuit_ref": "yas_marina", "season": 2026}
+
+
+def test_last_year_beats_a_season_the_classifier_guessed() -> None:
+    out = _year_linker().link(
+        _intent({"circuit_ref": "yas_marina", "season": 2023}),
+        "What happened in Abu Dhabi last year?",
+    )
+    assert out["metadata_filter"] == {"circuit_ref": "yas_marina", "season": 2025}
+
+
+def test_a_guessed_season_older_than_the_docs_doesnt_drop_last_years_circuit() -> None:
+    linker = _year_linker()
+    assert linker.first_season > 2017
+    out = linker.link(
+        _intent({"circuit_ref": "yas_marina", "season": 2017}),
+        "What happened in Abu Dhabi last year?",
+    )
+    assert out["metadata_filter"] == {"circuit_ref": "yas_marina", "season": 2025}
+    # With no year in the question, the classifier's old season still means
+    # a history question the race docs can't answer
+    out = linker.link(
+        _intent({"circuit_ref": "yas_marina", "season": 2017}),
+        "What happened in Abu Dhabi back then?",
+    )
+    assert out["metadata_filter"] == {}
+
+
+def test_last_year_and_another_year_leave_the_season_out() -> None:
+    out = _year_linker().link(
+        _intent(), "Was Abu Dhabi more exciting this year than in 2021?"
+    )
+    assert out["metadata_filter"] == {"circuit_ref": "yas_marina"}
+
+
+def test_this_season_adds_nothing_to_a_drivers_filter() -> None:
+    out = _year_linker().link(
+        _intent(), "How many points has Antonelli scored this season?"
+    )
+    assert out["metadata_filter"] == {"driver_ref": "antonelli"}
+
+
+def test_the_clock_is_todays_utc_date_by_default() -> None:
+    linker = EntityLinker.from_rows(YEAR_KB, YEAR_DRIVERS, YEAR_TEAMS, YEAR_CIRCUITS)
+    before = datetime.now(UTC).date()
+    today = linker.today()
+    assert today in {before, datetime.now(UTC).date()}
+
+
+# A season's page (knowledge/seasons/): a question about a title, a
+# championship, a champion or the standings gets it a slot
+
+
+def test_a_title_question_names_its_seasons_page() -> None:
+    out = _year_linker().link(
+        _intent({"driver_ref": "antonelli"}, ["antonelli"]),
+        "How did Antonelli win the 2026 title?",
+    )
+    assert out["season_page"] == 2026
+    assert out["metadata_filter"] == {"driver_ref": "antonelli"}
+
+
+def test_with_no_year_the_newest_seasons_page() -> None:
+    linker = _year_linker(kb=[*YEAR_KB, {"category": "season", "season": 2025}])
+    for question in (
+        "Who won the drivers' championship?",
+        "Who leads the standings?",
+        "How did Antonelli become champion?",
+        "Who won the teams' title this year?",
+    ):
+        assert linker.link(_intent(), question)["season_page"] == 2026, question
+
+
+def test_the_classifiers_season_names_its_page() -> None:
+    linker = _year_linker(kb=[*YEAR_KB, {"category": "season", "season": 2025}])
+    by_filter = linker.link(
+        _intent({"season": 2025}), "Who won the title the year Verstappen lost it?"
+    )
+    named = _intent()
+    named["entities"]["seasons"] = [2025]
+    by_entities = linker.link(named, "Who won the title the year Verstappen lost it?")
+    assert by_filter["season_page"] == 2025
+    assert by_entities["season_page"] == 2025
+
+
+def test_a_classifier_season_with_no_page_names_none() -> None:
+    # The 2026 page is about Antonelli, not Hamilton's first title
+    linker = _year_linker()
+    by_filter = linker.link(
+        _intent({"season": 2008}), "How did Hamilton win his first title?"
+    )
+    named = _intent()
+    named["entities"]["seasons"] = [2008]
+    by_entities = linker.link(named, "How did Hamilton win his first title?")
+    assert by_filter["season_page"] is None
+    assert by_entities["season_page"] is None
+    # No season from the classifier still means the newest page
+    assert linker.link(_intent(), "Who won the title?")["season_page"] == 2026
+
+
+def test_a_latest_race_names_its_own_seasons_page() -> None:
+    # The classifier's 2023 is a guess: the linker took the race to be 2026's
+    out = _year_linker().link(
+        _intent({"circuit_ref": "yas_marina", "season": 2023}),
+        "Who clinched the title at the Abu Dhabi GP?",
+    )
+    assert out["latest_race"] is True
+    assert out["season_page"] == 2026
+
+
+def test_a_year_with_no_page_names_none() -> None:
+    linker = _year_linker()
+    for question in (
+        "How did Lewis Hamilton win his first title in 2008?",
+        "Who won the title last year?",
+    ):
+        assert linker.link(_intent(), question)["season_page"] is None, question
+
+
+def test_questions_without_title_words_name_no_seasons_page() -> None:
+    linker = _year_linker()
+    for question in ("Who won the Abu Dhabi Grand Prix?", "Tell me about Verstappen."):
+        assert linker.link(_intent(), question)["season_page"] is None, question
+
+
+def test_no_seasons_page_in_the_knowledge_base_names_none() -> None:
+    assert _linker().link(_intent(), "Who won the title?")["season_page"] is None

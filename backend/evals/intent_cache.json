@@ -25,6 +25,22 @@
   "intent": "comparison",
   "metadata_filter": {}
  },
+ "openai/gpt-oss-20b|d40e88282607|How did Antonelli win the 2026 title?": {
+  "entities": {
+   "circuits": [],
+   "drivers": [
+    "antonelli"
+   ],
+   "seasons": [
+    2026
+   ],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "driver_ref": "antonelli"
+  }
+ },
  "openai/gpt-oss-20b|d40e88282607|How did Lewis Hamilton win his first title in 2008?": {
   "entities": {
    "circuits": [],
@@ -39,6 +55,25 @@
   "intent": "factual",
   "metadata_filter": {
    "driver_ref": "hamilton"
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|How did Verstappen win the Abu Dhabi Grand Prix from fourth?": {
+  "entities": {
+   "circuits": [
+    "abu_dhabi"
+   ],
+   "drivers": [
+    "max_verstappen"
+   ],
+   "seasons": [
+    2023
+   ],
+   "teams": []
+  },
+  "intent": "explanation",
+  "metadata_filter": {
+   "circuit_ref": "abu_dhabi",
+   "season": 2023
   }
  },
  "openai/gpt-oss-20b|d40e88282607|How did the Bahrain race go in 2025?": {
@@ -427,6 +462,23 @@
   "intent": "explanation",
   "metadata_filter": {
    "category": "history"
+  }
+ },
+ "openai/gpt-oss-20b|d40e88282607|What happened in Abu Dhabi last year?": {
+  "entities": {
+   "circuits": [
+    "abu_dhabi"
+   ],
+   "drivers": [],
+   "seasons": [
+    2023
+   ],
+   "teams": []
+  },
+  "intent": "factual",
+  "metadata_filter": {
+   "circuit_ref": "abu_dhabi",
+   "season": 2023
   }
  },
  "openai/gpt-oss-20b|d40e88282607|What is active aerodynamics on the 2026 cars?": {

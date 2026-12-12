@@ -38,6 +38,24 @@ It also enforces the filter rules the eval baseline supports:
   - "aston".
 
   A weak circuit alias counts only inside a race name ("Monaco Grand Prix").
+
+The classifier doesn't know today's date, so the linker reads the years a
+question means without writing them:
+
+* a race named without a year ("the Abu Dhabi Grand Prix": one circuit, "Grand
+  Prix" or "GP" in the singular) is the latest one run, the newest season with
+  a race doc at that circuit, unless the question asks across its history
+  ("the most", "ever", "every winner", "the first Abu Dhabi GP") or about a
+  race still to come ("when does", "will", "this weekend", "who's on pole");
+* "last year" and "last season" mean the calendar year before today's, "this
+  year" and "this season" today's (``today``, UTC);
+* either beats a season the classifier gave, which can only be a guess, and
+  names the circuit's profile for a slot, as a year read from the question
+  does;
+* a question about a title, a championship, a champion or the standings names
+  its season's page (``season_page``) for a slot: the year in the question,
+  else a latest race's season, else the classifier's, else the newest page; a
+  season with no page names none.
 """
 
 from __future__ import annotations
@@ -46,8 +64,9 @@ import logging
 import re
 import unicodedata
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
 
 from supabase import Client
 
@@ -184,6 +203,54 @@ class _AliasTable:
 
 
 _YEAR = re.compile(r"\b(19[5-9]\d|20[0-9]\d)\b")
+# Years relative to today, in normalized text ("last year's" reads "last year s")
+_RELATIVE_YEAR = re.compile(r"\b(last|previous|this|current) (?:year|season)\b")
+# A question across a race's history keeps every season. Lap times are one
+# race's, and only "the first <race>" is its first running, not its first lap.
+# "Every", "the last five" and "past" count only before years, races or
+# winners, and never across one race's laps, cars or moves: "every lap of the
+# Monaco GP", "the last few laps" and "got past two cars" are one race's, and
+# "the last Abu Dhabi GP" is its latest running.
+_COUNT = r"(?:\d+|two|three|four|five|six|seven|eight|nine|ten|few)"
+_GAP = (
+    r"(?: (?!(?:of|in|at|on|during|from|for|to|with|by|laps?|corners?|turns?"
+    r"|sectors?|stints?|cars?|drivers?|teams?|overtakes?|moves?|pit|stops?"
+    r"|tyres?|tires?)\b)\w+){0,4}?"
+)
+_PAST_RUNNINGS = (
+    r"(?:years|seasons|races|editions|winners|results|runnings|grands prix|gps)"
+)
+_HISTORY = re.compile(
+    r"\b(?:most|ever|history|historic|historical|records?|(?<!lap )times"
+    r"|inaugural|all time|first time|last time|winners"
+    r"|over the years|through the years|in the past"
+    r"|every" + _GAP + r" (?:years?|seasons?|races?|editions?|winners?|runnings?"
+    r"|grand prix|gps?)"
+    r"|(?:last|past|previous) "
+    + _COUNT
+    + _GAP
+    + r" (?:"
+    + _PAST_RUNNINGS
+    + r"|grand prix|gp)"
+    r"|(?:past|previous)" + _GAP + r" " + _PAST_RUNNINGS + r")\b"
+    r"|\bfirst(?: \w+){0,3} (?:grand prix|gp)\b"
+)
+# A question about a race still to come means the next one, which has no race
+# doc yet: "the latest one run" would be last year's. In normalized text
+# ("who's" reads "who s"); a past-tense "who was on pole" stays the latest.
+_UPCOMING = re.compile(
+    r"\b(?:when (?:is|s|does|will)|what time (?:is|s|does|will)|will|going to"
+    r"|the next|next (?:year|season|week|weekend)|upcoming|this weekend"
+    r"|tomorrow|tonight|starts|start time|(?:is|s|be) on pole)\b"
+)
+# A question about a season's titles or table, in normalized text
+_TITLE_WORDS = re.compile(
+    r"\b(?:titles?|championships?|champions?|standings|crown|wdc|wcc)\b"
+)
+
+
+def _utc_today() -> date:
+    return datetime.now(UTC).date()
 
 
 @dataclass
@@ -195,6 +262,13 @@ class EntityLinker:
     )
     # Earliest season with race documents; older questions skip race filters
     first_season: int = 2018
+    # The newest season with a race doc, by circuit: a race named without a
+    # year is the latest one run
+    latest_races: dict[str, int] = field(default_factory=dict)
+    # Seasons with a page of their own (knowledge/seasons/)
+    season_pages: set[int] = field(default_factory=set)
+    # Today's date, for "last year" and "this season"; tests and evals pin it
+    today: Callable[[], date] = field(default=_utc_today)
 
     @property
     def is_empty(self) -> bool:
@@ -214,9 +288,19 @@ class EntityLinker:
         kb_teams: set[str] = set()
         kb_circuits: set[str] = set()
         seasons: set[int] = set()
+        latest_races: dict[str, int] = {}
+        season_pages: set[int] = set()
         for meta in kb_metadata:
-            if isinstance(meta.get("season"), int):
-                seasons.add(meta["season"])
+            season = meta.get("season")
+            if isinstance(season, int):
+                seasons.add(season)
+                circuit = meta.get("circuit_ref")
+                if meta.get("category") == "race" and circuit:
+                    latest_races[circuit] = max(
+                        season, latest_races.get(circuit, season)
+                    )
+                if meta.get("category") == "season":
+                    season_pages.add(season)
             if meta.get("driver_ref"):
                 kb_drivers.add(meta["driver_ref"])
             if meta.get("constructor_ref"):
@@ -224,7 +308,11 @@ class EntityLinker:
             if meta.get("circuit_ref"):
                 kb_circuits.add(meta["circuit_ref"])
 
-        linker = cls(first_season=min(seasons) if seasons else 2018)
+        linker = cls(
+            first_season=min(seasons) if seasons else 2018,
+            latest_races=latest_races,
+            season_pages=season_pages,
+        )
         for d in drivers:
             if d["ref"] in kb_drivers:
                 surname = d.get("surname") or ""
@@ -304,8 +392,11 @@ class EntityLinker:
         know the 2026 newcomers). One entity of a kind becomes the filter;
         several mean a comparison, which entity searches cover instead.
         ``circuit_profile`` names the circuit whose profile needs a slot,
-        when the filter's season came from the question rather than the
-        classifier; else it is None.
+        when the filter's season came from the question or the linker rather
+        than the classifier; else it is None. ``latest_race`` says the season
+        is the circuit's latest race, chosen because the question named the
+        race without a year. ``season_page`` is the season whose own page
+        needs a slot, or None.
         """
         raw_filter = intent.get("metadata_filter")
         raw_filter = raw_filter if isinstance(raw_filter, dict) else {}
@@ -353,14 +444,45 @@ class EntityLinker:
         )
 
         season = raw_filter.get("season")
-        question_years = {int(y) for y in _YEAR.findall(question)}
-        years = question_years | ({season} if isinstance(season, int) else set())
+        stated_years = {int(y) for y in _YEAR.findall(question)}
+        question_years = stated_years | _relative_years(question_text, self.today())
+        latest_race = bool(
+            circuit_ref
+            and not question_years
+            and set(circuits) <= {circuit_ref}
+            and _names_a_race(question_text)
+            and not _HISTORY.search(question_text)
+            and not _UPCOMING.search(question_text)
+            and circuit_ref in self.latest_races
+        )
+        if latest_race:
+            # "The Abu Dhabi Grand Prix" is the latest one run. A season the
+            # classifier gave is a guess, however old: the question has no
+            # year in it
+            season = self.latest_races[circuit_ref]
+        elif (
+            circuit_ref
+            and not question_years
+            and _names_a_race(question_text)
+            and _UPCOMING.search(question_text)
+        ):
+            # A race still to come isn't stored yet, and a season the
+            # classifier gave is a guess (2023, for Abu Dhabi): the circuit's
+            # races and the race calendar answer it
+            season = None
+        # The question's own years, else the season chosen so far: a season
+        # the classifier guessed for "last year" (say 2017) mustn't drop the
+        # circuit that year names
+        years = question_years or ({season} if isinstance(season, int) else set())
         if any(y < self.first_season for y in years):
             # No race docs that old: let unfiltered search find the history
             circuit_ref = None
         season_from_question = False
-        if not isinstance(season, int) and len(question_years) == 1:
-            # The classifier sometimes drops a season the question states
+        if len(question_years) == 1 and (
+            not isinstance(season, int) or not stated_years
+        ):
+            # The classifier sometimes drops a season the question states, and
+            # it can't know what "last year" means: it doesn't know the date
             season = next(iter(question_years))
             season_from_question = True
 
@@ -375,12 +497,23 @@ class EntityLinker:
             metadata_filter["constructor_ref"] = team_ref
 
         seasons = raw_entities.get("seasons")
+        # The latest race's season is the linker's own; any other comes from
+        # the classifier
+        page_season = (
+            season if latest_race else _classifier_season(raw_filter, raw_entities)
+        )
         return {
             **intent,
             "metadata_filter": metadata_filter,
             "circuit_profile": circuit_ref
-            if season_from_question and "season" in metadata_filter
+            if (season_from_question or latest_race) and "season" in metadata_filter
             else None,
+            "latest_race": latest_race,
+            "season_page": self._season_page(
+                question_text,
+                question_years,
+                page_season,
+            ),
             "entities": {
                 "drivers": drivers,
                 "teams": teams,
@@ -388,6 +521,51 @@ class EntityLinker:
                 "seasons": seasons if isinstance(seasons, list) else [],
             },
         }
+
+    def _season_page(
+        self, padded: str, question_years: set[int], other_season: int | None
+    ) -> int | None:
+        """The season whose own page a title or standings question needs.
+
+        The year in the question (stated or relative), else ``other_season``
+        (a latest race's, or the classifier's), else the newest page. A season
+        with no page names none: "How did Hamilton win his first title?" (2008)
+        mustn't get the newest season's page, about someone else.
+        """
+        if not self.season_pages or not _TITLE_WORDS.search(padded):
+            return None
+        if question_years:
+            if len(question_years) > 1:
+                return None
+            season = next(iter(question_years))
+        elif other_season is not None:
+            season = other_season
+        else:
+            season = max(self.season_pages)
+        return season if season in self.season_pages else None
+
+
+def _relative_years(padded: str, today: date) -> set[int]:
+    """Years that normalized text names relative to ``today``: "last year" and
+    "last season" are the calendar year before, "this season" this one."""
+    return {
+        today.year - 1 if word in ("last", "previous") else today.year
+        for word in _RELATIVE_YEAR.findall(padded)
+    }
+
+
+def _classifier_season(raw_filter: dict, raw_entities: dict) -> int | None:
+    """The one season the classifier gave: its filter's, else its only entity."""
+    season = raw_filter.get("season")
+    if isinstance(season, int) and not isinstance(season, bool):
+        return season
+    named = raw_entities.get("seasons")
+    found = {
+        s
+        for s in (named if isinstance(named, list) else [])
+        if isinstance(s, int) and not isinstance(s, bool)
+    }
+    return next(iter(found)) if len(found) == 1 else None
 
 
 _RACE_WORDS = (" gp ", " grand prix ")

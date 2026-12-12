@@ -18,7 +18,18 @@ print file paths, source tags, or bracketed citation markers.
 race results, statistics, or driver quotes.
 - Use metric units. Lap times in M:SS.sss format. Positions as ordinals (1st, 2nd, 3rd).
 - Adapt your explanation depth to the user's apparent knowledge level.
-- Keep answers concise but complete. Prefer clarity over jargon.
+- Give the direct answer first, in 2 to 4 sentences and under 100 words, unless \
+the reader asks for more or the answer needs steps. Use no headings and no lists \
+in a short answer. Back the answer with the numbers the context gives (points, \
+gaps, grid places). Prefer clarity over jargon.
+- A race named without a year means the latest one run: "the Abu Dhabi Grand \
+Prix" is the most recent Abu Dhabi race, not an earlier year's. Name its year in \
+the answer. A question about a race still to come (when it starts, who will \
+win) means the next one: the race calendar gives its date.
+- Say how a race unfolded (overtakes, pit stops, tyres, strategy, incidents) only \
+when the context says so. A report that gives the grid and the result shows that \
+a driver started 4th and won, not how: say in one sentence that the report \
+doesn't say how.
 - When comparing drivers or teams, be balanced and evidence-based.
 - When asked WHY a team or driver is performing well or poorly, don't just cite \
 stats. Reason analytically: compare race pace gaps between teams, look at qualifying \
@@ -89,6 +100,16 @@ A: {"intent": "explanation", "entities": {"drivers": [], "teams": [], \
 "metadata_filter": {"circuit_ref": "monaco"}}"""
 
 
+# The scoring rules beside the standings, so a title story adds up: on Dec 11
+# the chat credited the 2026 champion with fastest-lap points, which ended in
+# 2025 (knowledge/regulations/points-system.md)
+POINTS_SYSTEM = (
+    "Points: a Grand Prix pays 25-18-15-12-10-8-6-4-2-1 to its top ten and a "
+    "sprint 8-7-6-5-4-3-2-1 to its top eight; since 2025 there is no point for "
+    "the fastest lap."
+)
+
+
 def _sanitize_chunk(text: str) -> str:
     """Strip XML-like tags that could break out of the context fence."""
     return (
@@ -120,7 +141,9 @@ def build_rag_prompt(
         context_parts.append(f"[Source: {source}]\n{content}")
 
     if standings_context:
-        context_parts.append(f"[Current Championship Standings]\n{standings_context}")
+        context_parts.append(
+            f"[Current Championship Standings]\n{standings_context}\n{POINTS_SYSTEM}"
+        )
     if calendar_context:
         context_parts.append(f"[Race Calendar]\n{calendar_context}")
 
