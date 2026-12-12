@@ -1624,6 +1624,56 @@ class TestSeasonsAndYears:
         ]
 
     @pytest.mark.asyncio()
+    async def test_the_seasons_page_keeps_its_slot_without_embeddings(
+        self, retriever: Retriever
+    ) -> None:
+        kb = self._use(
+            retriever, SEASONS_KB, {"driver_ref": "antonelli"}, drivers=["antonelli"]
+        )
+        retriever.embedder.embed_query.side_effect = EmbeddingUnavailable("402")
+
+        chunks = await retriever.retrieve("How did Antonelli win the 2026 title?")
+
+        assert retriever.last_mode == "fulltext"
+        assert {"category": "season", "season": 2026} in kb.filters
+        assert [c.source for c in chunks] == [
+            *["drivers/antonelli.md"] * 4,
+            "seasons/2026-season.md",
+        ]
+
+    @pytest.mark.asyncio()
+    async def test_without_embeddings_the_seasons_page_comes_with_no_shared_word(
+        self, retriever: Retriever
+    ) -> None:
+        driver = {"category": "driver", "driver_ref": "antonelli"}
+        rows = [
+            *(
+                {
+                    **_row("drivers/antonelli.md", 0.0, **driver),
+                    "content": f"Antonelli {i}",
+                }
+                for i in range(5)
+            ),
+            {
+                **_row("seasons/2026-season.md", 0.0, category="season", season=2026),
+                "content": "Points after every round",
+            },
+        ]
+        self._use(retriever, rows, {"driver_ref": "antonelli"}, drivers=["antonelli"])
+        kb = LexicalKnowledgeBase(rows)
+        retriever.db = kb
+        retriever.embedder.embed_query.side_effect = EmbeddingUnavailable("402")
+
+        chunks = await retriever.retrieve("How did Antonelli win the 2026 title?")
+
+        assert [c.source for c in chunks] == [
+            *["drivers/antonelli.md"] * 4,
+            "seasons/2026-season.md",
+        ]
+        # full text found no word of the question in it, so it was read directly
+        assert kb.table_reads == [{"category": "season", "season": 2026}]
+
+    @pytest.mark.asyncio()
     async def test_a_seasons_page_that_ranks_on_its_own_is_not_repeated(
         self, retriever: Retriever
     ) -> None:

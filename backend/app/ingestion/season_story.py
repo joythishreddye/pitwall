@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.briefing.title import Kind, Standing, points_left, title_decided
 from app.schedule import RoundSchedule
@@ -20,12 +20,14 @@ from app.schedule import RoundSchedule
 
 @dataclass(frozen=True)
 class Entry:
-    """One row of the standings after a round."""
+    """One row of the standings after a round. ``wins`` counts Grand Prix wins
+    (Jolpica counts no sprint wins); None when they weren't read."""
 
     ref: str
     name: str
     position: int | None
     points: float
+    wins: int | None = None
 
 
 @dataclass(frozen=True)
@@ -349,19 +351,54 @@ def _tables(ctx: _Ctx) -> str:
     return md
 
 
+def _has_its_grand_prix(data: SeasonData, rnd: int) -> bool:
+    """Whether the drivers' standings stored after round ``rnd`` include its
+    Grand Prix, not only its sprint.
+
+    Standings stored between a round's sprint and its Grand Prix carry the
+    round's number. Without the Grand Prix's result stored they can't include
+    it; with it, the wins add up to the Grands Prix stored so far once it's in
+    (the refresh's own check, jolpica_ingest._has_its_grand_prix). Standings
+    read without their wins trust the result. A Grand Prix cancelled after its
+    sprint has no result, so its round waits for the next one.
+    """
+    won = {f.round for f in data.finishes if f.position == 1}
+    if rnd not in won:
+        return False
+    wins = [e.wins for e in data.drivers[rnd]]
+    if any(w is None for w in wins):
+        return True
+    return sum(w or 0 for w in wins) >= sum(1 for r in won if r <= rnd)
+
+
 def season_page(data: SeasonData) -> str | None:
     """The season's page in Markdown, or None when it can't be told whole.
 
     It needs the schedule file (for the sprints in the points left) and the
     drivers' standings after every round from 1 to the latest; a gap would make
-    the story of the lead wrong, so such a season gets no page. The teams'
+    the story of the lead wrong, so such a season gets no page. A latest round
+    whose standings don't include its Grand Prix yet is left out. The teams'
     sections need the teams' standings after the same rounds.
     """
     if not data.schedule or not data.drivers:
         return None
-    latest = max(data.drivers)
+    stored = max(data.drivers)
+    if set(data.drivers) != set(range(1, stored + 1)):
+        return None
+    latest = stored if _has_its_grand_prix(data, stored) else stored - 1
+    if latest < 1:
+        return None
+    if latest < stored:
+        # Stored between the round's sprint and its Grand Prix: the page tells
+        # the season as it stood after the round before
+        data = replace(
+            data,
+            drivers={r: e for r, e in data.drivers.items() if r <= latest},
+            teams={r: e for r, e in data.teams.items() if r <= latest},
+            finishes=[f for f in data.finishes if f.round <= latest],
+        )
     scheduled = {r.round for r in data.schedule}
-    if set(data.drivers) != set(range(1, latest + 1)) or latest not in scheduled:
+    if latest not in scheduled:
         return None
     if not all(data.drivers[r] for r in data.drivers):
         return None

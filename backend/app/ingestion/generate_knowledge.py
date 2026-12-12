@@ -855,7 +855,7 @@ def _season_data(
     """Read one season's standings after every round and its Grand Prix results."""
     standings = _fetch_all(
         lambda: supabase.table("standings")
-        .select("entity_id, type, round, position, points")
+        .select("entity_id, type, round, position, points, wins")
         .eq("season", season)
         .order("id")
     )
@@ -887,7 +887,13 @@ def _season_data(
             else who.get("name") or who["ref"]
         )
         by_kind[kind].setdefault(row["round"], []).append(
-            Entry(who["ref"], name, row.get("position"), float(row.get("points") or 0))
+            Entry(
+                who["ref"],
+                name,
+                row.get("position"),
+                float(row.get("points") or 0),
+                row.get("wins"),
+            )
         )
 
     season_races = [r for r in races if r["season"] == season]

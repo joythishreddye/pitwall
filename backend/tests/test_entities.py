@@ -783,6 +783,23 @@ def test_last_year_beats_a_season_the_classifier_guessed() -> None:
     assert out["metadata_filter"] == {"circuit_ref": "yas_marina", "season": 2025}
 
 
+def test_a_guessed_season_older_than_the_docs_doesnt_drop_last_years_circuit() -> None:
+    linker = _year_linker()
+    assert linker.first_season > 2017
+    out = linker.link(
+        _intent({"circuit_ref": "yas_marina", "season": 2017}),
+        "What happened in Abu Dhabi last year?",
+    )
+    assert out["metadata_filter"] == {"circuit_ref": "yas_marina", "season": 2025}
+    # With no year in the question, the classifier's old season still means
+    # a history question the race docs can't answer
+    out = linker.link(
+        _intent({"circuit_ref": "yas_marina", "season": 2017}),
+        "What happened in Abu Dhabi back then?",
+    )
+    assert out["metadata_filter"] == {}
+
+
 def test_last_year_and_another_year_leave_the_season_out() -> None:
     out = _year_linker().link(
         _intent(), "Was Abu Dhabi more exciting this year than in 2021?"

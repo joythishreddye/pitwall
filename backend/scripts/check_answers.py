@@ -65,7 +65,9 @@ def _is_usage(record: logging.LogRecord) -> bool:
 
 class GroqUsage(logging.Handler):
     """Adds up the tokens Groq reports for each model: app.llm.groq logs every
-    request's ("groq usage model=... total=..."), so a run shows its spend."""
+    request's ("groq usage model=... total=..."), so a run shows its spend.
+    Only answered requests report usage: one refused (a 429 waited out) or
+    failed isn't counted, though Groq may count it against a daily cap."""
 
     def __init__(self) -> None:
         super().__init__(logging.INFO)
@@ -309,7 +311,8 @@ async def main() -> int:
 
     failed = [r for r in records if r["failures"]]
     print(f"\n{len(records) - len(failed)} of {len(records)} answers passed")
-    print("Groq: " + ("; ".join(usage.lines()) or "no usage reported"))
+    spent = "; ".join(usage.lines()) or "no usage reported"
+    print(f"Groq (answered requests only): {spent}")
     if args.out:
         args.out.write_text(
             json.dumps(

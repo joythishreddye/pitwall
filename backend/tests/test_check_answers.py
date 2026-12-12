@@ -82,15 +82,15 @@ def test_the_story_questions_are_the_retrieval_evals_too() -> None:
 def test_the_live_title_answer_fails_for_its_finale_its_bonus_and_its_shape() -> None:
     reasons = _reasons("chip-1", _LIVE["chip-1"]["answer"])
     # It never said when he took the lead
-    assert "doesn't say /round 3" in reasons
+    assert "doesn't say /\\b(lead|led)\\b" in reasons
     # "He won the season-closing Italian Grand Prix at Monza" (round 13 of 23)
     assert "says 'season-closing Italian Grand Prix at Monza'" in reasons
     # "...the extra points from sprint races and fastest-lap bonuses"
     assert "'fastest-lap bonuses'" in reasons
     assert "over the cap of 120" in reasons
     assert "heading '**Points dominance**'" in reasons
-    # It did name Mexico City (a P3 there), so that check alone passed
-    assert "/Mexico/" not in reasons
+    # It named Mexico City only for a P3 there, never as where he won it
+    assert "doesn't say /(clinch|decid" in reasons
 
 
 def test_the_live_after_race_answer_fails_for_reading_2023() -> None:
@@ -107,7 +107,7 @@ def test_the_live_last_year_answer_fails_for_reading_2023() -> None:
     assert "doesn't say /\\b2025\\b/" in reasons
     assert "'2023'" in reasons
     # "a solid Red Bull one-two", which 2023's result wasn't either
-    assert "'one-two'" in reasons
+    assert "says 'solid Red Bull one-two'" in reasons
     assert "heading '**Abu Dhabi Grand Prix 2023 - Race Summary**'" in reasons
     assert "over the cap of 120" in reasons
 
@@ -118,8 +118,49 @@ def test_a_mclaren_one_two_in_2025_fails_however_it_is_written() -> None:
         "At the 2025 Abu Dhabi Grand Prix Max Verstappen won from pole, and "
         "McLaren secured a 1-2 finish with Oscar Piastri second."
     )
-    assert "says '1-2'" in _reasons("race-week", answer)
-    assert "says '1-2'" in _reasons("race-week", answer.replace("-", "\u2011"))
+    assert "says 'secured a 1-2'" in _reasons("race-week", answer)
+    nb_hyphen = answer.replace("-", "\u2011")
+    assert "says 'secured a 1-2'" in _reasons("race-week", nb_hyphen)
+
+
+def test_denying_a_one_two_is_fine() -> None:
+    answer = (
+        "At the 2025 Abu Dhabi Grand Prix Max Verstappen won from pole, denying "
+        "McLaren a one-two: Oscar Piastri was second and Lando Norris third."
+    )
+    assert ca.failures(answer, CHECKS["race-week"]) == []
+
+
+@pytest.mark.parametrize(
+    ("check_id", "answer", "reason"),
+    [
+        # Codex's review, Dec 11: each says the right words in a wrong story
+        (
+            "after-race",
+            "Verstappen won the 2026 Abu Dhabi Grand Prix from pole.",
+            "says 'Verstappen won the 2026 Abu Dhabi Grand Prix from pole'",
+        ),
+        (
+            "after-race",
+            "Verstappen won the 2026 Abu Dhabi Grand Prix from pole.",
+            "doesn't say /(fourth|4th",
+        ),
+        (
+            "chip-1",
+            "Antonelli lost the title after round 3 in Mexico.",
+            "says 'lost the title'",
+        ),
+        (
+            "chip-1",
+            "Antonelli lost the title after round 3 in Mexico.",
+            "doesn't say /\\b(lead|led)\\b",
+        ),
+    ],
+)
+def test_the_right_words_in_a_wrong_story_fail(
+    check_id: str, answer: str, reason: str
+) -> None:
+    assert reason in _reasons(check_id, answer)
 
 
 @pytest.mark.parametrize("check_id", ["chip-2", "chip-3", "chip-4"])
@@ -170,7 +211,7 @@ def test_the_finale_rule_doesnt_catch_monza_in_a_sentence_of_its_own() -> None:
     # Saying the point is gone is right
     no_point = (
         "There's been no fastest-lap point since 2025. He led from round 3 and "
-        "won it in Mexico."
+        "clinched it in Mexico."
     )
     assert ca.failures(no_point, CHECKS["chip-1"]) == []
 

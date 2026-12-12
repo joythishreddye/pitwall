@@ -161,6 +161,62 @@ def test_a_sprint_still_to_run_counts_in_the_points_left() -> None:
     assert decided_round("driver", after_one, _two_round_schedule(True)) is None
 
 
+def _sprint_finale(
+    round_2: tuple[float, float], wins: tuple[int, int] | None, gp_2_stored: bool
+) -> SeasonData:
+    """Two rounds, a sprint in the last; A won round 1's Grand Prix. ``round_2``
+    is the points stored after round 2, ``wins`` A's and B's wins in them."""
+
+    def entry(ref: str, pos: int, pts: float, won: int | None) -> Entry:
+        return Entry(ref, ref.upper(), pos, pts, won)
+
+    a_wins, b_wins = wins if wins is not None else (None, None)
+    finishes = [Finish(1, "a", "A", "Team", 1, 1)]
+    if gp_2_stored:
+        finishes.append(Finish(2, "a", "A", "Team", 1, 1))
+    return SeasonData(
+        season=2026,
+        schedule=_two_round_schedule(True),
+        race_names={1: "Australian Grand Prix", 2: "Chinese Grand Prix"},
+        drivers={
+            1: [
+                entry("a", 1, 25.0, None if wins is None else 1),
+                entry("b", 2, 18.0, None if wins is None else 0),
+            ],
+            2: [entry("a", 1, round_2[0], a_wins), entry("b", 2, round_2[1], b_wins)],
+        },
+        teams={},
+        finishes=finishes,
+    )
+
+
+@pytest.mark.parametrize(
+    ("wins", "gp_2_stored"),
+    [(None, False), ((1, 0), False), ((1, 0), True)],
+    ids=["no-result", "no-result-wins-read", "result-in-standings-not"],
+)
+def test_a_last_round_stored_after_its_sprint_only_is_left_out(
+    wins: tuple[int, int] | None, gp_2_stored: bool
+) -> None:
+    # After round 2's sprint A leads by 8 with its Grand Prix (25) still to run
+    page = season_page(_sprint_finale((33.0, 25.0), wins, gp_2_stored))
+    assert page is not None
+    assert "won the 2026 drivers' championship" not in page
+    assert "isn't decided yet" in page
+    assert "## After round 1: 2026 standings" in page
+    assert "Chinese Grand Prix" not in page
+
+
+@pytest.mark.parametrize("wins", [None, (2, 0)], ids=["wins-not-read", "wins-add-up"])
+def test_a_last_round_with_its_grand_prix_in_ends_the_season(
+    wins: tuple[int, int] | None,
+) -> None:
+    page = season_page(_sprint_finale((58.0, 43.0), wins, gp_2_stored=True))
+    assert page is not None
+    assert "A (Team) won the 2026 drivers' championship" in page
+    assert "## Final 2026 standings" in page
+
+
 def test_led_from_finds_the_last_change_of_leader() -> None:
     rounds = {
         1: [Entry("a", "A", 1, 25.0), Entry("b", "B", 2, 18.0)],

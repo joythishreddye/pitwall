@@ -413,7 +413,9 @@ class EntityLinker:
         season = raw_filter.get("season")
         stated_years = {int(y) for y in _YEAR.findall(question)}
         question_years = stated_years | _relative_years(question_text, self.today())
-        years = question_years | ({season} if isinstance(season, int) else set())
+        # The question's own years, else the classifier's: a season it guessed
+        # for "last year" (say 2017) mustn't drop the circuit that year names
+        years = question_years or ({season} if isinstance(season, int) else set())
         if any(y < self.first_season for y in years):
             # No race docs that old: let unfiltered search find the history
             circuit_ref = None

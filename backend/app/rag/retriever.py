@@ -348,25 +348,34 @@ class Retriever:
             for row in result.data or []
         ]
 
-    async def _race_page_chunks(self, race: RaceRef) -> list[RetrievedChunk]:
-        """The race's own page, read by its metadata (one chunk, its first).
+    async def _fulltext_page(
+        self, query: str, page_filter: dict, label: str
+    ) -> list[RetrievedChunk]:
+        """A page's full-text hits for its guaranteed slot. Full text needs a
+        word of the question in the page; with none ("Who triumphed?"), the
+        page's first chunk is read instead."""
+        hits = await self._fulltext_rpc(query, 5, page_filter)
+        return hits or await self._page_chunks(page_filter, label)
+
+    async def _page_chunks(self, page_filter: dict, label: str) -> list[RetrievedChunk]:
+        """A page read by its metadata (one chunk, its first).
 
         Uses no embeddings and needs no word of the question. If the read
-        fails, only the race's slot is lost.
+        fails, only the page's slot is lost.
         """
         try:
             result = await asyncio.to_thread(
                 lambda: self.db.table("knowledge_chunks")
                 .select("content, metadata, source")
-                .contains("metadata", _race_filter(race))
+                .contains("metadata", page_filter)
                 .order("id")
                 .limit(1)
                 .execute(),
             )
         except Exception:
             logger.warning(
-                "Race page read failed (%s); continuing without it",
-                _race_ref(race),
+                "Page read failed (%s); continuing without it",
+                label,
                 exc_info=True,
             )
             return []
@@ -390,7 +399,7 @@ class Retriever:
         (the race page the question came from) gets its own page one
         guaranteed slot, as a named entity does; without one, every search
         is as before. So does the season page the linker names for a title or
-        standings question, with embeddings.
+        standings question, with embeddings or without.
         """
         self.last_mode = "none"
         self.reranked = False
@@ -427,15 +436,20 @@ class Retriever:
                 top_k=5,
                 metadata_filter=metadata_filter,
             )
+            # The race page's race first, then the season page, as below
+            pages: dict[tuple[str, str], list[RetrievedChunk]] = {}
             if race is not None:
-                race_hits = await self._fulltext_rpc(query, 5, _race_filter(race))
-                if not race_hits:
-                    # Full text needs a word of the question in the page; with
-                    # none ("Who triumphed?"), read the page's first chunk
-                    race_hits = await self._race_page_chunks(race)
-                chunks = self._ensure_entity_coverage(
-                    chunks, {(_RACE_KEY, _race_ref(race)): race_hits}, top_k=5
+                pages[(_RACE_KEY, _race_ref(race))] = await self._fulltext_page(
+                    query, _race_filter(race), _race_ref(race)
                 )
+            if isinstance(season_page, int) and not isinstance(season_page, bool):
+                pages[(_SEASON_KEY, str(season_page))] = await self._fulltext_page(
+                    query,
+                    {"category": "season", "season": season_page},
+                    f"{season_page} season",
+                )
+            if pages:
+                chunks = self._ensure_entity_coverage(chunks, pages, top_k=5)
             self.last_mode = "fulltext" if chunks else "none"
             return chunks
 

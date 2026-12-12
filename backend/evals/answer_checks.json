@@ -1,55 +1,80 @@
 {
-  "description": "Questions the homepage asks the engineer, with the facts each answer must say (must), the claims it must not make (must_not) and a word cap (max_words). Patterns are Python regexes, matched case-insensitively against the answer after curly quotes and Unicode hyphens become ASCII. scripts/check_answers.py asks them through the chat's pipeline and fails an answer that misses a must, matches a must_not, runs past its cap, carries a heading or is empty. Six questions from Dec 11, 2026, when the live engineer got the three story questions wrong (chip-1, after-race, race-week): asked_on pins the linker's date, so \"last year\" stays 2025. The facts are 2026's: once 2027's standings or a later Abu Dhabi race are stored, the answers change and these checks need new facts. chip-1: Antonelli led from round 3 (Japan) and the title was decided at round 19, Mexico City; Monza was round 13, not the finale; no fastest-lap point since 2025. after-race: the 2026 race report has the grid (P4) but not how he passed, and saying so is fine; the old answer read the 2023 race. race-week: Verstappen won the 2025 race from pole, Piastri second, Norris third, so McLaren had no one-two (a local run on Dec 11 wrote \"1-2 finish\").",
+  "description": "Questions the homepage asks the engineer, with the facts each answer must say (must), the claims it must not make (must_not) and a word cap (max_words). Patterns are Python regexes, matched case-insensitively against the answer after curly quotes and Unicode hyphens become ASCII. scripts/check_answers.py asks them through the chat's pipeline and fails an answer that misses a must, matches a must_not, runs past its cap, carries a heading or is empty. Six questions from Dec 11, 2026, when the live engineer got the three story questions wrong (chip-1, after-race, race-week): asked_on pins the linker's date, so \"last year\" stays 2025. The facts are 2026's: once 2027's standings or a later Abu Dhabi race are stored, the answers change and these checks need new facts. Facts that belong together are matched within one sentence. chip-1: Antonelli took the lead at round 3 (Japan) and the title was decided at round 19, Mexico City; Monza was round 13, not the finale; no fastest-lap point since 2025. after-race: he started fourth and won; the 2026 race report has the grid (P4) but not how he passed, and saying so is fine; the old answer read the 2023 race. race-week: Verstappen won the 2025 race from pole, Piastri second, Norris third, so no team had a one-two (the live answer wrote \"a solid Red Bull one-two\", a local run on Dec 11 \"secured a 1-2 finish\"); denying one is fine.",
   "asked_on": "2026-12-11",
   "checks": [
     {
       "id": "chip-1",
       "question": "How did Antonelli win the 2026 title?",
-      "must": ["round 3\\b|third round|third race|\\bR3\\b|Japan|Suzuka", "Mexico"],
+      "must": [
+        "\\b(lead|led)\\b[^.]*(round 3\\b|third round|third race|\\bR3\\b|Japan|Suzuka)|(round 3\\b|third round|third race|\\bR3\\b|Japan|Suzuka)[^.]*\\b(lead|led)\\b",
+        "(clinch|decid|secur|seal|settl|wrap|lock|sew|mathematic|out of reach)\\w*[^.]*Mexico|Mexico[^.]*(clinch|decid|secur|seal|settl|wrap|lock|sew|mathematic|out of reach)"
+      ],
       "must_not": [
         "(season-clos\\w*|final (round|race)|last (round|race))[^.]{0,30}(Monza|Italian)",
         "(Monza|Italian (Grand Prix|GP))[^.]{0,30}(season-clos\\w*|final (round|race)|last (round|race))",
-        "(?<!no )fastest[- ]lap (bonus(es)?|points?)"
+        "(?<!no )fastest[- ]lap (bonus(es)?|points?)",
+        "\\blost the (title|championship)\\b"
       ],
       "max_words": 120
     },
     {
       "id": "chip-2",
       "question": "Who's second overall?",
-      "must": ["Verstappen", "\\b341\\b"],
+      "must": [
+        "Verstappen",
+        "\\b341\\b"
+      ],
       "must_not": [],
       "max_words": 80
     },
     {
       "id": "chip-3",
       "question": "Who won the 2026 teams' title?",
-      "must": ["Mercedes", "\\b736\\b"],
+      "must": [
+        "Mercedes",
+        "\\b736\\b"
+      ],
       "must_not": [],
       "max_words": 80
     },
     {
       "id": "chip-4",
       "question": "Who won the 2026 Abu Dhabi Grand Prix?",
-      "must": ["Verstappen"],
-      "must_not": ["\\b2023\\b"],
+      "must": [
+        "Verstappen"
+      ],
+      "must_not": [
+        "\\b2023\\b"
+      ],
       "max_words": 80
     },
     {
       "id": "after-race",
       "question": "How did Verstappen win the Abu Dhabi Grand Prix from fourth?",
-      "must": ["\\b2026\\b"],
+      "must": [
+        "\\b2026\\b",
+        "(fourth|4th|\\bP4\\b)[^.]*\\b(won|win|victory|first|P1)\\b|\\b(won|win|victory)\\b[^.]*(fourth|4th|\\bP4\\b)"
+      ],
       "must_not": [
         "\\b2023\\b",
         "isn't in the (data|context)",
-        "(don't|doesn't|do not|does not) (include|have) (a|any) (2026 )?race report"
+        "(don't|doesn't|do not|does not) (include|have) (a|any) (2026 )?race report",
+        "Verstappen[^.]{0,40}(from pole|pole position)"
       ],
       "max_words": 120
     },
     {
       "id": "race-week",
       "question": "What happened in Abu Dhabi last year?",
-      "must": ["\\b2025\\b", "Verstappen", "Piastri|Norris"],
-      "must_not": ["\\b2023\\b", "one-two|\\b1-2\\b"],
+      "must": [
+        "\\b2025\\b",
+        "Verstappen",
+        "Piastri|Norris"
+      ],
+      "must_not": [
+        "\\b2023\\b",
+        "(secur|seal|took|tak|scor|claim|complet|deliver|achiev|clinch|solid|dominant)\\w*\\b[^.]{0,25}?\\b(one-two|1-2)\\b"
+      ],
       "max_words": 120
     }
   ]
