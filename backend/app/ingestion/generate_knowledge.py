@@ -4,6 +4,7 @@ Generates:
 - Driver profiles for the current grid (drivers/ directory)
 - Team profiles for all constructors (teams/ directory)
 - Race summaries for all races (races/ directory)
+- Season pages: how each season's titles were won (seasons/ directory)
 """
 
 import logging
@@ -13,10 +14,12 @@ from pathlib import Path
 from supabase import Client
 
 from app.db.supabase import fetch_all as _fetch_all
+from app.ingestion.season_story import Entry, Finish, SeasonData, season_page
 from app.race_days import local_date
 from app.race_status import DISQUALIFIED as _DISQUALIFIED
 from app.race_status import did_not_start as _did_not_start
 from app.race_status import is_dnf as _is_dnf
+from app.schedule import RoundSchedule, load_schedule
 
 logger = logging.getLogger(__name__)
 
@@ -846,6 +849,107 @@ tags:
     return count
 
 
+def _season_data(
+    supabase: Client, season: int, races: list[dict], schedule: list[RoundSchedule]
+) -> SeasonData:
+    """Read one season's standings after every round and its Grand Prix results."""
+    standings = _fetch_all(
+        lambda: supabase.table("standings")
+        .select("entity_id, type, round, position, points")
+        .eq("season", season)
+        .order("id")
+    )
+    driver_rows = _fetch_all(
+        lambda: supabase.table("drivers")
+        .select("id, ref, forename, surname")
+        .order("id")
+    )
+    team_rows = (
+        supabase.table("constructors")
+        .select("id, ref, name")
+        .limit(1000)
+        .execute()
+        .data
+    )
+    drivers = {d["id"]: d for d in driver_rows}
+    teams = {c["id"]: c for c in team_rows}
+
+    by_kind: dict[str, dict[int, list[Entry]]] = {"driver": {}, "constructor": {}}
+    for row in standings:
+        kind = row.get("type")
+        people = drivers if kind == "driver" else teams
+        who = people.get(row["entity_id"]) if kind in by_kind else None
+        if who is None:
+            continue
+        name = (
+            f"{who.get('forename', '')} {who.get('surname', '')}".strip()
+            if kind == "driver"
+            else who.get("name") or who["ref"]
+        )
+        by_kind[kind].setdefault(row["round"], []).append(
+            Entry(who["ref"], name, row.get("position"), float(row.get("points") or 0))
+        )
+
+    season_races = [r for r in races if r["season"] == season]
+    race_rounds = {r["id"]: r["round"] for r in season_races}
+    results = _fetch_all(
+        lambda: supabase.table("race_results")
+        .select(
+            "id, race_id, grid, position,"
+            " drivers!inner(ref, forename, surname), constructors!inner(ref, name)"
+        )
+        .in_("race_id", list(race_rounds))
+        .order("id")
+    )
+    finishes = [
+        Finish(
+            round=race_rounds[row["race_id"]],
+            driver_ref=row["drivers"]["ref"],
+            driver=_driver_name(row),
+            team=row["constructors"]["name"],
+            grid=row.get("grid"),
+            position=row.get("position"),
+        )
+        for row in results
+        if row["race_id"] in race_rounds
+    ]
+    return SeasonData(
+        season=season,
+        schedule=schedule,
+        race_names={r["round"]: r["name"] for r in season_races},
+        drivers=by_kind["driver"],
+        teams=by_kind["constructor"],
+        finishes=finishes,
+    )
+
+
+def generate_season_pages(
+    supabase: Client,
+    schedule_for: Callable[[int], list[RoundSchedule]] = load_schedule,
+) -> int:
+    """Write seasons/<year>-season.md for each season the page can be told for:
+    one with a schedule file (its sprints count in the points left) and the
+    drivers' standings stored after every round (see season_story.season_page)."""
+    out_dir = KNOWLEDGE_DIR / "seasons"
+    races = _all_races(supabase)
+    count = 0
+    for season in sorted({r["season"] for r in races}):
+        schedule = schedule_for(season)
+        if not schedule:
+            continue
+        page = season_page(_season_data(supabase, season, races, schedule))
+        if page is None:
+            logger.warning(
+                "No season page for %d: a round's standings are missing", season
+            )
+            continue
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / f"{season}-season.md").write_text(page, encoding="utf-8")
+        count += 1
+    logger.info("  Generated %d season pages", count)
+    return count
+
+
 def generate_all(supabase: Client) -> dict[str, int]:
     """Generate all knowledge documents."""
     results = {}
@@ -859,12 +963,16 @@ def generate_all(supabase: Client) -> dict[str, int]:
     logger.info("Generating race summaries...")
     results["races"] = generate_race_summaries(supabase)
 
+    logger.info("Generating season pages...")
+    results["seasons"] = generate_season_pages(supabase)
+
     total = sum(results.values())
     logger.info(
-        "Total generated: %d docs (%d drivers, %d teams, %d races)",
+        "Total generated: %d docs (%d drivers, %d teams, %d races, %d seasons)",
         total,
         results["drivers"],
         results["teams"],
         results["races"],
+        results["seasons"],
     )
     return results
