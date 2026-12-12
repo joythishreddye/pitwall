@@ -293,6 +293,10 @@ class TestPromptBuilder:
         assert "A race named without a year means the latest one run" in SYSTEM_PROMPT
         assert "Name its year in the answer" in SYSTEM_PROMPT
 
+    def test_the_rules_say_a_race_still_to_come_is_the_next_one(self) -> None:
+        assert "A question about a race still to come" in SYSTEM_PROMPT
+        assert "means the next one: the race calendar gives its date" in SYSTEM_PROMPT
+
     def test_the_rules_cap_a_short_answer_and_ask_for_its_numbers(self) -> None:
         # Dec 11's local check: a 136-word race summary, and "Who's second
         # overall?" answered without his points

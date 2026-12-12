@@ -374,9 +374,10 @@ def _has_its_grand_prix(data: SeasonData, rnd: int) -> bool:
 def season_page(data: SeasonData) -> str | None:
     """The season's page in Markdown, or None when it can't be told whole.
 
-    It needs the schedule file (for the sprints in the points left) and the
-    drivers' standings after every round from 1 to the latest; a gap would make
-    the story of the lead wrong, so such a season gets no page. A latest round
+    It needs the schedule file (for the sprints in the points left), the
+    drivers' standings after every round from 1 to the latest and every one of
+    those rounds' Grand Prix winners; a gap would make the story of the lead or
+    the win counts wrong, so such a season gets no page. A latest round
     whose standings don't include its Grand Prix yet is left out. The teams'
     sections need the teams' standings after the same rounds.
     """
@@ -401,6 +402,11 @@ def season_page(data: SeasonData) -> str | None:
     if latest not in scheduled:
         return None
     if not all(data.drivers[r] for r in data.drivers):
+        return None
+    won = {f.round for f in data.finishes if f.position == 1}
+    if not set(range(1, latest + 1)) <= won:
+        # A round with no Grand Prix result stored would drop out of the wins,
+        # podiums, poles and winners without saying so
         return None
     ctx = _Ctx(
         data=data,

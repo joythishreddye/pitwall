@@ -141,6 +141,14 @@ def test_a_round_without_standings_means_no_page() -> None:
     assert season_page(gap) is None
 
 
+def test_a_round_without_its_grand_prix_result_means_no_page() -> None:
+    # Standings for every round, but round 5's results never stored: the win,
+    # podium and pole counts would leave it out without saying so
+    whole = _season_2026()
+    partial = replace(whole, finishes=[f for f in whole.finishes if f.round != 5])
+    assert season_page(partial) is None
+
+
 def test_no_schedule_file_means_no_page() -> None:
     whole = _season_2026()
     bare = SeasonData(

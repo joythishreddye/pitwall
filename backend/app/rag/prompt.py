@@ -24,7 +24,8 @@ in a short answer. Back the answer with the numbers the context gives (points, \
 gaps, grid places). Prefer clarity over jargon.
 - A race named without a year means the latest one run: "the Abu Dhabi Grand \
 Prix" is the most recent Abu Dhabi race, not an earlier year's. Name its year in \
-the answer.
+the answer. A question about a race still to come (when it starts, who will \
+win) means the next one: the race calendar gives its date.
 - Say how a race unfolded (overtakes, pit stops, tyres, strategy, incidents) only \
 when the context says so. A report that gives the grid and the result shows that \
 a driver started 4th and won, not how: say in one sentence that the report \

@@ -45,7 +45,8 @@ question means without writing them:
 * a race named without a year ("the Abu Dhabi Grand Prix": one circuit, "Grand
   Prix" or "GP" in the singular) is the latest one run, the newest season with
   a race doc at that circuit, unless the question asks across its history
-  ("the most", "ever", "the first Abu Dhabi GP");
+  ("the most", "ever", "every winner", "the first Abu Dhabi GP") or about a
+  race still to come ("when does", "will", "this weekend", "who's on pole");
 * "last year" and "last season" mean the calendar year before today's, "this
   year" and "this season" today's (``today``, UTC);
 * either beats a season the classifier gave, which can only be a guess, and
@@ -53,7 +54,8 @@ question means without writing them:
   does;
 * a question about a title, a championship, a champion or the standings names
   its season's page (``season_page``) for a slot: the year in the question,
-  else the classifier's season if it has a page, else the newest page.
+  else the classifier's season, else the newest page; a season with no page
+  names none.
 """
 
 from __future__ import annotations
@@ -205,10 +207,24 @@ _YEAR = re.compile(r"\b(19[5-9]\d|20[0-9]\d)\b")
 _RELATIVE_YEAR = re.compile(r"\b(last|previous|this|current) (?:year|season)\b")
 # A question across a race's history keeps every season. Lap times are one
 # race's, and only "the first <race>" is its first running, not its first lap.
+# "Every" lap is one race's too, and "past" alone is also overtaking ("got past
+# Norris"), so only "in the past" and the past years, races or winners count.
 _HISTORY = re.compile(
     r"\b(?:most|ever|history|historic|historical|records?|(?<!lap )times"
-    r"|inaugural|all time|first time|last time)\b"
+    r"|inaugural|all time|first time|last time|every(?! laps?\b)|winners"
+    r"|over the years|through the years|in the past"
+    r"|(?:past|previous) (?:\w+ )?(?:years|seasons|races|editions|winners|results)"
+    r"|(?:last|past|previous)"
+    r" (?:\d+|two|three|four|five|six|seven|eight|nine|ten|few))\b"
     r"|\bfirst(?: \w+){0,3} (?:grand prix|gp)\b"
+)
+# A question about a race still to come means the next one, which has no race
+# doc yet: "the latest one run" would be last year's. In normalized text
+# ("who's" reads "who s"); a past-tense "who was on pole" stays the latest.
+_UPCOMING = re.compile(
+    r"\b(?:when (?:is|s|does|will)|what time (?:is|s|does|will)|will|going to"
+    r"|the next|next (?:year|season|week|weekend)|upcoming|this weekend"
+    r"|tomorrow|tonight|starts|start time|(?:is|s|be) on pole)\b"
 )
 # A question about a season's titles or table, in normalized text
 _TITLE_WORDS = re.compile(
@@ -433,6 +449,7 @@ class EntityLinker:
             and set(circuits) <= {circuit_ref}
             and _names_a_race(question_text)
             and not _HISTORY.search(question_text)
+            and not _UPCOMING.search(question_text)
             and circuit_ref in self.latest_races
         )
         if latest_race:
@@ -477,9 +494,9 @@ class EntityLinker:
         """The season whose own page a title or standings question needs.
 
         The year in the question (stated or relative), else the classifier's
-        season when it has a page, else the newest page. With no year in the
-        question, a season the classifier adds may be a guess, so one with no
-        page gives way to the newest.
+        season, else the newest page. A season with no page names none: "How
+        did Hamilton win his first title?" (2008) mustn't get the newest
+        season's page, about someone else.
         """
         if not self.season_pages or not _TITLE_WORDS.search(padded):
             return None
@@ -487,7 +504,7 @@ class EntityLinker:
             if len(question_years) > 1:
                 return None
             season = next(iter(question_years))
-        elif classifier_season in self.season_pages:
+        elif classifier_season is not None:
             season = classifier_season
         else:
             season = max(self.season_pages)

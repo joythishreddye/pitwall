@@ -169,6 +169,10 @@ What a race gets depends on its year (D13):
 - Predictions.
 
 ## Landmines
+- **A race named without a year is its latest running** (the linker's `latest_race`, task 019). On the 2023 Abu
+  Dhabi page, "Why did Verstappen win the Abu Dhabi Grand Prix so easily?" would filter to the newest Abu Dhabi
+  race, and the prompt tells the model the same. Skip `latest_race` when the retriever has a `race`, and have the
+  race note say that a named race matching the page is the page's race.
 - **The fixture API 404s on a path with no fixture,** which fails verify-outcome. The race page's e2e needs
   fixtures for `/api/v1/races/<id>` and its strategy route.
 - **verify.json lists only `/`,** so verify-outcome never opens a race page. Add a race route (one with a

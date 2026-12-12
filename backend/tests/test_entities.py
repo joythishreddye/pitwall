@@ -704,10 +704,65 @@ def test_history_questions_keep_every_season() -> None:
         "Who won the inaugural Abu Dhabi GP?",
         "When was the last time a Ferrari won the Monaco Grand Prix?",
         "Who is the all-time best at the Monaco Grand Prix?",
+        "List every Abu Dhabi Grand Prix winner.",
+        "Who won the Monaco GP every year?",
+        "Who were the winners of the Abu Dhabi GP?",
+        "Who were the last five winners of the Monaco GP?",
+        "Who won the last 3 Abu Dhabi GP races?",
+        "How has Verstappen done at the Abu Dhabi GP over the years?",
+        "Who won the Monaco Grand Prix in the past?",
+        "Who won the past few Abu Dhabi GP races?",
+        "What happened in previous years at the Monaco GP?",
     ):
         out = linker.link(_intent(), question)
         assert "season" not in out["metadata_filter"], question
         assert out["latest_race"] is False, question
+
+
+def test_one_races_laps_and_overtakes_are_not_history() -> None:
+    linker = _year_linker()
+    for question in (
+        "Did Verstappen lead every lap of the Abu Dhabi Grand Prix?",
+        "How did Verstappen get past Piastri in the Abu Dhabi GP?",
+        "Who was the winner of the Abu Dhabi GP?",
+        "Who was on pole for the Abu Dhabi GP?",
+    ):
+        out = linker.link(_intent(), question)
+        assert out["metadata_filter"] == {
+            "circuit_ref": "yas_marina",
+            "season": 2026,
+        }, question
+        assert out["latest_race"] is True, question
+
+
+def test_a_race_still_to_come_is_not_the_latest_one_run() -> None:
+    # In race week the latest Abu Dhabi race stored is last year's: the
+    # question means the next one, which the race calendar covers
+    linker = _year_linker()
+    for question in (
+        "When does the Abu Dhabi Grand Prix start?",
+        "When's the Abu Dhabi GP?",
+        "What time is the Abu Dhabi GP?",
+        "Who will win the Abu Dhabi Grand Prix?",
+        "Who is going to win the Abu Dhabi GP?",
+        "Who's on pole for the Abu Dhabi Grand Prix?",
+        "Who is on pole for the Abu Dhabi GP?",
+        "Will it rain at the Abu Dhabi GP this weekend?",
+        "Is the Abu Dhabi GP tomorrow?",
+        "The Abu Dhabi GP starts at what time?",
+        "When is the next Abu Dhabi Grand Prix?",
+        "Is there an upcoming Abu Dhabi GP?",
+    ):
+        out = linker.link(_intent(), question)
+        assert out["latest_race"] is False, question
+        assert out["metadata_filter"] == {"circuit_ref": "yas_marina"}, question
+    # The classifier's season stays, as before the latest-race rule
+    out = linker.link(
+        _intent({"circuit_ref": "yas_marina", "season": 2026}),
+        "Who's on pole for the Abu Dhabi Grand Prix?",
+    )
+    assert out["metadata_filter"] == {"circuit_ref": "yas_marina", "season": 2026}
+    assert out["latest_race"] is False
 
 
 def test_lap_times_are_one_races_not_history() -> None:
@@ -857,10 +912,19 @@ def test_the_classifiers_season_names_its_page() -> None:
     assert by_entities["season_page"] == 2025
 
 
-def test_a_classifier_season_with_no_page_gives_way_to_the_newest() -> None:
-    # With no year in the question, a season the classifier adds may be a guess
-    out = _year_linker().link(_intent({"season": 2023}), "Who won the title?")
-    assert out["season_page"] == 2026
+def test_a_classifier_season_with_no_page_names_none() -> None:
+    # The 2026 page is about Antonelli, not Hamilton's first title
+    linker = _year_linker()
+    by_filter = linker.link(
+        _intent({"season": 2008}), "How did Hamilton win his first title?"
+    )
+    named = _intent()
+    named["entities"]["seasons"] = [2008]
+    by_entities = linker.link(named, "How did Hamilton win his first title?")
+    assert by_filter["season_page"] is None
+    assert by_entities["season_page"] is None
+    # No season from the classifier still means the newest page
+    assert linker.link(_intent(), "Who won the title?")["season_page"] == 2026
 
 
 def test_a_year_with_no_page_names_none() -> None:
