@@ -1,0 +1,35 @@
+{
+  "description": "The production engineer's answers to evals/answer_checks.json's six questions, asked as a visitor on Dec 11, 2026 (asked_at, UTC), before task 019's fixes: chip-1, after-race and race-week are wrong, chips 2 to 4 right. tests/test_check_answers.py replays them.",
+  "answers": {
+    "chip-1": {
+      "question": "How did Antonelli win the 2026 title?",
+      "asked_at": "2026-12-12T01:11:09Z",
+      "answer": "Andrea Kimi Antonelli clinched the 2026 World Drivers’ Championship by combining outright speed with remarkable consistency throughout the season.\n\n**Points dominance**  \n- He finished the year with **442 points**, 101 points clear of 2nd‑placed Max Verstappen (341 pts).  \n- Those points came from **10 race wins**, **18 podiums** and only **one DNF** in 23 races, giving him a very high average points haul per event (≈19 pts per race).\n\n**Strong qualifying and race pace**  \n- Antonelli started on the front row in most races (e.g., P2 on the grid for the Qatar and Abu Dhabi Grands Prix, P4 in Mexico City).  \n- When he started near the front he converted those positions into podiums or wins, showing that his qualifying speed translated into race performance.\n\n**Key victories and momentum**  \n- He won the season‑closing Italian Grand Prix at Monza, finishing the race in 1:51:15.281 and also taking the fastest lap, which gave him the maximum points available in the final round.  \n- Earlier wins, such as the Qatar Grand Prix (P1 from P2) and the strong podiums in Mexico City (P3 from P4) and Las Vegas (P4 from P6), kept his points tally growing steadily while rivals were still battling for wins.\n\n**Low DNF count**  \n- Only one retirement all year meant he never lost a large chunk of points, whereas rivals like Verstappen and Russell suffered a few more non‑finishes or lower‑scoring finishes that kept the gap widening.\n\n**Team advantage**  \n- Mercedes led the Constructors’ Championship with **736 points** (13 wins), giving Antonelli the best‑in‑class machinery, reliable power unit and strategic support. The team’s overall strength helped him secure the extra points from sprint races and fastest‑lap bonuses.\n\n**Season‑long consistency**  \n- Even in races where he didn’t win, Antonelli still finished in the top‑five (e.g., P5 in Brazil, P4 in Las Vegas). Those regular high‑scoring finishes compounded over 23 rounds, creating a points buffer that no other driver could match.\n\nIn short, Antonelli’s title came from a blend of **high win count, frequent podiums, minimal DNFs, strong qualifying, and the backing of a dominant Mercedes car**, all of which are reflected in the 442‑point total that sealed the 2026 World Championship."
+    },
+    "chip-2": {
+      "question": "Who's second overall?",
+      "asked_at": "2026-12-12T01:13:18Z",
+      "answer": "The driver in second place overall in the 2026 World Championship is **Max Verstappen**, sitting on 341 points with five race wins. This is taken from the current Drivers' standings for the 2026 season."
+    },
+    "chip-3": {
+      "question": "Who won the 2026 teams' title?",
+      "asked_at": "2026-12-12T01:13:34Z",
+      "answer": "Mercedes clinched the 2026 Constructors’ (teams’) Championship. This is shown in the season summary where Mercedes tops the constructors’ standings with 736 points."
+    },
+    "chip-4": {
+      "question": "Who won the 2026 Abu Dhabi Grand Prix?",
+      "asked_at": "2026-12-12T01:14:25Z",
+      "answer": "Max Verstappen won the 2026 Abu Dhabi Grand Prix, driving for Red Bull. (This is stated in the race summary.)"
+    },
+    "after-race": {
+      "question": "How did Verstappen win the Abu Dhabi Grand Prix from fourth?",
+      "asked_at": "2026-12-12T01:11:30Z",
+      "answer": "I’m sorry, but the information you’re asking about isn’t in the data I have. The 2023 Abu Dhabi Grand Prix summary shows Max Verstappen started from pole position (P1) and won, while the 2026 season details only list the final championship standings and note that the 2026 Abu Dhabi race has taken place—but they don’t include a race report or any starting‑grid information. Without those specifics, I can’t explain how he might have won from fourth on the grid. If you have a race‑report document or more details, feel free to share it and I’ll be happy to break it down for you."
+    },
+    "race-week": {
+      "question": "What happened in Abu Dhabi last year?",
+      "asked_at": "2026-12-12T01:12:29Z",
+      "answer": "**Abu Dhabi Grand Prix 2023 – Race Summary**\n\n- **Date & venue:** 26 Nov 2023, Yas Marina Circuit, Abu Dhabi.  \n- **Winner:** Max Verstappen (Red Bull) – he started from pole and led the whole race, finishing in **1:27:02.624**. He also set the fastest lap.  \n- **Podium:**  \n  1. Max Verstappen (Red Bull) – started P1, finished +0.000 s.  \n  2. Charles Leclerc (Ferrari) – started P2, finished **+17.993 s** behind Verstappen.  \n  3. George Russell (Mercedes) – started P4 (gained one place), finished **+20.328 s** behind the winner.  \n\n- **Top‑10 finishers:**  \n  1. Max Verstappen (Red Bull) – 26 pts  \n  2. Charles Leclerc (Ferrari) – 18 pts  \n  3. George Russell (Mercedes) – 15 pts  \n  4. Sergio Pérez (Red Bull) – 12 pts  \n  5. Lando Norris (McLaren) – 10 pts  \n  6. Oscar Piastri (McLaren) – 8 pts  \n  7. Fernando Alonso (Aston Martin) – 6 pts  \n  8. Yuki Tsunoda (AlphaTauri) – 4 pts  \n  9. Lewis Hamilton (Mercedes) – 2 pts  \n  10. Lance Stroll (Aston Martin) – 1 pt  \n\n- **Key moves:**  \n  - Sergio Pérez climbed from 9th on the grid to 4th (+5 places).  \n  - Daniel Ricciardo improved from 15th to 11th (+4).  \n  - Logan Sargeant rose from 20th to 16th (+4).  \n  - Lance Stroll moved from 13th to 10th (+3).  \n\n- **Retirements / DNFs:**  \n  - Carlos Sainz retired after starting 16th. No other drivers were listed as DNFs.  \n\n- **Pit‑stop strategy:**  \n  - 3 drivers completed a one‑stop race, 16 used a two‑stop strategy, and 1 driver needed three or more stops.  \n\nOverall, Verstappen’s dominant performance from pole, combined with a solid Red Bull one‑two, secured the race win and the fastest lap, while Ferrari and Mercedes rounded out the podium."
+    }
+  }
+}

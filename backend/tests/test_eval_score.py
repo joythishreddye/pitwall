@@ -70,3 +70,30 @@ def test_each_mode_averages_over_the_questions() -> None:
     # slow question can't move it
     assert production["p50_seconds"] == 2.0
     assert summary["fulltext"]["hit@5"] == 0.0
+
+
+def test_the_gold_file_pins_the_day_last_year_is_read_against() -> None:
+    # Gold v8's story-03 asks "What happened in Abu Dhabi last year?" on Dec 11,
+    # 2026: in 2027 the linker's own clock would read it as 2026
+    import json
+    from datetime import date
+
+    from app.rag.entities import EntityLinker
+
+    clock = ev.pinned_clock({"asked_on": "2026-12-11"})
+    assert clock is not None and clock() == date(2026, 12, 11)
+    linker = EntityLinker(today=clock)
+    assert linker.today().year - 1 == 2025
+
+    shipped = json.loads(ev.GOLD_PATH.read_text())
+    assert ev.pinned_clock(shipped)() == date(2026, 12, 11)
+
+
+def test_a_question_file_without_a_date_keeps_the_real_clock() -> None:
+    assert ev.pinned_clock({"version": 7, "questions": []}) is None
+
+
+@pytest.mark.parametrize("asked_on", ["11 Dec 2026", "2026-13-01", 20261211, ""])
+def test_a_date_that_isnt_iso_is_refused(asked_on) -> None:
+    with pytest.raises(ValueError):
+        ev.pinned_clock({"asked_on": asked_on})

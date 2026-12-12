@@ -54,6 +54,7 @@ The UI gate (`python3 ~/.claude/gates/bin/gates.py verify-outcome`, from the rep
 (cd backend && source venv/bin/activate && python scripts/seed_database.py --seasons 2026 --skip-fastf1 --standings-every-round)   # Jolpica refresh; the flag re-reads every round's standings, for the points chart
 (cd backend && source venv/bin/activate && python scripts/ingest_knowledge.py)        # regenerate docs + re-embed locally
 (cd backend && source venv/bin/activate && python scripts/eval_rag.py --intent-cache evals/intent_cache.json)   # retrieval eval (71 Qs, local models, ~7 min; a new or changed question asks Groq once and is recorded)
+(cd backend && source venv/bin/activate && python scripts/check_answers.py --runs 2)   # the homepage's 6 questions through the chat's pipeline, each answer checked for its facts, wrong claims, length and headings (evals/answer_checks.json); about 24 Groq requests from production's free tier, never in CI
 curl https://pitwall-api-dfyi.onrender.com/health/ready     # deep: ?deep=true + X-Health-Token header
 ```
 `eval_rag.py` isn't a gate yet: it exits 0 even on a regression. Compare its new file in `backend/evals/results/` with the last recorded run yourself.

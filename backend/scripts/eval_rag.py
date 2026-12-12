@@ -49,8 +49,9 @@ import logging
 import statistics
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -125,6 +126,22 @@ class _HideOutageWarnings(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         return _OUTAGE not in record.getMessage()
+
+
+def pinned_clock(gold_file: dict) -> Callable[[], date] | None:
+    """The date a question file's questions were asked on, as the linker's
+    clock, so "last year" keeps its meaning in later years; None without one.
+
+    Raises:
+        ValueError: ``asked_on`` isn't an ISO date (YYYY-MM-DD).
+    """
+    asked_on = gold_file.get("asked_on")
+    if asked_on is None:
+        return None
+    if not isinstance(asked_on, str):
+        raise ValueError(f"asked_on must be a YYYY-MM-DD date, not {asked_on!r}")
+    day = date.fromisoformat(asked_on)
+    return lambda: day
 
 
 def score(sources: list[str], expected: list[str]) -> tuple[bool, float, float]:
@@ -311,6 +328,7 @@ async def main() -> None:
     args = parser.parse_args()
     gold_file = json.loads(args.gold.read_text())
     gold_version = gold_file.get("version")
+    clock = pinned_clock(gold_file)
 
     logging.basicConfig(
         level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s"
@@ -338,6 +356,10 @@ async def main() -> None:
         embedder = QueryEmbedder(budget=ApiBudget(db, settings.hf_monthly_call_limit))
 
     linker = None if args.no_linker else EntityLinker.from_db(db)
+    if linker is not None and clock is not None:
+        # The down retriever (vector+scan) shares this linker, so both modes
+        # read "last year" against the day the questions were asked
+        linker.today = clock
 
     reranker = None
     if args.reranker == "local":
@@ -399,6 +421,7 @@ async def main() -> None:
                 ),
                 "gold_file": args.gold.name,
                 "gold_version": gold_version,
+                "asked_on": gold_file.get("asked_on"),
                 "summary": summary,
                 "questions": [
                     {
