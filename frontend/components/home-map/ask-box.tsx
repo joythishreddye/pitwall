@@ -97,7 +97,7 @@ export function AskBox({
         </p>
       )}
 
-      <form onSubmit={ask} className="mt-3 flex bg-pw-raised-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-pw-strong">
+      <form onSubmit={ask} className="mt-3 flex bg-pw-raised-2">
         <label htmlFor="ask-input" className="sr-only">
           Ask the race engineer
         </label>
@@ -110,7 +110,7 @@ export function AskBox({
           onChange={(e) => onDraft(e.target.value)}
           maxLength={2000}
           placeholder={placeholder}
-          className="h-[52px] min-w-0 flex-1 bg-transparent px-3.5 text-[16px] text-pw-strong placeholder:text-pw-placeholder focus:outline-none"
+          className="h-[52px] min-w-0 flex-1 bg-transparent px-3.5 text-[16px] text-pw-strong placeholder:text-pw-placeholder"
         />
         <button
           type="submit"

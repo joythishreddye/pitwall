@@ -181,8 +181,8 @@ test.describe("the shell", () => {
         .map((el) => el.textContent?.trim() || el.getAttribute("aria-label")),
     );
     expect(clipped, "clipped controls").toEqual([]);
-    // The ring itself: a focused hero button draws its 2px white outline outside the button
-    const button = page.getByRole("link", { name: "FINAL STANDINGS" });
+    // The ring itself: a focused link in the ask box (dark on the light homepage) draws its 2px white outline
+    const button = page.locator("#ask").getByRole("link", { name: "Open the chat" });
     await button.focus();
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Tab");
@@ -202,7 +202,8 @@ test.describe("the shell", () => {
   // so none of them showed it. A click shows no ring, a text box's included (browsers count that as keyboard focus)
   test("Tab shows the focus ring on a button and on the question box, and a click shows none", async ({ page }) => {
     await openHome(page);
-    const line = page.getByRole("list", { name: "The briefing" }).getByRole("button").first();
+    // The ask box's button: the box stays dark on the light homepage, so its ring stays white
+    const line = page.locator("#ask").getByRole("button", { name: "Ask" });
     const box = page.getByRole("textbox", { name: "Ask the race engineer" });
     // Each control keeps its own border when focused: a focus rule once turned it a retired grey (#2B2B2B)
     const border = (el: Locator) => el.evaluate((node) => getComputedStyle(node).borderTopColor);

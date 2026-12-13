@@ -200,7 +200,8 @@ export function SeasonMap({
       scrollAt: 0,
       pointer: null,
       shown: prev?.shown ?? null,
-      selected: prev?.selected ?? null,
+      // The parked race's doors are open on arrival (race week, after a race)
+      selected: prev?.selected ?? (home != null ? parked : null),
     };
     if (!prev) {
       st.lens.tx = start.x;
@@ -341,7 +342,10 @@ export function SeasonMap({
       if (label.current) {
         const s = label.current.style;
         const h = label.current.offsetHeight;
-        s.transform = `translate(${lens.x}px, ${lens.y + Math.min(lens.r * 0.36, lens.r * 0.84 - h)}px) translate(-50%, 0)`;
+        const dy = Math.min(lens.r * 0.36, lens.r * 0.84 - h);
+        s.transform = `translate(${lens.x}px, ${lens.y + dy}px) translate(-50%, 0)`;
+        // The label's dark ground stays inside the lens: clipped to the same circle, in the label's own coordinates
+        s.clipPath = `circle(${lens.r.toFixed(1)}px at 50% ${(-dy).toFixed(1)}px)`;
         s.opacity = lens.r > R * 0.8 ? "1" : "0";
       }
       if (doors.current) {
@@ -374,9 +378,19 @@ export function SeasonMap({
   // Enter on a track opens its doors and moves focus to the first, once React has drawn them for that track
   const openDoors = (track: number) => {
     focusTrack(track);
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => doors.current?.querySelector<HTMLElement>("button, a")?.focus()),
-    );
+    // A few frames' grace for React to draw the doors and the lens to show them; then focus the first
+    let tries = 0;
+    const focusFirst = () => {
+      const el = doors.current;
+      const first = el?.querySelector<HTMLElement>("button, a");
+      if (el && first) {
+        el.style.visibility = "visible";
+        first.focus();
+        if (document.activeElement === first) return;
+      }
+      if (++tries < 10) requestAnimationFrame(focusFirst);
+    };
+    requestAnimationFrame(focusFirst);
   };
 
   const scale = layout ? medianScale(layout.cells) : 0.3;
@@ -468,7 +482,6 @@ export function SeasonMap({
           />
           <div
             ref={label}
-            aria-hidden="true"
             className="pointer-events-none absolute top-0 left-0 bg-map-night px-1.5 text-center whitespace-nowrap text-white opacity-0"
           >
             {shownTrack && (
