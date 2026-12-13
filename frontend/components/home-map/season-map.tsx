@@ -355,6 +355,8 @@ export function SeasonMap({
       const keepIn = (w: number) => Math.min(Math.max(lens.x, w / 2 + 4), Math.max(w / 2 + 4, fieldWidth - w / 2 - 4));
       let below = lens.y + lens.r + 8;
       let above = lens.y - lens.r - 8;
+      // A caption over the lens puts the doors over the caption too, so neither covers the lens
+      let capUp = false;
       if (label.current) {
         const el = label.current;
         const s = el.style;
@@ -376,12 +378,13 @@ export function SeasonMap({
           s.clipPath = "none";
           below = top + h + 8;
           above = top - 8;
+          capUp = up;
         }
         s.opacity = lens.r > R * 0.8 ? "1" : "0";
       }
       if (doors.current) {
         const s = doors.current.style;
-        const y = !phone && below + 52 > room ? above - 44 : below;
+        const y = capUp || (!phone && below + 52 > room) ? above - 44 : below;
         s.transform = `translate(${keepIn(doors.current.offsetWidth)}px, ${y}px) translate(-50%, 0)`;
         s.visibility = st.selected != null && lens.r > R * 0.5 ? "visible" : "hidden";
       }

@@ -167,9 +167,15 @@ test("the lens's label reads whole at every width (inside the lens, or a caption
           const d = door.getBoundingClientRect();
           if (getComputedStyle(door).visibility === "visible" && (d.left < f.left || d.right > f.right)) return "doors off the map";
           const l = label.getBoundingClientRect();
-          if (getComputedStyle(label).clipPath === "none") return l.left >= f.left && l.right <= f.right ? "whole" : "label off the map";
           const g = ring.getBoundingClientRect();
+          // The doors cover neither the label nor the lens
+          const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+          if (getComputedStyle(door).visibility === "visible" && overlaps(d, l)) return "doors over the label";
           const [cx, cy, r] = [g.left + g.width / 2, g.top + g.height / 2, (g.width - 10) / 2];
+          const nearest = (x: number, y: number) =>
+            Math.hypot(Math.min(Math.max(cx, d.left), d.right) - x, Math.min(Math.max(cy, d.top), d.bottom) - y);
+          if (getComputedStyle(door).visibility === "visible" && nearest(cx, cy) < r - 1) return "doors over the lens";
+          if (getComputedStyle(label).clipPath === "none") return l.left >= f.left && l.right <= f.right ? "whole" : "label off the map";
           const inside = [l.left, l.right].every((x) => [l.top, l.bottom].every((y) => Math.hypot(x - cx, y - cy) <= r + 1));
           return inside ? "whole" : "label cut by the lens";
         }),
