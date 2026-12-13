@@ -221,7 +221,8 @@ export function SeasonMap({
       pointer: null,
       shown: prev?.shown ?? null,
       // The parked race's doors are open on arrival (race week, after a race)
-      selected: prev?.selected ?? (home != null ? parked : null),
+      // (a resize keeps a closed selection closed, so going home below opens the parked race's doors for React too)
+      selected: prev ? prev.selected : home != null ? parked : null,
     };
     if (!prev) {
       st.lens.tx = start.x;
@@ -266,20 +267,26 @@ export function SeasonMap({
       const b = el.getBoundingClientRect();
       const x = e.clientX - b.left;
       const y = e.clientY - b.top;
-      // A track the lens has settled on holds while the mouse stays near it, so the doors under it can be reached
+      // A track the lens has settled on holds while the mouse is inside the lens, near it and still nearest its track,
+      // or over its label or doors (a caption and doors sit just outside the lens, so the way to them stays held); a
+      // neighbouring track takes over as soon as the mouse is nearer to it and off those
       if (st.locked != null) {
         const c = cells[st.locked];
-        // (while it's still the nearest: a neighbouring track takes over as soon as the mouse is nearer to it)
-        if (Math.hypot(x - c.x, y - c.y) < R * 1.6 && nearestIndex(cells, x, y) === st.locked) return;
-        // A caption and doors outside a small lens hold it too, with the way to them: one box around all three
-        const parts = [label.current, doors.current].map((n) => n?.getBoundingClientRect()).filter((r) => !!r && r.width > 0);
-        if (parts.length) {
-          const left = Math.min(b.left + c.x - R, ...parts.map((r) => r!.left)) - 16;
-          const right = Math.max(b.left + c.x + R, ...parts.map((r) => r!.right)) + 16;
-          const top = Math.min(b.top + c.y - R, ...parts.map((r) => r!.top)) - 16;
-          const bottom = Math.max(b.top + c.y + R, ...parts.map((r) => r!.bottom)) + 16;
-          if (e.clientX >= left && e.clientX <= right && e.clientY >= top && e.clientY <= bottom) return;
-        }
+        const d = Math.hypot(x - c.x, y - c.y);
+        if (d < st.lens.r + 8) return;
+        if (d < R * 1.6 && nearestIndex(cells, x, y) === st.locked) return;
+        const over = [label.current, doors.current]
+          .map((n) => n?.getBoundingClientRect())
+          .some(
+            (r) =>
+              !!r &&
+              r.width > 0 &&
+              e.clientX >= r.left - 16 &&
+              e.clientX <= r.right + 16 &&
+              e.clientY >= r.top - 16 &&
+              e.clientY <= r.bottom + 16,
+          );
+        if (over) return;
         st.locked = null;
         select(null);
       }
@@ -445,7 +452,8 @@ export function SeasonMap({
         const ask = phone ? document.getElementById(ASK_BOX_ID) : null;
         if (ask && field.current) {
           const limit = ask.getBoundingClientRect().top - field.current.getBoundingClientRect().top - 8 - 44;
-          if (y > limit && limit > lens.y) y = limit;
+          // When an answer has raised the ask box past the lens's middle, the doors go over the lens instead
+          if (y > limit) y = limit > lens.y ? limit : lens.y - lens.r - 8 - 44;
         }
         s.transform = `translate(${keepIn(doors.current.offsetWidth)}px, ${y}px) translate(-50%, 0)`;
         s.visibility = st.selected != null && lens.r > R * 0.5 ? "visible" : "hidden";
