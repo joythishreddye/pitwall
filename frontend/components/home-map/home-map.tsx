@@ -41,12 +41,14 @@ export function HomeMap({ briefing, stale = false }: { briefing: Briefing; stale
   const input = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState("");
 
-  const failed = calendar.isError || detail.isError;
-  if (failed && !calendar.data) {
+  // A load failed and nothing has arrived. Unlike the error flags, this holds through a retry (a refetch with no data
+  // goes back to pending), so the notice stays up and its few automatic retries aren't restarted on every failure
+  const detailDown = state.kind === "after" && !detail.data && detail.errorUpdateCount > 0;
+  if (!calendar.data && (detailDown || calendar.errorUpdateCount > 0)) {
     return (
       <div className="mx-auto w-full max-w-[1440px] px-4 py-8 md:px-10">
         <DataLinkDown
-          onRetry={() => void (detail.isError ? detail.refetch() : calendar.refetch())}
+          onRetry={() => void (detailDown ? detail.refetch() : calendar.refetch())}
           isRetrying={calendar.isFetching || detail.isFetching}
         />
       </div>

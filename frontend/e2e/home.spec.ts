@@ -253,6 +253,30 @@ test("race week past the briefing's validUntil, with no fresh one, stops saying 
   await expect(page.getByText("the race is on")).toHaveCount(0);
 });
 
+test("a calendar that keeps failing shows one notice through its retries, then stops asking", async ({ page }) => {
+  let asked = 0;
+  await page.route("**/api/v1/seasons/2026/races**", (route) => {
+    asked++;
+    return route.fulfill({ status: 500, json: { detail: "down" } });
+  });
+  await page.route("**/api/v1/briefing**", (route) =>
+    route.fulfill({ path: path.join(API(), "briefing", "off-season-2026.json") }),
+  );
+  await page.clock.install({ time: new Date("2026-12-13T18:00:00Z") });
+  await page.goto("/");
+  const notice = page.getByTestId("data-link-down");
+  await expect(notice).toBeVisible();
+  // Four automatic retries, 15 seconds apart; the notice stays up through each one, so its count isn't restarted
+  for (let i = 1; i <= 4; i++) {
+    await page.clock.runFor(16_000);
+    await expect.poll(() => asked).toBe(1 + i);
+    await expect(notice).toBeVisible();
+  }
+  await expect(notice).toContainText("Still no signal");
+  await page.clock.runFor(120_000);
+  expect(asked).toBe(5);
+});
+
 test("a season with no tracks on file says so instead of drawing an empty map", async ({ page }) => {
   const seen = watch(page);
   await page.route("**/api/v1/seasons/2026/races**", (route) => route.fulfill({ json: [] }));
