@@ -247,6 +247,22 @@ describe("the words", () => {
   it("takes the place from the race's name", () => {
     expect(placeOf("Abu Dhabi Grand Prix")).toBe("Abu Dhabi");
     expect(placeOf("Bahrain Grand Prix in Malaysia")).toBe("Bahrain");
+    expect(placeOf("Mexico City Grand Prix")).toBe("Mexico City");
+  });
+
+  it("names a place, not an adjective, for a race named after its country", () => {
+    expect(placeOf("Australian Grand Prix")).toBe("Australia");
+    expect(placeOf("British Grand Prix")).toBe("Britain");
+    expect(placeOf("Dutch Grand Prix")).toBe("The Netherlands");
+    expect(placeOf("Saudi Arabian Grand Prix")).toBe("Saudi Arabia");
+    expect(placeOf("Emilia Romagna Grand Prix")).toBe("Emilia Romagna");
+    const calendar = [
+      "Australian", "Chinese", "Japanese", "Canadian", "Austrian", "British", "Belgian", "Hungarian",
+      "Dutch", "Italian", "Spanish", "Brazilian",
+    ];
+    for (const adjective of calendar) {
+      expect(placeOf(`${adjective} Grand Prix`)).not.toBe(adjective);
+    }
   });
 
   const briefing = (picture: Briefing["picture"], title = "Verstappen wins in Abu Dhabi") => ({

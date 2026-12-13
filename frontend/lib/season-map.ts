@@ -293,9 +293,33 @@ const DAYS: Record<string, string> = {
   Sun: "Sunday",
 };
 
-/** "Abu Dhabi" from "Abu Dhabi Grand Prix". */
+/** A race named after its country's adjective, and the place a headline names instead. */
+const PLACES: Record<string, string> = {
+  Australian: "Australia",
+  Austrian: "Austria",
+  Belgian: "Belgium",
+  Brazilian: "Brazil",
+  British: "Britain",
+  Canadian: "Canada",
+  Chinese: "China",
+  Dutch: "The Netherlands",
+  French: "France",
+  German: "Germany",
+  Hungarian: "Hungary",
+  Italian: "Italy",
+  Japanese: "Japan",
+  Mexican: "Mexico",
+  Portuguese: "Portugal",
+  Russian: "Russia",
+  "Saudi Arabian": "Saudi Arabia",
+  Spanish: "Spain",
+  Turkish: "Turkey",
+};
+
+/** "Abu Dhabi" from "Abu Dhabi Grand Prix", "Australia" from "Australian Grand Prix". */
 export function placeOf(race: string): string {
-  return race.replace(/\s+Grand Prix.*$/, "").trim() || race;
+  const name = race.replace(/\s+Grand Prix.*$/, "").trim() || race;
+  return PLACES[name] ?? name;
 }
 
 /** The headline and the line under it, for each point of the year. */
