@@ -135,6 +135,23 @@ test("a click on a track opens its doors (a tap on a phone)", async ({ page }) =
   await expect(doors(page).getByRole("link", { name: "Open the race" })).toHaveAttribute("href", "/races/174");
 });
 
+test("race week: a mouse that rests on another track and then leaves the map sends the lens back to the race", async ({
+  page,
+}) => {
+  await open(page, "race-week-abu-dhabi", "2026-12-03T12:00:00Z");
+  const open1388 = doors(page).getByRole("link", { name: "Open the race" });
+  await expect(open1388).toHaveAttribute("href", "/races/1388");
+  // A phone has no mouse: its lens stays on the race until the scroll or a tap moves it (the tests above)
+  if (phone(page)) return;
+  const box = await page.locator("[data-map-field]").boundingBox();
+  // Rest on the top-left track (round 1) until its doors open
+  await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) / 16, (box?.y ?? 0) + 60, { steps: 4 });
+  await expect(open1388).toHaveAttribute("href", "/races/174");
+  // Leave upwards, inside the hold radius, to the top bar
+  await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) / 16, 4, { steps: 4 });
+  await expect(open1388).toHaveAttribute("href", "/races/1388", { timeout: 6000 });
+});
+
 test("race week opens on the parked race's doors, first in the column on a phone, and the ask box stays in view", async ({
   page,
 }) => {

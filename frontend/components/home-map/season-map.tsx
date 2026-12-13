@@ -274,6 +274,11 @@ export function SeasonMap({
     const onLeave = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
       st.pointer = null;
+      // Leaving the map lets go of a mouse-held track, so the tour (off-season) or the parked race comes back
+      if (!phone && st.locked != null) {
+        st.locked = null;
+        select(null);
+      }
       st.idleAt = performance.now() - (state.kind === "off" ? 0 : IDLE_MS - 1000);
     };
     const onClick = (e: MouseEvent) => {
