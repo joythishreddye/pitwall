@@ -359,6 +359,24 @@ test("the ask box answers live through the engineer, only when asked", async ({ 
   await expect(page.locator("#ask").getByRole("link", { name: "Open the chat" })).toHaveAttribute("href", "/chat");
 });
 
+test("on a short phone, a long answer that raises the ask box leaves the race's doors tappable", async ({ page }) => {
+  await page.route("**/api/v1/chat", (route) => {
+    const long = "The race came down to the last stint and the tyres. ".repeat(24);
+    const events = [{ type: "token", data: long }, { type: "done" }];
+    return route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""),
+    });
+  });
+  if (phone(page)) await page.setViewportSize({ width: page.viewportSize()?.width ?? 390, height: 740 });
+  await open(page, "race-week-abu-dhabi", "2026-12-03T12:00:00Z");
+  await expectDoorsTappable(page);
+  await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
+  await expect(page.getByRole("log", { name: "Answers" })).toContainText("the last stint");
+  await expectDoorsTappable(page);
+});
+
 test("the homepage is light, top bar and footer included, and other pages stay dark", async ({ page }) => {
   await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
   const bg = (selector: string) =>
