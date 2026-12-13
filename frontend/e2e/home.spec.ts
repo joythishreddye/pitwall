@@ -134,14 +134,15 @@ test("a click on a track opens its doors (a tap on a phone)", async ({ page }) =
   await expect(doors(page).getByRole("link", { name: "Open the race" })).toHaveAttribute("href", "/races/174");
 });
 
-test("on a phone the parked race comes first in race week", async ({ page }) => {
-  test.skip(!phone(page), "the phone column only");
+test("race week opens on the parked race's doors, first in the column on a phone, and the ask box stays in view", async ({
+  page,
+}) => {
   await open(page, "race-week-abu-dhabi", "2026-12-03T12:00:00Z");
   await expect(doors(page).getByRole("link", { name: "Open the race" })).toHaveAttribute("href", "/races/1388");
-  // The ask box stays on screen at the foot while the column scrolls
-  const ask = page.locator("#ask");
+  await expect(doors(page)).toBeInViewport();
+  // On a phone the column scrolls under a sticky ask box; on a laptop the page fits the window
   await page.mouse.wheel(0, 1500);
-  await expect(ask).toBeInViewport();
+  await expect(page.locator("#ask")).toBeInViewport();
 });
 
 test("the ask box answers live through the engineer, only when asked", async ({ page }) => {
