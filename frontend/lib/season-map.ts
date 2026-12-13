@@ -145,9 +145,9 @@ export function fitScale(box: Box, rot: number, aw: number, ah: number): number 
 }
 
 /**
- * The laptop grid: the column count (6 to 10) that gives the biggest cells between `top` and `bottom`, the last row
- * centred, each track fitted to 74% of its cell by its own outline, turned a little and nudged by at most 4% of the
- * cell, so no two touch.
+ * The laptop grid: the column count (6 to 10) that gives the biggest cells between `top` and `bottom`, each track
+ * fitted to 74% of its cell by its own outline and turned a little, each row spaced evenly and the last row centred,
+ * so no two touch and none sit far apart.
  */
 export function laptopLayout(boxes: Box[], width: number, height: number, top: number, bottom: number): MapLayout {
   const n = boxes.length;
@@ -161,18 +161,29 @@ export function laptopLayout(boxes: Box[], width: number, height: number, top: n
   const { cols, rows } = best;
   const cw = width / cols;
   const ch = usable / rows;
-  const lastRow = n - (rows - 1) * cols;
-  const cells = boxes.map((box, i) => {
-    const c = i % cols;
-    const r = Math.floor(i / cols);
-    const shift = r === rows - 1 ? ((cols - lastRow) * cw) / 2 : 0;
+  // Each track fitted to 74% of its cell by its own outline and turned a little; then each row spaced evenly, the
+  // same gap between every pair of neighbours (his Dec 13 ask: none touching, none far apart)
+  const fitted = boxes.map((box, i) => {
     const rot = Math.round((seeded(i + 3) - 0.5) * 16);
-    return {
-      x: shift + (c + 0.5) * cw + (seeded(i + 1) - 0.5) * cw * 0.08,
-      y: top + (r + 0.5) * ch + (seeded(i + 7) - 0.5) * ch * 0.08,
-      rot,
-      s: fitScale(box, rot, cw * 0.74, ch * 0.74),
-    };
+    const s = fitScale(box, rot, cw * 0.74, ch * 0.74);
+    const a = Math.abs((rot * Math.PI) / 180);
+    return { rot, s, w: (box.w * Math.cos(a) + box.h * Math.sin(a)) * s };
+  });
+  const rowsOf = Array.from({ length: rows }, (_, r) => fitted.slice(r * cols, (r + 1) * cols));
+  const sum = (row: typeof fitted) => row.reduce((t, f) => t + f.w, 0);
+  // A full row: equal gaps, half a gap at each edge; the short last row takes the full rows' average gap, centred
+  const fullGaps = rowsOf.slice(0, -1).map((row) => (width - sum(row)) / row.length);
+  const cells: Cell[] = [];
+  rowsOf.forEach((row, r) => {
+    const last = r === rows - 1 && rows > 1;
+    const fit = (width - sum(row)) / row.length;
+    const gap = last ? Math.min(fit, fullGaps.reduce((t, g) => t + g, 0) / fullGaps.length) : fit;
+    let x = (width - sum(row) - gap * (row.length - 1)) / 2;
+    row.forEach((f, k) => {
+      const i = r * cols + k;
+      cells.push({ x: x + f.w / 2, y: top + (r + 0.5) * ch + (seeded(i + 7) - 0.5) * ch * 0.08, rot: f.rot, s: f.s });
+      x += f.w + gap;
+    });
   });
   return { cells, r: Math.round(Math.min(170, Math.min(cw, ch) * 0.74)), height };
 }

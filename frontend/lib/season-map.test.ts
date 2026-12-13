@@ -134,6 +134,26 @@ describe("laptopLayout", () => {
     expect(Math.abs(mid - 720)).toBeLessThan(1440 / 8 * 0.08);
   });
 
+  it("spaces each row evenly: the same gap between every pair of neighbours, the short last row too (his Dec 13 ask)", () => {
+    const span = (i: number) => {
+      const c = layout.cells[i];
+      const a = Math.abs((c.rot * Math.PI) / 180);
+      const w = (boxes[i].w * Math.cos(a) + boxes[i].h * Math.sin(a)) * c.s;
+      return [c.x - w / 2, c.x + w / 2];
+    };
+    const gaps = (from: number, to: number) =>
+      Array.from({ length: to - from - 1 }, (_, k) => span(from + k + 1)[0] - span(from + k)[1]);
+    const rows = [gaps(0, 8), gaps(8, 16), gaps(16, 23)];
+    for (const row of rows) {
+      expect(Math.max(...row) - Math.min(...row)).toBeLessThan(0.5);
+      expect(Math.min(...row)).toBeGreaterThan((1440 / 8) * 0.2);
+    }
+    expect(Math.abs(rows[2][0] - (rows[0][0] + rows[1][0]) / 2)).toBeLessThan(0.5);
+    // A full row's margins are half a gap, so the rows line up at both edges
+    expect(span(0)[0]).toBeCloseTo(rows[0][0] / 2, 1);
+    expect(1440 - span(7)[1]).toBeCloseTo(rows[0][0] / 2, 1);
+  });
+
   it("sizes the lens by the cell, at most 170px", () => {
     expect(layout.r).toBeGreaterThan(100);
     expect(layout.r).toBeLessThanOrEqual(170);
