@@ -1,6 +1,7 @@
 "use client";
 
 import { useBriefing } from "@/lib/hooks/use-briefing";
+import { usePassed } from "@/lib/hooks/use-passed";
 import { DataLinkDown } from "@/components/data-link-down";
 import { HomeMap } from "@/components/home-map";
 import { MapLoading } from "@/components/home-map/home-map";
@@ -13,6 +14,9 @@ import { MapLoading } from "@/components/home-map/home-map";
 export default function HomePage() {
   const briefing = useBriefing();
   const { data, isFetching, refetch } = briefing;
+  // Race week's "the race is on" holds until the briefing's validUntil; the page asks again at most once a minute and
+  // keeps its briefing through a failed ask, so from that moment the map stops saying it
+  const stale = usePassed(data?.validUntil ?? null);
 
   // A load failed and nothing has arrived. Unlike the error and loading flags, this holds through a retry: a
   // refetch with no data clears the error and goes back to pending, which would unmount the notice, flash the
@@ -26,7 +30,7 @@ export default function HomePage() {
       ) : !data ? (
         <MapLoading label="LOADING THE SEASON" />
       ) : (
-        <HomeMap briefing={data} />
+        <HomeMap briefing={data} stale={stale} />
       )}
     </div>
   );

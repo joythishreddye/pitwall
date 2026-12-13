@@ -1,7 +1,6 @@
 import { getCircuitMeta, circuitPaths } from "@/lib/constants/circuits";
 import { getTeamHexColor, teamColorAsText } from "@/lib/constants/teams";
 import { formatRaceDate, raceDay } from "@/lib/format";
-import { gridWords } from "@/lib/home";
 import type { Briefing } from "@/lib/schemas/briefing";
 import type { RaceCalendarItem } from "@/lib/schemas/races";
 
@@ -52,7 +51,7 @@ export interface MapLayout {
 /** The three points of the year, from the briefing the homepage loads (`picture.kind`). */
 export type MapState =
   | { kind: "off"; season: number }
-  | { kind: "week"; season: number; circuit: string; raceStart: string; phase: Briefing["phase"] }
+  | { kind: "week"; season: number; circuit: string; raceStart: string; phase: Briefing["phase"]; stale: boolean }
   | { kind: "after"; raceId: number };
 
 export const NEUTRAL_TRACK = "#8A909C";
@@ -61,7 +60,11 @@ export const NIGHT = "#0D0F13";
 /** Below this width the map is one column you scroll through. */
 export const PHONE_MAX = 760;
 
-export function mapState(briefing: Pick<Briefing, "picture" | "phase">): MapState {
+/**
+ * The point of the year from the briefing. `stale`: the briefing's validUntil has passed with no fresh one (a failed
+ * ask), so a race said to be under way, or its result coming in, may no longer be: the page stops saying so.
+ */
+export function mapState(briefing: Pick<Briefing, "picture" | "phase">, stale = false): MapState {
   const p = briefing.picture;
   if (p.kind === "title_fight") return { kind: "off", season: p.season };
   if (p.kind === "podium") return { kind: "after", raceId: p.raceId };
@@ -71,6 +74,7 @@ export function mapState(briefing: Pick<Briefing, "picture" | "phase">): MapStat
     circuit: p.circuit,
     raceStart: p.raceStart,
     phase: briefing.phase,
+    stale: stale && (briefing.phase === "under_way" || briefing.phase === "results_soon"),
   };
 }
 
@@ -320,8 +324,9 @@ export function mapWords(args: {
     const place = placeOf(parked?.race ?? briefing.title);
     const p = briefing.picture;
     const day = p.kind === "sessions" ? DAYS[p.raceStartText.slice(0, 3)] : undefined;
-    const headline =
-      state.phase === "under_way"
+    const headline = state.stale
+      ? `${place}: checking for the latest.`
+      : state.phase === "under_way"
         ? `${place}: the race is on.`
         : state.phase === "results_soon"
           ? `${place}: the result is coming in.`
@@ -334,15 +339,8 @@ export function mapWords(args: {
       phoneLine: `${which} Scroll on to see who won the others.`.trim(),
     };
   }
-  const p = briefing.picture;
-  const winner = p.kind === "podium" ? p.podium.find((s) => s.position === 1) : undefined;
-  const from = winner ? gridWords(winner.grid) : null;
-  // "From fourth on the grid, in the last race of 2026." / "From pole, in round 21 of 23."
-  const line = from
-    ? which
-      ? `From ${from}, in ${which.charAt(0).toLowerCase()}${which.slice(1)}`
-      : `From ${from}.`
-    : which;
+  // No winner's grid place (his Dec 13 answer 6): "The last race of 2026." / "Round 21 of 23."
+  const line = which;
   return {
     headline: `${briefing.title}.`,
     line: `${line} Click any track to ask about it.`.trim(),

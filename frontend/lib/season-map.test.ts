@@ -70,7 +70,22 @@ describe("mapState", () => {
       },
     });
     // The season is the race's own year (the UTC instant), even when the reader's day is the year before
-    expect(week).toMatchObject({ kind: "week", season: 2027, circuit: "Albert Park Grand Prix Circuit" });
+    expect(week).toMatchObject({ kind: "week", season: 2027, circuit: "Albert Park Grand Prix Circuit", stale: false });
+  });
+
+  it("marks race week stale only while it says the race is on or its result is coming, once validUntil has passed", () => {
+    const sessions = {
+      kind: "sessions" as const,
+      title: "",
+      circuit: "Yas Marina Circuit",
+      raceStart: "2026-12-06T13:00:00Z",
+      raceStartText: "Sun 6 Dec, 5:00 am PST",
+      sessions: [],
+    };
+    expect(mapState({ phase: "under_way", picture: sessions }, true)).toMatchObject({ stale: true });
+    expect(mapState({ phase: "results_soon", picture: sessions }, true)).toMatchObject({ stale: true });
+    expect(mapState({ phase: "countdown", picture: sessions }, true)).toMatchObject({ stale: false });
+    expect(mapState({ phase: "under_way", picture: sessions }, false)).toMatchObject({ stale: false });
   });
 });
 
@@ -91,7 +106,7 @@ describe("parkedIndex", () => {
   it("parks after a race on that race, in race week on the next race's circuit, nowhere in the off-season", () => {
     expect(parkedIndex(tracks, { kind: "after", raceId: 1388 })).toBe(3);
     expect(
-      parkedIndex(tracks, { kind: "week", season: 2026, circuit: "Lusail International Circuit", raceStart: "", phase: "countdown" }),
+      parkedIndex(tracks, { kind: "week", season: 2026, circuit: "Lusail International Circuit", raceStart: "", phase: "countdown", stale: false }),
     ).toBe(2);
     expect(parkedIndex(tracks, { kind: "off", season: 2026 })).toBeNull();
     expect(parkedIndex(tracks, { kind: "after", raceId: 1 })).toBeNull();
@@ -260,7 +275,7 @@ describe("the words", () => {
       sessions: [],
     };
     const week = mapWords({
-      state: { kind: "week", season: 2026, circuit: "Yas Marina Circuit", raceStart: sessions.raceStart, phase: "countdown" },
+      state: { kind: "week", season: 2026, circuit: "Yas Marina Circuit", raceStart: sessions.raceStart, phase: "countdown", stale: false },
       briefing: briefing(sessions, "Abu Dhabi Grand Prix"),
       season: 2026,
       parked: abuDhabi,
@@ -270,13 +285,23 @@ describe("the words", () => {
     expect(week.line).toBe("The last race of 2026. Move over the other tracks to see who won there.");
 
     const soon = mapWords({
-      state: { kind: "week", season: 2026, circuit: "Yas Marina Circuit", raceStart: sessions.raceStart, phase: "results_soon" },
+      state: { kind: "week", season: 2026, circuit: "Yas Marina Circuit", raceStart: sessions.raceStart, phase: "results_soon", stale: false },
       briefing: briefing(sessions, "Abu Dhabi Grand Prix"),
       season: 2026,
       parked: abuDhabi,
       roundsInSeason: 23,
     });
     expect(soon.headline).toBe("Abu Dhabi: the result is coming in.");
+
+    // Past the briefing's validUntil with no fresh one, the page stops saying the race is on
+    const gone = mapWords({
+      state: { kind: "week", season: 2026, circuit: "Yas Marina Circuit", raceStart: sessions.raceStart, phase: "under_way", stale: true },
+      briefing: briefing(sessions, "Abu Dhabi Grand Prix"),
+      season: 2026,
+      parked: abuDhabi,
+      roundsInSeason: 23,
+    });
+    expect(gone.headline).toBe("Abu Dhabi: checking for the latest.");
 
     const slot = { code: "VER", driverRef: "max_verstappen", name: "Max Verstappen", team: "Red Bull", teamId: "red_bull", headshotUrl: null };
     const after = mapWords({
@@ -287,8 +312,8 @@ describe("the words", () => {
       roundsInSeason: 23,
     });
     expect(after.headline).toBe("Verstappen wins in Abu Dhabi.");
-    expect(after.line).toBe("From fourth on the grid, in the last race of 2026. Click any track to ask about it.");
-    expect(after.phoneLine).toBe("From fourth on the grid, in the last race of 2026. Tap any track to ask about it.");
+    expect(after.line).toBe("The last race of 2026. Click any track to ask about it.");
+    expect(after.phoneLine).toBe("The last race of 2026. Tap any track to ask about it.");
 
     const fromPole = mapWords({
       state: { kind: "after", raceId: 1388 },
@@ -297,7 +322,8 @@ describe("the words", () => {
       parked: { ...abuDhabi, round: 21 },
       roundsInSeason: 23,
     });
-    expect(fromPole.line).toBe("From pole, in round 21 of 23. Click any track to ask about it.");
+    // No winner's grid place anywhere (his Dec 13 answer 6)
+    expect(fromPole.line).toBe("Round 21 of 23. Click any track to ask about it.");
   });
 });
 

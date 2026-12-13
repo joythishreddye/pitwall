@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -221,6 +222,30 @@ test("a parked race's doors can be tapped on arrival, nothing over them, on a ta
       await expectDoorsTappable(page);
     }
   }
+});
+
+test("race week past the briefing's validUntil, with no fresh one, stops saying the race is on", async ({ page }) => {
+  const saved = JSON.parse(readFileSync(path.join(API(), "briefing", "race-week-abu-dhabi.json"), "utf8"));
+  await page.route("**/api/v1/briefing**", (route) =>
+    route.fulfill({ json: { ...saved, phase: "under_way", validUntil: "2026-12-06T15:00:00Z" } }),
+  );
+  await page.clock.setFixedTime(new Date("2026-12-06T18:00:00Z"));
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Abu Dhabi: checking for the latest.");
+  await expect(page.locator("[data-lens-label]")).toContainText("Checking for the latest");
+  await expect(page.getByText("the race is on")).toHaveCount(0);
+});
+
+test("a season with no tracks on file says so instead of drawing an empty map", async ({ page }) => {
+  const seen = watch(page);
+  await page.route("**/api/v1/seasons/2026/races**", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/briefing**", (route) =>
+    route.fulfill({ path: path.join(API(), "briefing", "off-season-2026.json") }),
+  );
+  await page.clock.setFixedTime(new Date("2026-12-13T18:00:00Z"));
+  await page.goto("/");
+  await expect(page.getByText("The 2026 season's tracks aren't on file yet.")).toBeVisible();
+  expect(seen.errors).toEqual([]);
 });
 
 test("the ask box answers live through the engineer, only when asked", async ({ page }) => {

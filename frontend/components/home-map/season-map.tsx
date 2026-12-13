@@ -74,9 +74,11 @@ function measureBoxes(tracks: MapTrack[]): Box[] {
 }
 
 /** "Lights out in 2d 14:03:22" for the parked race in race week. */
-function CountdownLine({ raceStart, phase }: { raceStart: string; phase: string | null }) {
+function CountdownLine({ raceStart, phase, stale }: { raceStart: string; phase: string | null; stale: boolean }) {
   const [date, time] = raceStart.split("T");
   const left = useCountdown(date, time ?? null);
+  // Past the briefing's validUntil with no fresh one, the race may have ended: the page stops saying it's on
+  if (stale) return <>Checking for the latest</>;
   if (phase === "under_way") return <>Race under way</>;
   if (phase === "results_soon") return <>Result coming in</>;
   const [d, h, m, s] = countdownBoxes(left);
@@ -178,7 +180,7 @@ export function SeasonMap({
   } | null>(null);
 
   useEffect(() => {
-    if (!layout || !field.current) return;
+    if (!layout || !field.current || !layout.cells.length) return;
     const cells = layout.cells;
     const reduce = prefersReducedMotion();
     const phone = geo?.phone ?? false;
@@ -192,6 +194,7 @@ export function SeasonMap({
     while (lastRun > 0 && !tracks[lastRun].winner) lastRun--;
     const start = cells[home ?? (phone ? 0 : (cellOf.get(lastRun) ?? cells.length - 1))];
     const prev = lensState.current;
+    let resync = false;
     const st: NonNullable<typeof lensState.current> = {
       lens: prev?.lens ?? { x: start.x, y: start.y, tx: start.x, ty: start.y, r: 0 },
       on: prev?.on ?? reduce,
@@ -208,9 +211,11 @@ export function SeasonMap({
       st.lens.tx = start.x;
       st.lens.ty = start.y;
     } else {
-      // A new layout (a resize): go home without gliding across the page
+      // A new layout (a resize): go home without gliding across the page, the doors with it (the parked race's, or
+      // none), so they never name a track the lens has left
       const c = cells[st.locked ?? home ?? 0] ?? start;
       Object.assign(st.lens, { x: c.x, y: c.y, tx: c.x, ty: c.y });
+      resync = true;
     }
     lensState.current = st;
     const show = (k: number | null) => {
@@ -249,6 +254,15 @@ export function SeasonMap({
       if (st.locked != null) {
         const c = cells[st.locked];
         if (Math.hypot(x - c.x, y - c.y) < R * 1.6) return;
+        // A caption and doors outside a small lens hold it too, with the way to them: one box around all three
+        const parts = [label.current, doors.current].map((n) => n?.getBoundingClientRect()).filter((r) => !!r && r.width > 0);
+        if (parts.length) {
+          const left = Math.min(b.left + c.x - R, ...parts.map((r) => r!.left)) - 16;
+          const right = Math.max(b.left + c.x + R, ...parts.map((r) => r!.right)) + 16;
+          const top = Math.min(b.top + c.y - R, ...parts.map((r) => r!.top)) - 16;
+          const bottom = Math.max(b.top + c.y + R, ...parts.map((r) => r!.bottom)) + 16;
+          if (e.clientX >= left && e.clientX <= right && e.clientY >= top && e.clientY <= bottom) return;
+        }
         st.locked = null;
         select(null);
       }
@@ -294,6 +308,10 @@ export function SeasonMap({
     let raf = 0;
     const frame = (t: number) => {
       const lens = st.lens;
+      if (resync) {
+        resync = false;
+        select(home);
+      }
       if (phone && st.locked != null) {
         // Held by the keyboard or a tap: the lens stays on that track until the reader scrolls
       } else if (phone) {
@@ -546,7 +564,7 @@ export function SeasonMap({
                 <b className="block font-display text-[24px] leading-[1.05] font-extrabold">{shownTrack.race}</b>
                 {isParked && state.kind === "week" ? (
                   <em className="block font-body text-[15px] font-semibold not-italic tabular-nums">
-                    <CountdownLine raceStart={state.raceStart} phase={state.phase} />
+                    <CountdownLine raceStart={state.raceStart} phase={state.phase} stale={state.stale} />
                   </em>
                 ) : isParked && state.kind === "after" && podium.length ? (
                   <ol className="mt-1 font-body text-[15px] leading-[1.3] font-semibold">

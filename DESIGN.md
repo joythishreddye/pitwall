@@ -232,8 +232,9 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
 - **Words.** The headline in Barlow Condensed 800, 108px at 1440 (`clamp(52px, 7vw, 108px)`, 50px on a phone),
   line height 0.84, ink with a 14px `map-chalk` stroke behind it so it reads over a track; one line in Barlow 17px
   500 `map-soft` (15px on a phone). Off-season: "The 2026 season, track by track."; race week: "Abu Dhabi, this
-  Sunday."; after a race: the briefing's title ("Verstappen wins in Abu Dhabi.") and "From fourth on the grid, in
-  the last race of 2026."
+  Sunday."; after a race: the briefing's title ("Verstappen wins in Abu Dhabi.") and "The last race of 2026." (no
+  winner's grid place). Past the briefing's validUntil with no fresh one, race week stops saying the race is on
+  ("Abu Dhabi: checking for the latest.", the lens "Checking for the latest").
 - **The ask box,** bottom right from 1100px (440px wide), under the words on tablets, sticky at the foot on a phone:
   "Your AI race engineer", "Open the chat" (to `/chat`), the last question and its answer, and the question box
   with a red slanted Ask. The briefing's first chip is the placeholder; an empty box asks it. The chat is called

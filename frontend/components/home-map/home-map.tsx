@@ -23,8 +23,8 @@ export function MapLoading({ label }: { label: string }) {
  * The homepage (DESIGN.md, The homepage): the season's tracks under a night lens, one headline, one line and the
  * engineer's ask box. The briefing picks the point of the year; the season's calendar brings the tracks and winners.
  */
-export function HomeMap({ briefing }: { briefing: Briefing }) {
-  const state = mapState(briefing);
+export function HomeMap({ briefing, stale = false }: { briefing: Briefing; stale?: boolean }) {
+  const state = mapState(briefing, stale);
   // After a race the season is the race's own; the off-season and race week name it
   const detail = useRaceDetail(state.kind === "after" ? state.raceId : 0, state.kind === "after");
   const season = state.kind === "after" ? (detail.data?.season ?? null) : state.season;
@@ -53,6 +53,14 @@ export function HomeMap({ briefing }: { briefing: Briefing }) {
     );
   }
   if (!calendar.data || season == null) return <MapLoading label="LOADING THE SEASON" />;
+  // A season with no races on file yet, or none with an outline: say so, rather than an empty map
+  if (!tracks.length) {
+    return (
+      <p className="mx-auto w-full max-w-[1440px] px-4 py-16 font-body text-[17px] text-map-soft md:px-10">
+        The {season} season&apos;s tracks aren&apos;t on file yet.
+      </p>
+    );
+  }
 
   const roundsInSeason = Math.max(0, ...calendar.data.map((r) => r.round));
   const text = mapWords({
