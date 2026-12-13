@@ -176,8 +176,15 @@ test("the lens's label reads whole at every width (inside the lens, or a caption
             Math.hypot(Math.min(Math.max(cx, d.left), d.right) - x, Math.min(Math.max(cy, d.top), d.bottom) - y);
           if (getComputedStyle(door).visibility === "visible" && nearest(cx, cy) < r - 1) return "doors over the lens";
           if (getComputedStyle(label).clipPath === "none") return l.left >= f.left && l.right <= f.right ? "whole" : "label off the map";
-          const inside = [l.left, l.right].every((x) => [l.top, l.bottom].every((y) => Math.hypot(x - cx, y - cy) <= r + 1));
-          return inside ? "whole" : "label cut by the lens";
+          // Inside the lens, every line's words sit within the circle (the dark ground's corners may be clipped)
+          const lines = Array.from(label.querySelectorAll<HTMLElement>(":scope > span, :scope > b, :scope > em, :scope > ol > li"));
+          const inside = lines.every((line) => {
+            const range = document.createRange();
+            range.selectNodeContents(line);
+            const t = range.getBoundingClientRect();
+            return [t.left, t.right].every((x) => [t.top, t.bottom].every((y) => Math.hypot(x - cx, y - cy) <= r + 1));
+          });
+          return lines.length && inside ? "whole" : "label cut by the lens";
         }),
       )
       .toBe("whole");

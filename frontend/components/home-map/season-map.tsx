@@ -364,9 +364,20 @@ export function SeasonMap({
         const w = el.offsetWidth;
         const full = R * (big ? (phone ? 1.06 : 1.22) : 1);
         const at = (r: number) => Math.min(r * 0.36, r * 0.84 - h);
-        // Inside the lens when its lower corners fit the full-size circle; a lens too small for its label (a tablet's
-        // small cells) shows the label as a caption just outside it instead, so no word is ever cut
-        if ((w / 2) ** 2 + (at(full) + h) ** 2 <= full * full) {
+        // Inside the lens when every line's words fit the full-size circle at their own height (the dark ground's
+        // corners may be clipped, as in the mockup); a lens too small for its words (a tablet's small cells) shows
+        // the label as a caption just outside it instead, so no word is ever cut
+        const top0 = at(full);
+        const fits = Array.from(el.querySelectorAll<HTMLElement>(":scope > span, :scope > b, :scope > em, :scope > ol > li")).every(
+          (line) => {
+            const range = document.createRange();
+            range.selectNodeContents(line);
+            const half = range.getBoundingClientRect().width / 2 + 2;
+            const far = Math.max(Math.abs(top0 + line.offsetTop), Math.abs(top0 + line.offsetTop + line.offsetHeight));
+            return half * half + far * far <= full * full;
+          },
+        );
+        if (fits) {
           const dy = at(lens.r);
           s.transform = `translate(${lens.x}px, ${lens.y + dy}px) translate(-50%, 0)`;
           // The label's dark ground stays inside the lens: clipped to the same circle, in the label's own coordinates
