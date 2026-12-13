@@ -231,8 +231,12 @@ export function SeasonMap({
       st.lens.ty = cells[k].y;
     };
 
+    // On a phone the keyboard (or a tap) can hold the lens on a track; the reader's own scroll lets it go. The scroll
+    // that focusing a hidden list button causes comes within the first moments, so it doesn't count
+    let heldAt = 0;
     const onScroll = () => {
       st.scrollAt = performance.now();
+      if (phone && st.locked != null && st.scrollAt - heldAt > 800) st.locked = null;
     };
     const el = field.current;
     const onMove = (e: PointerEvent) => {
@@ -262,6 +266,7 @@ export function SeasonMap({
       if ((e.target as HTMLElement).closest("[data-doors], [data-track-list]")) return;
       const b = el.getBoundingClientRect();
       const k = nearestIndex(cells, e.clientX - b.left, e.clientY - b.top);
+      heldAt = performance.now();
       st.locked = k;
       goTo(k);
       select(k);
@@ -276,6 +281,7 @@ export function SeasonMap({
       const t = (e as CustomEvent<number>).detail;
       const k = cellOf.get(t);
       if (k == null) return;
+      heldAt = performance.now();
       st.locked = k;
       goTo(k);
       select(k);
@@ -287,7 +293,9 @@ export function SeasonMap({
     let raf = 0;
     const frame = (t: number) => {
       const lens = st.lens;
-      if (phone) {
+      if (phone && st.locked != null) {
+        // Held by the keyboard or a tap: the lens stays on that track until the reader scrolls
+      } else if (phone) {
         const top = el.getBoundingClientRect().top + window.scrollY;
         const resting = t - st.scrollAt > REST_MS;
         const at = scrollLens(cells, {
