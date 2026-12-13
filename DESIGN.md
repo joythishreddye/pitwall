@@ -164,9 +164,10 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
 - Durations: entrance 300ms, hover and focus 100ms (CSS), data update 150ms, a circuit outline drawing in 1.8 to
   3.5s (a line, not text). Stagger at most 50ms per item.
 - Hovers: a line's background to `hover`, a chip's to `chip-hover` with white text, a nav item's text to white.
-- The boards are still pictures. The homepage keeps one exception (Joythish's answer at the build, Dec 2): the
-  off-season title fight's lines drawing in over 2.4 s, under the final table. The engineer's calls no longer type
-  in; they show at once. Circuit outlines draw in once (a line, not text). None of it runs under reduced motion.
+- The boards are still pictures. The homepage map moves: each outline draws in once on arrival (1.3s, 45ms apart by
+  round), the lens glides after the mouse (or the scroll on a phone) and settles on a track, and in the off-season
+  it tours the map every 3.5s while the mouse is away. Under reduced motion nothing draws in, glides or tours: the
+  lens sits on its track from the first frame and jumps where it's sent. Its label's text shows whole at once.
 - **Motion (`motion/react`) is installed but unused.** Don't add page transitions or `whileHover` with it; new
   motion goes in GSAP.
 
@@ -185,6 +186,8 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   items (48px rows, the active one with a 3px `red` bar on its left); Escape or a link closes it. On the homepage
   ASK jumps to the engineer's question box; on other pages it opens Chat.
   There's no bottom tab bar (open question 3).
+- **On the homepage the shell is light** (`map-chalk` ground, `map-ink` text, a lighter rule); the red ASK keeps
+  white text (`pw-on-red`). Every other page keeps the dark shell.
 - **A page that fills the window under the bar** (Chat) sizes itself by `--pw-header-h` (globals.css: 61px, 65px
   from 1100px, each bar with its rule), never a number of its own.
 - **Footer:** one line in Barlow 13px `muted`: "Unofficial fan project. Not affiliated with Formula 1, the FIA or
@@ -192,52 +195,46 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
 - The sidebar, the breadcrumb bar and the phone tab bar retire with the old shell, on every page at once (the
   shell is shared), so the shell moves in the homepage build.
 
-## The homepage (built first)
-The top story follows the calendar (Decisions, Nov 30): the last race for 3 days after the flag, the next race
-in its last 7 days, news on the other days; with no fresh news, the next race. In the off-season, with no race
-on file ahead and no fresh news, see open question 6.
-- **The hero,** full width: a slanted tag (RACE RESULT, RACE WEEK or TOP STORY; 16px 700 italic), a meta line
-  (17px 600, `meta`, letter spacing 0.09em: "QATAR GRAND PRIX · ROUND 22 OF 23 · SUN 29 NOV"), the name in
-  capitals at hero size and a subline in the story's colour (the team's, `red-text` for the race week, `news`
-  for a top story), a one-paragraph standfirst (Barlow 21px 500, `secondary`, at most 760px wide), then either
-  three stats (38px 700 numbers over 14px labels; numbers the standfirst doesn't already say) or, in race week, the
-  countdown alone (four boxes, DAYS, HRS, MIN and SEC, ticking each second), and two buttons: a filled white one (FULL RESULT, RACE WEEKEND) and an outline one (ASK ABOUT THIS
-  RACE). On the right: the team slab (52% wide, a diagonal clip, the team colour fading to clear, thin white stripes
-  at 7%), the driver photo fading into the ground, and the outlined numeral; in race week, the circuit's outline on
-  a square up to 520px wide (the drawings are square, so a tall track takes the height; it never starts left of the
-  words' column, so it shrinks below about 1320px, to about 370px at 1200px), and most of the band's
-  height above the words on tablets and phones.
-- **After a race,** the podium sits in the hero: three rows, P1 to P3, so it reads as a podium (each a 48px numeral,
-  32px on a phone, the winner's in a filled tile, the face tile, the name in 28px 800 italic, team and grid slot in
-  14px muted, the time or gap in 23px 700). Beside the slab the rows stop short of its foot, so they never run onto
-  the colour; a row under 600px wide shows the surname. Under it, the race in four moments on a lap-by-lap leader bar,
-  hidden until the race's lap and pit data is in.
-- **TEAM RADIO,** the engineer's panel: its title, "YOUR AI RACE ENGINEER" in muted, an italic 18px greeting,
-  then up to 5 lines (above) with the driver's face where one is named. After a race and in race week, news lines
-  sit under FROM THE PADDOCK; on a news day the top story leads and the lines carry the next 3. A story shows
-  once on the page. Under the lines, ASK THE ENGINEER and 4 question chips (Barlow 15px 500, `secondary`), then
-  the question box.
-- **Under the hero, from 1100px,** two columns that end level: TEAM RADIO's (7 parts) and the championships' (5). Race
-  week puts its sessions above TEAM RADIO; after a race the next race (or next season) sits under it, and in the
-  off-season NEXT SEASON does. While the calendar loads, or if it fails, a NEXT RACE panel there says so. When the
-  championships' column is the longer, the part beside TEAM RADIO stretches to its foot, its words in the middle; when
-  TEAM RADIO's is, the championships' rows share the extra height. Neither column leaves a hole. Narrower, one column:
-  the sessions, TEAM RADIO, the championships, then what's next.
-- **Race week's sessions (BEFORE THE RACE):** a panel with a row per session: its day (13 to 14px 700, `muted`), its
-  name (20 to 22px 800 italic, `muted` once it's done), NEXT, LIVE or DONE, and its local time (17 to 18px). The
-  race's row is raised like a table's leader, its day in `red-text`, its name 28 to 32px and its time 19 to 21px 700
-  in white. On a phone the day sits over the name.
-- **The championships:** the drivers' top 5 (and the constructors', after a race and in race week), each row a
-  position numeral (26 to 28px 800 italic; the leader's in a filled tile), the face tile, the code, the full name,
-  the gap to the leader, the points (28px 700) and a CHAMPION badge (13px 700, `ground` text on `title`) once it's
-  settled (the stored standings reach the season's last raced round, never a partial table); FULL STANDINGS links
-  on.
-- **The next race:** ROUND n OF n, the name (48px 800 italic) over "Grand Prix" or, at the last round, "The season
-  finale" (22px 800 italic, `text`), as the hero says it, so "Hungarian" still reads as its race; the circuit line (15px 600 muted), LIGHTS OUT IN
-  in `red-text` over the countdown (the hero's four boxes; 36 to 48px 800 digits, 13px labels), the local start time
-  (16px 600) and the circuit's outline. From 760px wide (under TEAM RADIO on a desktop) the outline, the name and the
-  countdown share one row; narrower, the countdown goes under them.
-- On a phone the same sections stack in the same order, at the phone sizes above.
+## The homepage: the season, mapped (Dec 13, his pick of the three directions)
+The homepage is one picture: the season's tracks on a light page, a round night lens that shows each race
+underneath, one headline, one line and the engineer's ask box (his lean-text rule: no briefing lines, tables or
+next-race panel here; they live on their own pages). Source: `components/home-map/`, the plain parts in
+`lib/season-map.ts`.
+- **Light page, dark site.** The homepage is light top to bottom, the top bar and footer included, on `/` only
+  (`data-home-map` turns the shell's `pw-*` colours light in `globals.css`); every other page stays dark until its
+  own redesign. Its own colours are the `map-*` tokens: `map-chalk` #E6E8E8 (the page), `map-ink` #15171B (lines,
+  headline, the ask box), `map-soft` #4A5058 (the line under the headline), `map-line` #A3A9B0 (the contour rings),
+  `map-night` #0D0F13 (the lens) and `map-night-text` #AEB4BB (small text in the lens). The ask box stays dark
+  (`data-dark` keeps the shell's dark values inside it), so its focus ring is white; elsewhere on `/` it's ink.
+- **The tracks.** Every race of the season, outlines from `lib/constants/circuits.ts` (licences in
+  DATA_LICENSE.md), each sized and centred by its own outline, turned a few degrees and nudged a little so it
+  reads as a map, never enough for two to touch. Each sits in five thin contour rings (`map-line`); the line itself
+  is `map-ink`, 2.2px at the median scale, so every track's rings look the same. Laptop: a grid fitted to the window
+  (8 by 3 at 1440, the last row centred). Under 760px: one zigzag column you scroll through.
+- **The lens.** A circle (at most 170px radius) that shows the same map at night: the track in its winner's team
+  colour with a soft glow, the rings faint in that colour. Under it, the label: Round n (13px 500,
+  `map-night-text`), the race (24px 800 Barlow Condensed, white) and "Winner, Team" (15px 600, the team colour, or
+  white for a team colour not readable as small text, `teamColorAsText`), on `map-night`, clipped to the lens. A race
+  not yet run is grey with "Coming up, 06 Dec". No winner's grid place (his Dec 13 answer 6).
+- **The year's three states** (the briefing's `picture.kind`): the off-season tours the map; race week parks the lens
+  on the next race, its line red and the label counting down ("Lights out in 3d 01:00:00"), the lens 22% bigger (6%
+  on a phone); after a race the lens parks on it, the track in the winner's colour and the podium (1 to 3, each
+  name in its team colour) in the label. On a phone the parked race is first in the column.
+- **Doors.** Where the lens rests (a mouse resting 300ms, a click, a tap, a phone's scroll resting, or Enter on a
+  track in the keyboard list) two 44px controls sit under the lens (over it on the bottom row): "Ask the engineer"
+  (`map-ink` fill, white) fills the ask box with that race's question and focuses it; "Open the race" (outline)
+  links to `/races/{id}`. The lens holds while the mouse stays within 1.6 radii, so the doors can be reached.
+  Every track is a button in a visually hidden list, named "Round 5, Canadian Grand Prix: won by Antonelli,
+  Mercedes".
+- **Words.** The headline in Barlow Condensed 800, 108px at 1440 (`clamp(52px, 7vw, 108px)`, 50px on a phone),
+  line height 0.84, ink with a 14px `map-chalk` stroke behind it so it reads over a track; one line in Barlow 17px
+  500 `map-soft` (15px on a phone). Off-season: "The 2026 season, track by track."; race week: "Abu Dhabi, this
+  Sunday."; after a race: the briefing's title ("Verstappen wins in Abu Dhabi.") and "From fourth on the grid, in
+  the last race of 2026."
+- **The ask box,** bottom right from 1100px (440px wide), under the words on tablets, sticky at the foot on a phone:
+  "Your AI race engineer", "Open the chat" (to `/chat`), the last question and its answer, and the question box
+  with a red slanted Ask. The briefing's first chip is the placeholder; an empty box asks it. The chat is called
+  only when someone asks.
 
 ## Checks
 - `verify.json` (repo root) runs the UI check on every change under `frontend/`: the production build against the
