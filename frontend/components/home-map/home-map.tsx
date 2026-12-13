@@ -1,0 +1,102 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+import { DataLinkDown } from "@/components/data-link-down";
+import { ScannerLine } from "@/components/ui/scanner-line";
+import { useRaceCalendar, useRaceDetail } from "@/lib/hooks/use-races";
+import type { Briefing } from "@/lib/schemas/briefing";
+import { mapState, mapTracks, mapWords, parkedIndex, withRaceWinner } from "@/lib/season-map";
+import { AskBox } from "./ask-box";
+import { SeasonMap } from "./season-map";
+
+/** Loading words in the map's light look. */
+export function MapLoading({ label }: { label: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-3 px-4 py-32">
+      <ScannerLine className="w-full max-w-md" via="via-pw-red" />
+      <p className="font-display text-[14px] font-semibold tracking-[0.12em] text-map-soft">{label}</p>
+    </div>
+  );
+}
+
+/**
+ * The homepage (DESIGN.md, The homepage): the season's tracks under a night lens, one headline, one line and the
+ * engineer's ask box. The briefing picks the point of the year; the season's calendar brings the tracks and winners.
+ */
+export function HomeMap({ briefing }: { briefing: Briefing }) {
+  const state = mapState(briefing);
+  // After a race the season is the race's own; the off-season and race week name it
+  const detail = useRaceDetail(state.kind === "after" ? state.raceId : 0, state.kind === "after");
+  const season = state.kind === "after" ? (detail.data?.season ?? null) : state.season;
+  const calendar = useRaceCalendar(season ?? 0, season != null);
+  const picture = briefing.picture;
+  const tracks = useMemo(() => {
+    const all = mapTracks(calendar.data ?? []);
+    return picture.kind === "podium"
+      ? withRaceWinner(all, picture.raceId, picture.podium.find((s) => s.position === 1))
+      : all;
+  }, [calendar.data, picture]);
+  const parked = parkedIndex(tracks, state);
+  const words = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const [draft, setDraft] = useState("");
+
+  const failed = calendar.isError || detail.isError;
+  if (failed && !calendar.data) {
+    return (
+      <div className="mx-auto w-full max-w-[1440px] px-4 py-8 md:px-10">
+        <DataLinkDown
+          onRetry={() => void (detail.isError ? detail.refetch() : calendar.refetch())}
+          isRetrying={calendar.isFetching || detail.isFetching}
+        />
+      </div>
+    );
+  }
+  if (!calendar.data || season == null) return <MapLoading label="LOADING THE SEASON" />;
+
+  const roundsInSeason = Math.max(0, ...calendar.data.map((r) => r.round));
+  const text = mapWords({
+    state,
+    briefing,
+    season,
+    parked: parked == null ? null : tracks[parked],
+    roundsInSeason,
+  });
+  const podium = picture.kind === "podium" ? picture.podium : [];
+  const ask = (question: string) => {
+    setDraft(question);
+    input.current?.focus({ preventScroll: true });
+  };
+
+  return (
+    <div className="relative flex flex-col min-[760px]:block min-[760px]:min-h-[max(640px,calc(100svh-var(--pw-header-h)))]">
+      <div className="order-2 min-[760px]:contents">
+        <SeasonMap
+          tracks={tracks}
+          state={state}
+          parked={parked}
+          podium={podium}
+          wordsRef={words}
+          onAsk={ask}
+        />
+      </div>
+      <div
+        ref={words}
+        className="contents min-[760px]:pointer-events-none min-[760px]:absolute min-[760px]:inset-x-0 min-[760px]:bottom-0 min-[760px]:z-[3] min-[760px]:grid min-[760px]:grid-cols-[minmax(0,1fr)_minmax(0,440px)] min-[760px]:items-end min-[760px]:gap-x-12 min-[760px]:gap-y-6 min-[760px]:px-[clamp(16px,3vw,44px)] min-[760px]:pb-[clamp(20px,3vw,40px)] min-[760px]:[&>*]:pointer-events-auto"
+      >
+        <div className="relative z-[3] order-1 px-4 pt-5 pb-1 min-[760px]:p-0">
+          <h1 className="flex min-h-[1.68em] items-end font-display text-[50px] leading-[0.84] font-extrabold tracking-[-0.015em] text-balance text-map-ink [paint-order:stroke_fill] [-webkit-text-stroke:14px_var(--color-map-chalk)] min-[760px]:text-[clamp(52px,7vw,108px)]">
+            {text.headline}
+          </h1>
+          <p className="mt-3.5 text-[15px] font-medium text-map-soft [paint-order:stroke_fill] [-webkit-text-stroke:6px_var(--color-map-chalk)] min-[760px]:text-[17px]">
+            <span className="min-[760px]:hidden">{text.phoneLine}</span>
+            <span className="hidden min-[760px]:inline">{text.line}</span>
+          </p>
+        </div>
+        <div className="sticky bottom-0 z-[4] order-3 min-[760px]:static">
+          <AskBox draft={draft} onDraft={setDraft} placeholder={briefing.chips[0] ?? "Ask anything about Formula 1"} inputRef={input} />
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -45,7 +45,7 @@ function Wordmark({ small }: { small?: boolean }) {
           small ? "h-[27px] w-9 [--slant:7px]" : "h-[30px] w-10 [--slant:8px]",
         )}
       >
-        <Radio className="h-[18px] w-[18px] text-pw-strong" strokeWidth={2.2} />
+        <Radio className="h-[18px] w-[18px] text-pw-on-red" strokeWidth={2.2} />
       </span>
       <span
         className={cn(
@@ -66,7 +66,7 @@ function AskButton({ pathname, short }: { pathname: string; short?: boolean }) {
     href,
     "aria-label": short ? "Ask the engineer" : undefined,
     className: cn(
-      "flex h-11 shrink-0 cursor-pointer font-display text-[18px] font-bold italic tracking-[0.05em] text-pw-strong",
+      "flex h-11 shrink-0 cursor-pointer font-display text-[18px] font-bold italic tracking-[0.05em] text-pw-on-red",
       short ? "[--slant:9px]" : "[--slant:10px]",
     ),
   };
@@ -120,7 +120,8 @@ export function SiteHeader() {
   }, [open]);
 
   return (
-    <header className="border-b border-pw-rule bg-pw-ground font-body">
+    // data-shell: the homepage turns the top bar light (globals.css)
+    <header data-shell="" className="border-b border-pw-rule bg-pw-ground font-body">
       {/* The full bar */}
       <div className="mx-auto hidden h-16 w-full max-w-[1440px] items-center gap-10 px-10 min-[1100px]:flex">
         <Wordmark />

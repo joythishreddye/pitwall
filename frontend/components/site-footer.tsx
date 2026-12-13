@@ -8,7 +8,7 @@ const CREDITS = [
 /** Disclaimer and data credits, required by the sources' licenses (DESIGN.md, The shell: Barlow 13px, muted). */
 export function SiteFooter() {
   return (
-    <footer className="border-t border-pw-rule font-body">
+    <footer data-shell="" className="border-t border-pw-rule font-body">
       <div className="mx-auto w-full max-w-[1440px] px-4 pt-[22px] pb-4 text-[13px] leading-relaxed text-pw-muted md:px-10">
         <p>
           Unofficial fan project. Not affiliated with Formula 1, the FIA or Formula One Management. F1 and related

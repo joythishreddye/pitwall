@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
-@theme inline {
-  /* ── The new look (DESIGN.md, option A): the shell and the homepage. The f1-* greys and fonts below stay for
-        the pages not yet rebuilt (DESIGN.md, Known departures) ── */
+/* ── The new look (DESIGN.md, option A): the shell and the pages. Not inline, so the utilities read the variables and
+      the homepage can turn the shell light (the block after Base) ── */
+@theme {
   --color-pw-ground: #0A0B0F;
   --color-pw-panel: #13151B;
   --color-pw-raised: #1A1D25;
@@ -27,6 +27,28 @@
   --color-pw-red-dark: #57000B;
   /* The position tile of P2 and P3 on the hero's podium */
   --color-pw-tile: #2A2E38;
+  /* White on the red fill, whatever the shell's colours (the ASK button) */
+  --color-pw-on-red: #FFFFFF;
+
+  /* ── The homepage map (DESIGN.md, The homepage): a light page under a night lens ── */
+  --color-map-chalk: #E6E8E8;
+  --color-map-ink: #15171B;
+  --color-map-soft: #4A5058;
+  --color-map-line: #A3A9B0;
+  --color-map-night: #0D0F13;
+  --color-map-night-text: #AEB4BB;
+
+  /* Each outline draws itself once on arrival (reduced motion: drawn at once) */
+  --animate-map-draw: map-draw 1.3s cubic-bezier(0.3, 0, 0.2, 1) forwards;
+  @keyframes map-draw {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+}
+
+@theme inline {
+  /* The f1-* greys and fonts below stay for the pages not yet rebuilt (DESIGN.md, Known departures) */
   --font-display: var(--font-barlow-condensed), "Arial Narrow", sans-serif;
   --font-body: var(--font-barlow), system-ui, sans-serif;
 
@@ -82,6 +104,51 @@ body {
   background: var(--color-pw-ground);
   color: var(--color-f1-text);
   font-family: var(--font-body);
+}
+
+/* The homepage is light top to bottom, the top bar and the footer included, while every other page stays dark
+   (DESIGN.md, The homepage). The page marks itself with data-home-map in every state; the shell's colours change
+   only inside the top bar and the footer, so the page's own dark parts (the ask box) keep the dark values */
+html:has([data-home-map]) {
+  color-scheme: light;
+}
+html:has([data-home-map]) body {
+  background: var(--color-map-chalk);
+}
+html:has([data-home-map]) :is([data-shell], [data-home-map]) {
+  --color-pw-ground: #E6E8E8;
+  --color-pw-panel: #F2F3F4;
+  --color-pw-raised: #F2F3F4;
+  --color-pw-raised-2: #DADDE0;
+  --color-pw-hover: #DADDE0;
+  --color-pw-chip-hover: #CDD1D5;
+  --color-pw-rule: #C3C8CD;
+  --color-pw-control-rule: #A3A9B0;
+  --color-pw-strong: #15171B;
+  --color-pw-text: #15171B;
+  --color-pw-secondary: #2E333A;
+  --color-pw-meta: #3A4048;
+  --color-pw-muted: #4A5058;
+  --color-pw-placeholder: #5E646C;
+  --color-pw-red-text: #B80018;
+}
+/* The ask box on the homepage stays dark: the shell's own values again */
+html:has([data-home-map]) [data-home-map] [data-dark] {
+  --color-pw-ground: #0A0B0F;
+  --color-pw-panel: #13151B;
+  --color-pw-raised: #1A1D25;
+  --color-pw-raised-2: #1F232C;
+  --color-pw-hover: #181B22;
+  --color-pw-chip-hover: #2A2F3A;
+  --color-pw-rule: #272B35;
+  --color-pw-control-rule: #343946;
+  --color-pw-strong: #FFFFFF;
+  --color-pw-text: #F4F5F7;
+  --color-pw-secondary: #D5D8DE;
+  --color-pw-meta: #C9CDD5;
+  --color-pw-muted: #A1A7B3;
+  --color-pw-placeholder: #8A909C;
+  --color-pw-red-text: #FF5C6C;
 }
 
 /* The top bar's height with its 1px rule (components/site-header.tsx: the phone bar is 60px below 1100px, the full
