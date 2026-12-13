@@ -385,7 +385,9 @@ export function SeasonMap({
       const big = home != null && n === home;
       const target = R * (big ? (phone ? 1.06 : 1.22) : 1) * (st.on ? 1 : 0);
       lens.r += (target - lens.r) * (reduce ? 1 : 0.08);
-      // Drawn whole: a lens on the last column slides in to stay inside the map (it still shows its track)
+      // Drawn whole: a laptop's lens on the top row sits a little lower to stay inside the map (it still shows its track)
+      if (!phone) lens.y = Math.max(lens.y, lens.r + 6);
+      // and a lens on the last column slides in
       const lx = Math.min(Math.max(lens.x, lens.r + 6), Math.max(lens.r + 6, fieldWidth - lens.r - 6));
       show(n);
       if (night.current) {
