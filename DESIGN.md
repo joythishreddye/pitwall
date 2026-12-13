@@ -207,14 +207,16 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   `map-night` #0D0F13 (the lens) and `map-night-text` #AEB4BB (small text in the lens). The ask box stays dark
   (`data-dark` keeps the shell's dark values inside it), so its focus ring is white; elsewhere on `/` it's ink.
 - **The tracks.** Every race of the season, outlines from `lib/constants/circuits.ts` (licences in
-  DATA_LICENSE.md), each sized and centred by its own outline, turned a few degrees and nudged a little so it
-  reads as a map, never enough for two to touch. Each sits in five thin contour rings (`map-line`); the line itself
+  DATA_LICENSE.md), each sized and centred by its own outline and turned a few degrees so it reads as a map. On a
+  laptop each row is spaced evenly, the same gap between every pair of neighbours (none touching, none far apart). Each sits in five thin contour rings (`map-line`); the line itself
   is `map-ink`, 2.2px at the median scale, so every track's rings look the same. Laptop: a grid fitted to the window
   (8 by 3 at 1440, the last row centred). Under 760px: one zigzag column you scroll through.
 - **The lens.** A circle (at most 170px radius) that shows the same map at night: the track in its winner's team
   colour with a soft glow, the rings faint in that colour. Under it, the label: Round n (13px 500,
   `map-night-text`), the race (24px 800 Barlow Condensed, white) and "Winner, Team" (15px 600, the team colour, or
-  white for a team colour not readable as small text, `teamColorAsText`), on `map-night`, clipped to the lens. A race
+  white for a team colour not readable as small text, `teamColorAsText`), on `map-night`, clipped to the lens. A lens
+  too small for its label (a tablet's smaller cells) shows the label as a caption just under it (over it on the
+  bottom row) instead, so no word is ever cut; the label and the doors stay inside the map's edges. A race
   not yet run is grey with "Coming up, 06 Dec". No winner's grid place (his Dec 13 answer 6).
 - **The year's three states** (the briefing's `picture.kind`): the off-season tours the map; race week parks the lens
   on the next race, its line red and the label counting down ("Lights out in 3d 01:00:00"), the lens 22% bigger (6%
