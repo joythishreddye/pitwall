@@ -145,6 +145,39 @@ test("race week opens on the parked race's doors, first in the column on a phone
   await expect(page.locator("#ask")).toBeInViewport();
 });
 
+test("the lens's label reads whole at every width (inside the lens, or a caption under it) and its doors stay on the map", async ({
+  page,
+}) => {
+  for (const [example, at] of [
+    ["off-season-2026", "2026-12-13T18:00:00Z"],
+    ["race-week-abu-dhabi", "2026-12-03T12:00:00Z"],
+    ["after-race-abu-dhabi", "2026-12-07T12:00:00Z"],
+  ]) {
+    await open(page, example, at);
+    if (example !== "off-season-2026") await expect(doors(page)).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const label = document.querySelector<HTMLElement>("[data-lens-label]");
+          const ring = document.querySelector<HTMLElement>("[data-lens-ring]");
+          const field = document.querySelector<HTMLElement>("[data-map-field]");
+          const door = document.querySelector<HTMLElement>("[data-doors]");
+          if (!label || !ring || !field || !door || getComputedStyle(label).opacity !== "1") return "no lens yet";
+          const f = field.getBoundingClientRect();
+          const d = door.getBoundingClientRect();
+          if (getComputedStyle(door).visibility === "visible" && (d.left < f.left || d.right > f.right)) return "doors off the map";
+          const l = label.getBoundingClientRect();
+          if (getComputedStyle(label).clipPath === "none") return l.left >= f.left && l.right <= f.right ? "whole" : "label off the map";
+          const g = ring.getBoundingClientRect();
+          const [cx, cy, r] = [g.left + g.width / 2, g.top + g.height / 2, (g.width - 10) / 2];
+          const inside = [l.left, l.right].every((x) => [l.top, l.bottom].every((y) => Math.hypot(x - cx, y - cy) <= r + 1));
+          return inside ? "whole" : "label cut by the lens";
+        }),
+      )
+      .toBe("whole");
+  }
+});
+
 test("the ask box answers live through the engineer, only when asked", async ({ page }) => {
   const asked: unknown[] = [];
   await page.route("**/api/v1/chat", (route) => {

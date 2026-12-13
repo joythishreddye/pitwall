@@ -182,6 +182,7 @@ export function SeasonMap({
     const cells = layout.cells;
     const reduce = prefersReducedMotion();
     const phone = geo?.phone ?? false;
+    const fieldWidth = geo?.width ?? 0;
     const R = layout.r;
     // order[k] is the track at cell k; cellOf[track] is its cell
     const cellOf = new Map(order.map((t, k) => [t, k]));
@@ -347,23 +348,41 @@ export function SeasonMap({
         s.transform = `translate(${lens.x}px, ${lens.y}px) translate(-50%, -50%)`;
         s.opacity = lens.r > 4 ? "0.9" : "0";
       }
+      // What sits under the lens (or over it, where the words and the ask box sit below: the bottom row on a
+      // laptop) starts here, so nothing hides behind the ask box or covers the lens
+      const room = layout.height - (geo?.bottom ?? 0);
+      // Centred on the lens, but never past the field's edges (a lens on the last column)
+      const keepIn = (w: number) => Math.min(Math.max(lens.x, w / 2 + 4), Math.max(w / 2 + 4, fieldWidth - w / 2 - 4));
+      let below = lens.y + lens.r + 8;
+      let above = lens.y - lens.r - 8;
       if (label.current) {
-        const s = label.current.style;
-        const h = label.current.offsetHeight;
-        const dy = Math.min(lens.r * 0.36, lens.r * 0.84 - h);
-        s.transform = `translate(${lens.x}px, ${lens.y + dy}px) translate(-50%, 0)`;
-        // The label's dark ground stays inside the lens: clipped to the same circle, in the label's own coordinates
-        s.clipPath = `circle(${lens.r.toFixed(1)}px at 50% ${(-dy).toFixed(1)}px)`;
+        const el = label.current;
+        const s = el.style;
+        const h = el.offsetHeight;
+        const w = el.offsetWidth;
+        const full = R * (big ? (phone ? 1.06 : 1.22) : 1);
+        const at = (r: number) => Math.min(r * 0.36, r * 0.84 - h);
+        // Inside the lens when its lower corners fit the full-size circle; a lens too small for its label (a tablet's
+        // small cells) shows the label as a caption just outside it instead, so no word is ever cut
+        if ((w / 2) ** 2 + (at(full) + h) ** 2 <= full * full) {
+          const dy = at(lens.r);
+          s.transform = `translate(${lens.x}px, ${lens.y + dy}px) translate(-50%, 0)`;
+          // The label's dark ground stays inside the lens: clipped to the same circle, in the label's own coordinates
+          s.clipPath = `circle(${lens.r.toFixed(1)}px at 50% ${(-dy).toFixed(1)}px)`;
+        } else {
+          const up = !phone && lens.y + lens.r + 6 + h + 8 + 52 > room;
+          const top = up ? lens.y - lens.r - 6 - h : lens.y + lens.r + 6;
+          s.transform = `translate(${keepIn(w)}px, ${top}px) translate(-50%, 0)`;
+          s.clipPath = "none";
+          below = top + h + 8;
+          above = top - 8;
+        }
         s.opacity = lens.r > R * 0.8 ? "1" : "0";
       }
       if (doors.current) {
         const s = doors.current.style;
-        // Under the lens, or over it where the words and the ask box sit below (the bottom row on a laptop), so
-        // the doors never hide behind the ask box or cover the lens
-        const below = lens.y + lens.r + 8;
-        const room = layout.height - (geo?.bottom ?? 0);
-        const y = !phone && below + 52 > room ? lens.y - lens.r - 52 : below;
-        s.transform = `translate(${lens.x}px, ${y}px) translate(-50%, 0)`;
+        const y = !phone && below + 52 > room ? above - 44 : below;
+        s.transform = `translate(${keepIn(doors.current.offsetWidth)}px, ${y}px) translate(-50%, 0)`;
         s.visibility = st.selected != null && lens.r > R * 0.5 ? "visible" : "hidden";
       }
       raf = requestAnimationFrame(frame);
@@ -378,7 +397,7 @@ export function SeasonMap({
       el.removeEventListener("click", onClick);
       el.removeEventListener("map-focus", onFocusTrack);
     };
-  }, [layout, order, parked, tracks, geo?.phone, geo?.bottom, state.kind]);
+  }, [layout, order, parked, tracks, geo?.phone, geo?.bottom, geo?.width, state.kind]);
 
   const focusTrack = (track: number) => {
     field.current?.dispatchEvent(new CustomEvent("map-focus", { detail: track }));
@@ -485,11 +504,13 @@ export function SeasonMap({
           </svg>
           <div
             ref={ring}
+            data-lens-ring=""
             aria-hidden="true"
             className="pointer-events-none absolute top-0 left-0 rounded-full border-[1.5px] border-map-ink opacity-0"
           />
           <div
             ref={label}
+            data-lens-label=""
             className="pointer-events-none absolute top-0 left-0 bg-map-night px-1.5 text-center whitespace-nowrap text-white opacity-0"
           >
             {shownTrack && (
