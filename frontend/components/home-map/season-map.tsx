@@ -120,6 +120,7 @@ export function SeasonMap({
   const ring = useRef<HTMLDivElement>(null);
   const label = useRef<HTMLDivElement>(null);
   const doors = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLOListElement>(null);
   const [geo, setGeo] = useState<Geometry | null>(null);
   // The track the label names, and the track whose doors are open
   const [shown, setShown] = useState<number | null>(parked);
@@ -148,10 +149,25 @@ export function SeasonMap({
           : { width: rect.width, height, top: 16, bottom, phone, boxes: boxes! },
       );
     };
-    const ro = new ResizeObserver(measure);
+    // The first measure at once; later ones once the size has rested, so a streaming answer growing the words
+    // re-fits the map once, not on every token (each re-fit sends the lens home)
+    let first = true;
+    let timer = 0;
+    const ro = new ResizeObserver(() => {
+      if (first) {
+        first = false;
+        measure();
+        return;
+      }
+      window.clearTimeout(timer);
+      timer = window.setTimeout(measure, 200);
+    });
     ro.observe(el);
     if (wordsRef.current) ro.observe(wordsRef.current);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      window.clearTimeout(timer);
+    };
   }, [tracks, wordsRef]);
 
   // The order the tracks are laid out in: round order, or on a phone the parked race first
@@ -253,7 +269,8 @@ export function SeasonMap({
       // A track the lens has settled on holds while the mouse stays near it, so the doors under it can be reached
       if (st.locked != null) {
         const c = cells[st.locked];
-        if (Math.hypot(x - c.x, y - c.y) < R * 1.6) return;
+        // (while it's still the nearest: a neighbouring track takes over as soon as the mouse is nearer to it)
+        if (Math.hypot(x - c.x, y - c.y) < R * 1.6 && nearestIndex(cells, x, y) === st.locked) return;
         // A caption and doors outside a small lens hold it too, with the way to them: one box around all three
         const parts = [label.current, doors.current].map((n) => n?.getBoundingClientRect()).filter((r) => !!r && r.width > 0);
         if (parts.length) {
@@ -393,7 +410,9 @@ export function SeasonMap({
         // corners may be clipped, as in the mockup); a lens too small for its words (a tablet's small cells) shows
         // the label as a caption just outside it instead, so no word is ever cut
         const top0 = at(full);
-        const fits = Array.from(el.querySelectorAll<HTMLElement>(":scope > span, :scope > b, :scope > em, :scope > ol > li")).every(
+        // A label taller than its slot below the track (a podium's five lines) would rise over the track it names, so
+        // it shows as a caption too
+        const fits = h <= full * 0.48 && Array.from(el.querySelectorAll<HTMLElement>(":scope > span, :scope > b, :scope > em, :scope > ol > li")).every(
           (line) => {
             const range = document.createRange();
             range.selectNodeContents(line);
@@ -595,6 +614,22 @@ export function SeasonMap({
             ref={doors}
             data-doors=""
             className="invisible absolute top-0 left-0 z-[2] flex gap-1.5 whitespace-nowrap"
+            onKeyDown={(e) => {
+              // The keyboard goes on from the doors to the next track (Shift+Tab back to this one), not to round 1
+              if (e.key !== "Tab" || selected == null) return;
+              const forward = !e.shiftKey && e.target === e.currentTarget.lastElementChild;
+              const back = e.shiftKey && e.target === e.currentTarget.firstElementChild;
+              if (!forward && !back) return;
+              const buttons = list.current?.querySelectorAll("button");
+              const next = buttons?.[back ? selected : selected + 1];
+              if (next) {
+                e.preventDefault();
+                next.focus();
+              } else {
+                // Past the last track: from its button the keyboard leaves the map as usual
+                buttons?.[selected]?.focus();
+              }
+            }}
           >
             {selectedTrack && (
               <>
@@ -617,7 +652,7 @@ export function SeasonMap({
         </>
       )}
       {/* The keyboard's and screen readers' way through the map: each track a button that moves the lens to it */}
-      <ol data-track-list="" aria-label={`The ${tracks[0]?.season ?? ""} season's races`} className="sr-only">
+      <ol ref={list} data-track-list="" aria-label={`The ${tracks[0]?.season ?? ""} season's races`} className="sr-only">
         {tracks.map((t, i) => (
           <li key={t.round}>
             <button type="button" onFocus={() => focusTrack(i)} onClick={() => openDoors(i)}>

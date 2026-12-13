@@ -1,6 +1,6 @@
 ---
 name: PitWall
-look: race broadcast (option A), dark only
+look: race broadcast (option A), dark everywhere but the homepage, which is light (The homepage: the season, mapped)
 status: live from the homepage build (Dec 2, 2026): the shell and the homepage follow it; the other pages are Known departures
 source_of_truth: frontend/app/globals.css (tokens, the pw-* colours and font-display/font-body); this file (rules)
 colors:
@@ -92,7 +92,8 @@ Tokens move to `frontend/app/globals.css` (`@theme`) in the homepage build; use 
 them, never raw hex in components. Team colours come from `lib/constants/teams.ts`.
 
 ## Do
-- **One story per section, said once.** The hero holds the day's top story; no other section repeats it (the
+- **One story per section, said once.** (The hero rules here were the briefing homepage's, retired Dec 13; the
+  homepage now follows The homepage: the season, mapped.) The hero holds the day's top story; no other section repeats it (the
   podium sits in the hero after a race, so the engineer's lines say what no panel shows).
 - **Type does the work.** Headings, labels, buttons, nav and numbers in Barlow Condensed; prose, lines, names in
   lists and captions in Barlow. Headings and buttons are italic 700 or 800; labels are upright 600 or 700 with
@@ -148,12 +149,13 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   avatars and markers.
 - No shadows for elevation, no glassmorphism or `backdrop-blur`. Gradients only in three places: the hero's team
   slab (with its thin diagonal stripes), the face tiles, and the photo's fade into the ground.
-- **One outlined numeral at most per page, on the homepage hero only** (the winner's 1, or a quote mark on a news
+- **One outlined numeral at most per page, on a hero only (the map homepage has none)** (the winner's 1, or a quote mark on a news
   day): 2px white stroke at 20 to 30% opacity, no fill, `aria-hidden`. It's a shape, not text, like a team slab.
   No other faded or watermark text (open question 4).
 - No spring, bounce or overshoot; no hover scale on cards; never animate `width`, `height`, `top` or `left`.
 - No splash screens or marketing copy. One hero, the homepage's; other pages open with a page head (open
-  question 1). No emoji icons (Lucide-style line icons, 16 to 20px, stroke 2, `currentColor`); no light mode.
+  question 1). No emoji icons (Lucide-style line icons, 16 to 20px, stroke 2, `currentColor`); no light mode, except the homepage, light top
+  to bottom (The homepage: the season, mapped).
 - No official F1 or FIA branding, logos or broadcast graphics copied from anyone; the pillar is "Academy", never
   "F1 Academy".
 
@@ -215,7 +217,8 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   colour with a soft glow, the rings faint in that colour. Under it, the label: Round n (13px 500,
   `map-night-text`), the race (24px 800 Barlow Condensed, white) and "Winner, Team" (15px 600, the team colour, or
   white for a team colour not readable as small text, `teamColorAsText`), on `map-night`, clipped to the lens. A lens
-  too small for its label (a tablet's smaller cells) shows the label as a caption just under it (over it on the
+  too small for its label (a tablet's smaller cells), or a label taller than its slot under the track (a podium's five
+  lines, after a race), shows the label as a caption just under it (over it on the
   bottom row) instead, so no word is ever cut; the lens, its label and the doors stay inside the map's edges (a lens on
   the last column slides in a little). On a phone the doors never sit under the sticky ask box. A race
   not yet run is grey with "Coming up, 06 Dec". No winner's grid place (his Dec 13 answer 6).
@@ -226,7 +229,9 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
 - **Doors.** Where the lens rests (a mouse resting 300ms, a click, a tap, a phone's scroll resting, or Enter on a
   track in the keyboard list) two 44px controls sit under the lens (over it on the bottom row): "Ask the engineer"
   (`map-ink` fill, white) fills the ask box with that race's question and focuses it; "Open the race" (outline)
-  links to `/races/{id}`. The lens holds while the mouse stays within 1.6 radii, so the doors can be reached.
+  links to `/races/{id}`. The lens holds while the mouse stays within 1.6 radii and nearest its track (or over its caption and doors), so the
+  doors can be reached and a neighbouring track still takes over; leaving the map lets go. From the doors, Tab goes
+  on to the next track.
   Every track is a button in a visually hidden list, named "Round 5, Canadian Grand Prix: won by Antonelli,
   Mercedes".
 - **Words.** The headline in Barlow Condensed 800, 108px at 1440 (`clamp(52px, 7vw, 108px)`, 50px on a phone),

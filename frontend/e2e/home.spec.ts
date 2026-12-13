@@ -121,6 +121,32 @@ test("the keyboard: Enter on a track opens its doors, and asking fills the box w
   await expect(page.getByRole("textbox", { name: "Ask the race engineer" })).toBeFocused();
 });
 
+test("the keyboard goes on from a track's doors to the next track, not back to round 1", async ({ page }) => {
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  await page.getByRole("button", { name: /^Round 5, Canadian Grand Prix/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(doors(page).getByRole("button", { name: "Ask the engineer" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(doors(page).getByRole("link", { name: "Open the race" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: /^Round 6, Monaco Grand Prix/ })).toBeFocused();
+});
+
+test("a mouse that rests on a track and then moves to its neighbour moves the lens and its doors there", async ({
+  page,
+}) => {
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  // A phone has no mouse: its lens follows the scroll (the phone tests below)
+  if (phone(page)) return;
+  const box = await page.locator("[data-map-field]").boundingBox();
+  const at = (fx: number) => [(box?.x ?? 0) + (box?.width ?? 0) * fx, (box?.y ?? 0) + 60] as const;
+  await page.mouse.move(...at(1 / 16), { steps: 4 });
+  const openRace = doors(page).getByRole("link", { name: "Open the race" });
+  await expect(openRace).toHaveAttribute("href", "/races/174");
+  await page.mouse.move(...at(3 / 16), { steps: 4 });
+  await expect(openRace).toHaveAttribute("href", "/races/175");
+});
+
 test("a click on a track opens its doors (a tap on a phone)", async ({ page }) => {
   await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
   if (phone(page)) {
@@ -163,7 +189,7 @@ test("race week opens on the parked race's doors, first in the column on a phone
   await expect(page.locator("#ask")).toBeInViewport();
 });
 
-test("the lens's label reads whole at every width (inside the lens, or a caption under it) and its doors stay on the map", async ({
+test("the lens's label reads whole at every width (inside the lens under its track, or a caption) and its doors stay on the map", async ({
   page,
 }) => {
   for (const [example, at] of [
@@ -194,6 +220,8 @@ test("the lens's label reads whole at every width (inside the lens, or a caption
             Math.hypot(Math.min(Math.max(cx, d.left), d.right) - x, Math.min(Math.max(cy, d.top), d.bottom) - y);
           if (getComputedStyle(door).visibility === "visible" && nearest(cx, cy) < r - 1) return "doors over the lens";
           if (getComputedStyle(label).clipPath === "none") return l.left >= f.left && l.right <= f.right ? "whole" : "label off the map";
+          // Inside the lens, the label sits under the track it names, never over it (a podium's five lines are a caption)
+          if (l.top < cy + 0.3 * r) return "label over the track";
           // Inside the lens, every line's words sit within the circle (the dark ground's corners may be clipped)
           const lines = Array.from(label.querySelectorAll<HTMLElement>(":scope > span, :scope > b, :scope > em, :scope > ol > li"));
           const inside = lines.every((line) => {
@@ -254,6 +282,8 @@ test("race week past the briefing's validUntil, with no fresh one, stops saying 
 });
 
 test("a calendar that keeps failing shows one notice through its retries, then stops asking", async ({ page }) => {
+  // About 95 seconds of the page's clock, run frame by frame
+  test.setTimeout(90_000);
   let asked = 0;
   await page.route("**/api/v1/seasons/2026/races**", (route) => {
     asked++;
@@ -273,7 +303,8 @@ test("a calendar that keeps failing shows one notice through its retries, then s
     await expect(notice).toBeVisible();
   }
   await expect(notice).toContainText("Still no signal");
-  await page.clock.runFor(120_000);
+  // Two more retry intervals pass with no request
+  await page.clock.runFor(31_000);
   expect(asked).toBe(5);
 });
 
