@@ -216,7 +216,8 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   `map-night-text`), the race (24px 800 Barlow Condensed, white) and "Winner, Team" (15px 600, the team colour, or
   white for a team colour not readable as small text, `teamColorAsText`), on `map-night`, clipped to the lens. A lens
   too small for its label (a tablet's smaller cells) shows the label as a caption just under it (over it on the
-  bottom row) instead, so no word is ever cut; the label and the doors stay inside the map's edges. A race
+  bottom row) instead, so no word is ever cut; the lens, its label and the doors stay inside the map's edges (a lens on
+  the last column slides in a little). On a phone the doors never sit under the sticky ask box. A race
   not yet run is grey with "Coming up, 06 Dec". No winner's grid place (his Dec 13 answer 6).
 - **The year's three states** (the briefing's `picture.kind`): the off-season tours the map; race week parks the lens
   on the next race, its line red and the label counting down ("Lights out in 3d 01:00:00"), the lens 22% bigger (6%

@@ -191,6 +191,38 @@ test("the lens's label reads whole at every width (inside the lens, or a caption
   }
 });
 
+/** Each door is the control under its own centre: nothing (the sticky ask box on a phone) covers it. */
+async function expectDoorsTappable(page: Page) {
+  for (const name of ["Ask the engineer", "Open the race"]) {
+    const control = doors(page).getByRole(name === "Open the race" ? "link" : "button", { name });
+    await expect(control).toBeInViewport();
+    await expect
+      .poll(() =>
+        control.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !!hit && el.contains(hit);
+        }),
+      )
+      .toBe(true);
+  }
+}
+
+test("a parked race's doors can be tapped on arrival, nothing over them, on a tall and a shorter phone screen", async ({
+  page,
+}) => {
+  for (const height of phone(page) ? [900, 844, 740] : [page.viewportSize()?.height ?? 900]) {
+    await page.setViewportSize({ width: page.viewportSize()?.width ?? 390, height });
+    for (const [example, at] of [
+      ["race-week-abu-dhabi", "2026-12-03T12:00:00Z"],
+      ["after-race-abu-dhabi", "2026-12-07T12:00:00Z"],
+    ]) {
+      await open(page, example, at);
+      await expectDoorsTappable(page);
+    }
+  }
+});
+
 test("the ask box answers live through the engineer, only when asked", async ({ page }) => {
   const asked: unknown[] = [];
   await page.route("**/api/v1/chat", (route) => {

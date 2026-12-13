@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useCountdown } from "@/lib/hooks/use-countdown";
-import { countdownBoxes } from "@/lib/home";
+import { ASK_BOX_ID, countdownBoxes } from "@/lib/home";
 import { formatRaceDate } from "@/lib/format";
 import type { PodiumPicture } from "@/lib/schemas/briefing";
 
@@ -338,21 +338,23 @@ export function SeasonMap({
       const big = home != null && n === home;
       const target = R * (big ? (phone ? 1.06 : 1.22) : 1) * (st.on ? 1 : 0);
       lens.r += (target - lens.r) * (reduce ? 1 : 0.08);
+      // Drawn whole: a lens on the last column slides in to stay inside the map (it still shows its track)
+      const lx = Math.min(Math.max(lens.x, lens.r + 6), Math.max(lens.r + 6, fieldWidth - lens.r - 6));
       show(n);
       if (night.current) {
-        night.current.style.clipPath = `circle(${lens.r.toFixed(1)}px at ${lens.x.toFixed(1)}px ${lens.y.toFixed(1)}px)`;
+        night.current.style.clipPath = `circle(${lens.r.toFixed(1)}px at ${lx.toFixed(1)}px ${lens.y.toFixed(1)}px)`;
       }
       if (ring.current) {
         const s = ring.current.style;
         s.width = s.height = `${lens.r * 2 + 10}px`;
-        s.transform = `translate(${lens.x}px, ${lens.y}px) translate(-50%, -50%)`;
+        s.transform = `translate(${lx}px, ${lens.y}px) translate(-50%, -50%)`;
         s.opacity = lens.r > 4 ? "0.9" : "0";
       }
       // What sits under the lens (or over it, where the words and the ask box sit below: the bottom row on a
       // laptop) starts here, so nothing hides behind the ask box or covers the lens
       const room = layout.height - (geo?.bottom ?? 0);
       // Centred on the lens, but never past the field's edges (a lens on the last column)
-      const keepIn = (w: number) => Math.min(Math.max(lens.x, w / 2 + 4), Math.max(w / 2 + 4, fieldWidth - w / 2 - 4));
+      const keepIn = (w: number) => Math.min(Math.max(lx, w / 2 + 4), Math.max(w / 2 + 4, fieldWidth - w / 2 - 4));
       let below = lens.y + lens.r + 8;
       let above = lens.y - lens.r - 8;
       // A caption over the lens puts the doors over the caption too, so neither covers the lens
@@ -379,7 +381,7 @@ export function SeasonMap({
         );
         if (fits) {
           const dy = at(lens.r);
-          s.transform = `translate(${lens.x}px, ${lens.y + dy}px) translate(-50%, 0)`;
+          s.transform = `translate(${lx}px, ${lens.y + dy}px) translate(-50%, 0)`;
           // The label's dark ground stays inside the lens: clipped to the same circle, in the label's own coordinates
           s.clipPath = `circle(${lens.r.toFixed(1)}px at 50% ${(-dy).toFixed(1)}px)`;
         } else {
@@ -395,7 +397,14 @@ export function SeasonMap({
       }
       if (doors.current) {
         const s = doors.current.style;
-        const y = capUp || (!phone && below + 52 > room) ? above - 44 : below;
+        let y = capUp || (!phone && below + 52 > room) ? above - 44 : below;
+        // A phone's sticky ask box sits over the column's foot: on a short screen the doors rise to just above it
+        // (over the lens's rim), so they can always be tapped
+        const ask = phone ? document.getElementById(ASK_BOX_ID) : null;
+        if (ask && field.current) {
+          const limit = ask.getBoundingClientRect().top - field.current.getBoundingClientRect().top - 8 - 44;
+          if (y > limit && limit > lens.y) y = limit;
+        }
         s.transform = `translate(${keepIn(doors.current.offsetWidth)}px, ${y}px) translate(-50%, 0)`;
         s.visibility = st.selected != null && lens.r > R * 0.5 ? "visible" : "hidden";
       }

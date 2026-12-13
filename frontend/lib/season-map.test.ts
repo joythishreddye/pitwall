@@ -287,7 +287,8 @@ describe("the words", () => {
       roundsInSeason: 23,
     });
     expect(after.headline).toBe("Verstappen wins in Abu Dhabi.");
-    expect(after.line).toBe("From fourth on the grid, in the last race of 2026. Tap any track to ask about it.");
+    expect(after.line).toBe("From fourth on the grid, in the last race of 2026. Click any track to ask about it.");
+    expect(after.phoneLine).toBe("From fourth on the grid, in the last race of 2026. Tap any track to ask about it.");
 
     const fromPole = mapWords({
       state: { kind: "after", raceId: 1388 },
@@ -296,7 +297,7 @@ describe("the words", () => {
       parked: { ...abuDhabi, round: 21 },
       roundsInSeason: 23,
     });
-    expect(fromPole.line).toBe("From pole, in round 21 of 23. Tap any track to ask about it.");
+    expect(fromPole.line).toBe("From pole, in round 21 of 23. Click any track to ask about it.");
   });
 });
 

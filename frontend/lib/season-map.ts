@@ -345,7 +345,7 @@ export function mapWords(args: {
     : which;
   return {
     headline: `${briefing.title}.`,
-    line: `${line} Tap any track to ask about it.`.trim(),
+    line: `${line} Click any track to ask about it.`.trim(),
     phoneLine: `${line} Tap any track to ask about it.`.trim(),
   };
 }
