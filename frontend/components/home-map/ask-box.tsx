@@ -110,7 +110,7 @@ export function AskBox({
           onChange={(e) => onDraft(e.target.value)}
           maxLength={2000}
           placeholder={placeholder}
-          className="h-[52px] min-w-0 flex-1 bg-transparent px-3.5 text-[16px] text-pw-strong placeholder:text-pw-placeholder"
+          className="h-[52px] min-w-0 flex-1 text-ellipsis bg-transparent px-3.5 text-[16px] text-pw-strong placeholder:text-pw-placeholder"
         />
         <button
           type="submit"
