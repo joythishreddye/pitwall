@@ -263,8 +263,9 @@ export function SeasonMap({
     };
     // A finger that drags (past a tap's wobble) or a turned wheel is the reader scrolling, however soon after a tap
     let touchY: number | null = null;
-    // A drag or a wheel inside the ask box (its answers scroll on their own) moves the box, not the page
-    const inAsk = (e: Event) => e.target instanceof Element && !!e.target.closest(`#${ASK_BOX_ID}`);
+    // A drag or a wheel inside the ask box's answers scrolls them, not the page (they contain their own overscroll);
+    // anywhere else on the box it's the page
+    const inAsk = (e: Event) => e.target instanceof Element && !!e.target.closest(`#${ASK_BOX_ID} [role="log"]`);
     const onTouchStart = (e: TouchEvent) => {
       touchY = inAsk(e) ? null : (e.touches[0]?.clientY ?? null);
     };

@@ -333,22 +333,6 @@ async function expectLabelClear(page: Page) {
     .toBe("clear");
 }
 
-/** The lens's label is never under the ask box or the doors: clear, or stepped aside while an answer leaves no room. */
-async function expectLabelNotCovered(page: Page) {
-  await expect
-    .poll(() =>
-      page.locator("[data-lens-label]").evaluate((el) => {
-        if (getComputedStyle(el).opacity === "0") return "aside";
-        const r = el.getBoundingClientRect();
-        const over = [document.getElementById("ask"), document.querySelector("[data-doors]")]
-          .map((n) => n?.getBoundingClientRect())
-          .find((o) => o && o.width > 0 && o.top < r.bottom && o.bottom > r.top && o.left < r.right && o.right > r.left);
-        return over ? "covered" : "ok";
-      }),
-    )
-    .not.toBe("covered");
-}
-
 test("a parked race's doors can be tapped on arrival, nothing over them, on a tall and a shorter phone screen", async ({
   page,
 }) => {
@@ -439,7 +423,7 @@ test("the ask box answers live through the engineer, only when asked", async ({ 
   await expect(page.locator("#ask").getByRole("link", { name: "Open the chat" })).toHaveAttribute("href", "/chat");
 });
 
-test("on a short phone, a long answer that raises the ask box leaves the race's doors tappable and its label uncovered", async ({ page }) => {
+test("on a short phone, a long answer that raises the ask box leaves the race's doors tappable and its label in view", async ({ page }) => {
   await page.route("**/api/v1/chat", (route) => {
     const long = "The race came down to the last stint and the tyres. ".repeat(24);
     const events = [{ type: "token", data: long }, { type: "done" }];
@@ -466,7 +450,8 @@ test("on a short phone, a long answer that raises the ask box leaves the race's 
     await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
     await expect(page.getByRole("log", { name: "Answers" })).toContainText("the last stint");
     await expectDoorsTappable(page);
-    await expectLabelNotCovered(page);
+    // The answers get shorter on a short phone, so the label (a podium included) stays in view beside the doors
+    await expectLabelClear(page);
   }
 });
 

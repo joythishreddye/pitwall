@@ -72,7 +72,9 @@ export function AskBox({
           role="log"
           aria-label="Answers"
           aria-busy={isLoading}
-          className="mt-2 flex max-h-[260px] flex-col gap-2 overflow-y-auto"
+          // On a short phone the answers get shorter, so the race's podium and doors keep their room above the box; a
+          // drag at the answers' end doesn't carry on into the page
+          className="mt-2 flex max-h-[clamp(120px,calc(100svh-560px),260px)] flex-col gap-2 overflow-y-auto overscroll-contain min-[760px]:max-h-[260px]"
         >
           {shown.map((m) =>
             m.role === "user" ? (
