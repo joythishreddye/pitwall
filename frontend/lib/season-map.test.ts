@@ -13,8 +13,13 @@ import {
   parkedIndex,
   phoneLayout,
   phoneOrder,
+  labelRadius,
+  labelTop,
   placeOf,
   scrollLens,
+  shortRace,
+  trackArea,
+  trackAt,
   trackLine,
   trackQuestion,
   winnerTextColor,
@@ -125,6 +130,10 @@ describe("fitScale", () => {
 describe("laptopLayout", () => {
   const boxes = Array.from({ length: 23 }, (_, i) => box(300 + (i % 5) * 40, 200 + (i % 3) * 60));
   const layout = laptopLayout(boxes, 1440, 900, 90, 240);
+  const rowsOf = (l: typeof layout, counts: number[]) => {
+    let at = 0;
+    return counts.map((n) => l.cells.slice(at, (at += n)));
+  };
 
   it("makes the mockup's 8 by 3 grid at 1440 and keeps every track inside its own cell", () => {
     const cw = 1440 / 8;
@@ -136,9 +145,11 @@ describe("laptopLayout", () => {
       const a = Math.abs((c.rot * Math.PI) / 180);
       const w = (b.w * Math.cos(a) + b.h * Math.sin(a)) * c.s;
       const h = (b.w * Math.sin(a) + b.h * Math.cos(a)) * c.s;
-      // 74% of the cell, nudged by at most 4%: at least 22% of a cell between neighbours
+      // 74% of the cell's width and 60% of its height: the rest is room between rows for the lens
       expect(w).toBeLessThanOrEqual(cw * 0.74 + 0.01);
-      expect(h).toBeLessThanOrEqual(ch * 0.74 + 0.01);
+      expect(h).toBeLessThanOrEqual(ch * 0.6 + 0.01);
+      expect(c.hw).toBeCloseTo(w / 2, 5);
+      expect(c.hh).toBeCloseTo(h / 2, 5);
       expect(Math.abs(c.rot)).toBeLessThanOrEqual(8);
     }
   });
@@ -150,12 +161,7 @@ describe("laptopLayout", () => {
   });
 
   it("spaces each row evenly: the same gap between every pair of neighbours, the short last row too (his Dec 13 ask)", () => {
-    const span = (i: number) => {
-      const c = layout.cells[i];
-      const a = Math.abs((c.rot * Math.PI) / 180);
-      const w = (boxes[i].w * Math.cos(a) + boxes[i].h * Math.sin(a)) * c.s;
-      return [c.x - w / 2, c.x + w / 2];
-    };
+    const span = (i: number) => [layout.cells[i].x - layout.cells[i].hw, layout.cells[i].x + layout.cells[i].hw];
     const gaps = (from: number, to: number) =>
       Array.from({ length: to - from - 1 }, (_, k) => span(from + k + 1)[0] - span(from + k)[1]);
     const rows = [gaps(0, 8), gaps(8, 16), gaps(16, 23)];
@@ -172,6 +178,95 @@ describe("laptopLayout", () => {
   it("sizes the lens by the cell, at most 170px", () => {
     expect(layout.r).toBeGreaterThan(100);
     expect(layout.r).toBeLessThanOrEqual(170);
+  });
+
+  // A 1440 x 900 window: the map from just under the top bar down to the headline (his Dec 13 look)
+  const real = laptopLayout(boxes, 1440, 828, 16, 264);
+
+  it("leaves the rows above and below clear of a lens on any track: more room between rows, not a smaller lens (his Dec 13 look)", () => {
+    const rows = rowsOf(real, [8, 8, 7]);
+    for (let k = 0; k + 1 < rows.length; k++) {
+      for (const a of rows[k]) {
+        for (const b of rows[k + 1]) {
+          expect(b.y - b.hh - a.y).toBeGreaterThanOrEqual(real.r * 0.95);
+          expect(b.y - (a.y + a.hh)).toBeGreaterThanOrEqual(real.r * 0.95);
+        }
+      }
+    }
+    // As big as the lens he saw on the first build at this size (min(180, 183) x 0.74 = 133), within a few px
+    expect(real.r).toBeGreaterThanOrEqual(128);
+  });
+
+  it("keeps the last row clear of the ask box beside the headline, and still spaces it evenly", () => {
+    // The ask box starts 940px across (1440 - 44 - 440, less a margin)
+    const l = laptopLayout(boxes, 1440, 828, 16, 264, 940);
+    const last = l.cells.filter((c) => c.y > l.cells[l.cells.length - 1].y - 1);
+    expect(last.length).toBeGreaterThan(1);
+    for (const c of last) expect(c.x + c.hw).toBeLessThanOrEqual(940);
+    const gaps = last.slice(1).map((c, k) => c.x - c.hw - (last[k].x + last[k].hw));
+    expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(0.5);
+    expect(Math.min(...gaps)).toBeGreaterThan(20);
+    // The rows keep their room for the lens
+    expect(l.r).toBeGreaterThan(110);
+  });
+});
+
+describe("the tracks' area and the track under the mouse", () => {
+  const cells = [
+    { x: 100, y: 100, rot: 0, s: 1, hw: 40, hh: 30 },
+    { x: 300, y: 100, rot: 0, s: 1, hw: 50, hh: 20 },
+  ];
+
+  it("bounds every track's box, with a margin", () => {
+    expect(trackArea(cells, 10)).toEqual({ left: 50, top: 60, right: 360, bottom: 140 });
+  });
+
+  it("finds a track only over its own box (and the margin), so the cursor is a pointer there and nowhere else", () => {
+    expect(trackAt(cells, 100, 100, 8)).toBe(0);
+    expect(trackAt(cells, 345, 115, 8)).toBe(1);
+    expect(trackAt(cells, 200, 100, 8)).toBeNull();
+    expect(trackAt(cells, 100, 140, 8)).toBeNull();
+  });
+});
+
+describe("the label in the lens", () => {
+  it("shortens a Grand Prix to GP, so the race's name fits the lens", () => {
+    expect(shortRace("United States Grand Prix")).toBe("United States GP");
+    expect(shortRace("Bahrain Grand Prix in Malaysia")).toBe("Bahrain GP in Malaysia");
+    expect(shortRace("Sprint")).toBe("Sprint");
+  });
+
+  it("sits under the track inside the lens, or above it when the words or the ask box are below", () => {
+    // r 100, a label 60 tall: min(36, 84 - 60) = 24 under the centre
+    expect(labelTop(500, 100, 60, Infinity)).toBe(524);
+    // 524 + 60 passes 570: mirrored above the centre, still inside the lens
+    expect(labelTop(500, 100, 60, 570)).toBe(500 - 24 - 60);
+  });
+
+  it("grows the lens until every line of its label fits inside it, never past the most it may be", () => {
+    // Three lines 20px tall, the widest 180px: too wide for a 100px lens at its height
+    const lines = [
+      { half: 40, top: 0, bottom: 20 },
+      { half: 90, top: 20, bottom: 40 },
+      { half: 60, top: 40, bottom: 60 },
+    ];
+    const r = labelRadius(lines, 60, 100, 200);
+    expect(r).toBeGreaterThan(100);
+    const dy = Math.min(r * 0.36, r * 0.84 - 60);
+    for (const l of lines) {
+      const far = Math.max(Math.abs(dy + l.top), Math.abs(dy + l.bottom));
+      expect(l.half ** 2 + far ** 2).toBeLessThanOrEqual(r ** 2);
+    }
+    // Mirrored over the track, the first line is the farthest from the centre: the lens fits that placement too
+    const up = labelRadius(lines, 60, 100, 200, true);
+    const dyUp = Math.min(up * 0.36, up * 0.84 - 60);
+    for (const l of lines) {
+      const far = Math.max(Math.abs(-dyUp - 60 + l.top), Math.abs(-dyUp - 60 + l.bottom));
+      expect(l.half ** 2 + far ** 2).toBeLessThanOrEqual(up ** 2);
+    }
+    // A short label keeps the lens as it is; one that can't fit stops at the most
+    expect(labelRadius([{ half: 20, top: 0, bottom: 20 }], 20, 100, 200)).toBe(100);
+    expect(labelRadius([{ half: 400, top: 0, bottom: 20 }], 20, 100, 200)).toBe(200);
   });
 });
 

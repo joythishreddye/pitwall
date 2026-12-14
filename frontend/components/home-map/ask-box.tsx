@@ -13,8 +13,8 @@ const STORAGE_KEY = "pitwall_home_ask";
 
 /**
  * The engineer's ask box on the homepage map: dark on the light page (data-dark keeps the shell's dark colours). It
- * answers live through the chat, only when someone asks; an empty box asks its placeholder question. The doors on
- * the map fill it with a race's question.
+ * answers live through the chat, only when someone asks; an empty box asks its placeholder question. A click on a
+ * track fills it with that race's question.
  */
 export function AskBox({
   draft,
@@ -72,9 +72,9 @@ export function AskBox({
           role="log"
           aria-label="Answers"
           aria-busy={isLoading}
-          // On a short phone the answers get shorter, so the race's podium and doors keep their room above the box; a
+          // On a short phone the answers get shorter, so the lens and its label keep their room above the box; a
           // drag at the answers' end doesn't carry on into the page
-          className="mt-2 flex max-h-[clamp(120px,calc(100svh-560px),260px)] flex-col gap-2 overflow-y-auto overscroll-contain min-[760px]:max-h-[260px]"
+          className="mt-2 flex max-h-[clamp(120px,calc(100svh-620px),260px)] flex-col gap-2 overflow-y-auto overscroll-contain min-[760px]:max-h-[260px]"
         >
           {shown.map((m) =>
             m.role === "user" ? (

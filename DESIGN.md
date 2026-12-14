@@ -212,28 +212,32 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   DATA_LICENSE.md), each sized and centred by its own outline and turned a few degrees so it reads as a map. On a
   laptop each row is spaced evenly, the same gap between every pair of neighbours (none touching, none far apart). Each sits in five thin contour rings (`map-line`); the line itself
   is `map-ink`, 2.2px at the median scale, so every track's rings look the same. Laptop: a grid fitted to the window
-  (8 by 3 at 1440, the last row centred). Under 760px: one zigzag column you scroll through.
-- **The lens.** A circle (at most 170px radius) that shows the same map at night: the track in its winner's team
-  colour with a soft glow, the rings faint in that colour. Under it, the label: Round n (13px 500,
-  `map-night-text`), the race (24px 800 Barlow Condensed, white) and "Winner, Team" (15px 600, the team colour, or
-  white for a team colour not readable as small text, `teamColorAsText`), on `map-night`, clipped to the lens. A lens
-  too small for its label (a tablet's smaller cells), or a label taller than its slot under the track (a podium's five
-  lines, after a race), shows the label as a caption just under it (over it on the
-  bottom row) instead, so no word is ever cut; the lens, its label and the doors stay inside the map's edges (a lens on
-  the last column slides in a little). On a phone the doors never sit under the sticky ask box. A race
-  not yet run is grey with "Coming up, 06 Dec". No winner's grid place (his Dec 13 answer 6).
+  from under the top bar down to the headline (8 by 3 at 1440, the last row centred), each track at most 74% of its
+  cell's width and 60% of its height, so a lens on one track stays off the rows above and below (his Dec 13 look:
+  more room between rows, not a smaller lens). When an answer raises the ask box beside the headline into the last
+  row, that row moves left of it (9 columns at 1440). Under 760px: one zigzag column you scroll through.
+- **The lens.** A circle (0.74 of a cell's width, at most 170px radius) that shows the same map at night: the track
+  in its winner's team colour with a soft glow, the rings faint in that colour. The label is always inside the lens,
+  never a caption (his Dec 13 look, the mockup's rule): Round n (13px 500, `map-night-text`), the race shortened to
+  "GP" (24px 800 Barlow Condensed, white) and "Winner, Team" (15px 600, the team colour, or white for a team colour
+  not readable as small text, `teamColorAsText`), with no box, a `map-night` text halo so a line under the words
+  never cuts them, clipped to the lens. Its top sits `min(0.36r, 0.84r - height)` under the lens's centre, so it may
+  cover the foot of its track; where that would reach the words or the ask box under it, it mirrors over the centre.
+  A label too wide or tall for the lens (a long name, a podium, a tablet's small cells) grows the lens until every
+  line fits. The lens stays inside the map's edges (a lens on the last column slides in a little). A race not yet run
+  is grey with "Coming up, 06 Dec". No winner's grid place (his Dec 13 answer 6).
 - **The year's three states** (the briefing's `picture.kind`): the off-season tours the map; race week parks the lens
   on the next race, its line red and the label counting down ("Lights out in 3d 01:00:00"), the lens 22% bigger (6%
   on a phone); after a race the lens parks on it, the track in the winner's colour and the podium (1 to 3, each
   name in its team colour) in the label. On a phone the parked race is first in the column.
-- **Doors.** Where the lens rests (a mouse resting 300ms, a click, a tap, a phone's scroll resting, or Enter on a
-  track in the keyboard list) two 44px controls sit under the lens (over it on the bottom row): "Ask the engineer"
-  (`map-ink` fill, white) fills the ask box with that race's question and focuses it; "Open the race" (outline)
-  links to `/races/{id}`. The lens holds while the mouse is inside it or within 1.6 radii and still nearest its track, or over its label and doors, so the
-  doors can be reached and a neighbouring track still takes over; leaving the map lets go. From the doors, Tab goes
-  on to the next track.
+- **Moving and asking (no doors, his Dec 13 look).** The lens follows the mouse only over the tracks (their box,
+  24px round it); below them, over the headline or the ask box, the mouse is a plain pointer and the lens goes back
+  (the tour, or the parked race). Over a track the mouse is a hand. A mouse resting 300ms settles the lens on the
+  nearest track; it holds while the mouse is inside it or within 1.6 radii and still nearest its track, so a
+  neighbouring track still takes over. A click (a tap) on a track fills the ask box with that race's question and
+  focuses it, without sending it. The race's page is reached from Races in the top bar.
   Every track is a button in a visually hidden list, named "Round 5, Canadian Grand Prix: won by Antonelli,
-  Mercedes".
+  Mercedes": focus moves the lens to it, Enter fills the ask box the same way, Tab goes on to the next track.
 - **Words.** The headline in Barlow Condensed 800, 108px at 1440 (`clamp(52px, 7vw, 108px)`, 50px on a phone),
   line height 0.84, ink with a 14px `map-chalk` stroke behind it so it reads over a track; one line in Barlow 17px
   500 `map-soft` (15px on a phone). Off-season: "The 2026 season, track by track."; race week: "Abu Dhabi, this

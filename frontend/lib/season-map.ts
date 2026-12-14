@@ -32,12 +32,14 @@ export interface Box {
   h: number;
 }
 
-/** Where a track sits on screen: its centre, turn (degrees) and scale. */
+/** Where a track sits on screen: its centre, turn (degrees) and scale, and its turned outline's half width and height. */
 export interface Cell {
   x: number;
   y: number;
   rot: number;
   s: number;
+  hw: number;
+  hh: number;
 }
 
 export interface MapLayout {
@@ -148,48 +150,103 @@ export function fitScale(box: Box, rot: number, aw: number, ah: number): number 
   return Math.min(aw / rw, ah / rh);
 }
 
+/** A box's width and height once turned by `rot` degrees. */
+function turned(box: Box, rot: number): { w: number; h: number } {
+  const a = Math.abs((rot * Math.PI) / 180);
+  return { w: box.w * Math.cos(a) + box.h * Math.sin(a), h: box.w * Math.sin(a) + box.h * Math.cos(a) };
+}
+
 /**
  * The laptop grid: the column count (6 to 10) that gives the biggest cells between `top` and `bottom`, each track
- * fitted to 74% of its cell by its own outline and turned a little, each row spaced evenly and the last row centred,
- * so no two touch and none sit far apart.
+ * fitted to 74% of its cell's width and 60% of its height by its own outline and turned a little, each row spaced
+ * evenly and the last row centred, so no two touch and none sit far apart. The rows' extra room keeps a lens on one
+ * track off the rows above and below it (his Dec 13 look: more room between rows, not a smaller lens).
+ *
+ * `avoidLeft`: where the ask box starts, when an answer raises it beside the headline into the last row's band. The
+ * last row then has to fit left of it, so the column count is the biggest whose last row does.
  */
-export function laptopLayout(boxes: Box[], width: number, height: number, top: number, bottom: number): MapLayout {
+export function laptopLayout(
+  boxes: Box[],
+  width: number,
+  height: number,
+  top: number,
+  bottom: number,
+  avoidLeft: number | null = null,
+): MapLayout {
   const n = boxes.length;
   const usable = Math.max(1, height - top - bottom);
-  let best = { cols: 6, rows: Math.ceil(n / 6), size: -1 };
+  let best: { cols: number; rows: number; size: number } | null = null;
   for (let cols = 6; cols <= 10; cols++) {
     const rows = Math.ceil(n / cols);
+    const lastCount = n - (rows - 1) * cols;
+    if (avoidLeft != null && lastCount * (width / cols) > avoidLeft) continue;
     const size = Math.min(width / cols, usable / rows);
-    if (size > best.size) best = { cols, rows, size };
+    if (!best || size > best.size) best = { cols, rows, size };
   }
+  best ??= { cols: 6, rows: Math.ceil(n / 6), size: 0 };
   const { cols, rows } = best;
   const cw = width / cols;
   const ch = usable / rows;
-  // Each track fitted to 74% of its cell by its own outline and turned a little; then each row spaced evenly, the
-  // same gap between every pair of neighbours (his Dec 13 ask: none touching, none far apart)
+  // Each track fitted and turned a little; then each row spaced evenly, the same gap between every pair of
+  // neighbours (his Dec 13 ask: none touching, none far apart)
   const fitted = boxes.map((box, i) => {
     const rot = Math.round((seeded(i + 3) - 0.5) * 16);
-    const s = fitScale(box, rot, cw * 0.74, ch * 0.74);
-    const a = Math.abs((rot * Math.PI) / 180);
-    return { rot, s, w: (box.w * Math.cos(a) + box.h * Math.sin(a)) * s };
+    const s = fitScale(box, rot, cw * 0.74, ch * 0.6);
+    const t = turned(box, rot);
+    return { rot, s, w: t.w * s, h: t.h * s };
   });
   const rowsOf = Array.from({ length: rows }, (_, r) => fitted.slice(r * cols, (r + 1) * cols));
   const sum = (row: typeof fitted) => row.reduce((t, f) => t + f.w, 0);
   // A full row: equal gaps, half a gap at each edge; the short last row takes the full rows' average gap, centred
+  // (or, beside the ask box, from the full rows' left edge)
   const fullGaps = rowsOf.slice(0, -1).map((row) => (width - sum(row)) / row.length);
+  const avgGap = fullGaps.length ? fullGaps.reduce((t, g) => t + g, 0) / fullGaps.length : 0;
   const cells: Cell[] = [];
   rowsOf.forEach((row, r) => {
     const last = r === rows - 1 && rows > 1;
-    const fit = (width - sum(row)) / row.length;
-    const gap = last ? Math.min(fit, fullGaps.reduce((t, g) => t + g, 0) / fullGaps.length) : fit;
-    let x = (width - sum(row) - gap * (row.length - 1)) / 2;
-    row.forEach((f, k) => {
-      const i = r * cols + k;
-      cells.push({ x: x + f.w / 2, y: top + (r + 0.5) * ch + (seeded(i + 7) - 0.5) * ch * 0.08, rot: f.rot, s: f.s });
+    const room = last && avoidLeft != null ? Math.min(width, avoidLeft) : width;
+    const fit = (room - sum(row)) / row.length;
+    const gap = last ? Math.min(fit, avgGap) : fit;
+    const span = sum(row) + gap * (row.length - 1);
+    let x = last && avoidLeft != null ? Math.min(avgGap / 2, (room - span) / 2) : (room - span) / 2;
+    row.forEach((f) => {
+      cells.push({ x: x + f.w / 2, y: top + (r + 0.5) * ch, rot: f.rot, s: f.s, hw: f.w / 2, hh: f.h / 2 });
       x += f.w + gap;
     });
   });
-  return { cells, r: Math.round(Math.min(170, Math.min(cw, ch) * 0.74)), height };
+  // The lens: as big as a cell's width allows, but never reaching the rows above and below (the tracks take 60% of a
+  // row, so 0.72 of a row keeps the lens 0.95 of its radius from the next row's nearest track)
+  return { cells, r: Math.round(Math.min(170, cw * 0.74, ch * 0.72)), height };
+}
+
+/** Whether any track's box (and a margin) reaches into a rectangle that runs to the field's right and bottom edges. */
+export function clashes(cells: Cell[], from: { left: number; top: number }, margin = 8): boolean {
+  return cells.some((c) => c.x + c.hw + margin > from.left && c.y + c.hh + margin > from.top);
+}
+
+/** The box around every track, with a margin: the lens follows the mouse only inside it. */
+export function trackArea(cells: Cell[], margin: number): { left: number; top: number; right: number; bottom: number } {
+  return {
+    left: Math.min(...cells.map((c) => c.x - c.hw)) - margin,
+    top: Math.min(...cells.map((c) => c.y - c.hh)) - margin,
+    right: Math.max(...cells.map((c) => c.x + c.hw)) + margin,
+    bottom: Math.max(...cells.map((c) => c.y + c.hh)) + margin,
+  };
+}
+
+/** The track whose own box (with a margin) is under a point, the nearest if two are; null over the space between. */
+export function trackAt(cells: Cell[], x: number, y: number, margin: number): number | null {
+  let best: number | null = null;
+  let bd = Infinity;
+  cells.forEach((c, i) => {
+    if (Math.abs(x - c.x) > c.hw + margin || Math.abs(y - c.y) > c.hh + margin) return;
+    const d = (c.x - x) ** 2 + (c.y - y) ** 2;
+    if (d < bd) {
+      bd = d;
+      best = i;
+    }
+  });
+  return best;
 }
 
 /** The phone column: one track per row, zigzagging 10% either side of the centre, rows 60% of the width tall. */
@@ -199,12 +256,9 @@ export function phoneLayout(boxes: Box[], width: number): MapLayout {
   const bottom = Math.round(ch * 0.35);
   const cells = boxes.map((box, i) => {
     const rot = Math.round((seeded(i + 3) - 0.5) * 14);
-    return {
-      x: width * (0.5 + (i % 2 ? 0.1 : -0.1)),
-      y: top + (i + 0.5) * ch,
-      rot,
-      s: fitScale(box, rot, width * 0.56, ch * 0.74),
-    };
+    const s = fitScale(box, rot, width * 0.56, ch * 0.74);
+    const t = turned(box, rot);
+    return { x: width * (0.5 + (i % 2 ? 0.1 : -0.1)), y: top + (i + 0.5) * ch, rot, s, hw: (t.w * s) / 2, hh: (t.h * s) / 2 };
   });
   return { cells, r: Math.round(Math.min(width * 0.34, 150)), height: top + boxes.length * ch + bottom };
 }
@@ -216,7 +270,7 @@ export function phoneOrder(count: number, parked: number | null): number[] {
 }
 
 /** The median scale, which the line weights are set against so every track's rings look the same. */
-export function medianScale(cells: Cell[]): number {
+export function medianScale(cells: Pick<Cell, "s">[]): number {
   if (!cells.length) return 0.3;
   const s = cells.map((c) => c.s).sort((a, b) => a - b);
   return s[s.length >> 1];
@@ -266,7 +320,7 @@ export function nearestIndex(cells: Pick<Cell, "x" | "y">[], x: number, y: numbe
   return best;
 }
 
-/** The question "Ask the engineer" puts in the box for a track. */
+/** The question a click (or a tap, or Enter in the keyboard's list) on a track puts in the ask box. */
 export function trackQuestion(track: Pick<MapTrack, "season" | "race" | "winner">): string {
   const race = `the ${track.season} ${track.race}`;
   return track.winner ? `How did ${track.winner.surname} win ${race}?` : `What should I know before ${race}?`;
@@ -275,6 +329,46 @@ export function trackQuestion(track: Pick<MapTrack, "season" | "race" | "winner"
 /** The colour a winner's name takes in the lens: his team's, unless that colour isn't readable as small text. */
 export function winnerTextColor(teamRef: string): string {
   return teamColorAsText(teamRef, false) ? getTeamHexColor(teamRef) : "#FFFFFF";
+}
+
+/** The race's name in the lens: "United States GP", so it fits. */
+export function shortRace(race: string): string {
+  return race.replace(/\bGrand Prix\b/, "GP");
+}
+
+/**
+ * Where the label's top sits for a lens at `y` of radius `r`: just under the centre (the mockup's rule), or, when it
+ * would pass `limit` (the headline on a laptop, the sticky ask box on a phone), mirrored above it. Inside the lens
+ * either way.
+ */
+export function labelTop(y: number, r: number, h: number, limit: number): number {
+  const dy = Math.min(r * 0.36, r * 0.84 - h);
+  return y + dy + h > limit ? y - dy - h : y + dy;
+}
+
+/**
+ * The smallest lens radius, from `base` up to `max`, whose label fits inside it: every line's ends within the
+ * circle at the label's place (`labelTop`'s offset, under the centre or, `above`, mirrored over it). Lines are
+ * measured from the label's top; `half` is half a line's text width. A label that can't fit even at `max` gets `max`.
+ */
+export function labelRadius(
+  lines: { half: number; top: number; bottom: number }[],
+  h: number,
+  base: number,
+  max: number,
+  above = false,
+): number {
+  const fits = (r: number) => {
+    const dy = Math.min(r * 0.36, r * 0.84 - h);
+    // Mirrored, the label's top sits at -(dy + h) from the centre
+    const start = above ? -dy - h : dy;
+    return lines.every((l) => {
+      const far = Math.max(Math.abs(start + l.top), Math.abs(start + l.bottom));
+      return l.half * l.half + far * far <= r * r;
+    });
+  };
+  for (let r = Math.ceil(base); r < max; r++) if (fits(r)) return r === Math.ceil(base) ? base : r;
+  return max;
 }
 
 /** The lens's small line for a track: "Antonelli, Mercedes", or the race's day before it's run. */

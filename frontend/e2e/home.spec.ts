@@ -8,8 +8,8 @@ import { expect, test, type Page } from "@playwright/test";
 //
 // floor-ok: the briefing homepage's tests (its hero, the engineer's lines, both tables, the next-race panel, the
 // chips) went with that page, which his Dec 13 answer 3 removed from the homepage (task 021, AC5); its components
-// stay in the repo, unimported. These tests cover the map's three states, its doors, the keyboard, the phone column
-// and the live ask box.
+// stay in the repo, unimported. These tests cover the map's three states, the lens and its label, a click that
+// fills the ask box, the keyboard, the phone column and the live ask box. The doors went with his Dec 13 look.
 
 test.beforeEach(async ({ context, baseURL }) => {
   const host = new URL(baseURL ?? "http://127.0.0.1").hostname;
@@ -48,7 +48,30 @@ async function open(page: Page, example: string, at: string) {
   await expect(page.locator("[data-map-field] svg").first()).toBeVisible();
 }
 
-const doors = (page: Page) => page.locator("[data-doors]");
+const label = (page: Page) => page.locator("[data-lens-label]");
+/** The label's first line, "Round 23, 06 Dec" or "Round 5": the track the lens is on. */
+const lensRound = (page: Page) => label(page).locator("span").first();
+const roundIs = (n: number) => new RegExp(`^Round ${n}(,|$)`);
+const box = (page: Page) => page.getByRole("textbox", { name: "Ask the race engineer" });
+const field = (page: Page) => page.locator("[data-map-field]");
+/** The k-th track as laid out (round order; on a phone the parked race first). */
+const trackPath = (page: Page, k: number) => page.locator('[data-map-field] path[pathLength="1"]').nth(k);
+
+/** Click (or tap) the middle of the k-th track. */
+async function clickTrack(page: Page, k: number) {
+  await trackPath(page, k).scrollIntoViewIfNeeded();
+  const t = await trackPath(page, k).boundingBox();
+  const f = await field(page).boundingBox();
+  await field(page).click({
+    position: { x: (t?.x ?? 0) - (f?.x ?? 0) + (t?.width ?? 0) / 2, y: (t?.y ?? 0) - (f?.y ?? 0) + (t?.height ?? 0) / 2 },
+  });
+}
+
+/** The middle of the k-th track on screen. */
+async function trackMiddle(page: Page, k: number): Promise<[number, number]> {
+  const t = await trackPath(page, k).boundingBox();
+  return [(t?.x ?? 0) + (t?.width ?? 0) / 2, (t?.y ?? 0) + (t?.height ?? 0) / 2];
+}
 
 test("off-season: the season's 23 tracks, one headline, one line and the ask box, and nothing calls the chat", async ({
   page,
@@ -58,20 +81,18 @@ test("off-season: the season's 23 tracks, one headline, one line and the ask box
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("The 2026 season, track by track.");
   await expect(page.getByRole("list", { name: "The 2026 season's races" }).getByRole("button")).toHaveCount(23);
   await expect(page.getByRole("button", { name: "Round 1, Australian Grand Prix: won by Russell, Mercedes" })).toBeAttached();
-  await expect(page.getByRole("textbox", { name: "Ask the race engineer" })).toHaveAttribute(
-    "placeholder",
-    "How did Antonelli win the 2026 title?",
-  );
-  // The briefing homepage's parts are gone (his Dec 13 answer 3)
+  await expect(box(page)).toHaveAttribute("placeholder", "How did Antonelli win the 2026 title?");
+  // The briefing homepage's parts are gone (his Dec 13 answer 3), and so are the doors (his Dec 13 look)
   await expect(page.locator('section[aria-labelledby="hero-heading"]')).toHaveCount(0);
   await expect(page.getByText("FINAL STANDINGS")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Open the race" })).toHaveCount(0);
   await page.waitForLoadState("networkidle");
   expect(seen.chat).toEqual([]);
   expect(seen.errors).toEqual([]);
   await expect(page).toHaveScreenshot("home-off-season.png", { fullPage: true });
 });
 
-test("race week: the lens parks on the next race with a countdown, and its doors ask about it or open it", async ({
+test("race week: the lens parks on the next race with a countdown, and a click on it puts its question in the box", async ({
   page,
 }) => {
   const seen = watch(page);
@@ -79,263 +100,254 @@ test("race week: the lens parks on the next race with a countdown, and its doors
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Abu Dhabi, this Sunday.");
   const timer = page.getByRole("timer", { name: "Time to the race" });
   await expect(timer).toHaveText("Lights out in 3d 01:00:00");
-  await expect(doors(page).getByRole("link", { name: "Open the race" })).toHaveAttribute("href", "/races/1388");
+  await expect(lensRound(page)).toHaveText(roundIs(23));
+  await expect(label(page)).toContainText("Abu Dhabi GP");
   await expect(page).toHaveScreenshot("home-race-week.png", { fullPage: true });
-  await doors(page).getByRole("button", { name: "Ask the engineer" }).click();
-  await expect(page.getByRole("textbox", { name: "Ask the race engineer" })).toHaveValue(
-    "What should I know before the 2026 Abu Dhabi Grand Prix?",
-  );
+  await clickTrack(page, phone(page) ? 0 : 22);
+  await expect(box(page)).toHaveValue("What should I know before the 2026 Abu Dhabi Grand Prix?");
+  await expect(box(page)).toBeFocused();
+  // Filled, not sent
   expect(seen.chat).toEqual([]);
   expect(seen.errors).toEqual([]);
 });
 
-test("after a race: the race's track lit, its podium in the lens, its winner's question behind the door", async ({
-  page,
-}) => {
+test("after a race: the race's track lit, its podium in the lens, its winner's question a click away", async ({ page }) => {
   const seen = watch(page);
   await open(page, "after-race-abu-dhabi", "2026-12-07T12:00:00Z");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Verstappen wins in Abu Dhabi.");
   await expect(page.locator("[data-map-field] ol").first()).toContainText(["Verstappen"]);
   await expect(page).toHaveScreenshot("home-after-race.png", { fullPage: true });
-  await doors(page).getByRole("button", { name: "Ask the engineer" }).click();
-  await expect(page.getByRole("textbox", { name: "Ask the race engineer" })).toHaveValue(
-    "How did Verstappen win the 2026 Abu Dhabi Grand Prix?",
-  );
-  await expect(doors(page).getByRole("link", { name: "Open the race" })).toHaveAttribute("href", "/races/1388");
+  await clickTrack(page, phone(page) ? 0 : 22);
+  await expect(box(page)).toHaveValue("How did Verstappen win the 2026 Abu Dhabi Grand Prix?");
+  await expect(box(page)).toBeFocused();
+  expect(seen.chat).toEqual([]);
   expect(seen.errors).toEqual([]);
 });
 
-test("the keyboard: Enter on a track opens its doors, and asking fills the box with that race's question", async ({
-  page,
-}) => {
+test("the keyboard: Enter on a track puts that race's question in the box and focuses it", async ({ page }) => {
   await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
   const track = page.getByRole("button", { name: /^Round 5, Canadian Grand Prix/ });
   await track.focus();
+  await expect(lensRound(page)).toHaveText(roundIs(5));
   await page.keyboard.press("Enter");
-  const ask = doors(page).getByRole("button", { name: "Ask the engineer" });
-  await expect(ask).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("textbox", { name: "Ask the race engineer" })).toHaveValue(
-    "How did Antonelli win the 2026 Canadian Grand Prix?",
-  );
-  await expect(page.getByRole("textbox", { name: "Ask the race engineer" })).toBeFocused();
+  await expect(box(page)).toHaveValue("How did Antonelli win the 2026 Canadian Grand Prix?");
+  await expect(box(page)).toBeFocused();
 });
 
-test("the keyboard goes on from a track's doors to the next track, not back to round 1", async ({ page }) => {
-  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
-  await page.getByRole("button", { name: /^Round 5, Canadian Grand Prix/ }).focus();
-  await page.keyboard.press("Enter");
-  await expect(doors(page).getByRole("button", { name: "Ask the engineer" })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(doors(page).getByRole("link", { name: "Open the race" })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: /^Round 6, Monaco Grand Prix/ })).toBeFocused();
-});
-
-test("Shift+Tab from round 1 leaves the map backwards, past its doors", async ({ page }) => {
-  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
-  await page.getByRole("button", { name: /^Round 1, / }).focus();
-  await expect(doors(page).getByRole("link", { name: "Open the race" })).toBeVisible();
-  const inMap = () => page.evaluate(() => !!document.activeElement?.closest("[data-map-field]"));
-  // Round 1's two doors come first on the way back, then the page above the map
-  for (let i = 0; i < 3 && (await inMap()); i++) await page.keyboard.press("Shift+Tab");
-  expect(await inMap()).toBe(false);
-});
-
-test("Tab from the last round's doors leaves the map forwards", async ({ page }) => {
-  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
-  await page.getByRole("button", { name: /^Round 23, / }).focus();
-  await page.keyboard.press("Enter");
-  await expect(doors(page).getByRole("button", { name: "Ask the engineer" })).toBeFocused();
-  const inMap = () => page.evaluate(() => !!document.activeElement?.closest("[data-map-field]"));
-  for (let i = 0; i < 3 && (await inMap()); i++) await page.keyboard.press("Tab");
-  expect(await inMap()).toBe(false);
-});
-
-test("a mouse that rests on a track and then moves to its neighbour moves the lens and its doors there", async ({
+test("the keyboard goes from track to track, and leaves the map at round 1 backwards and the last round forwards", async ({
   page,
 }) => {
   await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
-  // A phone has no mouse: its lens follows the scroll (the phone tests below)
-  if (phone(page)) return;
-  const box = await page.locator("[data-map-field]").boundingBox();
-  const at = (fx: number) => [(box?.x ?? 0) + (box?.width ?? 0) * fx, (box?.y ?? 0) + 60] as const;
-  await page.mouse.move(...at(1 / 16), { steps: 4 });
-  const openRace = doors(page).getByRole("link", { name: "Open the race" });
-  await expect(openRace).toHaveAttribute("href", "/races/174");
-  await page.mouse.move(...at(3 / 16), { steps: 4 });
-  await expect(openRace).toHaveAttribute("href", "/races/175");
+  await page.getByRole("button", { name: /^Round 5, / }).focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: /^Round 6, / })).toBeFocused();
+  const inMap = () => page.evaluate(() => !!document.activeElement?.closest("[data-map-field]"));
+  await page.getByRole("button", { name: /^Round 1, / }).focus();
+  await page.keyboard.press("Shift+Tab");
+  expect(await inMap()).toBe(false);
+  await page.getByRole("button", { name: /^Round 23, / }).focus();
+  await page.keyboard.press("Tab");
+  expect(await inMap()).toBe(false);
 });
 
-test("a click on a track opens its doors (a tap on a phone)", async ({ page }) => {
+test("a mouse that rests on a track and then moves to its neighbour moves the lens there", async ({ page }) => {
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  // A phone has no mouse: its lens follows the scroll (the phone tests below)
+  if (phone(page)) return;
+  await page.mouse.move(...(await trackMiddle(page, 0)), { steps: 4 });
+  await expect(lensRound(page)).toHaveText(roundIs(1));
+  await page.mouse.move(...(await trackMiddle(page, 1)), { steps: 4 });
+  await expect(lensRound(page)).toHaveText(roundIs(2));
+});
+
+test("the lens stays over the tracks: the mouse on the words or the ask box is a plain pointer, and a track's is a hand", async ({
+  page,
+}) => {
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  if (phone(page)) return;
+  const cursor = () => field(page).evaluate((el) => el.style.cursor);
+  const [x0, y0] = await trackMiddle(page, 0);
+  await page.mouse.move(x0, y0, { steps: 4 });
+  await expect.poll(cursor).toBe("pointer");
+  // Between two tracks the mouse is a plain pointer
+  const [x1] = await trackMiddle(page, 1);
+  const a = await trackPath(page, 0).boundingBox();
+  const b = await trackPath(page, 1).boundingBox();
+  await page.mouse.move(((a?.x ?? 0) + (a?.width ?? 0) + (b?.x ?? x1)) / 2, y0, { steps: 2 });
+  await expect.poll(cursor).toBe("");
+  // Down past the last row, over the headline and on to the ask box: the lens stays over the tracks
+  const ask = await page.locator("#ask").boundingBox();
+  const head = await page.getByRole("heading", { level: 1 }).boundingBox();
+  await page.mouse.move((head?.x ?? 0) + 60, (head?.y ?? 0) + (head?.height ?? 0) / 2, { steps: 8 });
+  await page.mouse.move((ask?.x ?? 0) + (ask?.width ?? 0) / 2, (ask?.y ?? 0) + (ask?.height ?? 0) / 2, { steps: 8 });
+  const lowest = await page
+    .locator('[data-map-field] path[pathLength="1"]')
+    .evaluateAll((paths) => Math.max(...paths.map((p) => p.getBoundingClientRect().bottom)));
+  const ringY = () =>
+    page.locator("[data-lens-ring]").evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return r.top + r.height / 2;
+    });
+  for (let i = 0; i < 4; i++) {
+    expect(await ringY()).toBeLessThanOrEqual(lowest + 26);
+    await page.waitForTimeout(150);
+  }
+});
+
+test("the map runs down to the headline, and an answer beside it never covers a track", async ({ page }) => {
+  if (phone(page)) return;
+  await longAnswers(page);
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  const check = () =>
+    page.evaluate(() => {
+      const h1 = document.querySelector("h1");
+      const ask = document.getElementById("ask")?.getBoundingClientRect();
+      if (!h1 || !ask) return "missing";
+      const range = document.createRange();
+      range.selectNodeContents(h1);
+      const headTop = range.getBoundingClientRect().top;
+      const tracks = Array.from(document.querySelectorAll('[data-map-field] path[pathLength="1"]')).map((p) =>
+        p.getBoundingClientRect(),
+      );
+      const lowest = Math.max(...tracks.map((t) => t.bottom));
+      if (tracks.some((t) => t.right > ask.left && t.bottom > ask.top && t.left < ask.right && t.top < ask.bottom))
+        return "a track under the ask box";
+      if (lowest > headTop) return "a track under the headline";
+      return headTop - lowest < 90 ? "close" : `a gap of ${Math.round(headTop - lowest)}px`;
+    });
+  await expect.poll(check).toBe("close");
+  await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
+  await expect(page.getByRole("log", { name: "Answers" })).toContainText("the last stint");
+  await expect.poll(check, { timeout: 5000 }).toBe("close");
+});
+
+test("a click on a track puts its question in the box (a tap on a phone)", async ({ page }) => {
   await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
   if (phone(page)) {
-    // On a phone the scroll picks the track: at rest, the lens settles on the first and its doors open
-    await expect(doors(page).getByRole("link", { name: "Open the race" })).toHaveAttribute("href", "/races/174");
-    return;
+    // On a phone the scroll picks the track: at rest, the lens settles on the first
+    await expect(lensRound(page)).toHaveText(roundIs(1));
   }
-  const field = page.locator("[data-map-field]");
-  const box = await field.boundingBox();
-  // The top-left track is round 1
-  await field.click({ position: { x: (box?.width ?? 0) / 16, y: 60 } });
-  await expect(doors(page).getByRole("link", { name: "Open the race" })).toHaveAttribute("href", "/races/174");
+  await clickTrack(page, 0);
+  await expect(lensRound(page)).toHaveText(roundIs(1));
+  await expect(box(page)).toHaveValue("How did Russell win the 2026 Australian Grand Prix?");
+  await expect(box(page)).toBeFocused();
 });
 
 test("on a phone, a swipe right after a tap lets the lens go, so it follows the scroll again", async ({ page }) => {
   if (!phone(page)) return;
   await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
-  const openRace = doors(page).getByRole("link", { name: "Open the race" });
-  await expect(openRace).toHaveAttribute("href", "/races/174");
+  await expect(lensRound(page)).toHaveText(roundIs(1));
   // Tap the third track down the column, then swipe at once: the finger drags, and the page scrolls within moments
-  const field = page.locator("[data-map-field]");
-  const third = await page.locator('[data-map-field] path[pathLength="1"]').nth(2).boundingBox();
-  const box = await field.boundingBox();
-  await field.click({
-    position: { x: (third?.x ?? 0) - (box?.x ?? 0) + (third?.width ?? 0) / 2, y: (third?.y ?? 0) - (box?.y ?? 0) + (third?.height ?? 0) / 2 },
-  });
-  const tapped = await openRace.getAttribute("href");
-  expect(tapped).not.toBe("/races/174");
+  await clickTrack(page, 2);
+  await expect(lensRound(page)).toHaveText(roundIs(3));
   await page.evaluate(() => {
     const at = (y: number) => [new Touch({ identifier: 1, target: document.body, clientX: 200, clientY: y })];
     window.dispatchEvent(new TouchEvent("touchstart", { touches: at(600), bubbles: true }));
     window.dispatchEvent(new TouchEvent("touchmove", { touches: at(560), bubbles: true }));
     window.scrollBy(0, 2400);
   });
-  // At rest, the lens and its doors are on a track the scroll reached, not the tapped one
-  await expect(openRace).toBeVisible();
-  await expect.poll(() => openRace.getAttribute("href"), { timeout: 4000 }).not.toBe(tapped);
+  // At rest, the lens is on a track the scroll reached, not the tapped one
+  await expect(lensRound(page)).not.toHaveText(roundIs(3), { timeout: 4000 });
 });
 
 test("race week: a mouse that rests on another track and then leaves the map sends the lens back to the race", async ({
   page,
 }) => {
   await open(page, "race-week-abu-dhabi", "2026-12-03T12:00:00Z");
-  const open1388 = doors(page).getByRole("link", { name: "Open the race" });
-  await expect(open1388).toHaveAttribute("href", "/races/1388");
+  await expect(lensRound(page)).toHaveText(roundIs(23));
   // A phone has no mouse: its lens stays on the race until the scroll or a tap moves it (the tests above)
   if (phone(page)) return;
-  const box = await page.locator("[data-map-field]").boundingBox();
-  // Rest on the top-left track (round 1) until its doors open
-  await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) / 16, (box?.y ?? 0) + 60, { steps: 4 });
-  await expect(open1388).toHaveAttribute("href", "/races/174");
-  // Leave upwards, inside the hold radius, to the top bar
-  await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) / 16, 4, { steps: 4 });
-  await expect(open1388).toHaveAttribute("href", "/races/1388", { timeout: 6000 });
+  const [x, y] = await trackMiddle(page, 0);
+  await page.mouse.move(x, y, { steps: 4 });
+  await expect(lensRound(page)).toHaveText(roundIs(1));
+  // Leave upwards to the top bar
+  await page.mouse.move(x, 4, { steps: 4 });
+  await expect(lensRound(page)).toHaveText(roundIs(23), { timeout: 6000 });
 });
 
-test("race week: a resize right after the mouse leaves still brings back the race's doors", async ({ page }) => {
+test("race week: a resize right after the mouse leaves still brings the lens back to the race", async ({ page }) => {
   await open(page, "race-week-abu-dhabi", "2026-12-03T12:00:00Z");
-  const openRace = doors(page).getByRole("link", { name: "Open the race" });
-  await expect(openRace).toHaveAttribute("href", "/races/1388");
-  // A phone has no mouse: its lens follows the scroll (the phone tests)
+  await expect(lensRound(page)).toHaveText(roundIs(23));
   if (phone(page)) return;
-  const box = await page.locator("[data-map-field]").boundingBox();
   const size = page.viewportSize() ?? { width: 1440, height: 900 };
-  await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) / 16, (box?.y ?? 0) + 60, { steps: 4 });
-  await expect(openRace).toHaveAttribute("href", "/races/174");
-  await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) / 16, 4, { steps: 2 });
+  const [x, y] = await trackMiddle(page, 0);
+  await page.mouse.move(x, y, { steps: 4 });
+  await expect(lensRound(page)).toHaveText(roundIs(1));
+  await page.mouse.move(x, 4, { steps: 2 });
   await page.setViewportSize({ width: size.width - 40, height: size.height });
-  await expect(openRace).toHaveAttribute("href", "/races/1388", { timeout: 6000 });
-  await expect(doors(page)).toBeVisible();
+  await expect(lensRound(page)).toHaveText(roundIs(23), { timeout: 6000 });
+  await expectLabelClear(page);
 });
 
-test("race week opens on the parked race's doors, first in the column on a phone, and the ask box stays in view", async ({
+test("race week opens on the parked race, first in the column on a phone, and the ask box stays in view", async ({
   page,
 }) => {
   await open(page, "race-week-abu-dhabi", "2026-12-03T12:00:00Z");
-  await expect(doors(page).getByRole("link", { name: "Open the race" })).toHaveAttribute("href", "/races/1388");
-  await expect(doors(page)).toBeInViewport();
+  await expect(lensRound(page)).toHaveText(roundIs(23));
+  await expect(label(page)).toBeInViewport();
   // On a phone the column scrolls under a sticky ask box; on a laptop the page fits the window
   await page.mouse.wheel(0, 1500);
   await expect(page.locator("#ask")).toBeInViewport();
 });
 
-test("the lens's label reads whole at every width (inside the lens under its track, or a caption) and its doors stay on the map", async ({
-  page,
-}) => {
+test("the lens's label is always inside the lens, every line whole, at every width (his Dec 13 look)", async ({ page }) => {
   for (const [example, at] of [
     ["off-season-2026", "2026-12-13T18:00:00Z"],
     ["race-week-abu-dhabi", "2026-12-03T12:00:00Z"],
     ["after-race-abu-dhabi", "2026-12-07T12:00:00Z"],
   ]) {
     await open(page, example, at);
-    if (example !== "off-season-2026") await expect(doors(page)).toBeVisible();
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const label = document.querySelector<HTMLElement>("[data-lens-label]");
-          const ring = document.querySelector<HTMLElement>("[data-lens-ring]");
-          const field = document.querySelector<HTMLElement>("[data-map-field]");
-          const door = document.querySelector<HTMLElement>("[data-doors]");
-          if (!label || !ring || !field || !door || getComputedStyle(label).opacity !== "1") return "no lens yet";
-          const f = field.getBoundingClientRect();
-          const d = door.getBoundingClientRect();
-          if (getComputedStyle(door).visibility === "visible" && (d.left < f.left || d.right > f.right)) return "doors off the map";
-          const l = label.getBoundingClientRect();
-          const g = ring.getBoundingClientRect();
-          // The doors cover neither the label nor the lens
-          const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-          if (getComputedStyle(door).visibility === "visible" && overlaps(d, l)) return "doors over the label";
-          const [cx, cy, r] = [g.left + g.width / 2, g.top + g.height / 2, (g.width - 10) / 2];
-          const nearest = (x: number, y: number) =>
-            Math.hypot(Math.min(Math.max(cx, d.left), d.right) - x, Math.min(Math.max(cy, d.top), d.bottom) - y);
-          if (getComputedStyle(door).visibility === "visible" && nearest(cx, cy) < r - 1) return "doors over the lens";
-          if (getComputedStyle(label).clipPath === "none") return l.left >= f.left && l.right <= f.right ? "whole" : "label off the map";
-          // Inside the lens, the label sits under the track it names, never over it (a podium's five lines are a caption)
-          if (l.top < cy + 0.3 * r) return "label over the track";
-          // Inside the lens, every line's words sit within the circle (the dark ground's corners may be clipped)
-          const lines = Array.from(label.querySelectorAll<HTMLElement>(":scope > span, :scope > b, :scope > em, :scope > ol > li"));
-          const inside = lines.every((line) => {
-            const range = document.createRange();
-            range.selectNodeContents(line);
-            const t = range.getBoundingClientRect();
-            return [t.left, t.right].every((x) => [t.top, t.bottom].every((y) => Math.hypot(x - cx, y - cy) <= r + 1));
-          });
-          return lines.length && inside ? "whole" : "label cut by the lens";
-        }),
-      )
-      .toBe("whole");
+    await expect.poll(() => labelInLens(page)).toBe("inside");
+  }
+  // And for every track the keyboard reaches: the longest names, the podium
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  for (let round = 1; round <= 23; round++) {
+    await page.getByRole("button", { name: new RegExp(`^Round ${round}, `) }).focus();
+    await expect(lensRound(page)).toHaveText(roundIs(round));
+    await expect.poll(() => labelInLens(page), { message: `round ${round}` }).toBe("inside");
   }
 });
 
-/** Each door is the control under its own centre: nothing (the sticky ask box on a phone) covers it. */
-async function expectDoorsTappable(page: Page) {
-  for (const name of ["Ask the engineer", "Open the race"]) {
-    const control = doors(page).getByRole(name === "Open the race" ? "link" : "button", { name });
-    await expect(control).toBeInViewport();
-    await expect
-      .poll(() =>
-        control.evaluate((el) => {
-          const r = el.getBoundingClientRect();
-          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-          return !!hit && el.contains(hit);
-        }),
-      )
-      .toBe(true);
-  }
+/** "inside" when every line of the lens's label sits within the lens's circle and the label shows. */
+function labelInLens(page: Page) {
+  return page.evaluate(() => {
+    const label = document.querySelector<HTMLElement>("[data-lens-label]");
+    const ring = document.querySelector<HTMLElement>("[data-lens-ring]");
+    if (!label || !ring || getComputedStyle(label).opacity !== "1") return "no lens yet";
+    const g = ring.getBoundingClientRect();
+    const [cx, cy, r] = [g.left + g.width / 2, g.top + g.height / 2, (g.width - 10) / 2];
+    const lines = Array.from(label.querySelectorAll<HTMLElement>(":scope > span, :scope > b, :scope > em, :scope > ol > li"));
+    const out = lines.find((line) => {
+      const range = document.createRange();
+      range.selectNodeContents(line);
+      const t = range.getBoundingClientRect();
+      return ![t.left, t.right].every((x) => [t.top, t.bottom].every((y) => Math.hypot(x - cx, y - cy) <= r + 1));
+    });
+    return lines.length && !out ? "inside" : `"${out?.textContent ?? ""}" outside the lens`;
+  });
 }
 
-/** The lens's label (in the lens or as a caption) is on screen and nothing covers it: not the ask box, not the doors. */
+/** The lens's label is on screen and nothing covers it: not the ask box, not the headline's words. */
 async function expectLabelClear(page: Page) {
-  const label = page.locator("[data-lens-label]");
-  await expect.poll(() => label.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+  await expect.poll(() => label(page).evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
   await expect
     .poll(() =>
-      label.evaluate((el) => {
+      label(page).evaluate((el) => {
         const r = el.getBoundingClientRect();
         if (r.top < 0 || r.bottom > window.innerHeight) return "off screen";
-        const over = [document.getElementById("ask"), document.querySelector("[data-doors]")]
-          .map((n) => n?.getBoundingClientRect())
-          .find((o) => o && o.width > 0 && o.top < r.bottom && o.bottom > r.top && o.left < r.right && o.right > r.left);
+        const h1 = document.querySelector("h1");
+        const range = document.createRange();
+        if (h1) range.selectNodeContents(h1);
+        const over = [document.getElementById("ask")?.getBoundingClientRect(), h1 ? range.getBoundingClientRect() : undefined].find(
+          (o) => o && o.width > 0 && o.top < r.bottom && o.bottom > r.top && o.left < r.right && o.right > r.left,
+        );
         return over ? "covered" : "clear";
       }),
     )
     .toBe("clear");
 }
 
-test("a parked race's doors can be tapped on arrival, nothing over them, on a tall and a shorter phone screen", async ({
-  page,
-}) => {
+test("a parked race's label is in view and clear on arrival, on a tall and a shorter phone screen", async ({ page }) => {
   for (const height of phone(page) ? [900, 844, 740] : [page.viewportSize()?.height ?? 900]) {
     await page.setViewportSize({ width: page.viewportSize()?.width ?? 390, height });
     for (const [example, at] of [
@@ -343,8 +355,8 @@ test("a parked race's doors can be tapped on arrival, nothing over them, on a ta
       ["after-race-abu-dhabi", "2026-12-07T12:00:00Z"],
     ]) {
       await open(page, example, at);
-      await expectDoorsTappable(page);
       await expectLabelClear(page);
+      await expect.poll(() => labelInLens(page)).toBe("inside");
     }
   }
 });
@@ -423,38 +435,6 @@ test("the ask box answers live through the engineer, only when asked", async ({ 
   await expect(page.locator("#ask").getByRole("link", { name: "Open the chat" })).toHaveAttribute("href", "/chat");
 });
 
-test("on a short phone, a long answer that raises the ask box leaves the race's doors tappable and its label in view", async ({ page }) => {
-  await page.route("**/api/v1/chat", (route) => {
-    const long = "The race came down to the last stint and the tyres. ".repeat(24);
-    const events = [{ type: "token", data: long }, { type: "done" }];
-    return route.fulfill({
-      status: 200,
-      contentType: "text/event-stream",
-      body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""),
-    });
-  });
-  if (phone(page)) await page.setViewportSize({ width: page.viewportSize()?.width ?? 390, height: 740 });
-  // Race week's label and after a race's podium (a caption over the lens on a phone)
-  for (const [example, at] of [
-    ["race-week-abu-dhabi", "2026-12-03T12:00:00Z"],
-    ["after-race-abu-dhabi", "2026-12-07T12:00:00Z"],
-  ]) {
-    // Each state starts with no answer kept from the last
-    await page.goto("about:blank");
-    await page.context().clearCookies();
-    await page.evaluate(() => sessionStorage.clear()).catch(() => {});
-    await open(page, example, at);
-    await page.evaluate(() => sessionStorage.clear());
-    await page.reload();
-    await expectDoorsTappable(page);
-    await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
-    await expect(page.getByRole("log", { name: "Answers" })).toContainText("the last stint");
-    await expectDoorsTappable(page);
-    // The answers get shorter on a short phone, so the label (a podium included) stays in view beside the doors
-    await expectLabelClear(page);
-  }
-});
-
 /** A chat that answers at length, raising the ask box. */
 async function longAnswers(page: Page) {
   await page.route("**/api/v1/chat", (route) => {
@@ -468,13 +448,36 @@ async function longAnswers(page: Page) {
   });
 }
 
-test("on a taller phone after a race, a long answer leaves the podium and the doors both in view", async ({ page }) => {
+test("on a short phone, a long answer that raises the ask box leaves the race's label in view", async ({ page }) => {
+  await longAnswers(page);
+  if (phone(page)) await page.setViewportSize({ width: page.viewportSize()?.width ?? 390, height: 740 });
+  // Race week's label and after a race's podium
+  for (const [example, at] of [
+    ["race-week-abu-dhabi", "2026-12-03T12:00:00Z"],
+    ["after-race-abu-dhabi", "2026-12-07T12:00:00Z"],
+  ]) {
+    // Each state starts with no answer kept from the last
+    await page.goto("about:blank");
+    await page.context().clearCookies();
+    await page.evaluate(() => sessionStorage.clear()).catch(() => {});
+    await open(page, example, at);
+    await page.evaluate(() => sessionStorage.clear());
+    await page.reload();
+    await expectLabelClear(page);
+    await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
+    await expect(page.getByRole("log", { name: "Answers" })).toContainText("the last stint");
+    // The answers get shorter on a short phone, so the label (a podium included) stays in view
+    await expectLabelClear(page);
+    await expect.poll(() => labelInLens(page)).toBe("inside");
+  }
+});
+
+test("on a taller phone after a race, a long answer leaves the podium in view", async ({ page }) => {
   if (!phone(page)) return;
   await longAnswers(page);
   await open(page, "after-race-abu-dhabi", "2026-12-07T12:00:00Z");
   await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
   await expect(page.getByRole("log", { name: "Answers" })).toContainText("the last stint");
-  await expectDoorsTappable(page);
   await expectLabelClear(page);
 });
 
@@ -482,15 +485,8 @@ test("on a phone, a drag inside the ask box's answers keeps the tapped track", a
   if (!phone(page)) return;
   await longAnswers(page);
   await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
-  const field = page.locator("[data-map-field]");
-  const second = await page.locator('[data-map-field] path[pathLength="1"]').nth(1).boundingBox();
-  const box = await field.boundingBox();
-  await field.click({
-    position: { x: (second?.x ?? 0) - (box?.x ?? 0) + (second?.width ?? 0) / 2, y: (second?.y ?? 0) - (box?.y ?? 0) + (second?.height ?? 0) / 2 },
-  });
-  const openRace = doors(page).getByRole("link", { name: "Open the race" });
-  const tapped = await openRace.getAttribute("href");
-  await doors(page).getByRole("button", { name: "Ask the engineer" }).click();
+  await clickTrack(page, 1);
+  await expect(lensRound(page)).toHaveText(roundIs(2));
   await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
   const log = page.getByRole("log", { name: "Answers" });
   await expect(log).toContainText("the last stint");
@@ -501,7 +497,7 @@ test("on a phone, a drag inside the ask box's answers keeps the tapped track", a
     el.scrollTop += 100;
   });
   await page.waitForTimeout(1500);
-  await expect(openRace).toHaveAttribute("href", tapped ?? "");
+  await expect(lensRound(page)).toHaveText(roundIs(2));
 });
 
 test("the homepage is light, top bar and footer included, and other pages stay dark", async ({ page }) => {
