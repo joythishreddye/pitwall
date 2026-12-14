@@ -388,3 +388,10 @@ test("the homepage is light, top bar and footer included, and other pages stay d
   await page.goto("/standings");
   expect(await bg("header")).toBe("rgb(10, 11, 15)");
 });
+
+test("a phone's browser bar takes the light top bar's colour on the homepage, and the dark one elsewhere", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#E6E8E8");
+  await page.goto("/standings");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#0A0B0F");
+});
