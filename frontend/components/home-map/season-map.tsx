@@ -263,15 +263,17 @@ export function SeasonMap({
     };
     // A finger that drags (past a tap's wobble) or a turned wheel is the reader scrolling, however soon after a tap
     let touchY: number | null = null;
+    // A drag or a wheel inside the ask box (its answers scroll on their own) moves the box, not the page
+    const inAsk = (e: Event) => e.target instanceof Element && !!e.target.closest(`#${ASK_BOX_ID}`);
     const onTouchStart = (e: TouchEvent) => {
-      touchY = e.touches[0]?.clientY ?? null;
+      touchY = inAsk(e) ? null : (e.touches[0]?.clientY ?? null);
     };
     const onTouchMove = (e: TouchEvent) => {
       const y = e.touches[0]?.clientY;
       if (phone && touchY != null && y != null && Math.abs(y - touchY) > 10) st.locked = null;
     };
-    const onWheel = () => {
-      if (phone) st.locked = null;
+    const onWheel = (e: WheelEvent) => {
+      if (phone && !inAsk(e)) st.locked = null;
     };
     const el = field.current;
     const onMove = (e: PointerEvent) => {
@@ -428,6 +430,7 @@ export function SeasonMap({
       let above = lens.y - lens.r - 8;
       // A caption over the lens puts the doors over the caption too, so neither covers the lens
       let capUp = false;
+      let capBottom = 0;
       if (label.current) {
         const el = label.current;
         const s = el.style;
@@ -465,6 +468,7 @@ export function SeasonMap({
           s.transform = `translate(${keepIn(w)}px, ${top}px) translate(-50%, 0)`;
           s.clipPath = "none";
           if (!up || !phone) below = top + h + 8;
+          capBottom = top + h;
           above = top - 8;
           capUp = up;
         }
@@ -478,8 +482,17 @@ export function SeasonMap({
         // (over the lens's rim), so they can always be tapped
         if (phone && Number.isFinite(askTop)) {
           const limit = askTop - 8 - 44;
-          // When an answer has raised the ask box past the lens's middle, the doors go over the lens instead
-          if (y > limit) y = limit > lens.y ? limit : lens.y - lens.r - 8 - 44;
+          if (y > limit) {
+            if (capUp) {
+              // The caption is over the lens: the doors go between it and the ask box. When an answer leaves no room
+              // for both, the caption gives way while the answer is open and the doors stay tappable
+              y = limit;
+              if (limit < capBottom + 8 && label.current) label.current.style.opacity = "0";
+            } else {
+              // When an answer has raised the ask box past the lens's middle, the doors go over the lens instead
+              y = limit > lens.y ? limit : lens.y - lens.r - 8 - 44;
+            }
+          }
         }
         s.transform = `translate(${keepIn(doors.current.offsetWidth)}px, ${y}px) translate(-50%, 0)`;
         s.visibility = st.selected != null && lens.r > R * 0.5 ? "visible" : "hidden";
@@ -652,7 +665,8 @@ export function SeasonMap({
             data-doors=""
             className="invisible absolute top-0 left-0 z-[2] flex gap-1.5 whitespace-nowrap"
             onKeyDown={(e) => {
-              // The keyboard goes on from the doors to the next track (Shift+Tab back to this one), not to round 1
+              // The keyboard goes on from the doors to the next track (Shift+Tab back to this one, except round 1's,
+              // which leave the map backwards as they're reached that way), not to round 1
               if (e.key !== "Tab" || selected == null) return;
               const forward = !e.shiftKey && e.target === e.currentTarget.lastElementChild;
               const back = e.shiftKey && e.target === e.currentTarget.firstElementChild;

@@ -142,6 +142,16 @@ test("Shift+Tab from round 1 leaves the map backwards, past its doors", async ({
   expect(await inMap()).toBe(false);
 });
 
+test("Tab from the last round's doors leaves the map forwards", async ({ page }) => {
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  await page.getByRole("button", { name: /^Round 23, / }).focus();
+  await page.keyboard.press("Enter");
+  await expect(doors(page).getByRole("button", { name: "Ask the engineer" })).toBeFocused();
+  const inMap = () => page.evaluate(() => !!document.activeElement?.closest("[data-map-field]"));
+  for (let i = 0; i < 3 && (await inMap()); i++) await page.keyboard.press("Tab");
+  expect(await inMap()).toBe(false);
+});
+
 test("a mouse that rests on a track and then moves to its neighbour moves the lens and its doors there", async ({
   page,
 }) => {
@@ -323,6 +333,22 @@ async function expectLabelClear(page: Page) {
     .toBe("clear");
 }
 
+/** The lens's label is never under the ask box or the doors: clear, or stepped aside while an answer leaves no room. */
+async function expectLabelNotCovered(page: Page) {
+  await expect
+    .poll(() =>
+      page.locator("[data-lens-label]").evaluate((el) => {
+        if (getComputedStyle(el).opacity === "0") return "aside";
+        const r = el.getBoundingClientRect();
+        const over = [document.getElementById("ask"), document.querySelector("[data-doors]")]
+          .map((n) => n?.getBoundingClientRect())
+          .find((o) => o && o.width > 0 && o.top < r.bottom && o.bottom > r.top && o.left < r.right && o.right > r.left);
+        return over ? "covered" : "ok";
+      }),
+    )
+    .not.toBe("covered");
+}
+
 test("a parked race's doors can be tapped on arrival, nothing over them, on a tall and a shorter phone screen", async ({
   page,
 }) => {
@@ -413,7 +439,7 @@ test("the ask box answers live through the engineer, only when asked", async ({ 
   await expect(page.locator("#ask").getByRole("link", { name: "Open the chat" })).toHaveAttribute("href", "/chat");
 });
 
-test("on a short phone, a long answer that raises the ask box leaves the race's doors tappable", async ({ page }) => {
+test("on a short phone, a long answer that raises the ask box leaves the race's doors tappable and its label uncovered", async ({ page }) => {
   await page.route("**/api/v1/chat", (route) => {
     const long = "The race came down to the last stint and the tyres. ".repeat(24);
     const events = [{ type: "token", data: long }, { type: "done" }];
@@ -424,11 +450,73 @@ test("on a short phone, a long answer that raises the ask box leaves the race's 
     });
   });
   if (phone(page)) await page.setViewportSize({ width: page.viewportSize()?.width ?? 390, height: 740 });
-  await open(page, "race-week-abu-dhabi", "2026-12-03T12:00:00Z");
-  await expectDoorsTappable(page);
+  // Race week's label and after a race's podium (a caption over the lens on a phone)
+  for (const [example, at] of [
+    ["race-week-abu-dhabi", "2026-12-03T12:00:00Z"],
+    ["after-race-abu-dhabi", "2026-12-07T12:00:00Z"],
+  ]) {
+    // Each state starts with no answer kept from the last
+    await page.goto("about:blank");
+    await page.context().clearCookies();
+    await page.evaluate(() => sessionStorage.clear()).catch(() => {});
+    await open(page, example, at);
+    await page.evaluate(() => sessionStorage.clear());
+    await page.reload();
+    await expectDoorsTappable(page);
+    await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
+    await expect(page.getByRole("log", { name: "Answers" })).toContainText("the last stint");
+    await expectDoorsTappable(page);
+    await expectLabelNotCovered(page);
+  }
+});
+
+/** A chat that answers at length, raising the ask box. */
+async function longAnswers(page: Page) {
+  await page.route("**/api/v1/chat", (route) => {
+    const long = "The race came down to the last stint and the tyres. ".repeat(24);
+    const events = [{ type: "token", data: long }, { type: "done" }];
+    return route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""),
+    });
+  });
+}
+
+test("on a taller phone after a race, a long answer leaves the podium and the doors both in view", async ({ page }) => {
+  if (!phone(page)) return;
+  await longAnswers(page);
+  await open(page, "after-race-abu-dhabi", "2026-12-07T12:00:00Z");
   await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
   await expect(page.getByRole("log", { name: "Answers" })).toContainText("the last stint");
   await expectDoorsTappable(page);
+  await expectLabelClear(page);
+});
+
+test("on a phone, a drag inside the ask box's answers keeps the tapped track", async ({ page }) => {
+  if (!phone(page)) return;
+  await longAnswers(page);
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  const field = page.locator("[data-map-field]");
+  const second = await page.locator('[data-map-field] path[pathLength="1"]').nth(1).boundingBox();
+  const box = await field.boundingBox();
+  await field.click({
+    position: { x: (second?.x ?? 0) - (box?.x ?? 0) + (second?.width ?? 0) / 2, y: (second?.y ?? 0) - (box?.y ?? 0) + (second?.height ?? 0) / 2 },
+  });
+  const openRace = doors(page).getByRole("link", { name: "Open the race" });
+  const tapped = await openRace.getAttribute("href");
+  await doors(page).getByRole("button", { name: "Ask the engineer" }).click();
+  await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
+  const log = page.getByRole("log", { name: "Answers" });
+  await expect(log).toContainText("the last stint");
+  await log.evaluate((el) => {
+    const at = (y: number) => [new Touch({ identifier: 1, target: el, clientX: 200, clientY: y })];
+    el.dispatchEvent(new TouchEvent("touchstart", { touches: at(700), bubbles: true }));
+    el.dispatchEvent(new TouchEvent("touchmove", { touches: at(600), bubbles: true }));
+    el.scrollTop += 100;
+  });
+  await page.waitForTimeout(1500);
+  await expect(openRace).toHaveAttribute("href", tapped ?? "");
 });
 
 test("the homepage is light, top bar and footer included, and other pages stay dark", async ({ page }) => {
