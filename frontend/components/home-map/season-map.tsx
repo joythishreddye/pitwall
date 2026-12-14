@@ -261,6 +261,18 @@ export function SeasonMap({
       st.scrollAt = performance.now();
       if (phone && st.locked != null && st.scrollAt - heldAt > 800) st.locked = null;
     };
+    // A finger that drags (past a tap's wobble) or a turned wheel is the reader scrolling, however soon after a tap
+    let touchY: number | null = null;
+    const onTouchStart = (e: TouchEvent) => {
+      touchY = e.touches[0]?.clientY ?? null;
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      const y = e.touches[0]?.clientY;
+      if (phone && touchY != null && y != null && Math.abs(y - touchY) > 10) st.locked = null;
+    };
+    const onWheel = () => {
+      if (phone) st.locked = null;
+    };
     const el = field.current;
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" || phone) return;
@@ -318,6 +330,9 @@ export function SeasonMap({
       show(k);
     };
     addEventListener("scroll", onScroll, { passive: true });
+    addEventListener("touchstart", onTouchStart, { passive: true });
+    addEventListener("touchmove", onTouchMove, { passive: true });
+    addEventListener("wheel", onWheel, { passive: true });
     el.addEventListener("pointermove", onMove);
     el.addEventListener("pointerleave", onLeave);
     el.addEventListener("click", onClick);
@@ -405,6 +420,10 @@ export function SeasonMap({
       const room = layout.height - (geo?.bottom ?? 0);
       // Centred on the lens, but never past the field's edges (a lens on the last column)
       const keepIn = (w: number) => Math.min(Math.max(lx, w / 2 + 4), Math.max(w / 2 + 4, fieldWidth - w / 2 - 4));
+      // A phone's sticky ask box sits over the column's foot: its top edge, in the field's coordinates
+      const ask = phone ? document.getElementById(ASK_BOX_ID) : null;
+      const askTop =
+        ask && field.current ? ask.getBoundingClientRect().top - field.current.getBoundingClientRect().top : Infinity;
       let below = lens.y + lens.r + 8;
       let above = lens.y - lens.r - 8;
       // A caption over the lens puts the doors over the caption too, so neither covers the lens
@@ -437,11 +456,15 @@ export function SeasonMap({
           // The label's dark ground stays inside the lens: clipped to the same circle, in the label's own coordinates
           s.clipPath = `circle(${lens.r.toFixed(1)}px at 50% ${(-dy).toFixed(1)}px)`;
         } else {
-          const up = !phone && lens.y + lens.r + 6 + h + 8 + 52 > room;
-          const top = up ? lens.y - lens.r - 6 - h : lens.y + lens.r + 6;
+          // Over the lens when the caption and the doors under it would reach the ask box (the bottom row on a laptop,
+          // a short phone screen), so neither hides behind it
+          const up = lens.y + lens.r + 6 + h + 8 + 52 > (phone ? askTop : room);
+          // A phone's caption over the lens stays inside the map's top edge, off the line under the headline (it may
+          // overlap the lens's rim a little instead)
+          const top = up ? Math.max(lens.y - lens.r - 6 - h, phone ? 4 : -Infinity) : lens.y + lens.r + 6;
           s.transform = `translate(${keepIn(w)}px, ${top}px) translate(-50%, 0)`;
           s.clipPath = "none";
-          below = top + h + 8;
+          if (!up || !phone) below = top + h + 8;
           above = top - 8;
           capUp = up;
         }
@@ -449,12 +472,12 @@ export function SeasonMap({
       }
       if (doors.current) {
         const s = doors.current.style;
-        let y = capUp || (!phone && below + 52 > room) ? above - 44 : below;
+        // On a phone a caption over the lens goes alone: the doors stay under the lens, clear of the headline above
+        let y = (capUp && !phone) || (!phone && below + 52 > room) ? above - 44 : below;
         // A phone's sticky ask box sits over the column's foot: on a short screen the doors rise to just above it
         // (over the lens's rim), so they can always be tapped
-        const ask = phone ? document.getElementById(ASK_BOX_ID) : null;
-        if (ask && field.current) {
-          const limit = ask.getBoundingClientRect().top - field.current.getBoundingClientRect().top - 8 - 44;
+        if (phone && Number.isFinite(askTop)) {
+          const limit = askTop - 8 - 44;
           // When an answer has raised the ask box past the lens's middle, the doors go over the lens instead
           if (y > limit) y = limit > lens.y ? limit : lens.y - lens.r - 8 - 44;
         }
@@ -468,6 +491,9 @@ export function SeasonMap({
       cancelAnimationFrame(raf);
       if (lensOn != null) window.clearTimeout(lensOn);
       removeEventListener("scroll", onScroll);
+      removeEventListener("touchstart", onTouchStart);
+      removeEventListener("touchmove", onTouchMove);
+      removeEventListener("wheel", onWheel);
       el.removeEventListener("pointermove", onMove);
       el.removeEventListener("pointerleave", onLeave);
       el.removeEventListener("click", onClick);
@@ -630,7 +656,8 @@ export function SeasonMap({
               if (e.key !== "Tab" || selected == null) return;
               const forward = !e.shiftKey && e.target === e.currentTarget.lastElementChild;
               const back = e.shiftKey && e.target === e.currentTarget.firstElementChild;
-              if (!forward && !back) return;
+              // Back from round 1's doors leaves the map (they were entered backwards from round 1)
+              if ((!forward && !back) || (back && selected === 0)) return;
               const buttons = list.current?.querySelectorAll("button");
               const next = buttons?.[back ? selected : selected + 1];
               if (next) {

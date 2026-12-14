@@ -132,6 +132,16 @@ test("the keyboard goes on from a track's doors to the next track, not back to r
   await expect(page.getByRole("button", { name: /^Round 6, Monaco Grand Prix/ })).toBeFocused();
 });
 
+test("Shift+Tab from round 1 leaves the map backwards, past its doors", async ({ page }) => {
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  await page.getByRole("button", { name: /^Round 1, / }).focus();
+  await expect(doors(page).getByRole("link", { name: "Open the race" })).toBeVisible();
+  const inMap = () => page.evaluate(() => !!document.activeElement?.closest("[data-map-field]"));
+  // Round 1's two doors come first on the way back, then the page above the map
+  for (let i = 0; i < 3 && (await inMap()); i++) await page.keyboard.press("Shift+Tab");
+  expect(await inMap()).toBe(false);
+});
+
 test("a mouse that rests on a track and then moves to its neighbour moves the lens and its doors there", async ({
   page,
 }) => {
@@ -159,6 +169,31 @@ test("a click on a track opens its doors (a tap on a phone)", async ({ page }) =
   // The top-left track is round 1
   await field.click({ position: { x: (box?.width ?? 0) / 16, y: 60 } });
   await expect(doors(page).getByRole("link", { name: "Open the race" })).toHaveAttribute("href", "/races/174");
+});
+
+test("on a phone, a swipe right after a tap lets the lens go, so it follows the scroll again", async ({ page }) => {
+  if (!phone(page)) return;
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  const openRace = doors(page).getByRole("link", { name: "Open the race" });
+  await expect(openRace).toHaveAttribute("href", "/races/174");
+  // Tap the third track down the column, then swipe at once: the finger drags, and the page scrolls within moments
+  const field = page.locator("[data-map-field]");
+  const third = await page.locator('[data-map-field] path[pathLength="1"]').nth(2).boundingBox();
+  const box = await field.boundingBox();
+  await field.click({
+    position: { x: (third?.x ?? 0) - (box?.x ?? 0) + (third?.width ?? 0) / 2, y: (third?.y ?? 0) - (box?.y ?? 0) + (third?.height ?? 0) / 2 },
+  });
+  const tapped = await openRace.getAttribute("href");
+  expect(tapped).not.toBe("/races/174");
+  await page.evaluate(() => {
+    const at = (y: number) => [new Touch({ identifier: 1, target: document.body, clientX: 200, clientY: y })];
+    window.dispatchEvent(new TouchEvent("touchstart", { touches: at(600), bubbles: true }));
+    window.dispatchEvent(new TouchEvent("touchmove", { touches: at(560), bubbles: true }));
+    window.scrollBy(0, 2400);
+  });
+  // At rest, the lens and its doors are on a track the scroll reached, not the tapped one
+  await expect(openRace).toBeVisible();
+  await expect.poll(() => openRace.getAttribute("href"), { timeout: 4000 }).not.toBe(tapped);
 });
 
 test("race week: a mouse that rests on another track and then leaves the map sends the lens back to the race", async ({
@@ -270,6 +305,24 @@ async function expectDoorsTappable(page: Page) {
   }
 }
 
+/** The lens's label (in the lens or as a caption) is on screen and nothing covers it: not the ask box, not the doors. */
+async function expectLabelClear(page: Page) {
+  const label = page.locator("[data-lens-label]");
+  await expect.poll(() => label.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+  await expect
+    .poll(() =>
+      label.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.top < 0 || r.bottom > window.innerHeight) return "off screen";
+        const over = [document.getElementById("ask"), document.querySelector("[data-doors]")]
+          .map((n) => n?.getBoundingClientRect())
+          .find((o) => o && o.width > 0 && o.top < r.bottom && o.bottom > r.top && o.left < r.right && o.right > r.left);
+        return over ? "covered" : "clear";
+      }),
+    )
+    .toBe("clear");
+}
+
 test("a parked race's doors can be tapped on arrival, nothing over them, on a tall and a shorter phone screen", async ({
   page,
 }) => {
@@ -281,6 +334,7 @@ test("a parked race's doors can be tapped on arrival, nothing over them, on a ta
     ]) {
       await open(page, example, at);
       await expectDoorsTappable(page);
+      await expectLabelClear(page);
     }
   }
 });
