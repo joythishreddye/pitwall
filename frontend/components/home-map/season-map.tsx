@@ -419,10 +419,12 @@ export function SeasonMap({
       const n = nearestIndex(cells, lens.x, lens.y);
       const big = home != null && n === home;
       show(n);
-      // The label's lines, measured again whenever its words change (a new track, the countdown's next second)
+      // The label's lines, measured again whenever its words or its size change (a new track, the countdown's next
+      // second, the page's font arriving after the first measure)
       const lab = label.current;
-      if (lab && lab.textContent !== st.labelKey) {
-        st.labelKey = lab.textContent;
+      const key = lab ? `${lab.textContent}|${lab.offsetWidth}|${lab.offsetHeight}` : null;
+      if (lab && key !== st.labelKey) {
+        st.labelKey = key;
         st.labelH = lab.offsetHeight;
         st.lines = Array.from(lab.querySelectorAll<HTMLElement>(":scope > span, :scope > b, :scope > em, :scope > ol > li")).map(
           (line) => {
