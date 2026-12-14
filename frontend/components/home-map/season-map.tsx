@@ -273,8 +273,9 @@ export function SeasonMap({
       if (st.locked != null) {
         const c = cells[st.locked];
         const d = Math.hypot(x - c.x, y - c.y);
-        if (d < st.lens.r + 8) return;
-        if (d < R * 1.6 && nearestIndex(cells, x, y) === st.locked) return;
+        // Inside the lens, or within 1.6 radii, holds only while the mouse is still nearest its track: on a tablet
+        // the lens is wider than the gap, so a neighbour's centre sits inside it
+        if (d < Math.max(st.lens.r + 8, R * 1.6) && nearestIndex(cells, x, y) === st.locked) return;
         const over = [label.current, doors.current]
           .map((n) => n?.getBoundingClientRect())
           .some(

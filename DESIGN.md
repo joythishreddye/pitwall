@@ -229,7 +229,7 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
 - **Doors.** Where the lens rests (a mouse resting 300ms, a click, a tap, a phone's scroll resting, or Enter on a
   track in the keyboard list) two 44px controls sit under the lens (over it on the bottom row): "Ask the engineer"
   (`map-ink` fill, white) fills the ask box with that race's question and focuses it; "Open the race" (outline)
-  links to `/races/{id}`. The lens holds while the mouse is inside it, within 1.6 radii and still nearest its track, or over its label and doors, so the
+  links to `/races/{id}`. The lens holds while the mouse is inside it or within 1.6 radii and still nearest its track, or over its label and doors, so the
   doors can be reached and a neighbouring track still takes over; leaving the map lets go. From the doors, Tab goes
   on to the next track.
   Every track is a button in a visually hidden list, named "Round 5, Canadian Grand Prix: won by Antonelli,
