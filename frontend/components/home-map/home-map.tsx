@@ -1,12 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { DataLinkDown } from "@/components/data-link-down";
 import { ScannerLine } from "@/components/ui/scanner-line";
 import { useRaceCalendar, useRaceDetail } from "@/lib/hooks/use-races";
 import type { Briefing } from "@/lib/schemas/briefing";
 import { mapState, mapTracks, mapWords, parkedIndex, withRaceWinner } from "@/lib/season-map";
-import { AskBox } from "./ask-box";
+import { AskBox, answerHeight } from "./ask-box";
 import { SeasonMap } from "./season-map";
 
 /** Loading words in the map's light look. */
@@ -40,6 +40,16 @@ export function HomeMap({ briefing, stale = false }: { briefing: Briefing; stale
   const words = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState("");
+  // On a tablet the ask box sits under the headline: what an answer adds makes the page taller below it, so the
+  // headline and the map stay where they are (his Dec 14 ask: the map never moves when an answer opens)
+  const [grow, setGrow] = useState(0);
+  const watchAsk = useCallback((el: HTMLDivElement | null) => {
+    const box = el?.firstElementChild;
+    if (!box) return;
+    const ro = new ResizeObserver(() => setGrow(answerHeight(box)));
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, []);
 
   // A load failed and nothing has arrived. Unlike the error flags, this holds through a retry (a refetch with no data
   // goes back to pending), so the notice stays up and its few automatic retries aren't restarted on every failure
@@ -79,7 +89,10 @@ export function HomeMap({ briefing, stale = false }: { briefing: Briefing; stale
   };
 
   return (
-    <div className="relative flex flex-col min-[760px]:block min-[760px]:min-h-[max(640px,calc(100svh-var(--pw-header-h)))]">
+    <div
+      className="relative flex flex-col min-[760px]:block min-[760px]:min-h-[calc(max(640px,calc(100svh-var(--pw-header-h)))+var(--answer-grow))] min-[1100px]:min-h-[max(640px,calc(100svh-var(--pw-header-h)))]"
+      style={{ "--answer-grow": `${grow}px` } as React.CSSProperties}
+    >
       <div className="order-2 min-[760px]:contents">
         <SeasonMap
           tracks={tracks}
@@ -103,7 +116,7 @@ export function HomeMap({ briefing, stale = false }: { briefing: Briefing; stale
             <span className="hidden min-[760px]:inline">{text.line}</span>
           </p>
         </div>
-        <div className="sticky bottom-0 z-[4] order-3 min-[760px]:static">
+        <div ref={watchAsk} className="sticky bottom-0 z-[4] order-3 min-[760px]:static">
           <AskBox draft={draft} onDraft={setDraft} placeholder={briefing.chips[0] ?? "Ask anything about Formula 1"} inputRef={input} />
         </div>
       </div>

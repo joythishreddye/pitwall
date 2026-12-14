@@ -5,6 +5,7 @@ import { useCountdown } from "@/lib/hooks/use-countdown";
 import { ASK_BOX_ID, countdownBoxes } from "@/lib/home";
 import { formatRaceDate } from "@/lib/format";
 import type { PodiumPicture } from "@/lib/schemas/briefing";
+import { ANSWER_ROOM, answerHeight } from "./ask-box";
 
 type PodiumSlot = PodiumPicture["podium"][number];
 import {
@@ -158,14 +159,17 @@ export function SeasonMap({
         // The map runs down to the headline (his Dec 13 look), not to the top of an ask box an answer has raised
         const head = wordsRef.current?.firstElementChild?.getBoundingClientRect();
         bottom = head ? Math.max(150, rect.bottom - head.top + 14) : 150;
-        // Beside the headline (from 1100px) an answer raises the ask box into the last row's band: that row moves
-        // left of it, or, when it can't, the map ends above the box as before
-        const ask = document.getElementById(ASK_BOX_ID)?.getBoundingClientRect();
-        if (ask && ask.left > rect.left + rect.width / 2) {
-          const from = { left: ask.left - rect.left - 16, top: ask.top - rect.top };
+        // Beside the headline (from 1100px) an answer raises the ask box into the last row's band. The map keeps the
+        // room the most an answer can take free from the start, so an answer never moves it (his Dec 14 ask): the
+        // last row sits left of that room, or, when it can't, the map ends above it
+        const box = document.getElementById(ASK_BOX_ID);
+        const ask = box?.getBoundingClientRect();
+        if (box && ask && ask.left > rect.left + rect.width / 2) {
+          const rest = ask.top + answerHeight(box);
+          const from = { left: Math.round(ask.left - rect.left - 16), top: Math.round(rest - ANSWER_ROOM - rect.top) };
           if (clashes(laptopLayout(all, rect.width, height, TOP, bottom).cells, from)) {
             if (!clashes(laptopLayout(all, rect.width, height, TOP, bottom, from.left).cells, from)) avoid = from.left;
-            else bottom = Math.max(bottom, rect.bottom - ask.top + 14);
+            else bottom = Math.max(bottom, rect.bottom - (rest - ANSWER_ROOM) + 14);
           }
         }
       }
@@ -520,7 +524,7 @@ export function SeasonMap({
     <div
       ref={field}
       data-map-field=""
-      className="relative touch-pan-y overflow-hidden min-[760px]:absolute min-[760px]:inset-0"
+      className="relative touch-pan-y overflow-hidden min-[760px]:absolute min-[760px]:inset-0 min-[760px]:bottom-[var(--answer-grow,0px)] min-[1100px]:bottom-0"
       style={height ? { height } : undefined}
     >
       {layout && geo && (

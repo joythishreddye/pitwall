@@ -11,6 +11,20 @@ import { ASK_BOX_ID } from "@/lib/home";
 // The homepage keeps its own thread for the tab, apart from the chat page's
 const STORAGE_KEY = "pitwall_home_ask";
 
+/** The most the answers and an error can add to the box beside a laptop's headline: the answers' 260px (196px with an
+ * error under them, which takes the rest) and the 8px gap above them. The map keeps this room free from the start,
+ * so an answer never moves it (his Dec 14 ask). */
+export const ANSWER_ROOM = 268;
+
+/** How much the answers and the error add to the ask box now: its height less this is its height with nothing asked. */
+export function answerHeight(box: Element): number {
+  let h = 0;
+  for (const part of box.querySelectorAll<HTMLElement>(':scope > [role="log"], :scope > [role="alert"]')) {
+    h += part.offsetHeight + 8;
+  }
+  return h;
+}
+
 /**
  * The engineer's ask box on the homepage map: dark on the light page (data-dark keeps the shell's dark colours). It
  * answers live through the chat, only when someone asks; an empty box asks its placeholder question. A click on a
@@ -73,8 +87,9 @@ export function AskBox({
           aria-label="Answers"
           aria-busy={isLoading}
           // On a short phone the answers get shorter, so the lens and its label keep their room above the box; a
-          // drag at the answers' end doesn't carry on into the page
-          className="mt-2 flex max-h-[clamp(120px,calc(100svh-620px),260px)] flex-col gap-2 overflow-y-auto overscroll-contain min-[760px]:max-h-[260px]"
+          // drag at the answers' end doesn't carry on into the page. Beside a laptop's headline they and an error stay
+          // inside ANSWER_ROOM
+          className={`mt-2 flex max-h-[clamp(120px,calc(100svh-620px),260px)] flex-col gap-2 overflow-y-auto overscroll-contain ${error ? "min-[760px]:max-h-[196px]" : "min-[760px]:max-h-[260px]"}`}
         >
           {shown.map((m) =>
             m.role === "user" ? (
@@ -116,10 +131,12 @@ export function AskBox({
         />
         <button
           type="submit"
-          disabled={isLoading}
-          className="group flex h-[52px] shrink-0 cursor-pointer font-display text-[19px] font-extrabold tracking-[0.04em] text-pw-on-red [--slant:12px] disabled:cursor-not-allowed"
+          // Marked busy while an answer comes, not disabled: a disabled button loses its focus (Chrome moves it to the
+          // page), so a keyboard user would land at the top. `ask` ignores a submit while one is under way
+          aria-disabled={isLoading}
+          className="group flex h-[52px] shrink-0 cursor-pointer font-display text-[19px] font-extrabold tracking-[0.04em] text-pw-on-red [--slant:12px] aria-disabled:cursor-not-allowed"
         >
-          <SlantFace start className="justify-center bg-pw-red pr-[26px] pl-[30px] group-disabled:bg-pw-raised">
+          <SlantFace start className="justify-center bg-pw-red pr-[26px] pl-[30px] group-aria-disabled:bg-pw-raised">
             Ask
           </SlantFace>
         </button>

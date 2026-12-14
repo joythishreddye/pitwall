@@ -448,6 +448,40 @@ async function longAnswers(page: Page) {
   });
 }
 
+test("a long answer never moves the map: every track stays put and the lens stays on its track", async ({ page }) => {
+  // His Dec 14 ask: the map keeps the answer's room from the start (beside a laptop's headline), or the page grows
+  // below the ask box (a tablet), so nothing on the map shifts when an answer opens
+  if (phone(page)) return;
+  await longAnswers(page);
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  const paths = page.locator('[data-map-field] path[pathLength="1"]');
+  const n = await paths.count();
+  // Each track's place on the page (not the window, so a page that grows below doesn't count as a move)
+  const places = () =>
+    paths.evaluateAll((ps) =>
+      ps.map((p) => {
+        const b = p.getBoundingClientRect();
+        return [b.x + scrollX, b.y + scrollY, b.width, b.height].map(Math.round);
+      }),
+    );
+  // The last track, nearest the ask box
+  await clickTrack(page, n - 1);
+  await expect(lensRound(page)).toHaveText(roundIs(n));
+  const before = await places();
+  await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
+  await expect(page.getByRole("log", { name: "Answers" })).toContainText("the last stint");
+  // The map's re-measure waits for its size to rest (200ms), and the lens glides
+  await page.waitForTimeout(1000);
+  expect(await places()).toEqual(before);
+  await expect(lensRound(page)).toHaveText(roundIs(n));
+  // The lens is over its track, not over the room the track left
+  const ring = await page.locator("[data-lens-ring]").boundingBox();
+  const [tx, ty] = await trackMiddle(page, n - 1);
+  const r = (ring?.width ?? 0) / 2;
+  expect(r).toBeGreaterThan(0);
+  expect(Math.hypot((ring?.x ?? 0) + r - tx, (ring?.y ?? 0) + r - ty)).toBeLessThan(r * 0.5);
+});
+
 test("on a short phone, a long answer that raises the ask box leaves the race's label in view", async ({ page }) => {
   await longAnswers(page);
   if (phone(page)) await page.setViewportSize({ width: page.viewportSize()?.width ?? 390, height: 740 });

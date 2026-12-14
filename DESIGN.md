@@ -214,8 +214,10 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   is `map-ink`, 2.2px at the median scale, so every track's rings look the same. Laptop: a grid fitted to the window
   from under the top bar down to the headline (8 by 3 at 1440, the last row centred), each track at most 74% of its
   cell's width and 60% of its height, so a lens on one track stays off the rows above and below (his Dec 13 look:
-  more room between rows, not a smaller lens). When an answer raises the ask box beside the headline into the last
-  row, that row moves left of it (9 columns at 1440). Under 760px: one zigzag column you scroll through.
+  more room between rows, not a smaller lens). An answer never moves the map (his Dec 14 ask): beside the headline
+  the map keeps the room the longest answer takes above the ask box free from the start, so the last row sits left
+  of it (9 columns at 1440); on a tablet the page grows below the ask box instead. Under 760px: one zigzag column you
+  scroll through.
 - **The lens.** A circle (0.74 of a cell's width, at most 170px radius) that shows the same map at night: the track
   in its winner's team colour with a soft glow, the rings faint in that colour. The label is always inside the lens,
   never a caption (his Dec 13 look, the mockup's rule): Round n (13px 500, `map-night-text`), the race shortened to
@@ -245,7 +247,8 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   winner's grid place). Past the briefing's validUntil with no fresh one, race week stops saying the race is on
   ("Abu Dhabi: checking for the latest.", the lens "Checking for the latest").
 - **The ask box,** bottom right from 1100px (440px wide), under the words on tablets, sticky at the foot on a phone:
-  "Your AI race engineer", "Open the chat" (to `/chat`), the last question and its answer, and the question box
+  "Your AI race engineer", "Open the chat" (to `/chat`), the last question and its answer (at most 260px tall, then
+  they scroll; 196px with an error under them), and the question box
   with a red slanted Ask. The briefing's first chip is the placeholder; an empty box asks it. The chat is called
   only when someone asks.
 
