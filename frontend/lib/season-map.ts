@@ -530,6 +530,41 @@ export function springStep(x: number, v: number, to: number, w: number, dt: numb
   return [to + (d + c * dt) * e, (v - w * c * dt) * e];
 }
 
+/*
+ * The homepage's entrance (DESIGN.md, Motion), in ms after the map appears; none of it under reduced motion:
+ *      0  the lines draw (`draw` each), one track every `stagger`, in the map's order
+ *   +700  `ringLead` after a track's line starts, its rings ripple out from it, innermost first, `ringGap` apart
+ *         (`ring` each), and as the widest comes in a ping runs past it and fades (`ping`): a radio call, the brand's
+ *         mark (the craft pass, Dec 14: the first frame was 23 grey ring blobs with no lines, read as a skeleton)
+ *   1690  on a laptop (23 tracks), as the last track's rings start, the lens's ring settles in and the night irises
+ *         open on the headline's race; on a phone once the first track's rings are out (the rest of the column is out
+ *         of view). The label comes up as it lands, then the ask box's radio chip keys up once
+ */
+export const ENTRANCE = { stagger: 45, draw: 1300, ringLead: 700, ringGap: 50, ring: 260, ping: 640 } as const;
+
+/** When the k-th track (in the map's order) starts to draw. */
+export function lineAt(k: number): number {
+  return k * ENTRANCE.stagger;
+}
+
+/** When the k-th track's ring j (0 the innermost) starts to come in. */
+export function ringAt(k: number, j: number): number {
+  return lineAt(k) + ENTRANCE.ringLead + j * ENTRANCE.ringGap;
+}
+
+/** When the k-th track's ping leaves: as the widest of its `rings` comes in. */
+export function pingAt(k: number, rings: number): number {
+  return ringAt(k, Math.max(0, rings - 1));
+}
+
+/**
+ * When the lens opens: on a laptop as the last of `count` tracks' rings start (the drawing ends where the eye is),
+ * on a phone once the first track's `rings` are out.
+ */
+export function lensAt(count: number, phone: boolean, rings: number): number {
+  return phone ? pingAt(0, rings) + ENTRANCE.ring : ringAt(Math.max(0, count - 1), 0);
+}
+
 /** The lens's small line for a track: "Antonelli, Mercedes", or the race's day before it's run. */
 export function trackLine(track: Pick<MapTrack, "winner" | "day">): string {
   if (track.winner) return `${track.winner.surname}, ${track.winner.team}`;

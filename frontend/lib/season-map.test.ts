@@ -31,6 +31,11 @@ import {
   lensRadius,
   shortDate,
   springStep,
+  ENTRANCE,
+  lensAt,
+  lineAt,
+  pingAt,
+  ringAt,
   type Box,
   type MapTrack,
 } from "./season-map";
@@ -418,6 +423,28 @@ describe("the label in the lens", () => {
     const [b, vb] = springStep(100, 50, 0, 12, 0.02);
     expect(a).toBeCloseTo(b, 9);
     expect(va).toBeCloseTo(vb, 9);
+  });
+});
+
+describe("the entrance", () => {
+  it("draws the tracks in the map's order, then ripples each one's rings out from its line, innermost first", () => {
+    expect([lineAt(0), lineAt(1), lineAt(22)]).toEqual([0, 45, 990]);
+    // A track's rings come once its line is well on its way, one after another outward, and the ping with the widest
+    expect([0, 1, 2, 3, 4].map((j) => ringAt(0, j))).toEqual([700, 750, 800, 850, 900]);
+    expect(ringAt(2, 0) - lineAt(2)).toBe(ENTRANCE.ringLead);
+    expect(pingAt(0, 5)).toBe(ringAt(0, 4));
+    expect(pingAt(3, 1)).toBe(ringAt(3, 0));
+  });
+
+  it("opens the lens where the drawing ends on a laptop, and after the first track's rings on a phone", () => {
+    // 23 tracks: as the last one's rings start, while its line finishes
+    expect(lensAt(23, false, 5)).toBe(ringAt(22, 0));
+    expect(lensAt(23, false, 5)).toBeLessThan(lineAt(22) + ENTRANCE.draw);
+    // On a phone the rest of the column is out of view: once the first track's rings are all in
+    expect(lensAt(23, true, 5)).toBe(ringAt(0, 4) + ENTRANCE.ring);
+    // A season of one track still opens it
+    expect(lensAt(1, false, 5)).toBe(ringAt(0, 0));
+    expect(lensAt(0, false, 5)).toBe(ringAt(0, 0));
   });
 });
 

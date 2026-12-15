@@ -421,6 +421,36 @@ test("a calendar that keeps failing shows one notice through its retries, then s
   expect(asked).toBe(5);
 });
 
+test("while the season loads the page's frame is up: the ask box takes a question and the map's place says so", async ({
+  page,
+}) => {
+  const seen = watch(page);
+  // The briefing never comes
+  await page.route("**/api/v1/briefing**", () => new Promise(() => {}));
+  await page.clock.setFixedTime(new Date("2026-12-13T18:00:00Z"));
+  await page.goto("/");
+  await expect(page.getByText("LOADING THE SEASON")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(0);
+  await expect(box(page)).toBeVisible();
+  // Plain words until the season is in, which an empty Ask doesn't send
+  await expect(box(page)).toHaveAttribute("placeholder", "Ask anything about Formula 1");
+  await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
+  await expect(box(page)).toBeFocused();
+  await box(page).fill("Who won the 2026 title?");
+  await expect(box(page)).toHaveValue("Who won the 2026 title?");
+  expect(seen.chat).toEqual([]);
+});
+
+test("a briefing that keeps failing shows its notice in the map's place, with the ask box still there", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/briefing**", (route) => route.fulfill({ status: 500, json: { detail: "down" } }));
+  await page.clock.setFixedTime(new Date("2026-12-13T18:00:00Z"));
+  await page.goto("/");
+  await expect(page.getByTestId("data-link-down")).toBeVisible({ timeout: 15_000 });
+  await expect(box(page)).toBeVisible();
+});
+
 test("a season with no tracks on file says so instead of drawing an empty map", async ({ page }) => {
   const seen = watch(page);
   await page.route("**/api/v1/seasons/2026/races**", (route) => route.fulfill({ json: [] }));

@@ -6,12 +6,17 @@ import { useCountdown } from "@/lib/hooks/use-countdown";
 import { ASK_BOX_ID, countdownBoxes } from "@/lib/home";
 import type { PodiumPicture } from "@/lib/schemas/briefing";
 import {
+  ENTRANCE,
   NEXT_RACE,
   PHONE_MAX,
   labelTop,
   laptopLayout,
+  lensAt,
   lensPlace,
   lensRadius,
+  lineAt,
+  pingAt,
+  ringAt,
   medianScale,
   nearestIndex,
   phoneLayout,
@@ -53,8 +58,9 @@ interface Lens {
   vy: number;
   tx: number;
   ty: number;
-  // How far it has come on: it fades in near its full size, like lights coming up, never grows from a point
-  a: number;
+  // It comes on as an iris: how far its ring has settled in, and how far the night has opened inside it (0 to 1)
+  ring: number;
+  ap: number;
 }
 
 /** One track as drawn: its cell, its race, its index in `tracks` and its outline's own box. */
@@ -106,9 +112,17 @@ const SPRING_PHONE = 30;
 const LABEL_SLOW = 420;
 const LABEL_OUT = 30;
 const LABEL_IN = 60;
-// The lens comes on, and goes off for the tour's jump from the last round to the first (time constants, ms)
-const LENS_IN = 90;
-const LENS_OUT = 45;
+// The lens comes on as an iris (the entrance, ENTRANCE in lib/season-map.ts): its ring settles in from 94%, and once
+// it's mostly there the night opens from the centre; for the tour's jump from the last round to the first it closes
+// the other way round, faster (time constants, ms), so it never fades through as a grey ghost
+const RING_IN = 70;
+const IRIS_IN = 100;
+const IRIS_OUT = 45;
+const RING_OUT = 35;
+const IRIS_AFTER = 0.55;
+const RING_AFTER = 0.15;
+// The entrance's ping runs out from a track's widest ring to this many times its width before it fades
+const PING_REACH = 1.8;
 // The label's lines (the e2e suite reads the same ones), and the box every label sits in
 const LINES = ":scope > span, :scope > b, :scope > em, :scope > ol > li";
 const LABEL_BOX = "px-2 text-center whitespace-nowrap text-white";
@@ -246,9 +260,11 @@ function NightTrack({
 }
 
 /**
- * The day map: every track's contour rings and ink line, drawing in once on arrival, and the races the open answer
- * names lit as at night (fading in 300ms in the order it names them, 80ms apart once the answer is whole; each as
- * it comes while it streams; out in 200ms). Drawn again only when the layout or the lit races change.
+ * The day map: every track's contour rings and ink line, and the races the open answer names lit as at night (fading
+ * in 300ms in the order it names them, 80ms apart once the answer is whole; each as it comes while it streams; out in
+ * 200ms). On arrival each line draws in and then its rings ripple out from it, with a ping running past the widest
+ * (ENTRANCE); keyed by ring and round, so a new layout moves them without playing it again. Drawn again only when the
+ * layout or the lit races change.
  */
 const DayMap = memo(function DayMap({
   drawing,
@@ -274,21 +290,53 @@ const DayMap = memo(function DayMap({
           <path key={t.round} id={`${uid}-t${t.round}`} d={t.d} />
         ))}
       </defs>
-      {ws.map((w) =>
-        placed.map(({ c, t, box }) => (
-          <g key={`${w}-${t.round}`} transform={place(c, box)} fill="none" strokeLinejoin="round">
+      {/* The entrance's pings, under every ring, so each shows only once it has run out past its track's rings: a
+          ring the width of the widest growing out as it fades (its line under a chalk stroke, faded as one) */}
+      {placed.map(({ c, t, box }, k) => {
+        const time = { animationDelay: `${pingAt(k, ws.length)}ms`, animationDuration: `${ENTRANCE.ping}ms` };
+        const grow = (w: number) =>
+          ({ ...time, "--ping-from": `${px(c, w)}px`, "--ping-to": `${px(c, w + ws[0] * (PING_REACH - 1))}px` }) as React.CSSProperties;
+        return (
+          <g
+            key={`ping-${t.round}`}
+            transform={place(c, box)}
+            fill="none"
+            strokeLinejoin="round"
+            className="animate-map-ping-fade motion-reduce:hidden"
+            style={time}
+          >
+            <use href={`#${uid}-t${t.round}`} className="animate-map-ping" style={{ ...grow(ws[0] + 0.9), stroke: "var(--color-map-line)" }} />
+            <use href={`#${uid}-t${t.round}`} className="animate-map-ping" style={{ ...grow(ws[0]), stroke: "var(--color-map-chalk)" }} />
+          </g>
+        );
+      })}
+      {ws.map((w, i) =>
+        placed.map(({ c, t, box }, k) => (
+          <g
+            key={`${i}-${t.round}`}
+            transform={place(c, box)}
+            fill="none"
+            strokeLinejoin="round"
+            className="animate-map-ring motion-reduce:animate-none"
+            // The widest ring is first in `ws`: it comes in last
+            style={{ animationDelay: `${ringAt(k, ws.length - 1 - i)}ms`, animationDuration: `${ENTRANCE.ring}ms` }}
+          >
             <use href={`#${uid}-t${t.round}`} style={{ stroke: "var(--color-map-line)" }} strokeWidth={px(c, w + 0.9)} />
             <use href={`#${uid}-t${t.round}`} style={{ stroke: "var(--color-map-chalk)" }} strokeWidth={px(c, w)} />
           </g>
         )),
       )}
-      {placed.map(({ c, t, track, box }) => (
+      {placed.map(({ c, t, track, box }, k) => (
         <g key={t.round} transform={place(c, box)} fill="none" strokeLinejoin="round" strokeLinecap="round">
           <path
             d={t.d}
             pathLength={1}
             className="animate-map-draw [stroke-dasharray:1] [stroke-dashoffset:1] motion-reduce:animate-none motion-reduce:[stroke-dashoffset:0]"
-            style={{ stroke: dayInk(kind, track === parked, t), animationDelay: `${t.round * 45}ms` }}
+            style={{
+              stroke: dayInk(kind, track === parked, t),
+              animationDelay: `${lineAt(k)}ms`,
+              animationDuration: `${ENTRANCE.draw}ms`,
+            }}
             strokeWidth={px(c, lw)}
           />
         </g>
@@ -492,7 +540,9 @@ const LabelCopies = memo(function LabelCopies({
  * screen readers.
  *
  * The lens is one size for the window and the point of the year, keeps 24px of air round it, magnifies the night a
- * little and lights only the track it's on; its label fades while it travels and swaps only while unseen.
+ * little and lights only the track it's on; its label fades while it travels and swaps only while unseen. It opens as
+ * an iris once the entrance reaches it (`lensAt`), or at once where the reader points first, and says so through
+ * `onOpen` (once), so the ask box's radio chip can key up as it lands.
  *
  * The engineer points back: the races its open answer names are lit on the day map (`lit`), and a race name in the
  * answer sends the lens to its track (`hold`). The track the reader points at (the mouse resting on it, keyboard
@@ -510,6 +560,7 @@ export function SeasonMap({
   litNow,
   hold,
   onPoint,
+  onOpen,
 }: {
   tracks: MapTrack[];
   state: MapState;
@@ -524,6 +575,8 @@ export function SeasonMap({
   /** A race name in the answer pointed at (track) or let go (null); a new object each time. */
   hold: { track: number | null } | null;
   onPoint: (track: number | null) => void;
+  /** The lens has opened for the first time. */
+  onOpen: () => void;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const field = useRef<HTMLDivElement>(null);
@@ -539,11 +592,15 @@ export function SeasonMap({
   const askRef = useRef(onAsk);
   const pointRef = useRef(onPoint);
   const holdRef = useRef(hold);
+  const openRef = useRef(onOpen);
   useEffect(() => {
     askRef.current = onAsk;
     pointRef.current = onPoint;
     holdRef.current = hold;
-  }, [onAsk, onPoint, hold]);
+    openRef.current = onOpen;
+  }, [onAsk, onPoint, hold, onOpen]);
+  // When the map first appeared: the entrance counts from here, so a new layout (a resize) doesn't start it again
+  const born = useRef<number | null>(null);
 
   // Measure once the field is on screen and again whenever it changes size
   useEffect(() => {
@@ -624,7 +681,9 @@ export function SeasonMap({
   // The lens: positions are written straight to the DOM each frame, and only a change of track reaches React
   const lensState = useRef<{
     lens: Lens;
+    // Coming on (the entrance reached it, or the reader got there first), and opened once (the chip keyed up)
     on: boolean;
+    opened: boolean;
     locked: number | null;
     idleAt: number;
     tour: number;
@@ -663,16 +722,28 @@ export function SeasonMap({
     // order[k] is the track at cell k; cellOf[track] is its cell
     const cellOf = new Map(order.map((t, k) => [t, k]));
     const home = parked != null ? (cellOf.get(parked) ?? 0) : null;
-    // The off-season's lens starts on the last race run (on a phone, the first track, where the scroll starts)
+    // The off-season's lens starts on the last race run, where the entrance's drawing ends at the season's end (on a
+    // phone, the first track, where the scroll starts)
     let lastRun = tracks.length - 1;
     while (lastRun > 0 && !tracks[lastRun].winner) lastRun--;
     const start = cells[home ?? (phone ? 0 : (cellOf.get(lastRun) ?? cells.length - 1))];
     const prev = lensState.current;
+    const now = performance.now();
     const st: NonNullable<typeof lensState.current> = {
-      lens: prev?.lens ?? { x: start.x, y: start.y, vx: 0, vy: 0, tx: start.x, ty: start.y, a: reduce ? 1 : 0 },
+      lens: prev?.lens ?? {
+        x: start.x,
+        y: start.y,
+        vx: 0,
+        vy: 0,
+        tx: start.x,
+        ty: start.y,
+        ring: reduce ? 1 : 0,
+        ap: reduce ? 1 : 0,
+      },
       on: prev?.on ?? reduce,
+      opened: prev?.opened ?? false,
       locked: home,
-      idleAt: performance.now(),
+      idleAt: now,
       tour: home ?? cellOf.get(lastRun) ?? cells.length - 1,
       scrollAt: 0,
       pointer: null,
@@ -765,9 +836,19 @@ export function SeasonMap({
       st.pointed = track;
       pointRef.current(track);
     };
+    // The lens comes on: the entrance reached it, or the reader got there first (the mouse over the tracks, a click, a
+    // key, a race name in the answer, a phone's scroll). Not seen yet, it opens where it's sent rather than flying
+    // there; the tour waits its whole idle from here
+    const comeOn = () => {
+      if (st.on) return;
+      st.on = true;
+      st.snap = st.lens.ap <= 0.01;
+      st.idleAt = performance.now();
+    };
     // Hold the lens on a track (a click, keyboard focus, a race name in the answer). The keyboard's lands at once, its
-    // label with it: nothing trails the keys
+    // label with it, the lens open: nothing trails the keys
     const holdOn = (k: number, snap = false) => {
+      comeOn();
       st.locked = k;
       goTo(k);
       st.jump = false;
@@ -775,6 +856,8 @@ export function SeasonMap({
         st.snap = true;
         st.snapLabel = true;
         st.labelA = 0;
+        st.lens.ring = 1;
+        st.lens.ap = 1;
       }
       st.holdUntil = performance.now() + HOLD_MS;
     };
@@ -800,6 +883,7 @@ export function SeasonMap({
     // that focusing a hidden list button causes, or the one a hold starts, doesn't count
     const onScroll = () => {
       st.scrollAt = performance.now();
+      if (phone) comeOn();
       if (phone && st.locked != null && st.scrollAt > st.holdUntil) letGo();
     };
     // A finger that drags (past a tap's wobble) or a turned wheel is the reader scrolling, however soon after a tap
@@ -837,6 +921,7 @@ export function SeasonMap({
         return;
       }
       el.style.cursor = trackAt(cells, x, y, TRACK_PAD) != null ? "pointer" : "";
+      comeOn();
       // A track the lens has settled on holds while the mouse is inside the lens, or within 1.6 cells' radii, and
       // still nearest its track (on a tablet the lens is wider than the gap, so a neighbour's centre sits inside it); a
       // neighbouring track takes over as soon as the mouse is nearer to it
@@ -890,7 +975,11 @@ export function SeasonMap({
     };
     el.addEventListener("map-focus", onFocusTrack);
 
-    const lensOn = reduce ? null : window.setTimeout(() => (st.on = true), 600);
+    // The entrance opens the lens when its drawing gets there (lensAt), counted from when the map first appeared
+    const bornAt = (born.current ??= now);
+    const lensOn = st.on
+      ? null
+      : window.setTimeout(comeOn, Math.max(0, bornAt + lensAt(cells.length, phone, RINGS.length) - now));
     let raf = 0;
     const frame = (t: number) => {
       const dtMs = Math.min(64, Math.max(0, t - st.last));
@@ -947,8 +1036,8 @@ export function SeasonMap({
           }
         }
       }
-      // Fading out for the jump: once unseen it lands at once
-      if (st.jump && lens.a <= 0.01) {
+      // Closed for the jump: it lands at once and opens there
+      if (st.jump && lens.ap <= 0.01 && lens.ring <= 0.01) {
         st.jump = false;
         st.snap = true;
       }
@@ -963,9 +1052,23 @@ export function SeasonMap({
         }
       }
       const speed = Math.hypot(lens.vx, lens.vy);
-      // It comes on with the entrance and goes off for the jump
-      const coming = st.on && !st.jump;
-      lens.a = reduce ? 1 : approach(lens.a, coming ? 1 : 0, dtMs, coming ? LENS_IN : LENS_OUT);
+      // It comes on as an iris, its ring first and then the night opening inside it, and closes the other way round
+      // for the jump
+      if (reduce) {
+        lens.ring = 1;
+        lens.ap = 1;
+      } else if (st.on && !st.jump) {
+        lens.ring = approach(lens.ring, 1, dtMs, RING_IN);
+        if (lens.ring > IRIS_AFTER) lens.ap = approach(lens.ap, 1, dtMs, IRIS_IN);
+      } else {
+        lens.ap = approach(lens.ap, 0, dtMs, IRIS_OUT);
+        if (lens.ap < RING_AFTER) lens.ring = approach(lens.ring, 0, dtMs, RING_OUT);
+      }
+      // Open for the first time: the ask box's radio chip keys up
+      if (!st.opened && lens.ap >= 0.99) {
+        st.opened = true;
+        openRef.current();
+      }
       const n = nearestIndex(cells, lens.x, lens.y);
       setBright(order[n]);
 
@@ -980,9 +1083,9 @@ export function SeasonMap({
       const spot = lensPlace(lens, R + RIM + AIR, R, fieldWidth, phone ? [] : obstacles(fr));
       const lx = spot.x;
       const ly = phone ? lens.y : spot.y;
-      // It opens the last 10% as it comes on
-      const s = 0.9 + 0.1 * lens.a;
-      const r = R * s;
+      // How far the night is open: the iris's radius
+      const r = R;
+      const open = r * lens.ap;
 
       // The label: the track under the lens, faded out while the lens travels and swapped only while unseen, so it
       // never flickers through the tracks on the way or names one the lens hasn't reached
@@ -1011,7 +1114,7 @@ export function SeasonMap({
         st.labelA = 1;
         st.snapLabel = false;
       } else {
-        const target = ready && lens.a > 0.6 && (reduce || speed < LABEL_SLOW) ? 1 : 0;
+        const target = ready && lens.ap > 0.85 && (reduce || speed < LABEL_SLOW) ? 1 : 0;
         st.labelA = approach(st.labelA, target, dtMs, target > st.labelA ? LABEL_IN : LABEL_OUT);
       }
 
@@ -1019,26 +1122,29 @@ export function SeasonMap({
         const ns = night.current.style;
         // Magnified about the lens's centre: the clip, drawn before the magnifier, is the lens's radius over it
         ns.transformOrigin = `${lx.toFixed(1)}px ${ly.toFixed(1)}px`;
-        ns.clipPath = `circle(${(r / MAGNIFY).toFixed(1)}px at ${lx.toFixed(1)}px ${ly.toFixed(1)}px)`;
-        ns.opacity = lens.a.toFixed(3);
+        ns.clipPath = `circle(${(open / MAGNIFY).toFixed(1)}px at ${lx.toFixed(1)}px ${ly.toFixed(1)}px)`;
+        ns.opacity = lens.ap > 0 ? "1" : "0";
       }
       if (glass.current) {
+        // The glass opens with the night (a clip, so its light and rim stay where they'll be, not shrunk)
         const gs = glass.current.style;
-        gs.transform = `translate(${(lx - R).toFixed(1)}px, ${(ly - R).toFixed(1)}px) scale(${s.toFixed(4)})`;
-        gs.opacity = lens.a.toFixed(3);
+        gs.transform = `translate(${(lx - R).toFixed(1)}px, ${(ly - R).toFixed(1)}px)`;
+        gs.clipPath = `circle(${open.toFixed(1)}px at 50% 50%)`;
+        gs.opacity = lens.ap > 0 ? "1" : "0";
       }
       if (ring.current) {
+        // The ring settles in from a little smaller, as the rings round each track ripple out
         const rs = ring.current.style;
-        rs.transform = `translate(${(lx - R - RIM).toFixed(1)}px, ${(ly - R - RIM).toFixed(1)}px) scale(${s.toFixed(4)})`;
-        rs.opacity = (0.9 * lens.a).toFixed(3);
+        rs.transform = `translate(${(lx - R - RIM).toFixed(1)}px, ${(ly - R - RIM).toFixed(1)}px) scale(${(0.94 + 0.06 * lens.ring).toFixed(4)})`;
+        rs.opacity = (0.9 * lens.ring).toFixed(3);
       }
       if (lab) {
         const top = labelTop(ly, r, st.labelH, Infinity, st.flip);
         const ls = lab.style;
         ls.transform = `translate(${lx.toFixed(1)}px, ${top.toFixed(1)}px) translate(-50%, 0)`;
-        // Clipped to the lens, in the label's own coordinates, so its pad never smudges the light page
-        ls.clipPath = `circle(${r.toFixed(1)}px at 50% ${(ly - top).toFixed(1)}px)`;
-        ls.opacity = (st.labelA * lens.a).toFixed(3);
+        // Clipped to the open night, in the label's own coordinates, so its pad never smudges the light page
+        ls.clipPath = `circle(${open.toFixed(1)}px at 50% ${(ly - top).toFixed(1)}px)`;
+        ls.opacity = st.labelA.toFixed(3);
       }
       raf = requestAnimationFrame(frame);
     };

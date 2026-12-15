@@ -27,39 +27,63 @@ import { SeasonMap } from "./season-map";
 const STORAGE_KEY = "pitwall_home_ask";
 // No podium outside after a race: one array, so the lens's measured labels aren't drawn again on every render
 const NO_PODIUM: PodiumPicture["podium"] = [];
+// What the ask box offers before the season is in (an empty Ask doesn't send it)
+const ASK_ANYTHING = "Ask anything about Formula 1";
+// The headline and its line (their room is kept while the season loads, so nothing moves when they come)
+const HEADLINE =
+  "flex min-h-[1.68em] items-end font-display text-[50px] leading-[0.84] font-extrabold tracking-[-0.015em] text-balance text-map-ink [paint-order:stroke_fill] [-webkit-text-stroke:14px_var(--color-map-chalk)] min-[760px]:text-[clamp(52px,7vw,108px)]";
+const LINE =
+  "mt-3.5 text-[15px] font-medium text-map-soft [paint-order:stroke_fill] [-webkit-text-stroke:6px_var(--color-map-chalk)] min-[760px]:text-[17px]";
 
 /** Loading words in the map's light look. */
-export function MapLoading({ label }: { label: string }) {
+function MapLoading({ label }: { label: string }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 px-4 py-32">
-      <ScannerLine className="w-full max-w-md" via="via-pw-red" />
+    <div className="flex w-full max-w-md flex-col items-center gap-3">
+      <ScannerLine className="w-full" via="via-pw-red" />
       <p className="font-display text-[14px] font-semibold tracking-[0.12em] text-map-soft">{label}</p>
     </div>
   );
 }
 
+/** A load that failed with nothing to show yet, and its retry. */
+export interface MapDown {
+  retry: () => void;
+  retrying: boolean;
+}
+
 /**
  * The homepage (DESIGN.md, The homepage): the season's tracks under a night lens, one headline, one line and the
  * engineer's ask box. The briefing picks the point of the year; the season's calendar brings the tracks and winners.
+ * Until both are in (or when one fails, `down` for the briefing) the page keeps its frame: the words' room and the ask
+ * box, which needs no season data, with the map's place saying what's happening.
  * The page owns the engineer's thread: on a laptop an answer takes the headline's place (the engineer speaks in the
  * page's own voice and covers no track; the map never moves), under 1100px it opens inside the ask box. The engineer
  * points back: the races an open answer names are lit on the map, and its race names move the lens. The ask box
- * offers the question of the track the reader points at.
+ * offers the question of the track the reader points at, and its radio chip keys up once as the lens first opens.
  */
-export function HomeMap({ briefing, stale = false }: { briefing: Briefing; stale?: boolean }) {
-  const state = mapState(briefing, stale);
+export function HomeMap({
+  briefing,
+  stale = false,
+  down = null,
+}: {
+  briefing: Briefing | null;
+  stale?: boolean;
+  down?: MapDown | null;
+}) {
+  const state = briefing ? mapState(briefing, stale) : null;
   // After a race the season is the race's own; the off-season and race week name it
-  const detail = useRaceDetail(state.kind === "after" ? state.raceId : 0, state.kind === "after");
-  const season = state.kind === "after" ? (detail.data?.season ?? null) : state.season;
+  const after = state?.kind === "after";
+  const detail = useRaceDetail(state?.kind === "after" ? state.raceId : 0, after);
+  const season = state == null ? null : state.kind === "after" ? (detail.data?.season ?? null) : state.season;
   const calendar = useRaceCalendar(season ?? 0, season != null);
-  const picture = briefing.picture;
+  const picture = briefing?.picture ?? null;
   const tracks = useMemo(() => {
     const all = mapTracks(calendar.data ?? []);
-    return picture.kind === "podium"
+    return picture?.kind === "podium"
       ? withRaceWinner(all, picture.raceId, picture.podium.find((s) => s.position === 1))
       : all;
   }, [calendar.data, picture]);
-  const parked = parkedIndex(tracks, state);
+  const parked = state ? parkedIndex(tracks, state) : null;
   const words = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const [draft, setDraft] = useState("");
@@ -94,39 +118,35 @@ export function HomeMap({ briefing, stale = false }: { briefing: Briefing; stale
   const [pointed, setPointed] = useState<number | null>(null);
   const [hold, setHold] = useState<{ track: number | null } | null>(null);
   const point = useCallback((track: number | null) => setHold({ track }), []);
+  // The lens has opened for the first time: the ask box's radio chip keys up once
+  const [keyed, setKeyed] = useState(false);
+  const keyUp = useCallback(() => setKeyed(true), []);
 
   // A load failed and nothing has arrived. Unlike the error flags, this holds through a retry (a refetch with no data
   // goes back to pending), so the notice stays up and its few automatic retries aren't restarted on every failure
-  const detailDown = state.kind === "after" && !detail.data && detail.errorUpdateCount > 0;
-  if (!calendar.data && (detailDown || calendar.errorUpdateCount > 0)) {
-    return (
-      <div className="mx-auto w-full max-w-[1440px] px-4 py-8 md:px-10">
-        <DataLinkDown
-          onRetry={() => void (detailDown ? detail.refetch() : calendar.refetch())}
-          isRetrying={calendar.isFetching || detail.isFetching}
-        />
-      </div>
-    );
-  }
-  if (!calendar.data || season == null) return <MapLoading label="LOADING THE SEASON" />;
-  // A season with no races on file yet, or none with an outline: say so, rather than an empty map
-  if (!tracks.length) {
-    return (
-      <p className="mx-auto w-full max-w-[1440px] px-4 py-16 font-body text-[17px] text-map-soft md:px-10">
-        The {season} season&apos;s tracks aren&apos;t on file yet.
-      </p>
-    );
-  }
-
-  const roundsInSeason = Math.max(0, ...calendar.data.map((r) => r.round));
-  const text = mapWords({
-    state,
-    briefing,
-    season,
-    parked: parked == null ? null : tracks[parked],
-    roundsInSeason,
-  });
-  const podium = picture.kind === "podium" ? picture.podium : NO_PODIUM;
+  const detailDown = after && !detail.data && detail.errorUpdateCount > 0;
+  const notice: MapDown | null =
+    down ??
+    (!calendar.data && (detailDown || calendar.errorUpdateCount > 0)
+      ? {
+          retry: () => void (detailDown ? detail.refetch() : calendar.refetch()),
+          retrying: calendar.isFetching || detail.isFetching,
+        }
+      : null);
+  // The season is in; a season with no races on file yet, or none with an outline, says so rather than an empty map
+  const ready = !notice && !!briefing && !!state && !!calendar.data && season != null;
+  const mapped = ready && tracks.length > 0;
+  const text =
+    mapped && briefing && state && calendar.data && season != null
+      ? mapWords({
+          state,
+          briefing,
+          season,
+          parked: parked == null ? null : tracks[parked],
+          roundsInSeason: Math.max(0, ...calendar.data.map((r) => r.round)),
+        })
+      : null;
+  const podium = picture?.kind === "podium" ? picture.podium : NO_PODIUM;
   // A click on a track: its question in the field, focused, not sent
   const fill = (question: string) => {
     setDraft(question);
@@ -150,13 +170,15 @@ export function HomeMap({ briefing, stale = false }: { briefing: Briefing; stale
     input.current?.focus({ preventScroll: true });
   };
   // The field offers the question of the track the reader points at; else, with an answer open, it invites a
-  // follow-up; before one, it offers a question an empty Ask sends
+  // follow-up; before one, it offers a question an empty Ask sends (once the season is in: till then, plain words)
   const pointedTrack = pointed == null ? null : (tracks[pointed] ?? null);
   const offer = pointedTrack
     ? { text: trackQuestion(pointedTrack), askable: true }
     : open
       ? { text: "Ask a follow-up", askable: false }
-      : { text: askPlaceholder(state, parked == null ? null : tracks[parked], briefing.chips), askable: true };
+      : mapped && state && briefing
+        ? { text: askPlaceholder(state, parked == null ? null : tracks[parked], briefing.chips), askable: true }
+        : { text: ASK_ANYTHING, askable: false };
   const thread = (variant: "page" | "box") => (
     <Answer
       messages={chat.messages}
@@ -176,18 +198,37 @@ export function HomeMap({ briefing, stale = false }: { briefing: Briefing; stale
       style={{ "--answer-grow": `${grow}px` } as React.CSSProperties}
     >
       <div className="order-2 min-[760px]:contents">
-        <SeasonMap
-          tracks={tracks}
-          state={state}
-          parked={parked}
-          podium={podium}
-          wordsRef={words}
-          onAsk={fill}
-          lit={lit}
-          litNow={!!answer?.isStreaming}
-          hold={hold}
-          onPoint={setPointed}
-        />
+        {mapped && state ? (
+          <SeasonMap
+            tracks={tracks}
+            state={state}
+            parked={parked}
+            podium={podium}
+            wordsRef={words}
+            onAsk={fill}
+            lit={lit}
+            litNow={!!answer?.isStreaming}
+            hold={hold}
+            onPoint={setPointed}
+            onOpen={keyUp}
+          />
+        ) : (
+          // The map's place while the season loads, or when it can't (about the room the map takes above the words)
+          <div
+            data-map-wait=""
+            className="flex min-h-[46svh] items-center justify-center px-4 py-10 min-[760px]:absolute min-[760px]:inset-x-0 min-[760px]:top-0 min-[760px]:bottom-[42%] min-[760px]:min-h-0 min-[760px]:px-10"
+          >
+            {notice ? (
+              <DataLinkDown onRetry={notice.retry} isRetrying={notice.retrying} />
+            ) : ready ? (
+              <p className="max-w-xl text-center font-body text-[17px] text-map-soft">
+                The {season} season&apos;s tracks aren&apos;t on file yet.
+              </p>
+            ) : (
+              <MapLoading label="LOADING THE SEASON" />
+            )}
+          </div>
+        )}
       </div>
       <div
         ref={words}
@@ -198,13 +239,21 @@ export function HomeMap({ briefing, stale = false }: { briefing: Briefing; stale
           {/* On a laptop an open answer takes the headline's place: the headline keeps its room (unseen), so the map
               never moves, and the answer fills it */}
           <div className={open ? "min-[1100px]:invisible" : undefined}>
-            <h1 className="flex min-h-[1.68em] items-end font-display text-[50px] leading-[0.84] font-extrabold tracking-[-0.015em] text-balance text-map-ink [paint-order:stroke_fill] [-webkit-text-stroke:14px_var(--color-map-chalk)] min-[760px]:text-[clamp(52px,7vw,108px)]">
-              {text.headline}
-            </h1>
-            <p className="mt-3.5 text-[15px] font-medium text-map-soft [paint-order:stroke_fill] [-webkit-text-stroke:6px_var(--color-map-chalk)] min-[760px]:text-[17px]">
-              <span className="min-[760px]:hidden">{text.phoneLine}</span>
-              <span className="hidden min-[760px]:inline">{text.line}</span>
-            </p>
+            {text ? (
+              // They come up as the map starts to draw
+              <div className="animate-map-words">
+                <h1 className={HEADLINE}>{text.headline}</h1>
+                <p className={LINE}>
+                  <span className="min-[760px]:hidden">{text.phoneLine}</span>
+                  <span className="hidden min-[760px]:inline">{text.line}</span>
+                </p>
+              </div>
+            ) : (
+              <div aria-hidden="true">
+                <div className={HEADLINE} />
+                <p className={LINE}>&nbsp;</p>
+              </div>
+            )}
           </div>
           {open && (
             <div
@@ -230,6 +279,7 @@ export function HomeMap({ briefing, stale = false }: { briefing: Briefing; stale
             onHide={hide}
             inputRef={input}
             filled={filled}
+            keyed={keyed}
           />
         </div>
       </div>

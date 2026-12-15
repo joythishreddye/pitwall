@@ -166,17 +166,25 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
 - Durations: entrance 300ms, hover and focus 100ms (CSS), data update 150ms, a circuit outline drawing in 1.8 to
   3.5s (a line, not text). Stagger at most 50ms per item.
 - Hovers: a line's background to `hover`, a chip's to `chip-hover` with white text, a nav item's text to white.
-- The boards are still pictures. The homepage map moves: each outline draws in once on arrival (1.3s, 45ms apart by
-  round), the lens glides after the mouse (or the scroll on a phone) and settles on a track, and in the off-season
-  it tours the map every 3.5s while the mouse is away. The lens moves on a critically damped spring (stiffness 12 a
+- The boards are still pictures. The homepage map moves. Its entrance (the craft pass, Dec 14; `ENTRANCE` in
+  `lib/season-map.ts`, under 3s in all): each outline draws in once (1.3s, 45ms apart in the map's order); 700ms after
+  a line starts, its five rings ripple out from it, innermost first, 50ms apart (260ms each), and a ping runs out past
+  the widest and fades (640ms), a radio call like the brand's mark; as the last track's rings start (on a phone, once
+  the first track's are out) the lens's ring settles in from 94% and the night irises open inside it on the headline's
+  race (the parked race, or the off-season's last race run); its label comes up as it lands, the ask box's red radio
+  chip keys up once (a red flash running out from it, 720ms), and the off-season's tour waits 3.5s from there. A
+  mouse over the tracks, a click, a key, a race name in an answer or a phone's scroll opens the lens at once where it
+  points. Then the lens glides after the mouse (or the scroll on a phone) and settles on a track, and in the
+  off-season it tours the map every 3.5s while the mouse is away. The lens moves on a critically damped spring (stiffness 12 a
   second, 30 on a phone, where it follows the scroll): it starts gently and lands without overshoot. Its label fades
   out while it travels faster than 420px a second and back once it slows (out ~90ms, in ~180ms), and swaps only while
   unseen, so names never flicker past. The keyboard's focus lands at once, label and all (nothing trails the keys); the
-  tour's wrap from the last round to the first fades the lens out, moves it and fades it in. Under the lens the track
+  tour's wrap from the last round to the first closes the iris, moves the lens and opens it again (no grey ghost of a
+  fading lens). Under the lens the track
   it's on brightens and its neighbours dim (150ms). The races an answer names light up (300ms, 80ms apart), the ask
   box's offer fades in (180ms) and a click's red line sweeps under the field (300ms). Under reduced motion nothing
-  draws in, glides or tours: the lens sits on its track from the first frame and jumps where it's sent, the named races
-  fade in together and nothing sweeps.
+  draws in, ripples, glides or tours: the rings and the lens are there from the first frame, the lens jumps where it's
+  sent, the named races fade in together, and nothing sweeps or keys up.
 - **Motion (`motion/react`) is installed but unused.** Don't add page transitions or `whileHover` with it; new
   motion goes in GSAP.
 
@@ -242,6 +250,10 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   radius), or on a phone would reach the sticky ask box, it turns over the centre, so it doesn't sit on the track. A
   race not yet run is grey with "Coming up, 6 Dec" (no leading zero on the homepage). No winner's grid place (his Dec
   13 answer 6). The lens's glass is the homepage's one gradient beyond the three DESIGN.md allows elsewhere.
+- **While the season loads** (the craft pass, Dec 14: it was a blank grey page), the page keeps its frame from the
+  first paint: the words' room (the headline and line come up, 220ms, as the map starts to draw) and the ask box, which
+  needs no season data ("Ask anything about Formula 1", which an empty Ask doesn't send), with LOADING THE SEASON and
+  its red scan line in the map's place. A load that fails shows its notice there, the ask box still up.
 - **The year's three states** (the briefing's `picture.kind`): the off-season tours the map; race week parks the lens
   on the next race, its line white in the lens (red is the page's action colour, and a red track reads as a Ferrari
   win) and the label counting down ("Lights out in 3d 01:00:00"); after a race the lens parks on it, the track in the

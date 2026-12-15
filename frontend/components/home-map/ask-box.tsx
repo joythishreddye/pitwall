@@ -32,6 +32,7 @@ export function AskBox({
   onHide,
   inputRef,
   filled,
+  keyed = false,
 }: {
   draft: string;
   onDraft: (text: string) => void;
@@ -47,6 +48,8 @@ export function AskBox({
   inputRef: React.RefObject<HTMLTextAreaElement | null>;
   /** How many times a click on a track has filled the field: each plays the sweep again. */
   filled: number;
+  /** The map's lens has opened: the radio chip keys up once (the entrance's last beat). */
+  keyed?: boolean;
 }) {
   // The failed question stands in the field until the reader changes it
   const value = draft || failed || "";
@@ -74,8 +77,17 @@ export function AskBox({
     >
       <div className="flex items-center justify-between gap-3">
         <p className="flex items-center gap-2.5 font-display text-[17px] font-bold tracking-[0.07em] text-pw-strong italic md:text-[18px]">
-          <span aria-hidden="true" className="slant flex h-[22px] w-7 items-center justify-center bg-pw-red [--slant:5px]">
-            <Radio className="h-[13px] w-[13px] text-pw-on-red" strokeWidth={2.6} />
+          <span aria-hidden="true" className="relative flex">
+            {keyed && (
+              // The lens has landed: a red flash runs out from the chip once and fades (none under reduced motion)
+              <span
+                data-chip-key=""
+                className="slant absolute inset-0 animate-chip-key bg-pw-red [--slant:5px] motion-reduce:hidden"
+              />
+            )}
+            <span className="slant relative flex h-[22px] w-7 items-center justify-center bg-pw-red [--slant:5px]">
+              <Radio className="h-[13px] w-[13px] text-pw-on-red" strokeWidth={2.6} />
+            </span>
           </span>
           YOUR AI RACE ENGINEER
         </p>

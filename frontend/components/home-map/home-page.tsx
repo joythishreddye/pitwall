@@ -2,13 +2,13 @@
 
 import { useBriefing } from "@/lib/hooks/use-briefing";
 import { usePassed } from "@/lib/hooks/use-passed";
-import { DataLinkDown } from "@/components/data-link-down";
-import { HomeMap, MapLoading } from "./home-map";
+import { HomeMap } from "./home-map";
 
 /**
  * The homepage's body (DESIGN.md, The homepage): the season, mapped. One briefing request says the point of the year (the
  * off-season, race week or after a race); the map brings the season's tracks. The page is light top to bottom, the
- * top bar and footer included (data-home-map, globals.css). It calls the chat only when someone asks.
+ * top bar and footer included (data-home-map, globals.css). Its frame and the ask box show from the first paint, while
+ * the season loads. It calls the chat only when someone asks.
  */
 export function HomePage() {
   const briefing = useBriefing();
@@ -20,17 +20,10 @@ export function HomePage() {
   // A load failed and nothing has arrived. Unlike the error and loading flags, this holds through a retry: a
   // refetch with no data clears the error and goes back to pending, which would unmount the notice, flash the
   // loader and restart the notice's limited auto-retries from zero on every failure
+  const down = !data && briefing.errorUpdateCount > 0 ? { retry: () => void refetch(), retrying: isFetching } : null;
   return (
     <div data-home-map="" className="bg-map-chalk font-body text-map-ink">
-      {!data && briefing.errorUpdateCount > 0 ? (
-        <div className="mx-auto w-full max-w-[1440px] px-4 py-8 md:px-10">
-          <DataLinkDown onRetry={() => void refetch()} isRetrying={isFetching} />
-        </div>
-      ) : !data ? (
-        <MapLoading label="LOADING THE SEASON" />
-      ) : (
-        <HomeMap briefing={data} stale={stale} />
-      )}
+      <HomeMap briefing={data ?? null} stale={stale} down={down} />
     </div>
   );
 }
