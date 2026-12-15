@@ -26,8 +26,11 @@ import {
   trackAt,
   trackLine,
   trackQuestion,
-  winnerTextColor,
   withRaceWinner,
+  lensPlace,
+  lensRadius,
+  shortDate,
+  springStep,
   type Box,
   type MapTrack,
 } from "./season-map";
@@ -351,6 +354,71 @@ describe("the label in the lens", () => {
     expect(labelRadius([{ half: 20, top: 0, bottom: 20 }], 20, 100, 200)).toBe(100);
     expect(labelRadius([{ half: 400, top: 0, bottom: 20 }], 20, 100, 200)).toBe(200);
   });
+
+  it("turns the label over the centre when the lens was slid up off its track", () => {
+    expect(labelTop(500, 100, 60, Infinity, true)).toBe(500 - 24 - 60);
+  });
+
+  it("makes one lens for every label of a state, under or over the centre, within the room it has", () => {
+    const short = { lines: [{ half: 30, top: 0, bottom: 20 }], h: 20 };
+    const wide = {
+      lines: [
+        { half: 40, top: 0, bottom: 20 },
+        { half: 90, top: 20, bottom: 45 },
+        { half: 85, top: 45, bottom: 67 },
+      ],
+      h: 67,
+    };
+    const r = lensRadius([short, wide], 90, 300);
+    // The widest label decides, in both its places
+    expect(r).toBe(Math.max(labelRadius(wide.lines, wide.h, 90, 300), labelRadius(wide.lines, wide.h, 90, 300, true)));
+    expect(r).toBeGreaterThan(90);
+    // Labels that all fit keep the grid's size; the room it has wins over both
+    expect(lensRadius([short], 90, 300)).toBe(90);
+    expect(lensRadius([short, wide], 90, 110)).toBe(110);
+    expect(lensRadius([short], 90, 80)).toBe(80);
+  });
+
+  it("keeps its air from the map's top and sides and from what sits under it, measured round the circle", () => {
+    const clear = 130;
+    // In the open it sits on its track
+    expect(lensPlace({ x: 500, y: 300 }, clear, 100, 1440, [])).toEqual({ x: 500, y: 300, flip: false });
+    // The top row: slid down, label under the centre as ever
+    expect(lensPlace({ x: 60, y: 90 }, clear, 100, 1440, [])).toEqual({ x: 130, y: 130, flip: false });
+    // The last column: slid in
+    expect(lensPlace({ x: 1420, y: 300 }, clear, 100, 1440, []).x).toBe(1310);
+    // The headline right under it: slid up, its label turned over the centre, off the track below
+    const head = { left: 40, right: 800, top: 560 };
+    expect(lensPlace({ x: 400, y: 480 }, clear, 100, 1440, [head])).toEqual({ x: 400, y: 430, flip: true });
+    // A small slide keeps the label where it was
+    expect(lensPlace({ x: 400, y: 440 }, clear, 100, 1440, [head]).flip).toBe(false);
+    // Off to the side of the headline by 80px, the circle clears its corner lower down
+    const side = lensPlace({ x: 880, y: 480 }, clear, 100, 1440, [head]);
+    expect(side.y).toBeCloseTo(560 - Math.sqrt(clear ** 2 - 80 ** 2), 5);
+    // Far to the side, nothing under it counts
+    expect(lensPlace({ x: 1100, y: 480 }, clear, 100, 1440, [head]).y).toBe(480);
+    // No room: the top wins
+    expect(lensPlace({ x: 400, y: 200 }, clear, 100, 1440, [{ left: 0, right: 1440, top: 200 }]).y).toBe(130);
+  });
+
+  it("moves the lens on a spring that lands without overshoot, the same whatever the frame rate", () => {
+    let [x, v] = [0, 0];
+    const seen: number[] = [];
+    for (let i = 0; i < 60; i++) {
+      [x, v] = springStep(x, v, 600, 12, 1 / 60);
+      seen.push(x);
+    }
+    // It starts gently, never passes the target and nearly lands within a second
+    expect(seen[0]).toBeLessThan(12);
+    expect(Math.max(...seen)).toBeLessThanOrEqual(600);
+    expect(seen.every((s, i) => i === 0 || s >= seen[i - 1])).toBe(true);
+    expect(600 - x).toBeLessThan(1);
+    // Two half steps make one whole step
+    const [a, va] = springStep(...springStep(100, 50, 0, 12, 0.01), 0, 12, 0.01);
+    const [b, vb] = springStep(100, 50, 0, 12, 0.02);
+    expect(a).toBeCloseTo(b, 9);
+    expect(va).toBeCloseTo(vb, 9);
+  });
 });
 
 describe("phoneLayout and phoneOrder", () => {
@@ -414,12 +482,15 @@ describe("the words", () => {
   it("names the winner and team, or the day before the race", () => {
     expect(trackLine(aus)).toBe("Russell, Mercedes");
     expect(trackLine({ winner: null, day: "2026-11-29" })).toBe("Coming up, 29 Nov");
+    expect(trackLine({ winner: null, day: "2026-12-06" })).toBe("Coming up, 6 Dec");
     expect(trackLine({ winner: null, day: null })).toBe("Coming up");
   });
 
-  it("keeps Red Bull and Ferrari names white at small sizes", () => {
-    expect(winnerTextColor("red_bull")).toBe("#FFFFFF");
-    expect(winnerTextColor("mercedes")).not.toBe("#FFFFFF");
+  it("writes a day without a leading zero, as the page's other days are", () => {
+    expect(shortDate("2026-12-06")).toBe("6 Dec");
+    expect(shortDate("2026-11-29")).toBe("29 Nov");
+    expect(shortDate("2026-03-10")).toBe("10 Mar");
+    expect(shortDate("not a day")).toBe("—");
   });
 
   it("takes the place from the race's name", () => {

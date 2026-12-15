@@ -571,12 +571,13 @@ test("a long answer never moves the map: every track stays put and the lens stay
   await page.waitForTimeout(1000);
   expect(await places()).toEqual(before);
   await expect(lensRound(page)).toHaveText(roundIs(n));
-  // The lens is over its track, not over the room the track left
+  // The lens is over its track, not over the room the track left: the track's middle well inside it (the lens slides
+  // up to keep its air from the words, so on the last row its track sits below its centre)
   const ring = await page.locator("[data-lens-ring]").boundingBox();
   const [tx, ty] = await trackMiddle(page, n - 1);
   const r = (ring?.width ?? 0) / 2;
   expect(r).toBeGreaterThan(0);
-  expect(Math.hypot((ring?.x ?? 0) + r - tx, (ring?.y ?? 0) + r - ty)).toBeLessThan(r * 0.5);
+  expect(Math.hypot((ring?.x ?? 0) + r - tx, (ring?.y ?? 0) + r - ty)).toBeLessThan(r * 0.7);
 });
 
 test("on a short phone, a long answer that raises the ask box leaves the race's label in view", async ({ page }) => {

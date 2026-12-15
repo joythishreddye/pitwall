@@ -6,7 +6,7 @@ import { ScannerLine } from "@/components/ui/scanner-line";
 import { stripMarkdown } from "@/lib/format";
 import { useChat } from "@/lib/hooks/use-chat";
 import { useRaceCalendar, useRaceDetail } from "@/lib/hooks/use-races";
-import type { Briefing } from "@/lib/schemas/briefing";
+import type { Briefing, PodiumPicture } from "@/lib/schemas/briefing";
 import {
   askPlaceholder,
   lastExchange,
@@ -25,6 +25,8 @@ import { SeasonMap } from "./season-map";
 
 // The homepage keeps its own thread for the tab, apart from the chat page's
 const STORAGE_KEY = "pitwall_home_ask";
+// No podium outside after a race: one array, so the lens's measured labels aren't drawn again on every render
+const NO_PODIUM: PodiumPicture["podium"] = [];
 
 /** Loading words in the map's light look. */
 export function MapLoading({ label }: { label: string }) {
@@ -124,7 +126,7 @@ export function HomeMap({ briefing, stale = false }: { briefing: Briefing; stale
     parked: parked == null ? null : tracks[parked],
     roundsInSeason,
   });
-  const podium = picture.kind === "podium" ? picture.podium : [];
+  const podium = picture.kind === "podium" ? picture.podium : NO_PODIUM;
   // A click on a track: its question in the field, focused, not sent
   const fill = (question: string) => {
     setDraft(question);

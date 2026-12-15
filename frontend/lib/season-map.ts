@@ -1,5 +1,5 @@
 import { getCircuitMeta, circuitPaths } from "@/lib/constants/circuits";
-import { getTeamHexColor, teamColorAsText } from "@/lib/constants/teams";
+import { getTeamHexColor } from "@/lib/constants/teams";
 import { formatRaceDate, raceDay } from "@/lib/format";
 import type { Briefing } from "@/lib/schemas/briefing";
 import type { RaceCalendarItem } from "@/lib/schemas/races";
@@ -59,6 +59,11 @@ export type MapState =
   | { kind: "after"; raceId: number };
 
 export const NEUTRAL_TRACK = "#8A909C";
+/**
+ * The next race in race week, lit white in the lens (the craft pass, Dec 14: red is the page's action colour, and a
+ * red track reads as a Ferrari win to a fan).
+ */
+export const NEXT_RACE = "#FFFFFF";
 /** The night lens's ground. */
 export const NIGHT = "#0D0F13";
 /** Below this width the map is one column you scroll through. */
@@ -424,9 +429,9 @@ export function trackQuestion(track: Pick<MapTrack, "season" | "race" | "winner"
   return track.winner ? `How did ${track.winner.surname} win ${race}?` : `What should I know before ${race}?`;
 }
 
-/** The colour a winner's name takes in the lens: his team's, unless that colour isn't readable as small text. */
-export function winnerTextColor(teamRef: string): string {
-  return teamColorAsText(teamRef, false) ? getTeamHexColor(teamRef) : "#FFFFFF";
+/** A race's day on the homepage: "6 Dec", with no leading zero (beside "29 Nov", "06 Dec" read as a slip). */
+export function shortDate(day: string): string {
+  return formatRaceDate(day).replace(/^0/, "");
 }
 
 /** The race's name in the lens: "United States GP", so it fits. */
@@ -435,13 +440,20 @@ export function shortRace(race: string): string {
 }
 
 /**
- * Where the label's top sits for a lens at `y` of radius `r`: just under the centre (the mockup's rule), or, when it
- * would pass `limit` (the headline on a laptop, the sticky ask box on a phone), mirrored above it. Inside the lens
- * either way.
+ * Where the label's top sits for a lens at `y` of radius `r`: just under the centre (the mockup's rule), or mirrored
+ * above it when it would pass `limit` (a phone's sticky ask box) or when the lens was slid up off its track (`flip`,
+ * from `lensPlace`), so the label doesn't sit on the track. Inside the lens either way.
  */
-export function labelTop(y: number, r: number, h: number, limit: number): number {
+export function labelTop(y: number, r: number, h: number, limit: number, flip = false): number {
   const dy = Math.min(r * 0.36, r * 0.84 - h);
-  return y + dy + h > limit ? y - dy - h : y + dy;
+  return flip || y + dy + h > limit ? y - dy - h : y + dy;
+}
+
+/** One line of the lens's label, from the label's top: `half` is how far its text reaches either side of the middle. */
+export interface LabelLine {
+  half: number;
+  top: number;
+  bottom: number;
 }
 
 /**
@@ -449,13 +461,7 @@ export function labelTop(y: number, r: number, h: number, limit: number): number
  * circle at the label's place (`labelTop`'s offset, under the centre or, `above`, mirrored over it). Lines are
  * measured from the label's top; `half` is half a line's text width. A label that can't fit even at `max` gets `max`.
  */
-export function labelRadius(
-  lines: { half: number; top: number; bottom: number }[],
-  h: number,
-  base: number,
-  max: number,
-  above = false,
-): number {
+export function labelRadius(lines: LabelLine[], h: number, base: number, max: number, above = false): number {
   const fits = (r: number) => {
     const dy = Math.min(r * 0.36, r * 0.84 - h);
     // Mirrored, the label's top sits at -(dy + h) from the centre
@@ -469,10 +475,65 @@ export function labelRadius(
   return max;
 }
 
+/**
+ * One lens for a window and a point of the year (the craft pass, Dec 14: it was a different size on almost every
+ * track): the smallest radius, from `base` (the grid's), that fits every label it may show, under its centre or
+ * mirrored over it, and never past `most` (the room the map leaves it). The room wins over the grid's size.
+ */
+export function lensRadius(labels: { lines: LabelLine[]; h: number }[], base: number, most: number): number {
+  let r = base;
+  for (const { lines, h } of labels) {
+    r = Math.max(r, labelRadius(lines, h, base, most), labelRadius(lines, h, base, most, true));
+  }
+  return Math.max(1, Math.min(r, most));
+}
+
+/** Something under the map that the lens keeps clear of, in the map's px: the headline, the answer, the ask box. */
+export interface Obstacle {
+  left: number;
+  right: number;
+  top: number;
+}
+
+/**
+ * Where the lens is drawn: on its track (`at`), slid in so its edge (radius and rim, plus air: `clear` from its
+ * centre) keeps off the map's top and sides and off each obstacle below it, measured round the circle (one off to
+ * the side lets it sit lower). The top wins when both can't hold. A lens slid up off its track (by more than 15% of
+ * its radius `r`) turns its label over its centre (`flip`), so the label doesn't sit on the track it names.
+ */
+export function lensPlace(
+  at: { x: number; y: number },
+  clear: number,
+  r: number,
+  width: number,
+  below: Obstacle[],
+): { x: number; y: number; flip: boolean } {
+  const x = Math.min(Math.max(at.x, clear), Math.max(clear, width - clear));
+  let floor = Infinity;
+  for (const o of below) {
+    const gx = x < o.left ? o.left - x : x > o.right ? x - o.right : 0;
+    if (gx < clear) floor = Math.min(floor, o.top - Math.sqrt(clear * clear - gx * gx));
+  }
+  const y = Math.max(clear, Math.min(at.y, floor));
+  return { x, y, flip: at.y - y > r * 0.15 };
+}
+
+/**
+ * One step of a critically damped spring pulling `x` (moving at `v` a second) toward `to`: `w` is its stiffness (per
+ * second), `dt` the step in seconds. It starts gently and lands without overshoot, like a weighted lens, and it's exact
+ * for any step, so a slow frame never throws the lens past its track.
+ */
+export function springStep(x: number, v: number, to: number, w: number, dt: number): [number, number] {
+  const d = x - to;
+  const c = v + w * d;
+  const e = Math.exp(-w * dt);
+  return [to + (d + c * dt) * e, (v - w * c * dt) * e];
+}
+
 /** The lens's small line for a track: "Antonelli, Mercedes", or the race's day before it's run. */
 export function trackLine(track: Pick<MapTrack, "winner" | "day">): string {
   if (track.winner) return `${track.winner.surname}, ${track.winner.team}`;
-  return track.day ? `Coming up, ${formatRaceDate(track.day)}` : "Coming up";
+  return track.day ? `Coming up, ${shortDate(track.day)}` : "Coming up";
 }
 
 const DAYS: Record<string, string> = {

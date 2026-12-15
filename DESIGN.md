@@ -168,10 +168,15 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
 - Hovers: a line's background to `hover`, a chip's to `chip-hover` with white text, a nav item's text to white.
 - The boards are still pictures. The homepage map moves: each outline draws in once on arrival (1.3s, 45ms apart by
   round), the lens glides after the mouse (or the scroll on a phone) and settles on a track, and in the off-season
-  it tours the map every 3.5s while the mouse is away. The races an answer names light up (300ms, 80ms apart), the ask
+  it tours the map every 3.5s while the mouse is away. The lens moves on a critically damped spring (stiffness 12 a
+  second, 30 on a phone, where it follows the scroll): it starts gently and lands without overshoot. Its label fades
+  out while it travels faster than 420px a second and back once it slows (out ~90ms, in ~180ms), and swaps only while
+  unseen, so names never flicker past. The keyboard's focus lands at once, label and all (nothing trails the keys); the
+  tour's wrap from the last round to the first fades the lens out, moves it and fades it in. Under the lens the track
+  it's on brightens and its neighbours dim (150ms). The races an answer names light up (300ms, 80ms apart), the ask
   box's offer fades in (180ms) and a click's red line sweeps under the field (300ms). Under reduced motion nothing
   draws in, glides or tours: the lens sits on its track from the first frame and jumps where it's sent, the named races
-  fade in together and nothing sweeps. Its label's text shows whole at once.
+  fade in together and nothing sweeps.
 - **Motion (`motion/react`) is installed but unused.** Don't add page transitions or `whileHover` with it; new
   motion goes in GSAP.
 
@@ -219,20 +224,29 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   more room between rows, not a smaller lens). An answer never moves the map (his Dec 14 ask): on a laptop it takes
   the headline's place (below), and on a tablet the page grows below the ask box. Under 760px: one zigzag column you
   scroll through.
-- **The lens.** A circle (0.74 of a cell's width, at most 170px radius) that shows the same map at night: the track
-  in its winner's team colour with a soft glow, the rings faint in that colour. The label is always inside the lens,
-  never a caption (his Dec 13 look, the mockup's rule): Round n (13px 500, `map-night-text`), the race shortened to
-  "GP" (24px 800 Barlow Condensed, white) and "Winner, Team" (15px 600, the team colour, or white for a team colour
-  not readable as small text, `teamColorAsText`), with no box, a `map-night` text halo so a line under the words
-  never cuts them, clipped to the lens. Its top sits `min(0.36r, 0.84r - height)` under the lens's centre, so it may
-  cover the foot of its track; where that would reach the words or the ask box under it, it mirrors over the centre.
-  A label too wide or tall for the lens (a long name, a podium, a tablet's small cells) grows the lens until every
-  line fits. The lens stays inside the map's edges (a lens on the last column slides in a little). A race not yet run
-  is grey with "Coming up, 06 Dec". No winner's grid place (his Dec 13 answer 6).
+- **The lens** (rebuilt in the craft pass, Dec 14). One size for the window and the point of the year: the grid's
+  circle (0.74 of a cell's width, at most 170px radius) or, when a label needs more, the smallest that fits every
+  label it may show in that state (measured once from unseen copies, after the fonts arrive), never more than the room
+  between the top bar and the headline allows. It shows the same map at night, magnified 1.12x about its centre so it
+  reads as glass: only the track it's on is bright (its line in the winner's team colour with a bloom and a white
+  core, the rings faint in that colour); its neighbours sit at 30% with no bloom. The glass (`map-lens-glass`): a
+  floodlit middle in `map-dusk` #1C2638, a darker rim, a thin light on its top edge; a thin ink ring 5px outside it
+  casts a soft shadow on the page. It keeps 24px of air from the top bar, the window's sides, the headline's capitals
+  (or the answer in their place) and the ask box, measured round the circle: on the first row it slides down, on the
+  last column in, on the last row up, its track off-centre. The label is always inside the lens, never a caption
+  (his Dec 13 look, the mockup's rule): Round n (13px 500, `map-night-text`), the race shortened to "GP" (24px 800
+  Barlow Condensed, white) and the winner: a 3px tick in the team's colour (F1's own graphics), the surname in white,
+  ", Team" in `map-night-text` (15px). A soft `map-night` pad sits under the words (and a text halo), so no line of
+  the map runs through them, clipped to the lens. Its top sits `min(0.36r, 0.84r - height)` under the lens's centre,
+  so it may cover the foot of its track (his option A); when the lens slid up off its track (more than 15% of its
+  radius), or on a phone would reach the sticky ask box, it turns over the centre, so it doesn't sit on the track. A
+  race not yet run is grey with "Coming up, 6 Dec" (no leading zero on the homepage). No winner's grid place (his Dec
+  13 answer 6). The lens's glass is the homepage's one gradient beyond the three DESIGN.md allows elsewhere.
 - **The year's three states** (the briefing's `picture.kind`): the off-season tours the map; race week parks the lens
-  on the next race, its line red and the label counting down ("Lights out in 3d 01:00:00"), the lens 22% bigger (6%
-  on a phone); after a race the lens parks on it, the track in the winner's colour and the podium (1 to 3, each
-  name in its team colour) in the label. On a phone the parked race is first in the column.
+  on the next race, its line white in the lens (red is the page's action colour, and a red track reads as a Ferrari
+  win) and the label counting down ("Lights out in 3d 01:00:00"); after a race the lens parks on it, the track in the
+  winner's colour (on the day map in the team's darker shade, so it reads on the light page) and the podium in the
+  label as a timing tower: place, team tick and surname in line. On a phone the parked race is first in the column.
 - **Moving and asking (no doors, his Dec 13 look).** The lens follows the mouse only over the tracks (their box,
   24px round it); below them, over the headline or the ask box, the mouse is a plain pointer and the lens goes back
   (the tour, or the parked race). Over a track the mouse is a hand. A mouse resting 300ms settles the lens on the
