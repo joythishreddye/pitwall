@@ -203,7 +203,8 @@ test.describe("the shell", () => {
   test("Tab shows the focus ring on a button and on the question box, and a click shows none", async ({ page }) => {
     await openHome(page);
     // The ask box's button: the box stays dark on the light homepage, so its ring stays white
-    const line = page.locator("#ask").getByRole("button", { name: "Ask" });
+    // A click on it asks, and an answer that fails turns it to Retry (the question back in the box)
+    const line = page.locator("#ask").getByRole("button", { name: /^(Ask|Retry)$/ });
     const box = page.getByRole("textbox", { name: "Ask the race engineer" });
     // Each control keeps its own border when focused: a focus rule once turned it a retired grey (#2B2B2B)
     const border = (el: Locator) => el.evaluate((node) => getComputedStyle(node).borderTopColor);

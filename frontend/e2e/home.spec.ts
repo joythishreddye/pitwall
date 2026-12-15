@@ -198,8 +198,8 @@ test("the map runs down to the headline; an answer opens from its top, and Hide 
   page,
 }) => {
   // The craft pass (Dec 14): no room is kept free for an answer (it left a hole beside the last row on a wide window
-  // and crushed the map on a short laptop); beside a laptop's headline the answer opens over the map's corner, and
-  // the map never moves (the next test)
+  // and crushed the map on a short laptop); on a laptop the answer takes the headline's place, and the map never
+  // moves (the next test)
   if (phone(page)) return;
   await longAnswers(page);
   await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
@@ -224,6 +224,15 @@ test("the map runs down to the headline; an answer opens from its top, and Hide 
   // From its top: the question in view, the answer's first lines under it
   await expect(answers.getByText("How did Antonelli win the 2026 title?")).toBeInViewport();
   expect(await answers.evaluate((el) => el.scrollTop)).toBe(0);
+  if ((page.viewportSize()?.width ?? 0) >= 1100) {
+    // On a laptop the answer takes the headline's place: the headline steps aside, and the answer covers no track
+    await expect(page.getByRole("heading", { level: 1 })).toBeHidden();
+    const top = await answers.evaluate((el) => el.getBoundingClientRect().top);
+    const lowest = await page
+      .locator('[data-map-field] path[pathLength="1"]')
+      .evaluateAll((paths) => Math.max(...paths.map((p) => p.getBoundingClientRect().bottom)));
+    expect(top).toBeGreaterThan(lowest);
+  }
   await page.getByRole("button", { name: "Hide the answer" }).click();
   await expect(answers).toHaveCount(0);
   // The next question brings the answers back; Escape inside the box puts them away too
@@ -444,6 +453,11 @@ test("the ask box answers live through the engineer, only when asked", async ({ 
   await expect(answers).toContainText("How did Antonelli win the 2026 title?");
   await expect(answers).toContainText("Antonelli won it by 40 points.");
   expect(asked).toHaveLength(1);
+  // With an answer open the field invites a follow-up, which an empty Ask doesn't send
+  await expect(box(page)).toHaveAttribute("placeholder", "Ask a follow-up");
+  await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
+  await expect(box(page)).toBeFocused();
+  expect(asked).toHaveLength(1);
   await expect(page.locator("#ask").getByRole("link", { name: "Open the chat" })).toHaveAttribute("href", "/chat");
 });
 
@@ -461,8 +475,8 @@ async function longAnswers(page: Page) {
 }
 
 test("a long answer never moves the map: every track stays put and the lens stays on its track", async ({ page }) => {
-  // His Dec 14 ask: beside a laptop's headline the answer opens over the map's corner, and on a tablet the page grows
-  // below the ask box, so nothing on the map shifts when an answer opens
+  // His Dec 14 ask: on a laptop the answer takes the headline's place, and on a tablet the page grows below the ask
+  // box, so nothing on the map shifts when an answer opens
   if (phone(page)) return;
   await longAnswers(page);
   await open(page, "off-season-2026", "2026-12-13T18:00:00Z");

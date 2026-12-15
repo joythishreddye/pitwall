@@ -214,9 +214,8 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   is `map-ink`, 2.2px at the median scale, so every track's rings look the same. Laptop: a grid fitted to the window
   from under the top bar down to the headline (8 by 3 at 1440, the last row centred), each track at most 74% of its
   cell's width and 60% of its height, so a lens on one track stays off the rows above and below (his Dec 13 look:
-  more room between rows, not a smaller lens). An answer never moves the map (his Dec 14 ask): beside the headline
-  the map keeps the room the longest answer takes above the ask box free from the start, so the last row sits left
-  of it (9 columns at 1440); on a tablet the page grows below the ask box instead. Under 760px: one zigzag column you
+  more room between rows, not a smaller lens). An answer never moves the map (his Dec 14 ask): on a laptop it takes
+  the headline's place (below), and on a tablet the page grows below the ask box. Under 760px: one zigzag column you
   scroll through.
 - **The lens.** A circle (0.74 of a cell's width, at most 170px radius) that shows the same map at night: the track
   in its winner's team colour with a soft glow, the rings faint in that colour. The label is always inside the lens,
@@ -242,15 +241,27 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   Mercedes": focus moves the lens to it, Enter fills the ask box the same way, Tab goes on to the next track.
 - **Words.** The headline in Barlow Condensed 800, 108px at 1440 (`clamp(52px, 7vw, 108px)`, 50px on a phone),
   line height 0.84, ink with a 14px `map-chalk` stroke behind it so it reads over a track; one line in Barlow 17px
-  500 `map-soft` (15px on a phone). Off-season: "The 2026 season, track by track."; race week: "Abu Dhabi, this
-  Sunday."; after a race: the briefing's title ("Verstappen wins in Abu Dhabi.") and "The last race of 2026." (no
-  winner's grid place). Past the briefing's validUntil with no fresh one, race week stops saying the race is on
+  500 `map-soft` (15px on a phone). The line says what the engineer does, not how to hover (the touring lens teaches
+  that): off-season "The 2026 season, track by track." over "Click a track to ask the AI race engineer. It answers
+  from every Grand Prix since 2018." (the knowledge base's race reports start in 2018); race week "Abu Dhabi, this
+  Sunday."; after a race the briefing's title ("Verstappen wins in Abu Dhabi."); in both, "The last race of 2026.
+  Click any track to ask the AI race engineer." (no winner's grid place). Past the briefing's validUntil with no fresh one, race week stops saying the race is on
   ("Abu Dhabi: checking for the latest.", the lens "Checking for the latest").
-- **The ask box,** bottom right from 1100px (440px wide), under the words on tablets, sticky at the foot on a phone:
-  "Your AI race engineer", "Open the chat" (to `/chat`), the last question and its answer (at most 260px tall, then
-  they scroll; 196px with an error under them), and the question box
-  with a red slanted Ask. The briefing's first chip is the placeholder; an empty box asks it. The chat is called
-  only when someone asks.
+- **The ask box,** bottom right from 1100px (540px wide, less on a narrow laptop so the headline keeps two lines:
+  `clamp(440px, 100vw - 740px, 540px)`), under the words on tablets, sticky at the foot on a phone: YOUR AI RACE
+  ENGINEER (Barlow Condensed 700 italic, 18px, white, after the red radio chip), "Open the chat" (to `/chat`) and a
+  question field that grows to two lines (19px, 17px on a phone) with a red slanted Ask. It offers a question an empty
+  Ask sends: the briefing's first in the off-season, the parked race's own in race week and after a race ("How did
+  Verstappen win the 2026 Abu Dhabi Grand Prix?", one step past what the headline says). With an answer open it offers
+  "Ask a follow-up", which an empty Ask doesn't send. After a failed answer the question comes back in the field and
+  Ask reads Retry. The top bar's ASK on `/` puts the cursor in the field. The chat is called only when someone asks.
+- **The answer takes the headline's place on a laptop** (the craft pass, Dec 14): the headline keeps its room unseen,
+  so the map never moves, and the question fills it in Barlow Condensed 800 (`clamp(28px, 2.3vw, 40px)`, ink, two
+  lines at most) over the answer in Barlow at reading size (`clamp(16px, 1.15vw, 19px)`, line height 1.55, 68ch at
+  most) after the red radio chip: the engineer speaks in the page's own voice and covers no track. The answer scrolls
+  under its pinned question from its first line (it never follows the stream down), with a 40px fade at the foot
+  while there's more; a waveform and "Transmitting…" while it starts; Hide (x) or Escape brings the headline back.
+  Under 1100px the answer opens inside the ask box (at most 300px on a tablet, shorter on a short phone).
 
 ## Checks
 - `verify.json` (repo root) runs the UI check on every change under `frontend/`: the production build against the

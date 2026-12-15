@@ -392,7 +392,7 @@ export function SeasonMap({
           st.idleAt = t;
           if (state.kind === "off") {
             // The tour waits while an answer is open: nothing moves on the map while it's being read
-            if (!reduce && !document.querySelector(`#${ASK_BOX_ID} [role="log"]`)) {
+            if (!reduce && !document.querySelector("[data-answer]")) {
               st.tour = (st.tour + 1) % cells.length;
               goTo(st.tour);
             }

@@ -3,6 +3,7 @@ import type { Briefing } from "@/lib/schemas/briefing";
 import type { RaceCalendarItem } from "@/lib/schemas/races";
 import {
   NEUTRAL_TRACK,
+  askPlaceholder,
   fitScale,
   laptopLayout,
   mapState,
@@ -15,6 +16,7 @@ import {
   phoneOrder,
   labelRadius,
   labelTop,
+  lastExchange,
   placeOf,
   scrollLens,
   shortRace,
@@ -377,6 +379,9 @@ describe("the words", () => {
       roundsInSeason: 23,
     });
     expect(off.headline).toBe("The 2026 season, track by track.");
+    // The line says what the engineer does, not how to hover (the lens teaches that)
+    expect(off.line).toBe("Click a track to ask the AI race engineer. It answers from every Grand Prix since 2018.");
+    expect(off.phoneLine).toBe("Tap a track to ask the AI race engineer. It answers from every Grand Prix since 2018.");
 
     const sessions = {
       kind: "sessions" as const,
@@ -394,7 +399,7 @@ describe("the words", () => {
       roundsInSeason: 23,
     });
     expect(week.headline).toBe("Abu Dhabi, this Sunday.");
-    expect(week.line).toBe("The last race of 2026. Move over the other tracks to see who won there.");
+    expect(week.line).toBe("The last race of 2026. Click any track to ask the AI race engineer.");
 
     const soon = mapWords({
       state: { kind: "week", season: 2026, circuit: "Yas Marina Circuit", raceStart: sessions.raceStart, phase: "results_soon", stale: false },
@@ -424,8 +429,8 @@ describe("the words", () => {
       roundsInSeason: 23,
     });
     expect(after.headline).toBe("Verstappen wins in Abu Dhabi.");
-    expect(after.line).toBe("The last race of 2026. Click any track to ask about it.");
-    expect(after.phoneLine).toBe("The last race of 2026. Tap any track to ask about it.");
+    expect(after.line).toBe("The last race of 2026. Click any track to ask the AI race engineer.");
+    expect(after.phoneLine).toBe("The last race of 2026. Tap any track to ask the AI race engineer.");
 
     const fromPole = mapWords({
       state: { kind: "after", raceId: 1388 },
@@ -435,7 +440,36 @@ describe("the words", () => {
       roundsInSeason: 23,
     });
     // No winner's grid place anywhere (his Dec 13 answer 6)
-    expect(fromPole.line).toBe("Round 21 of 23. Click any track to ask about it.");
+    expect(fromPole.line).toBe("Round 21 of 23. Click any track to ask the AI race engineer.");
+  });
+
+  it("offers the parked race's own question in race week and after a race, and the briefing's first in the off-season", () => {
+    const chips = ["Who won the 2026 Abu Dhabi Grand Prix?", "Who scored points?"];
+    const won = { ...abuDhabi, winner: { surname: "Verstappen", team: "Red Bull", teamRef: "red_bull" } };
+    expect(askPlaceholder({ kind: "after", raceId: 1388 }, won, chips)).toBe(
+      "How did Verstappen win the 2026 Abu Dhabi Grand Prix?",
+    );
+    const week = { kind: "week" as const, season: 2026, circuit: "Yas Marina Circuit", raceStart: "2026-12-06T13:00:00Z", phase: "countdown" as const, stale: false };
+    expect(askPlaceholder(week, abuDhabi, ["When does the race start?"])).toBe(
+      "What should I know before the 2026 Abu Dhabi Grand Prix?",
+    );
+    expect(askPlaceholder({ kind: "off", season: 2026 }, null, ["How did Antonelli win the 2026 title?"])).toBe(
+      "How did Antonelli win the 2026 title?",
+    );
+    // No parked race and no question from the briefing: still something to ask
+    expect(askPlaceholder(week, null, [])).toBe("Ask anything about Formula 1");
+  });
+});
+
+describe("lastExchange", () => {
+  const q = (id: string) => ({ id, role: "user" as const });
+  const a = (id: string) => ({ id, role: "assistant" as const });
+  it("takes the latest question and its answer, or the question alone while none has come", () => {
+    expect(lastExchange([])).toEqual({ question: null, answer: null });
+    expect(lastExchange([q("1"), a("2"), q("3"), a("4")])).toEqual({ question: q("3"), answer: a("4") });
+    // An answer that failed before it began leaves the question on its own, after the last answer
+    expect(lastExchange([q("1"), a("2"), q("3")])).toEqual({ question: q("3"), answer: null });
+    expect(lastExchange([a("2")])).toEqual({ question: null, answer: a("2") });
   });
 });
 

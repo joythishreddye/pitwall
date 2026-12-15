@@ -404,7 +404,11 @@ export function placeOf(race: string): string {
   return PLACES[name] ?? name;
 }
 
-/** The headline and the line under it, for each point of the year. */
+/**
+ * The headline and the line under it, for each point of the year. The line says what the engineer does (the craft
+ * pass, Dec 14: the lens teaches the hover on its own; the words go to the engineer, the page's star). "Every Grand
+ * Prix since 2018" is the engineer's knowledge base: a race report for each race from 2018 on (backend/knowledge/races).
+ */
 export function mapWords(args: {
   state: MapState;
   briefing: Pick<Briefing, "title" | "eyebrow" | "picture">;
@@ -416,8 +420,8 @@ export function mapWords(args: {
   if (state.kind === "off") {
     return {
       headline: `The ${args.season} season, track by track.`,
-      line: "Move over a track to see who won there. Click one to ask about it.",
-      phoneLine: "Scroll through the season to see who won where. Tap a track to ask about it.",
+      line: "Click a track to ask the AI race engineer. It answers from every Grand Prix since 2018.",
+      phoneLine: "Tap a track to ask the AI race engineer. It answers from every Grand Prix since 2018.",
     };
   }
   const last = parked != null && parked.round === args.roundsInSeason;
@@ -441,15 +445,33 @@ export function mapWords(args: {
             : `${place}, this week.`;
     return {
       headline,
-      line: `${which} Move over the other tracks to see who won there.`.trim(),
-      phoneLine: `${which} Scroll on to see who won the others.`.trim(),
+      line: `${which} Click any track to ask the AI race engineer.`.trim(),
+      phoneLine: `${which} Tap any track to ask the AI race engineer.`.trim(),
     };
   }
   // No winner's grid place (his Dec 13 answer 6): "The last race of 2026." / "Round 21 of 23."
-  const line = which;
   return {
     headline: `${briefing.title}.`,
-    line: `${line} Click any track to ask about it.`.trim(),
-    phoneLine: `${line} Tap any track to ask about it.`.trim(),
+    line: `${which} Click any track to ask the AI race engineer.`.trim(),
+    phoneLine: `${which} Tap any track to ask the AI race engineer.`.trim(),
   };
+}
+
+/**
+ * What the ask box offers before anyone types: in race week and after a race, the parked race's own question (how
+ * it was won, what to know before it), which goes one step past what the headline and the lens already say; in the
+ * off-season, the briefing's first question (the title). An empty box asks it.
+ */
+export function askPlaceholder(state: MapState, parked: MapTrack | null, chips: string[]): string {
+  if (state.kind !== "off" && parked) return trackQuestion(parked);
+  return chips[0] ?? "Ask anything about Formula 1";
+}
+
+/** The latest question in a thread and its answer, if one has come (an answer that failed before it began has none). */
+export function lastExchange<M extends { role: "user" | "assistant" }>(messages: M[]): { question: M | null; answer: M | null } {
+  const last = messages[messages.length - 1];
+  if (!last) return { question: null, answer: null };
+  if (last.role === "user") return { question: last, answer: null };
+  const before = messages[messages.length - 2];
+  return { question: before?.role === "user" ? before : null, answer: last };
 }

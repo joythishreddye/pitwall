@@ -1,64 +1,62 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
 import { Radio, X } from "lucide-react";
 import { SlantFace } from "@/components/ui/slant-face";
-import { useChat } from "@/lib/hooks/use-chat";
-import { stripMarkdown } from "@/lib/format";
 import { ASK_BOX_ID } from "@/lib/home";
 
-// The homepage keeps its own thread for the tab, apart from the chat page's
-const STORAGE_KEY = "pitwall_home_ask";
-
-/** How much the answers and the error add to the ask box now: its height less this is its height with nothing asked. */
+/** How much the answers add to the ask box now: its height less this is its height with nothing asked. */
 export function answerHeight(box: Element): number {
   let h = 0;
-  for (const part of box.querySelectorAll<HTMLElement>(':scope > [role="log"], :scope > [role="alert"]')) {
-    h += part.offsetHeight + 8;
-  }
+  for (const part of box.querySelectorAll<HTMLElement>(':scope > [data-thread]')) h += part.offsetHeight;
   return h;
 }
 
 /**
- * The engineer's ask box on the homepage map: dark on the light page (data-dark keeps the shell's dark colours). It
- * answers live through the chat, only when someone asks; an empty box asks its placeholder question. A click on a
- * track fills it with that race's question. Beside a laptop's headline the answer opens upward over the map's corner
- * (the map never moves, his Dec 14 ask); Hide, or Escape, puts it away until the next question.
+ * The engineer's ask box on the homepage map: dark on the light page (data-dark keeps the shell's dark colours). The
+ * page owns the thread (home-map.tsx): on a laptop the answer takes the headline's place, so this box is the
+ * question field alone; under 1100px the answer opens inside it (`thread`). A click on a track fills the field with
+ * that race's question. An empty field asks what it offers (`placeholder`) when that's a question (`askable`); after a
+ * failed ask the question comes back as text and the button reads Retry.
  */
 export function AskBox({
   draft,
   onDraft,
   placeholder,
+  askable,
+  onAsk,
+  busy,
+  failed,
+  thread,
+  onHide,
   inputRef,
 }: {
   draft: string;
   onDraft: (text: string) => void;
   placeholder: string;
-  inputRef: React.RefObject<HTMLInputElement | null>;
+  askable: boolean;
+  onAsk: (question: string) => void;
+  busy: boolean;
+  /** The question whose answer failed: back in the field until the reader types something else. */
+  failed: string | null;
+  /** The answer, shown inside the box under 1100px (null when there's none to show). */
+  thread: React.ReactNode;
+  onHide: () => void;
+  inputRef: React.RefObject<HTMLTextAreaElement | null>;
 }) {
-  const { messages, sendMessage, isLoading, error } = useChat({ storageKey: STORAGE_KEY });
-  const thread = useRef<HTMLDivElement>(null);
-  // The last question and its answer
-  const shown = messages.slice(-2);
-  // Put away by Hide or Escape; the next question brings the answers back
-  const [hidden, setHidden] = useState(false);
-  const open = shown.length > 0 && !hidden;
+  // The failed question stands in the field until the reader changes it
+  const value = draft || failed || "";
+  const retry = !!failed && value === failed;
 
-  // A new question shows from its top: the question, then the answer's first lines as they arrive. The answers
-  // don't follow the stream down, so nothing moves under the reader's eyes
-  const asked = shown[0]?.id;
-  useEffect(() => {
-    if (thread.current) thread.current.scrollTop = 0;
-  }, [asked]);
-
-  const ask = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (isLoading) return;
-    const question = draft.trim() || placeholder;
-    setHidden(false);
-    void sendMessage(question);
-    onDraft("");
+  const submit = (event?: React.FormEvent) => {
+    event?.preventDefault();
+    if (busy) return;
+    const question = value.trim() || (askable ? placeholder : "");
+    if (!question) {
+      inputRef.current?.focus();
+      return;
+    }
+    onAsk(question);
   };
 
   return (
@@ -66,16 +64,16 @@ export function AskBox({
       id={ASK_BOX_ID}
       data-dark=""
       onKeyDown={(e) => {
-        if (e.key === "Escape" && open) setHidden(true);
+        if (e.key === "Escape" && thread) onHide();
       }}
-      className="scroll-mt-4 bg-map-ink px-4 pt-4 pb-4 font-body text-pw-text md:pl-[18px]"
+      className="scroll-mt-4 bg-map-ink px-4 pt-3 pb-4 font-body text-pw-text md:px-5 md:pb-5"
     >
       <div className="flex items-center justify-between gap-3">
-        <p className="flex items-center gap-2.5 text-[15px] text-pw-muted">
+        <p className="flex items-center gap-2.5 font-display text-[17px] font-bold tracking-[0.07em] text-pw-strong italic md:text-[18px]">
           <span aria-hidden="true" className="slant flex h-[22px] w-7 items-center justify-center bg-pw-red [--slant:5px]">
             <Radio className="h-[13px] w-[13px] text-pw-on-red" strokeWidth={2.6} />
           </span>
-          Your AI race engineer
+          YOUR AI RACE ENGINEER
         </p>
         <div className="flex items-center gap-1">
           <Link
@@ -84,12 +82,13 @@ export function AskBox({
           >
             Open the chat
           </Link>
-          {open && (
+          {thread && (
             <button
               type="button"
-              onClick={() => setHidden(true)}
+              onClick={onHide}
               aria-label="Hide the answer"
-              className="-mr-2.5 flex h-11 w-11 cursor-pointer items-center justify-center text-pw-muted transition-colors duration-100 ease-out hover:text-pw-strong"
+              // On a laptop the answer sits in the headline's place, with its own Hide
+              className="-mr-2.5 flex h-11 w-11 cursor-pointer items-center justify-center text-pw-muted transition-colors duration-100 ease-out hover:text-pw-strong min-[1100px]:hidden"
             >
               <X className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden="true" />
             </button>
@@ -97,64 +96,55 @@ export function AskBox({
         </div>
       </div>
 
-      {open && (
-        <div
-          ref={thread}
-          role="log"
-          aria-label="Answers"
-          aria-busy={isLoading}
-          // On a short phone the answers get shorter, so the lens and its label keep their room above the box; a
-          // drag at the answers' end doesn't carry on into the page. Beside a laptop's headline they open over the
-          // map's corner, 260px at most (196px with an error under them)
-          className={`mt-2 flex max-h-[clamp(120px,calc(100svh-620px),260px)] flex-col gap-2 overflow-y-auto overscroll-contain ${error ? "min-[760px]:max-h-[196px]" : "min-[760px]:max-h-[260px]"}`}
-        >
-          {shown.map((m) =>
-            m.role === "user" ? (
-              <p key={m.id} className="font-display text-[15px] font-bold tracking-[0.04em] text-pw-strong">
-                {m.content}
-              </p>
-            ) : (
-              <p key={m.id} className="text-[16px] leading-relaxed whitespace-pre-line text-pw-text">
-                {m.content
-                  ? stripMarkdown(m.content)
-                  : m.isStreaming
-                    ? "Transmitting…"
-                    : "No answer came back. Try asking again."}
-              </p>
-            ),
-          )}
+      {thread && (
+        // flow-root keeps the answers' margin inside, so the height the page grows by (answerHeight) is the whole of it
+        <div data-thread="" className="flow-root min-[1100px]:hidden">
+          {thread}
         </div>
       )}
-      {error && !hidden && (
-        <p role="alert" className="mt-2 text-[15px] text-pw-red-text">
-          {error}
-        </p>
-      )}
 
-      <form onSubmit={ask} className="mt-3 flex bg-pw-raised-2">
+      <form onSubmit={submit} className="mt-2.5 flex items-end bg-pw-raised-2">
         <label htmlFor="ask-input" className="sr-only">
           Ask the race engineer
         </label>
-        <input
-          ref={inputRef}
-          id="ask-input"
-          name="question"
-          autoComplete="off"
-          value={draft}
-          onChange={(e) => onDraft(e.target.value)}
-          maxLength={2000}
-          placeholder={placeholder}
-          className="h-[52px] min-w-0 flex-1 text-ellipsis bg-transparent px-3.5 text-[16px] text-pw-strong placeholder:text-pw-placeholder"
-        />
+        {/* The field grows to two lines with its words (a race's question wraps); the mirror behind it sizes the
+            cell and shows what's offered while the field is empty */}
+        <div className="grid min-w-0 flex-1 [&>*]:col-start-1 [&>*]:row-start-1">
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none max-h-[88px] overflow-hidden px-4 py-[15px] text-[17px] leading-[1.4] break-words whitespace-pre-wrap md:text-[19px] ${value ? "invisible" : "text-pw-placeholder"}`}
+          >
+            {value || placeholder}{" "}
+          </span>
+          <textarea
+            ref={inputRef}
+            id="ask-input"
+            name="question"
+            rows={1}
+            autoComplete="off"
+            value={value}
+            onChange={(e) => onDraft(e.target.value.replace(/\n/g, " "))}
+            onKeyDown={(e) => {
+              // Enter asks; the question is one line of thought, so the field never takes a line break
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                submit();
+              }
+            }}
+            maxLength={2000}
+            placeholder={placeholder}
+            className="max-h-[88px] min-h-[58px] resize-none overflow-y-auto bg-transparent px-4 py-[15px] text-[17px] leading-[1.4] text-pw-strong placeholder:text-transparent md:text-[19px]"
+          />
+        </div>
         <button
           type="submit"
           // Marked busy while an answer comes, not disabled: a disabled button loses its focus (Chrome moves it to the
-          // page), so a keyboard user would land at the top. `ask` ignores a submit while one is under way
-          aria-disabled={isLoading}
-          className="group flex h-[52px] shrink-0 cursor-pointer font-display text-[19px] font-extrabold tracking-[0.04em] text-pw-on-red [--slant:12px] aria-disabled:cursor-not-allowed"
+          // page), so a keyboard user would land at the top. `submit` ignores a second ask while one is under way
+          aria-disabled={busy}
+          className="group flex h-[58px] shrink-0 cursor-pointer font-display text-[20px] font-extrabold tracking-[0.04em] text-pw-on-red [--slant:12px] aria-disabled:cursor-not-allowed"
         >
           <SlantFace start className="justify-center bg-pw-red pr-[26px] pl-[30px] group-aria-disabled:bg-pw-raised">
-            Ask
+            {retry ? "Retry" : "Ask"}
           </SlantFace>
         </button>
       </form>

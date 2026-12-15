@@ -87,13 +87,23 @@ function AskButton({ pathname, short }: { pathname: string; short?: boolean }) {
   );
 }
 
-/** While the briefing is loading or down, the homepage holds no question box, so ASK opens the chat instead. */
+/**
+ * On the homepage ASK brings the question box into view and puts the cursor in its field, ready to type (a jump alone
+ * moved nothing on a laptop, where the box is already on screen). While the briefing is loading or down, the homepage
+ * holds no question box, so ASK opens the chat instead.
+ */
 function toChatWithoutBox(e: MouseEvent<HTMLAnchorElement>, router: ReturnType<typeof useRouter>) {
   // A click that opens a new tab or window stays the browser's
   if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-  if (document.getElementById(ASK_BOX_ID)) return;
   e.preventDefault();
-  router.push("/chat");
+  const box = document.getElementById(ASK_BOX_ID);
+  if (!box) {
+    router.push("/chat");
+    return;
+  }
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  box.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
+  box.querySelector<HTMLElement>("textarea, input")?.focus({ preventScroll: true });
 }
 
 export function SiteHeader() {

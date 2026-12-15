@@ -3,11 +3,24 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { DataLinkDown } from "@/components/data-link-down";
 import { ScannerLine } from "@/components/ui/scanner-line";
+import { useChat } from "@/lib/hooks/use-chat";
 import { useRaceCalendar, useRaceDetail } from "@/lib/hooks/use-races";
 import type { Briefing } from "@/lib/schemas/briefing";
-import { mapState, mapTracks, mapWords, parkedIndex, withRaceWinner } from "@/lib/season-map";
+import {
+  askPlaceholder,
+  lastExchange,
+  mapState,
+  mapTracks,
+  mapWords,
+  parkedIndex,
+  withRaceWinner,
+} from "@/lib/season-map";
+import { Answer } from "./answer";
 import { AskBox, answerHeight } from "./ask-box";
 import { SeasonMap } from "./season-map";
+
+// The homepage keeps its own thread for the tab, apart from the chat page's
+const STORAGE_KEY = "pitwall_home_ask";
 
 /** Loading words in the map's light look. */
 export function MapLoading({ label }: { label: string }) {
@@ -22,6 +35,8 @@ export function MapLoading({ label }: { label: string }) {
 /**
  * The homepage (DESIGN.md, The homepage): the season's tracks under a night lens, one headline, one line and the
  * engineer's ask box. The briefing picks the point of the year; the season's calendar brings the tracks and winners.
+ * The page owns the engineer's thread: on a laptop an answer takes the headline's place (the engineer speaks in the
+ * page's own voice and covers no track; the map never moves), under 1100px it opens inside the ask box.
  */
 export function HomeMap({ briefing, stale = false }: { briefing: Briefing; stale?: boolean }) {
   const state = mapState(briefing, stale);
@@ -38,8 +53,11 @@ export function HomeMap({ briefing, stale = false }: { briefing: Briefing; stale
   }, [calendar.data, picture]);
   const parked = parkedIndex(tracks, state);
   const words = useRef<HTMLDivElement>(null);
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const [draft, setDraft] = useState("");
+  const chat = useChat({ storageKey: STORAGE_KEY });
+  // Put away by Hide or Escape; the next question brings the answer back
+  const [hidden, setHidden] = useState(false);
   // On a tablet the ask box sits under the headline: what an answer adds makes the page taller below it, so the
   // headline and the map stay where they are (his Dec 14 ask: the map never moves when an answer opens)
   const [grow, setGrow] = useState(0);
@@ -83,10 +101,38 @@ export function HomeMap({ briefing, stale = false }: { briefing: Briefing; stale
     roundsInSeason,
   });
   const podium = picture.kind === "podium" ? picture.podium : [];
-  const ask = (question: string) => {
+  // A click on a track: its question in the field, focused, not sent
+  const fill = (question: string) => {
     setDraft(question);
     input.current?.focus({ preventScroll: true });
   };
+  const ask = (question: string) => {
+    setHidden(false);
+    setDraft("");
+    void chat.sendMessage(question);
+  };
+  const { question } = lastExchange(chat.messages);
+  const open = !!question && !hidden;
+  const hide = () => setHidden(true);
+  // Hide in the headline's place goes with the answer: the reader carries on from the question field (only there: on a
+  // phone a focused field would open the keyboard)
+  const hideFromPage = () => {
+    setHidden(true);
+    input.current?.focus({ preventScroll: true });
+  };
+  // With an answer open the field invites a follow-up; before, it offers a question an empty Ask sends
+  const offer = open
+    ? { text: "Ask a follow-up", askable: false }
+    : { text: askPlaceholder(state, parked == null ? null : tracks[parked], briefing.chips), askable: true };
+  const thread = (variant: "page" | "box") => (
+    <Answer
+      messages={chat.messages}
+      busy={chat.isLoading}
+      error={chat.error}
+      onHide={variant === "page" ? hideFromPage : hide}
+      variant={variant}
+    />
+  );
 
   return (
     <div
@@ -100,24 +146,50 @@ export function HomeMap({ briefing, stale = false }: { briefing: Briefing; stale
           parked={parked}
           podium={podium}
           wordsRef={words}
-          onAsk={ask}
+          onAsk={fill}
         />
       </div>
       <div
         ref={words}
-        className="contents min-[760px]:pointer-events-none min-[760px]:absolute min-[760px]:inset-x-0 min-[760px]:bottom-0 min-[760px]:z-[3] min-[760px]:grid min-[760px]:grid-cols-1 min-[1100px]:grid-cols-[minmax(0,1fr)_minmax(0,440px)] min-[760px]:items-end min-[760px]:gap-x-12 min-[760px]:gap-y-6 min-[760px]:px-10 min-[760px]:pb-[clamp(20px,3vw,40px)] min-[760px]:[&>*]:pointer-events-auto"
+        // The ask box takes up to 540px beside the headline, less on a narrow laptop so the headline keeps two lines
+        className="contents min-[760px]:pointer-events-none min-[760px]:absolute min-[760px]:inset-x-0 min-[760px]:bottom-0 min-[760px]:z-[3] min-[760px]:grid min-[760px]:grid-cols-1 min-[1100px]:grid-cols-[minmax(0,1fr)_clamp(440px,calc(100vw_-_740px),540px)] min-[760px]:items-end min-[760px]:gap-x-12 min-[760px]:gap-y-6 min-[760px]:px-10 min-[760px]:pb-[clamp(20px,3vw,40px)] min-[760px]:[&>*]:pointer-events-auto"
       >
         <div className="relative z-[3] order-1 px-4 pt-5 pb-1 min-[760px]:p-0">
-          <h1 className="flex min-h-[1.68em] items-end font-display text-[50px] leading-[0.84] font-extrabold tracking-[-0.015em] text-balance text-map-ink [paint-order:stroke_fill] [-webkit-text-stroke:14px_var(--color-map-chalk)] min-[760px]:text-[clamp(52px,7vw,108px)]">
-            {text.headline}
-          </h1>
-          <p className="mt-3.5 text-[15px] font-medium text-map-soft [paint-order:stroke_fill] [-webkit-text-stroke:6px_var(--color-map-chalk)] min-[760px]:text-[17px]">
-            <span className="min-[760px]:hidden">{text.phoneLine}</span>
-            <span className="hidden min-[760px]:inline">{text.line}</span>
-          </p>
+          {/* On a laptop an open answer takes the headline's place: the headline keeps its room (unseen), so the map
+              never moves, and the answer fills it */}
+          <div className={open ? "min-[1100px]:invisible" : undefined}>
+            <h1 className="flex min-h-[1.68em] items-end font-display text-[50px] leading-[0.84] font-extrabold tracking-[-0.015em] text-balance text-map-ink [paint-order:stroke_fill] [-webkit-text-stroke:14px_var(--color-map-chalk)] min-[760px]:text-[clamp(52px,7vw,108px)]">
+              {text.headline}
+            </h1>
+            <p className="mt-3.5 text-[15px] font-medium text-map-soft [paint-order:stroke_fill] [-webkit-text-stroke:6px_var(--color-map-chalk)] min-[760px]:text-[17px]">
+              <span className="min-[760px]:hidden">{text.phoneLine}</span>
+              <span className="hidden min-[760px]:inline">{text.line}</span>
+            </p>
+          </div>
+          {open && (
+            <div
+              className="absolute inset-0 hidden min-[1100px]:block"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") hideFromPage();
+              }}
+            >
+              {thread("page")}
+            </div>
+          )}
         </div>
         <div ref={watchAsk} className="sticky bottom-0 z-[4] order-3 min-[760px]:static">
-          <AskBox draft={draft} onDraft={setDraft} placeholder={briefing.chips[0] ?? "Ask anything about Formula 1"} inputRef={input} />
+          <AskBox
+            draft={draft}
+            onDraft={setDraft}
+            placeholder={offer.text}
+            askable={offer.askable}
+            onAsk={ask}
+            busy={chat.isLoading}
+            failed={chat.error && question ? question.content : null}
+            thread={open ? thread("box") : null}
+            onHide={hide}
+            inputRef={input}
+          />
         </div>
       </div>
     </div>
