@@ -5,12 +5,10 @@ import { useCountdown } from "@/lib/hooks/use-countdown";
 import { ASK_BOX_ID, countdownBoxes } from "@/lib/home";
 import { formatRaceDate } from "@/lib/format";
 import type { PodiumPicture } from "@/lib/schemas/briefing";
-import { ANSWER_ROOM, answerHeight } from "./ask-box";
 
 type PodiumSlot = PodiumPicture["podium"][number];
 import {
   PHONE_MAX,
-  clashes,
   labelRadius,
   labelTop,
   laptopLayout,
@@ -31,14 +29,12 @@ import {
   type MapTrack,
 } from "@/lib/season-map";
 
-/** What the field measured: its size, the room the words leave, where the ask box starts (when an answer raises it
- * into the last row's band) and each outline's own box. */
+/** What the field measured: its size, the room the words leave and each outline's own box. */
 interface Geometry {
   width: number;
   height: number;
   top: number;
   bottom: number;
-  avoid: number | null;
   phone: boolean;
   boxes: Box[];
 }
@@ -49,6 +45,8 @@ interface Lens {
   tx: number;
   ty: number;
   r: number;
+  // How far it has come on: it fades in near its full size, like lights coming up, never grows from a point
+  a: number;
 }
 
 // The rings around each outline, in screen px at the median scale (the mockup's contour lines), and the line itself
@@ -154,35 +152,21 @@ export function SeasonMap({
       const phone = window.innerWidth < PHONE_MAX;
       const height = phone ? 0 : rect.height;
       let bottom = 0;
-      let avoid: number | null = null;
       if (!phone) {
-        // The map runs down to the headline (his Dec 13 look), not to the top of an ask box an answer has raised
+        // The map runs down to the headline (his Dec 13 look). An answer beside the headline opens over the map's
+        // corner and never moves it (his Dec 14 ask), so no room is kept for one: the map takes the whole height
         const head = wordsRef.current?.firstElementChild?.getBoundingClientRect();
         bottom = head ? Math.max(150, rect.bottom - head.top + 14) : 150;
-        // Beside the headline (from 1100px) an answer raises the ask box into the last row's band. The map keeps the
-        // room the most an answer can take free from the start, so an answer never moves it (his Dec 14 ask): the
-        // last row sits left of that room, or, when it can't, the map ends above it
-        const box = document.getElementById(ASK_BOX_ID);
-        const ask = box?.getBoundingClientRect();
-        if (box && ask && ask.left > rect.left + rect.width / 2) {
-          const rest = ask.top + answerHeight(box);
-          const from = { left: Math.round(ask.left - rect.left - 16), top: Math.round(rest - ANSWER_ROOM - rect.top) };
-          if (clashes(laptopLayout(all, rect.width, height, TOP, bottom).cells, from)) {
-            if (!clashes(laptopLayout(all, rect.width, height, TOP, bottom, from.left).cells, from)) avoid = from.left;
-            else bottom = Math.max(bottom, rect.bottom - (rest - ANSWER_ROOM) + 14);
-          }
-        }
       }
       setGeo((prev) =>
         prev &&
         prev.width === rect.width &&
         prev.height === height &&
         prev.bottom === bottom &&
-        prev.avoid === avoid &&
         prev.phone === phone &&
         prev.boxes === all
           ? prev
-          : { width: rect.width, height, top: TOP, bottom, avoid, phone, boxes: all },
+          : { width: rect.width, height, top: TOP, bottom, phone, boxes: all },
       );
     };
     // The first measure at once; later ones once the size has rested, so a streaming answer growing the words
@@ -217,7 +201,7 @@ export function SeasonMap({
     const boxes = order.map((i) => geo.boxes[i]);
     return geo.phone
       ? phoneLayout(boxes, geo.width)
-      : laptopLayout(boxes, geo.width, geo.height, geo.top, geo.bottom, geo.avoid);
+      : laptopLayout(boxes, geo.width, geo.height, geo.top, geo.bottom);
   }, [geo, order]);
 
   // The lens: positions are written straight to the DOM each frame, and only a change of track reaches React
@@ -252,7 +236,7 @@ export function SeasonMap({
     const start = cells[home ?? (phone ? 0 : (cellOf.get(lastRun) ?? cells.length - 1))];
     const prev = lensState.current;
     const st: NonNullable<typeof lensState.current> = {
-      lens: prev?.lens ?? { x: start.x, y: start.y, tx: start.x, ty: start.y, r: 0 },
+      lens: prev?.lens ?? { x: start.x, y: start.y, tx: start.x, ty: start.y, r: 0, a: reduce ? 1 : 0 },
       on: prev?.on ?? reduce,
       locked: home,
       idleAt: performance.now(),
@@ -407,7 +391,8 @@ export function SeasonMap({
         } else if (!st.pointer && t - st.idleAt > IDLE_MS) {
           st.idleAt = t;
           if (state.kind === "off") {
-            if (!reduce) {
+            // The tour waits while an answer is open: nothing moves on the map while it's being read
+            if (!reduce && !document.querySelector(`#${ASK_BOX_ID} [role="log"]`)) {
               st.tour = (st.tour + 1) % cells.length;
               goTo(st.tour);
             }
@@ -461,20 +446,25 @@ export function SeasonMap({
       // (on a tablet's small cells, or with a long answer open under the headline, that can be well past its size)
       const most = Math.max(base, (phone ? fieldWidth : Math.min(fieldWidth, layout.height)) / 2 - 6);
       const above = labelTop(lens.y, Math.max(lens.r, base), st.labelH, limit) < lens.y;
-      const target = labelRadius(st.lines, st.labelH, base, most, above) * (st.on ? 1 : 0);
-      lens.r += (target - lens.r) * (reduce ? 1 : 0.08);
+      const target = labelRadius(st.lines, st.labelH, base, most, above);
+      // Off, it waits unseen at 90% of its size; on, it fades in over about 300ms while it opens the last 10%
+      // (ease-out), and from then its size follows its label
+      if (!st.on) lens.r = target * 0.9;
+      else lens.r += (target - lens.r) * (reduce ? 1 : 0.08);
+      lens.a = st.on ? (reduce ? 1 : Math.min(1, lens.a + (1 - lens.a) * 0.14 + 0.004)) : 0;
       // Drawn whole: a laptop's lens on the top row sits a little lower to stay inside the map (it still shows its track)
       if (!phone) lens.y = Math.max(lens.y, lens.r + 6);
       // and a lens on the last column slides in
       const lx = Math.min(Math.max(lens.x, lens.r + 6), Math.max(lens.r + 6, fieldWidth - lens.r - 6));
       if (night.current) {
         night.current.style.clipPath = `circle(${lens.r.toFixed(1)}px at ${lx.toFixed(1)}px ${lens.y.toFixed(1)}px)`;
+        night.current.style.opacity = lens.a.toFixed(3);
       }
       if (ring.current) {
         const s = ring.current.style;
         s.width = s.height = `${lens.r * 2 + 10}px`;
         s.transform = `translate(${lx}px, ${lens.y}px) translate(-50%, -50%)`;
-        s.opacity = lens.r > 4 ? "0.9" : "0";
+        s.opacity = (0.9 * lens.a).toFixed(3);
       }
       if (lab) {
         const top = labelTop(lens.y, lens.r, st.labelH, limit);
@@ -482,7 +472,7 @@ export function SeasonMap({
         s.transform = `translate(${lx}px, ${top}px) translate(-50%, 0)`;
         // Clipped to the lens, in the label's own coordinates, so its shadow never smudges the light page
         s.clipPath = `circle(${lens.r.toFixed(1)}px at 50% ${(lens.y - top).toFixed(1)}px)`;
-        s.opacity = lens.r > R * 0.8 ? "1" : "0";
+        s.opacity = lens.a.toFixed(3);
       }
       raf = requestAnimationFrame(frame);
     };

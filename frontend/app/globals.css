@@ -132,6 +132,11 @@ html:has([data-home-map]) :is([data-shell], [data-home-map]) {
   --color-pw-placeholder: #5E646C;
   --color-pw-red-text: #B80018;
 }
+/* On the homepage the map runs edge to edge, so the top bar and the footer drop their 1440px column: the wordmark,
+   the headline and the footer's words share the page's one left edge at every width (the craft pass, Dec 14) */
+html:has([data-home-map]) [data-shell] > div {
+  max-width: none;
+}
 /* The ask box on the homepage stays dark: the shell's own values again */
 html:has([data-home-map]) [data-home-map] [data-dark] {
   --color-pw-ground: #0A0B0F;

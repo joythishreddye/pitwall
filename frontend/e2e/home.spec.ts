@@ -194,31 +194,43 @@ test("the lens stays over the tracks: the mouse on the words or the ask box is a
   }
 });
 
-test("the map runs down to the headline, and an answer beside it never covers a track", async ({ page }) => {
+test("the map runs down to the headline; an answer opens from its top, and Hide or Escape puts it away", async ({
+  page,
+}) => {
+  // The craft pass (Dec 14): no room is kept free for an answer (it left a hole beside the last row on a wide window
+  // and crushed the map on a short laptop); beside a laptop's headline the answer opens over the map's corner, and
+  // the map never moves (the next test)
   if (phone(page)) return;
   await longAnswers(page);
   await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
-  const check = () =>
+  const gap = () =>
     page.evaluate(() => {
       const h1 = document.querySelector("h1");
-      const ask = document.getElementById("ask")?.getBoundingClientRect();
-      if (!h1 || !ask) return "missing";
+      if (!h1) return -1;
       const range = document.createRange();
       range.selectNodeContents(h1);
       const headTop = range.getBoundingClientRect().top;
       const tracks = Array.from(document.querySelectorAll('[data-map-field] path[pathLength="1"]')).map((p) =>
         p.getBoundingClientRect(),
       );
-      const lowest = Math.max(...tracks.map((t) => t.bottom));
-      if (tracks.some((t) => t.right > ask.left && t.bottom > ask.top && t.left < ask.right && t.top < ask.bottom))
-        return "a track under the ask box";
-      if (lowest > headTop) return "a track under the headline";
-      return headTop - lowest < 90 ? "close" : `a gap of ${Math.round(headTop - lowest)}px`;
+      return Math.round(headTop - Math.max(...tracks.map((t) => t.bottom)));
     });
-  await expect.poll(check).toBe("close");
-  await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
-  await expect(page.getByRole("log", { name: "Answers" })).toContainText("the last stint");
-  await expect.poll(check, { timeout: 5000 }).toBe("close");
+  await expect.poll(gap).toBeGreaterThan(0);
+  expect(await gap()).toBeLessThan(90);
+  const ask = page.locator("#ask").getByRole("button", { name: "Ask" });
+  const answers = page.getByRole("log", { name: "Answers" });
+  await ask.click();
+  await expect(answers).toContainText("the last stint");
+  // From its top: the question in view, the answer's first lines under it
+  await expect(answers.getByText("How did Antonelli win the 2026 title?")).toBeInViewport();
+  expect(await answers.evaluate((el) => el.scrollTop)).toBe(0);
+  await page.getByRole("button", { name: "Hide the answer" }).click();
+  await expect(answers).toHaveCount(0);
+  // The next question brings the answers back; Escape inside the box puts them away too
+  await ask.click();
+  await expect(answers).toContainText("the last stint");
+  await page.keyboard.press("Escape");
+  await expect(answers).toHaveCount(0);
 });
 
 test("a click on a track puts its question in the box (a tap on a phone)", async ({ page }) => {
@@ -449,8 +461,8 @@ async function longAnswers(page: Page) {
 }
 
 test("a long answer never moves the map: every track stays put and the lens stays on its track", async ({ page }) => {
-  // His Dec 14 ask: the map keeps the answer's room from the start (beside a laptop's headline), or the page grows
-  // below the ask box (a tablet), so nothing on the map shifts when an answer opens
+  // His Dec 14 ask: beside a laptop's headline the answer opens over the map's corner, and on a tablet the page grows
+  // below the ask box, so nothing on the map shifts when an answer opens
   if (phone(page)) return;
   await longAnswers(page);
   await open(page, "off-season-2026", "2026-12-13T18:00:00Z");

@@ -197,17 +197,18 @@ describe("laptopLayout", () => {
     expect(real.r).toBeGreaterThanOrEqual(128);
   });
 
-  it("keeps the last row clear of the ask box beside the headline, and still spaces it evenly", () => {
-    // The ask box starts 940px across (1440 - 44 - 440, less a margin)
-    const l = laptopLayout(boxes, 1440, 828, 16, 264, 940);
-    const last = l.cells.filter((c) => c.y > l.cells[l.cells.length - 1].y - 1);
-    expect(last.length).toBeGreaterThan(1);
-    for (const c of last) expect(c.x + c.hw).toBeLessThanOrEqual(940);
-    const gaps = last.slice(1).map((c, k) => c.x - c.hw - (last[k].x + last[k].hw));
-    expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(0.5);
-    expect(Math.min(...gaps)).toBeGreaterThan(20);
-    // The rows keep their room for the lens
-    expect(l.r).toBeGreaterThan(110);
+  it("takes the whole height down to the headline: no room is kept for an answer, which opens over the map's corner", () => {
+    // The craft pass (Dec 14): keeping the longest answer's room free left a hole beside the last row on a wide
+    // window and crushed the map on a short laptop. Rows fill the height between the top margin and the headline
+    const l = laptopLayout(boxes, 1440, 828, 16, 264);
+    const rows = [...new Set(l.cells.map((c) => Math.round(c.y)))];
+    expect(rows).toHaveLength(3);
+    const ch = (828 - 16 - 264) / 3;
+    rows.forEach((y, r) => expect(y).toBeCloseTo(16 + (r + 0.5) * ch, 0));
+    // On a short laptop (1280x720: 655px under the top bar, a two-line headline) the tracks stay a fair size
+    const short = laptopLayout(boxes, 1280, 655, 16, 244);
+    expect(medianScale(short.cells)).toBeGreaterThan(medianScale(l.cells) * 0.6);
+    expect(short.r).toBeGreaterThan(80);
   });
 });
 

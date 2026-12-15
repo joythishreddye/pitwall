@@ -160,10 +160,8 @@ function turned(box: Box, rot: number): { w: number; h: number } {
  * The laptop grid: the column count (6 to 10) that gives the biggest cells between `top` and `bottom`, each track
  * fitted to 74% of its cell's width and 60% of its height by its own outline and turned a little, each row spaced
  * evenly and the last row centred, so no two touch and none sit far apart. The rows' extra room keeps a lens on one
- * track off the rows above and below it (his Dec 13 look: more room between rows, not a smaller lens).
- *
- * `avoidLeft`: where the ask box starts, when an answer raises it beside the headline into the last row's band. The
- * last row then has to fit left of it, so the column count is the biggest whose last row does.
+ * track off the rows above and below it (his Dec 13 look: more room between rows, not a smaller lens). No room is
+ * kept for an answer: it opens over the map's corner (the craft pass, Dec 14).
  */
 export function laptopLayout(
   boxes: Box[],
@@ -171,15 +169,12 @@ export function laptopLayout(
   height: number,
   top: number,
   bottom: number,
-  avoidLeft: number | null = null,
 ): MapLayout {
   const n = boxes.length;
   const usable = Math.max(1, height - top - bottom);
   let best: { cols: number; rows: number; size: number } | null = null;
   for (let cols = 6; cols <= 10; cols++) {
     const rows = Math.ceil(n / cols);
-    const lastCount = n - (rows - 1) * cols;
-    if (avoidLeft != null && lastCount * (width / cols) > avoidLeft) continue;
     const size = Math.min(width / cols, usable / rows);
     if (!best || size > best.size) best = { cols, rows, size };
   }
@@ -198,17 +193,15 @@ export function laptopLayout(
   const rowsOf = Array.from({ length: rows }, (_, r) => fitted.slice(r * cols, (r + 1) * cols));
   const sum = (row: typeof fitted) => row.reduce((t, f) => t + f.w, 0);
   // A full row: equal gaps, half a gap at each edge; the short last row takes the full rows' average gap, centred
-  // (or, beside the ask box, from the full rows' left edge)
   const fullGaps = rowsOf.slice(0, -1).map((row) => (width - sum(row)) / row.length);
   const avgGap = fullGaps.length ? fullGaps.reduce((t, g) => t + g, 0) / fullGaps.length : 0;
   const cells: Cell[] = [];
   rowsOf.forEach((row, r) => {
     const last = r === rows - 1 && rows > 1;
-    const room = last && avoidLeft != null ? Math.min(width, avoidLeft) : width;
-    const fit = (room - sum(row)) / row.length;
+    const fit = (width - sum(row)) / row.length;
     const gap = last ? Math.min(fit, avgGap) : fit;
     const span = sum(row) + gap * (row.length - 1);
-    let x = last && avoidLeft != null ? Math.min(avgGap / 2, (room - span) / 2) : (room - span) / 2;
+    let x = (width - span) / 2;
     row.forEach((f) => {
       cells.push({ x: x + f.w / 2, y: top + (r + 0.5) * ch, rot: f.rot, s: f.s, hw: f.w / 2, hh: f.h / 2 });
       x += f.w + gap;
@@ -217,11 +210,6 @@ export function laptopLayout(
   // The lens: as big as a cell's width allows, but never reaching the rows above and below (the tracks take 60% of a
   // row, so 0.72 of a row keeps the lens 0.95 of its radius from the next row's nearest track)
   return { cells, r: Math.round(Math.min(170, cw * 0.74, ch * 0.72)), height };
-}
-
-/** Whether any track's box (and a margin) reaches into a rectangle that runs to the field's right and bottom edges. */
-export function clashes(cells: Cell[], from: { left: number; top: number }, margin = 8): boolean {
-  return cells.some((c) => c.x + c.hw + margin > from.left && c.y + c.hh + margin > from.top);
 }
 
 /** The box around every track, with a margin: the lens follows the mouse only inside it. */
