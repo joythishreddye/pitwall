@@ -119,6 +119,40 @@ test.describe("the shell", () => {
     expect(await page.evaluate(() => "pitwallSameDocument" in window), "the page reloaded").toBe(true);
   });
 
+  // On the homepage the ask box's red Ask is the page's one red control, so the full bar's ASK there is an outline
+  // button (it jumps to the box). The phone bar's short ASK, and the full bar's on every other page, stay red
+  test("the full bar's ASK is quiet on the homepage, red on the phone bar and on other pages", async ({ page }) => {
+    const RED = "rgb(217, 0, 27)";
+    const face = () =>
+      page
+        .getByRole("banner")
+        .getByRole("link", { name: /ask the engineer/i })
+        .evaluate((a) => getComputedStyle(a.querySelector("svg")?.parentElement ?? a).backgroundColor);
+    await openHome(page);
+    if (wide(page)) expect(await face()).not.toBe(RED);
+    else expect(await face()).toBe(RED);
+    await page.clock.setFixedTime(NOW);
+    await page.goto("/academy");
+    expect(await face()).toBe(RED);
+  });
+
+  // The space between the full bar's items is each link's own padding, so every gap is the same: HOME and LIVE,
+  // centred in 44px boxes, once sat up to 6.5px further from their neighbours (the craft pass's L10)
+  test("the full bar's items sit the same distance apart", async ({ page }) => {
+    await openHome(page);
+    if (!wide(page)) return;
+    const gaps = await page.getByRole("navigation", { name: "Main" }).evaluate((nav) => {
+      const words = [...nav.querySelectorAll("a")].map((a) => {
+        const r = document.createRange();
+        r.selectNodeContents(a);
+        return r.getBoundingClientRect();
+      });
+      return words.slice(1).map((w, i) => w.left - words[i].right);
+    });
+    expect(gaps).toHaveLength(6);
+    expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(1);
+  });
+
   // A page that fills the window under the top bar (the chat) sizes itself by --pw-header-h (globals.css)
   test("the top bar is as tall as --pw-header-h says", async ({ page }) => {
     await openHome(page);

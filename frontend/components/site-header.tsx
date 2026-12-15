@@ -62,18 +62,29 @@ function Wordmark({ small }: { small?: boolean }) {
 function AskButton({ pathname, short }: { pathname: string; short?: boolean }) {
   const router = useRouter();
   const href = askHref(pathname);
+  // On the homepage the full bar's ASK is an outline button: it jumps to the ask box, whose red Ask is the page's one
+  // red control (DESIGN.md, The shell). The phone bar's short ASK stays red everywhere
+  const quiet = href.startsWith("#") && !short;
   const props = {
     href,
     "aria-label": short ? "Ask the engineer" : undefined,
     className: cn(
-      "flex h-11 shrink-0 cursor-pointer font-display text-[18px] font-bold italic tracking-[0.05em] text-pw-on-red",
+      "group flex h-11 shrink-0 cursor-pointer font-display text-[18px] font-bold italic tracking-[0.05em]",
+      quiet ? "text-pw-strong" : "text-pw-on-red",
       short ? "[--slant:9px]" : "[--slant:10px]",
     ),
   };
-  // The red face carries the slant, so the link keeps its focus ring
+  // The face carries the slant, so the link keeps its focus ring
   const face = (
-    <SlantFace className={cn("gap-2.5 bg-pw-red", short ? "px-[18px]" : "px-6")}>
-      <Mic className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden="true" />
+    <SlantFace
+      outline={quiet}
+      className={cn(
+        "gap-2.5",
+        quiet ? "bg-pw-panel transition-colors duration-100 ease-out group-hover:bg-pw-hover" : "bg-pw-red",
+        short ? "px-[18px]" : "px-6",
+      )}
+    >
+      <Mic className={cn("h-[18px] w-[18px]", quiet && "text-pw-red-text")} strokeWidth={2.2} aria-hidden="true" />
       {short ? "ASK" : "ASK THE ENGINEER"}
     </SlantFace>
   );
@@ -135,7 +146,10 @@ export function SiteHeader() {
       {/* The full bar */}
       <div className="mx-auto hidden h-16 w-full max-w-[1440px] items-center gap-10 px-10 min-[1100px]:flex">
         <Wordmark />
-        <nav aria-label="Main" className="flex h-full items-stretch gap-7">
+        {/* The space between the items is each link's own padding, so every gap is the same (HOME and LIVE, centred in
+            44px boxes, once widened theirs by up to 6.5px) and every link is still a 44px target. The nav's negative
+            margin keeps 40px between the wordmark and HOME */}
+        <nav aria-label="Main" className="-mx-3.5 flex h-full items-stretch">
           {NAV_ITEMS.map(({ href, label }) => {
             const active = isActive(pathname, href);
             return (
@@ -144,13 +158,19 @@ export function SiteHeader() {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex min-w-11 cursor-pointer items-center justify-center border-b-[3px] pt-[3px] font-display text-[17px] font-semibold tracking-[0.07em] transition-colors duration-100 ease-out",
-                  active
-                    ? "border-pw-red text-pw-strong"
-                    : "border-transparent text-pw-muted hover:text-pw-strong",
+                  "flex cursor-pointer px-3.5 font-display text-[17px] font-semibold tracking-[0.07em] transition-colors duration-100 ease-out",
+                  active ? "text-pw-strong" : "text-pw-muted hover:text-pw-strong",
                 )}
               >
-                {label}
+                {/* The underline spans the words, not the padding */}
+                <span
+                  className={cn(
+                    "flex items-center border-b-[3px] pt-[3px]",
+                    active ? "border-pw-red" : "border-transparent",
+                  )}
+                >
+                  {label}
+                </span>
               </Link>
             );
           })}

@@ -8,6 +8,7 @@ import { useChat } from "@/lib/hooks/use-chat";
 import { useRaceCalendar, useRaceDetail } from "@/lib/hooks/use-races";
 import type { Briefing, PodiumPicture } from "@/lib/schemas/briefing";
 import {
+  askOffer,
   askPlaceholder,
   lastExchange,
   mapState,
@@ -16,7 +17,6 @@ import {
   namedTracks,
   parkedIndex,
   raceNamer,
-  trackQuestion,
   withRaceWinner,
 } from "@/lib/season-map";
 import { Answer } from "./answer";
@@ -29,11 +29,13 @@ const STORAGE_KEY = "pitwall_home_ask";
 const NO_PODIUM: PodiumPicture["podium"] = [];
 // What the ask box offers before the season is in (an empty Ask doesn't send it)
 const ASK_ANYTHING = "Ask anything about Formula 1";
-// The headline and its line (their room is kept while the season loads, so nothing moves when they come)
+// The headline and its line (their room is kept while the season loads, so nothing moves when they come). The room is
+// two lines plus 0.13em under the last for its descenders (a y hangs 0.129em below its line box at 0.94), so the line
+// under it sits 16 to 20px below them. At most 8em wide from 1100px, so on a wide window the headline fills its room's
+// two lines instead of leaving one empty over it
 const HEADLINE =
-  "flex min-h-[1.68em] items-end font-display text-[50px] leading-[0.84] font-extrabold tracking-[-0.015em] text-balance text-map-ink [paint-order:stroke_fill] [-webkit-text-stroke:14px_var(--color-map-chalk)] min-[760px]:text-[clamp(52px,7vw,108px)]";
-const LINE =
-  "mt-3.5 text-[15px] font-medium text-map-soft [paint-order:stroke_fill] [-webkit-text-stroke:6px_var(--color-map-chalk)] min-[760px]:text-[17px]";
+  "flex min-h-[2.01em] items-end pb-[0.13em] font-display text-[50px] leading-[0.94] font-extrabold tracking-[-0.015em] text-balance text-map-ink min-[760px]:text-[clamp(52px,7vw,108px)] min-[1100px]:max-w-[8em]";
+const LINE = "mt-2.5 text-[15px] font-medium text-pretty text-map-soft min-[760px]:text-[17px]";
 
 /** Loading words in the map's light look. */
 function MapLoading({ label }: { label: string }) {
@@ -105,7 +107,9 @@ export function HomeMap({
 
   // The races the answer names, matched to their tracks once per calendar
   const namer = useMemo(() => raceNamer(tracks), [tracks]);
-  const { question, answer } = lastExchange(chat.messages);
+  // The latest question and its answer, memoized so React Compiler counts them as fixed: without it, passing the
+  // question to the field's offer below reads as a possible change to the answer, and the compiler skips the component
+  const { question, answer } = useMemo(() => lastExchange(chat.messages), [chat.messages]);
   const open = !!question && !hidden;
   const said = answer?.content ? stripMarkdown(answer.content) : "";
   const segments = useMemo(() => namer(said), [namer, said]);
@@ -169,16 +173,14 @@ export function HomeMap({
     hide();
     input.current?.focus({ preventScroll: true });
   };
-  // The field offers the question of the track the reader points at; else, with an answer open, it invites a
-  // follow-up; before one, it offers a question an empty Ask sends (once the season is in: till then, plain words)
-  const pointedTrack = pointed == null ? null : (tracks[pointed] ?? null);
-  const offer = pointedTrack
-    ? { text: trackQuestion(pointedTrack), askable: true }
-    : open
-      ? { text: "Ask a follow-up", askable: false }
-      : mapped && state && briefing
-        ? { text: askPlaceholder(state, parked == null ? null : tracks[parked], briefing.chips), askable: true }
-        : { text: ASK_ANYTHING, askable: false };
+  // The field offers the question of the track the reader points at (not the one just answered: a phone's tap holds
+  // its track); else, with an answer open, it invites a follow-up; before one, it offers a question an empty Ask sends
+  // (once the season is in: till then, plain words)
+  const idle =
+    mapped && state && briefing
+      ? { text: askPlaceholder(state, parked == null ? null : tracks[parked], briefing.chips), askable: true }
+      : { text: ASK_ANYTHING, askable: false };
+  const offer = askOffer(pointed == null ? null : (tracks[pointed] ?? null), open ? (question?.content ?? null) : null, idle);
   const thread = (variant: "page" | "box") => (
     <Answer
       messages={chat.messages}

@@ -842,6 +842,22 @@ export function askPlaceholder(state: MapState, parked: MapTrack | null, chips: 
   return chips[0] ?? "Ask anything about Formula 1";
 }
 
+/** What the ask box offers, and whether an empty Ask sends it. */
+export type AskOffer = { text: string; askable: boolean };
+/** The field's words while an answer is open and no other track is pointed at (an empty Ask sends nothing). */
+export const FOLLOW_UP = "Ask a follow-up";
+
+/**
+ * The field's offer: the pointed track's question, unless it's the one the open answer answers (a phone's tap holds
+ * its track, and a laptop's mouse may rest on the track it clicked); with an answer open, a follow-up; else the box's
+ * own offer. `asked` is the open answer's question (use-chat trims what it sends, so a track's question matches).
+ */
+export function askOffer(pointed: MapTrack | null, asked: string | null, idle: AskOffer): AskOffer {
+  const question = pointed ? trackQuestion(pointed) : null;
+  if (question && question !== asked) return { text: question, askable: true };
+  return asked != null ? { text: FOLLOW_UP, askable: false } : idle;
+}
+
 /** The latest question in a thread and its answer, if one has come (an answer that failed before it began has none). */
 export function lastExchange<M extends { role: "user" | "assistant" }>(messages: M[]): { question: M | null; answer: M | null } {
   const last = messages[messages.length - 1];

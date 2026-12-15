@@ -119,17 +119,18 @@ export function AskBox({
         </div>
       )}
 
-      <form onSubmit={submit} className="mt-2.5 flex items-end bg-pw-raised-2">
+      <form onSubmit={submit} className="mt-2.5 flex items-stretch bg-pw-raised-2">
         <label htmlFor="ask-input" className="sr-only">
           Ask the race engineer
         </label>
-        {/* The field grows to two lines with its words (a race's question wraps); the mirror behind it sizes the
-            cell and shows what's offered while the field is empty, fading in when the offer changes */}
+        {/* The field is two lines tall whatever it offers (a race's question wraps), so the box never changes height
+            under a moving lens; the mirror behind it shows what's offered while the field is empty, fading in when the
+            offer changes */}
         <div className="relative grid min-w-0 flex-1 [&>*]:col-start-1 [&>*]:row-start-1">
           <span
             key={value ? "" : placeholder}
             aria-hidden="true"
-            className={`pointer-events-none max-h-[88px] overflow-hidden px-4 py-[15px] text-[17px] leading-[1.4] break-words whitespace-pre-wrap md:text-[19px] ${value ? "invisible" : "animate-ask-offer text-pw-placeholder"}`}
+            className={`pointer-events-none line-clamp-2 h-[calc(2lh+30px)] px-4 py-[15px] text-[17px] leading-[1.4] break-words whitespace-pre-wrap md:text-[19px] ${value ? "invisible" : "animate-ask-offer text-pw-placeholder"}`}
           >
             {value || placeholder}{" "}
           </span>
@@ -160,17 +161,18 @@ export function AskBox({
             }}
             maxLength={2000}
             placeholder={placeholder}
-            className="max-h-[88px] min-h-[58px] resize-none overflow-y-auto bg-transparent px-4 py-[15px] text-[17px] leading-[1.4] text-pw-strong placeholder:text-transparent md:text-[19px]"
+            className="h-[calc(2lh+30px)] resize-none overflow-y-auto bg-transparent px-4 py-[15px] text-[17px] leading-[1.4] text-pw-strong placeholder:text-transparent md:text-[19px]"
           />
         </div>
         <button
           type="submit"
           // Marked busy while an answer comes, not disabled: a disabled button loses its focus (Chrome moves it to the
-          // page), so a keyboard user would land at the top. `submit` ignores a second ask while one is under way
+          // page), so a keyboard user would land at the top. `submit` ignores a second ask while one is under way. As
+          // tall as the field, its slant keeps the shell's angle at that height
           aria-disabled={busy}
-          className="group flex h-[58px] shrink-0 cursor-pointer font-display text-[20px] font-extrabold tracking-[0.04em] text-pw-on-red [--slant:12px] aria-disabled:cursor-not-allowed"
+          className="group flex shrink-0 cursor-pointer font-display text-[20px] font-extrabold tracking-[0.04em] text-pw-on-red [--slant:16px] aria-disabled:cursor-not-allowed md:[--slant:17px]"
         >
-          <SlantFace start className="justify-center bg-pw-red pr-[26px] pl-[30px] group-aria-disabled:bg-pw-raised">
+          <SlantFace start className="justify-center bg-pw-red pr-[26px] pl-[32px] group-aria-disabled:bg-pw-raised">
             {retry ? "Retry" : "Ask"}
           </SlantFace>
         </button>

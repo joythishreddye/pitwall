@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { Briefing } from "@/lib/schemas/briefing";
 import type { RaceCalendarItem } from "@/lib/schemas/races";
 import {
+  FOLLOW_UP,
   NEUTRAL_TRACK,
+  askOffer,
   askPlaceholder,
   fitScale,
   laptopLayout,
@@ -269,10 +271,12 @@ describe("laptopLayout", () => {
     const height = h - 72;
     const ask = Math.min(540, Math.max(440, w - 740));
     const font = Math.min(108, Math.max(52, w * 0.07));
-    const head = 1.68 * font + 40 + Math.min(40, Math.max(20, w * 0.03));
+    // The page's foot, then the headline's room (two lines and its descenders: 2.01em), the 10px gap and its line
+    const pb = Math.min(40, Math.max(20, w * 0.03));
+    const head = 2.01 * font + 36 + pb;
     const below = [
       { left: 40, right: w - 40 - 48 - ask, top: height - head },
-      { left: w - 40 - ask, right: w - 40, top: height - 184 },
+      { left: w - 40 - ask, right: w - 40, top: height - 169 - pb },
     ];
     const [tracks, own] = set;
     return { w, height, below, labels: own, layout: laptopLayout(tracks, w, height, 16, 0, { labels: own, below }) };
@@ -759,6 +763,17 @@ describe("the words", () => {
     );
     // No parked race and no question from the briefing: still something to ask
     expect(askPlaceholder(week, null, [])).toBe("Ask anything about Formula 1");
+  });
+
+  it("offers the pointed track's question, a follow-up after an answer, else the box's own (B8)", () => {
+    const idle = { text: "How did Antonelli win the 2026 title?", askable: true };
+    expect(askOffer(aus, null, idle)).toEqual({ text: trackQuestion(aus), askable: true });
+    expect(askOffer(null, "Who won?", idle)).toEqual({ text: FOLLOW_UP, askable: false });
+    // A phone's tap still holds the track whose question was just answered: not the same question again
+    expect(askOffer(aus, trackQuestion(aus), idle)).toEqual({ text: FOLLOW_UP, askable: false });
+    // A race name in the answer points at another track: its question
+    expect(askOffer(qatar, trackQuestion(aus), idle)).toEqual({ text: trackQuestion(qatar), askable: true });
+    expect(askOffer(null, null, idle)).toBe(idle);
   });
 });
 

@@ -123,15 +123,19 @@ export function Answer({
       className={cn(
         "flex min-h-0 flex-col",
         page
-          ? "h-full"
-          : // On a short phone the answers get shorter, so the lens and its label keep their room above the box
-            "mt-2 max-h-[clamp(120px,calc(100svh-620px),260px)] min-[760px]:max-h-[300px]",
+          ? // One reading column, its Hide at the column's top right
+            "h-full max-w-[68ch]"
+          : // On a short phone the answers get shorter, so the lens and its label keep their room above the box (32px
+            // less than before the field's second line and the headline's room for its descenders: the podium's label
+            // clears the box by about 8px at 740 and 844 tall, 28px at 900)
+            "mt-2 max-h-[clamp(88px,calc(100svh-652px),228px)] min-[760px]:max-h-[300px]",
       )}
     >
       <div className="flex items-start justify-between gap-4">
         {question &&
           (page ? (
-            <h2 className="line-clamp-2 font-display text-[clamp(28px,2.3vw,40px)] leading-[0.95] font-extrabold tracking-[-0.01em] text-balance text-map-ink">
+            // One line where it fits, so the answer under it gets about seven lines
+            <h2 className="line-clamp-2 font-display text-[clamp(22px,1.65vw,26px)] leading-[1.05] font-extrabold tracking-[-0.01em] text-balance text-map-ink">
               {question.content}
             </h2>
           ) : (
@@ -144,7 +148,7 @@ export function Answer({
             type="button"
             onClick={onHide}
             aria-label="Hide the answer"
-            className="-mt-2 -mr-2.5 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center text-map-soft transition-colors duration-100 ease-out hover:text-map-ink"
+            className="-my-2.5 -mr-2.5 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center text-map-soft transition-colors duration-100 ease-out hover:text-map-ink"
           >
             <X className="h-[22px] w-[22px]" strokeWidth={2.2} aria-hidden="true" />
           </button>
@@ -158,7 +162,7 @@ export function Answer({
           page ? "mt-3 pr-2" : "mt-1.5",
         )}
       >
-        <div className={cn("flex", page ? "max-w-[68ch] gap-3.5" : "gap-2.5")}>
+        <div className={cn("flex", page ? "gap-3.5" : "gap-2.5")}>
           {page && (
             <span
               aria-hidden="true"
@@ -172,7 +176,7 @@ export function Answer({
               <p
                 className={cn(
                   "flex items-center gap-2.5",
-                  page ? "text-[clamp(16px,1.15vw,19px)] text-map-soft" : "text-[16px] text-pw-muted",
+                  page ? "text-[17px] text-map-soft" : "text-[16px] text-pw-muted",
                 )}
               >
                 <WaveformIndicator isAnimating className={cn("h-4 w-[31px]", page ? "text-pw-red" : "text-pw-red-text")} />
@@ -183,7 +187,7 @@ export function Answer({
                 className={cn(
                   "whitespace-pre-line",
                   page
-                    ? "text-[clamp(16px,1.15vw,19px)] leading-[1.55] text-map-ink"
+                    ? "text-[17px] leading-[1.5] text-map-ink"
                     : "text-[16px] leading-relaxed text-pw-text",
                 )}
               >

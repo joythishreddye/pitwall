@@ -194,17 +194,19 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   - the wordmark: a red slanted tile (40 by 30px) holding a white radio icon, then PITWALL in Barlow Condensed
     800 italic, 28px, letter spacing 0.02em;
   - 7 nav items: HOME, STANDINGS, RACES, DRIVERS, PREDICTIONS, LIVE, ACADEMY, in Barlow Condensed 600, 17px,
-    letter spacing 0.07em, `muted`; the active one in white with a 3px `red` underline;
+    letter spacing 0.07em, `muted`, 28px apart (each link's own 14px padding a side, so every gap is the same and
+    every link a 44px target); the active one in white with a 3px `red` underline under its words;
   - the red ASK THE ENGINEER button at the right end (slanted, 18px 700 italic, white): it opens the engineer,
-    and replaces the old Chat nav item.
+    and replaces the old Chat nav item. On the homepage it's an outline button instead (a 1px `control-rule` edge,
+    a `panel` face, `strong` text and a `red-text` mic), so the ask box's red Ask is the page's one red control.
 - **Phone, and any width where the full bar doesn't fit:** a top bar with the wordmark (24px), a 44px Menu button
   (1px `control-rule` border) and a 44px red ASK button. The full bar needs 1080px with its gutters (measured at
   the build), so it shows from 1100px and tablets take this bar. The Menu opens a panel under the bar with the 7
   items (48px rows, the active one with a 3px `red` bar on its left); Escape or a link closes it. On the homepage
   ASK jumps to the engineer's question box; on other pages it opens Chat.
   There's no bottom tab bar (open question 3).
-- **On the homepage the shell is light** (`map-chalk` ground, `map-ink` text, a lighter rule); the red ASK keeps
-  white text (`pw-on-red`). Every other page keeps the dark shell.
+- **On the homepage the shell is light** (`map-chalk` ground, `map-ink` text, a lighter rule); the phone bar's red
+  ASK keeps white text (`pw-on-red`). Every other page keeps the dark shell.
 - **A page that fills the window under the bar** (Chat) sizes itself by `--pw-header-h` (globals.css: 61px, 65px
   from 1100px, each bar with its rule), never a number of its own.
 - **Footer:** one line in Barlow 13px `muted`: "Unofficial fan project. Not affiliated with Formula 1, the FIA or
@@ -296,9 +298,11 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   two of the season's races share, such as Spain) are underlined 2px in the winner's team colour (the team's darker
   shade on the light page, `map-soft` for a race not run). A mouse over one, keyboard focus or a tap sends the lens to
   its track and holds it there; on a phone the page scrolls the track into view. Leaving lets the lens go.
-- **Words.** The headline in Barlow Condensed 800, 108px at 1440 (`clamp(52px, 7vw, 108px)`, 50px on a phone),
-  line height 0.84, ink with a 14px `map-chalk` stroke behind it so it reads over a track; one line in Barlow 17px
-  500 `map-soft` (15px on a phone). The line says what the engineer does, not how to hover (the touring lens teaches
+- **Words.** The headline in Barlow Condensed 800 (`clamp(52px, 7vw, 108px)`: 100.8px at 1440, 50px on a phone),
+  line height 0.94 in plain ink; its room is two lines plus 0.13em for the last line's descenders, and from 1100px
+  it's at most 8em wide, so on a wide window it fills both lines instead of leaving one empty over it. One line in
+  Barlow 17px 500 `map-soft` (15px on a phone) sits 10px under it (16 to 20px from the headline's descenders to its
+  capitals), wrapped pretty. The line says what the engineer does, not how to hover (the touring lens teaches
   that): off-season "The 2026 season, track by track." over "Click a track to ask the AI race engineer. It answers
   from every Grand Prix since 2018." (the knowledge base's race reports start in 2018); race week "Abu Dhabi, this
   Sunday."; after a race the briefing's title ("Verstappen wins in Abu Dhabi."); in both, "The last race of 2026.
@@ -307,18 +311,21 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
 - **The ask box,** bottom right from 1100px (540px wide, less on a narrow laptop so the headline keeps two lines:
   `clamp(440px, 100vw - 740px, 540px)`), under the words on tablets, sticky at the foot on a phone: YOUR AI RACE
   ENGINEER (Barlow Condensed 700 italic, 18px, white, after the red radio chip), "Open the chat" (to `/chat`) and a
-  question field that grows to two lines (19px, 17px on a phone) with a red slanted Ask. It offers a question an empty
+  question field two lines tall whatever it offers (19px, 17px on a phone), so the box never changes height under a
+  moving lens, with a red slanted Ask as tall as the field (its slant 17px, 16px on a phone: the same angle at that
+  height, past the 6 to 10px of the shell's smaller controls). It offers a question an empty
   Ask sends: the briefing's first in the off-season, the parked race's own in race week and after a race ("How did
   Verstappen win the 2026 Abu Dhabi Grand Prix?", one step past what the headline says). With an answer open it offers
   "Ask a follow-up", which an empty Ask doesn't send. Over both, it offers the question of the track the reader points
   at (the mouse resting on it, keyboard focus, a race name in the answer; not the tour), fading in over 180ms, until
-  the lens is let go. A click on a track puts that question in the field as text and a 2px red line sweeps under the
+  the lens is let go, unless that's the question the open answer answers (a phone's tap holds its track, and a
+  laptop's mouse may rest on the track it clicked): then it's still "Ask a follow-up". A click on a track puts that question in the field as text and a 2px red line sweeps under the
   field (300ms, then fades; none under reduced motion). After a failed answer the question comes back in the field and
   Ask reads Retry. The top bar's ASK on `/` puts the cursor in the field. The chat is called only when someone asks.
 - **The answer takes the headline's place on a laptop** (the craft pass, Dec 14): the headline keeps its room unseen,
-  so the map never moves, and the question fills it in Barlow Condensed 800 (`clamp(28px, 2.3vw, 40px)`, ink, two
-  lines at most) over the answer in Barlow at reading size (`clamp(16px, 1.15vw, 19px)`, line height 1.55, 68ch at
-  most) after the red radio chip: the engineer speaks in the page's own voice and covers no track. The answer scrolls
+  so the map never moves, and the question fills it in Barlow Condensed 800 (`clamp(22px, 1.65vw, 26px)`, line
+  height 1.05, ink, one line where it fits and two at most) over the answer in Barlow 17px at line height 1.5 (about
+  7 lines at 1440) after the red radio chip, in one 68ch column with Hide (x) at its top right: the engineer speaks in the page's own voice and covers no track. The answer scrolls
   under its pinned question from its first line (it never follows the stream down), with a 40px fade at the foot
   while there's more; a waveform and "Transmitting…" while it starts; Hide (x) or Escape brings the headline back.
   Under 1100px the answer opens inside the ask box (at most 300px on a tablet, shorter on a short phone).

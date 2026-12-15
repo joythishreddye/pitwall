@@ -73,6 +73,13 @@ async function trackMiddle(page: Page, k: number): Promise<[number, number]> {
   return [(t?.x ?? 0) + (t?.width ?? 0) / 2, (t?.y ?? 0) + (t?.height ?? 0) / 2];
 }
 
+/** The three points of the year: each saved briefing and the moment it's served at. */
+const STATES = [
+  ["off-season-2026", "2026-12-13T18:00:00Z"],
+  ["race-week-abu-dhabi", "2026-12-03T12:00:00Z"],
+  ["after-race-abu-dhabi", "2026-12-07T12:00:00Z"],
+] as const;
+
 test("off-season: the season's 23 tracks, one headline, one line and the ask box, and nothing calls the chat", async ({
   page,
 }) => {
@@ -313,11 +320,7 @@ test("race week opens on the parked race, first in the column on a phone, and th
 
 test("the lens's label is always inside the lens, every line whole, at every width (his Dec 13 look)", async ({ page }) => {
   test.setTimeout(90_000);
-  for (const [example, at] of [
-    ["off-season-2026", "2026-12-13T18:00:00Z"],
-    ["race-week-abu-dhabi", "2026-12-03T12:00:00Z"],
-    ["after-race-abu-dhabi", "2026-12-07T12:00:00Z"],
-  ]) {
+  for (const [example, at] of STATES) {
     await open(page, example, at);
     await expect.poll(() => labelInLens(page)).toBe("inside");
     // The race the page opens on too (race week's countdown, the podium after a race): beside its track, never on it
@@ -348,11 +351,7 @@ test("on the critic's laptop windows the lens holds its whole track, its label b
     { width: 1280, height: 720 },
   ]) {
     await page.setViewportSize(size);
-    for (const [example, at] of [
-      ["off-season-2026", "2026-12-13T18:00:00Z"],
-      ["race-week-abu-dhabi", "2026-12-03T12:00:00Z"],
-      ["after-race-abu-dhabi", "2026-12-07T12:00:00Z"],
-    ]) {
+    for (const [example, at] of STATES) {
       await open(page, example, at);
       for (let round = 1; round <= 23; round++) {
         const where = `${size.width}x${size.height} ${example} round ${round}`;
@@ -609,6 +608,147 @@ test("the ask box offers the question of the track the mouse rests on, and its o
   // Up off the map (the first row's track): the lens goes back and so does the offer
   await page.mouse.move(x, 2, { steps: 4 });
   await expect(box(page)).toHaveAttribute("placeholder", own);
+});
+
+// The craft pass, round 2 (U2): the headline's descenders hit its second line's capitals at 0.84, a chalk stroke
+// notched them, and the line under it sat 3 to 4px below them
+test("the headline: leading 0.94 in plain ink, its line 16 to 20px under its descenders, wrapped pretty", async ({
+  page,
+}) => {
+  for (const [example, at] of STATES) {
+    await open(page, example, at);
+    const m = await page.evaluate(() => {
+      const h1 = document.querySelector("h1");
+      const p = h1?.nextElementSibling;
+      const shown = p && [...p.querySelectorAll("span")].find((s) => s.getClientRects().length > 0);
+      if (!h1 || !p || !shown) return null;
+      const r = document.createRange();
+      r.selectNodeContents(h1);
+      // The last line's text box ends at its baseline + 0.2em, the descenders' line
+      const descenders = [...r.getClientRects()].at(-1)?.bottom ?? 0;
+      r.selectNodeContents(shown);
+      const [hs, ps] = [getComputedStyle(h1), getComputedStyle(p)];
+      // Barlow's capitals start 0.3em under its text box's top
+      const caps = (r.getClientRects()[0]?.top ?? 0) + 0.3 * parseFloat(ps.fontSize);
+      return {
+        gap: caps - descenders,
+        leading: parseFloat(hs.lineHeight) / parseFloat(hs.fontSize),
+        strokes: [hs, ps].map((s) => s.getPropertyValue("-webkit-text-stroke-width")),
+        wrap: ps.getPropertyValue("text-wrap-style") || ps.getPropertyValue("text-wrap"),
+      };
+    });
+    expect(m?.gap, example).toBeGreaterThanOrEqual(16);
+    expect(m?.gap, example).toBeLessThanOrEqual(20);
+    expect(m?.leading).toBeCloseTo(0.94, 2);
+    expect(m?.strokes).toEqual(["0px", "0px"]);
+    expect(m?.wrap).toContain("pretty");
+  }
+});
+
+// A race's question wraps to two lines, so a field sized by its words grew the box 25px under a moving lens (B3), and
+// a one-line field left a notch beside the taller Ask (L6)
+test("the ask box's field is two lines tall whatever it offers, and Ask is as tall as the field", async ({ page }) => {
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  const sizes = () =>
+    page.locator("#ask").evaluate((el) => {
+      const input = el.querySelector("textarea");
+      const ask = el.querySelector('button[type="submit"]');
+      if (!input || !ask) return null;
+      return {
+        box: el.getBoundingClientRect().height,
+        field: input.getBoundingClientRect().height,
+        twoLines: 2 * parseFloat(getComputedStyle(input).lineHeight) + 30,
+        ask: ask.getBoundingClientRect().height,
+      };
+    });
+  const rest = await sizes();
+  expect(rest?.field).toBeCloseTo(rest?.twoLines ?? 0, 0);
+  expect(rest?.ask).toBeCloseTo(rest?.field ?? 0, 0);
+  if (phone(page)) return;
+  // Round 1's question takes two lines; the box keeps its height
+  const [x, y] = await trackMiddle(page, 0);
+  await page.mouse.move(x, y, { steps: 4 });
+  await expect(box(page)).toHaveAttribute("placeholder", /Australian Grand Prix/);
+  expect((await sizes())?.box).toBeCloseTo(rest?.box ?? 0, 0);
+});
+
+// The answer's Hide sat up to 425px from the question it closes (L9), and a two-line question left about four lines
+// of answer at 1440 (S3)
+test("on a laptop the answer reads as one column: its question on one line, Hide at its top right, 7 lines of answer", async ({
+  page,
+}) => {
+  if ((page.viewportSize()?.width ?? 0) < 1100) return;
+  await longAnswers(page);
+  // Race week's question is the longest the fixtures offer
+  await open(page, "race-week-abu-dhabi", "2026-12-03T12:00:00Z");
+  await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
+  const answers = page.getByRole("log", { name: "Answers" });
+  await expect(answers).toContainText("the last stint");
+  const m = await answers.evaluate((log) => {
+    const h2 = log.querySelector("h2");
+    const hide = log.querySelector('[aria-label="Hide the answer"]');
+    const scroller = log.querySelector<HTMLElement>("[data-more]");
+    const p = scroller?.querySelector("p");
+    if (!h2 || !hide || !scroller || !p) return null;
+    const [q, x, a] = [h2.getBoundingClientRect(), hide.getBoundingClientRect(), p.getBoundingClientRect()];
+    const ps = getComputedStyle(p);
+    return {
+      hideRight: x.right - a.right,
+      hideTop: x.top - q.top,
+      questionLines: q.height / parseFloat(getComputedStyle(h2).fontSize),
+      size: ps.fontSize,
+      leading: parseFloat(ps.lineHeight) / parseFloat(ps.fontSize),
+      lines: scroller.clientHeight / parseFloat(ps.lineHeight),
+    };
+  });
+  // Hide overhangs the column by 10px and the scroller keeps 8px on its right
+  expect(m?.hideRight).toBeGreaterThanOrEqual(0);
+  expect(m?.hideRight).toBeLessThanOrEqual(30);
+  expect(m?.hideTop).toBeLessThanOrEqual(0);
+  expect(m?.questionLines).toBeLessThan(1.5);
+  expect(m?.size).toBe("17px");
+  expect(m?.leading).toBeCloseTo(1.5, 2);
+  expect(m?.lines).toBeGreaterThanOrEqual(7);
+});
+
+// B8: a phone's tap holds its track, and a laptop's mouse may rest on the track it clicked, so the field offered the
+// question just answered
+test("after an answer the field invites a follow-up, even with the asked race's track still pointed at", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/chat", (route) => {
+    const events = [{ type: "token", data: "He won it on the last stint." }, { type: "done" }];
+    return route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""),
+    });
+  });
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  // A tap holds the track on a phone; on a laptop the mouse rests on it
+  await clickTrack(page, 4);
+  const asked = await box(page).inputValue();
+  await expect(box(page)).toHaveAttribute("placeholder", asked);
+  await box(page).press("Enter");
+  await expect(page.getByRole("log", { name: "Answers" })).toContainText("He won it on the last stint.");
+  // Still pointed at, and not offered again
+  await expect(lensRound(page)).toHaveText(roundIs(5));
+  await expect(box(page)).toHaveAttribute("placeholder", "Ask a follow-up");
+});
+
+// On a wide window a one-line headline left its room's other line empty over it; at most 8em wide, each takes two
+test("on a wide laptop every fixture headline fills its room's two lines", async ({ page }) => {
+  if ((page.viewportSize()?.width ?? 0) < 1100) return;
+  await page.setViewportSize({ width: 1910, height: 950 });
+  for (const [example, at] of STATES) {
+    await open(page, example, at);
+    const lines = await page.locator("h1").evaluate((h1) => {
+      const r = document.createRange();
+      r.selectNodeContents(h1);
+      return new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size;
+    });
+    expect(lines, example).toBe(2);
+  }
 });
 
 test("on a phone, a track the keyboard focuses is brought into view above the ask box", async ({ page }) => {
