@@ -18,6 +18,9 @@ repo root before any frontend file is read.
 - **web-design-guidelines reads code;** it doesn't replace verify-outcome.
 - **Playground pages go in the session's scratchpad,** never in the repo.
 - Never add Vercel's deploy-to-vercel, vercel-cli-with-tokens or vercel-optimize.
+- **Charles Liu's skills (added 2026-12-14)** follow the same rules: DESIGN.md wins, and their captures (web-frames.mjs)
+  run only against the fixture build with his OK. charles-unreasonable-craft's step 2 never runs here (it looks for API
+  keys and makes assets with paid models). Its scripts need `npm install --prefix <skill>/scripts` once per checkout.
 
 ## The routine for UI work (his ask, 2026-12-09)
 These run without being asked. Name each one, with what it found, in the change's report.
