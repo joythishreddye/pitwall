@@ -7,6 +7,7 @@ import { ASK_BOX_ID, countdownBoxes } from "@/lib/home";
 import type { PodiumPicture } from "@/lib/schemas/briefing";
 import {
   ENTRANCE,
+  LENS,
   NEXT_RACE,
   PHONE_MAX,
   labelTop,
@@ -31,7 +32,7 @@ import {
   trackQuestion,
   type Box,
   type Cell,
-  type LabelLine,
+  type LabelSize,
   type MapLayout,
   type MapState,
   type MapTrack,
@@ -40,7 +41,10 @@ import {
 
 type PodiumSlot = PodiumPicture["podium"][number];
 
-/** What the field measured: its size, the room the words leave and each outline's own box. */
+/**
+ * What the field measured: its size, each outline's own box and, on a laptop, what sits under the map (the headline's
+ * column, the ask box) and each track's label as the lens will show it; `key` says when any of it changed.
+ */
 interface Geometry {
   width: number;
   height: number;
@@ -48,6 +52,9 @@ interface Geometry {
   bottom: number;
   phone: boolean;
   boxes: Box[];
+  below: Obstacle[];
+  labels: LabelSize[];
+  key: string;
 }
 
 interface Lens {
@@ -90,6 +97,8 @@ const IDLE_MS = 3500;
 const REST_MS = 300;
 // The map's top margin on a laptop
 const TOP = 16;
+// From this width an open answer takes the headline's place (home-map.tsx's min-[1100px] classes)
+const ANSWER_IN_PLACE = 1100;
 // The lens follows the mouse only this far round the tracks; a track takes a click this far round its own outline
 const AREA_PAD = 24;
 const TRACK_PAD = 8;
@@ -97,12 +106,13 @@ const TRACK_PAD = 8;
 // a smooth scroll to a far track gets longer
 const HOLD_MS = 800;
 const HOLD_SCROLL_MS = 1600;
-// The lens's rim (a thin ring this far outside its edge) and the air it keeps from the top bar, the window's sides and
-// the words under the map (the craft pass, Dec 14: it touched the top bar and bit into the headline)
-const RIM = 5;
-const AIR = 24;
+// The lens's rim (a chalk band this wide outside its edge, then a thin ink ring) and the air it keeps from the top bar
+// and the words under the map (the craft pass, Dec 14: it touched the top bar and bit into the headline); on a laptop
+// it keeps less from the window's sides (LENS.side), so a track in the first or last column stays whole in it
+const RIM = LENS.rim;
+const AIR = LENS.clear;
 // The night under the lens is magnified a little about its centre, so the lens reads as glass, not a hole
-const MAGNIFY = 1.12;
+const MAGNIFY = LENS.magnify;
 // The lens moves on a critically damped spring (stiffness per second): it starts gently and lands without overshoot,
 // like something with weight; a phone's keeps up with the scroll
 const SPRING = 12;
@@ -168,7 +178,7 @@ function approach(v: number, to: number, dt: number, tau: number): number {
 }
 
 /** A label's lines and height, read from the page: each line's reach either side of the label's middle. */
-function readLabel(el: HTMLElement, range: Range): { lines: LabelLine[]; h: number } {
+function readLabel(el: HTMLElement, range: Range): LabelSize {
   const box = el.getBoundingClientRect();
   const mid = box.left + box.width / 2;
   const lines = Array.from(el.querySelectorAll<HTMLElement>(LINES), (line) => {
@@ -181,6 +191,29 @@ function readLabel(el: HTMLElement, range: Range): { lines: LabelLine[]; h: numb
     };
   });
   return { lines, h: el.offsetHeight };
+}
+
+/**
+ * Each track's label as the lens will show it, read from the unseen copies (`LabelCopies`): the parked race's from its
+ * own copies, as tall and as wide as the widest of them (race week's countdown changes width as it runs).
+ */
+function readLabels(box: HTMLElement | null, count: number, parked: number | null, range: Range): LabelSize[] {
+  if (!box || box.children.length < count) return [];
+  const all = Array.from(box.children, (v) => readLabel(v as HTMLElement, range));
+  const labels = all.slice(0, count);
+  const own = all.slice(count);
+  if (parked != null && parked < count && own.length) {
+    labels[parked] = own.reduce((a, b) => ({
+      h: Math.max(a.h, b.h),
+      lines: a.lines.map((l, i) => ({ ...l, half: Math.max(l.half, b.lines[i]?.half ?? 0) })),
+    }));
+  }
+  return labels;
+}
+
+/** A measure's numbers to the half px, so the map is laid out again only when something really moved. */
+function sizeKey(v: unknown): string {
+  return JSON.stringify(v, (_, x) => (typeof x === "number" ? Math.round(x * 2) / 2 : x));
 }
 
 // How far a font's capitals sit below the top of its text box, by font (read once each, again when the fonts arrive)
@@ -466,7 +499,10 @@ function LabelLines({
       <span className="block font-body text-[13px] font-medium text-map-night-text">
         {parked && track.day ? `Round ${track.round}, ${shortDate(track.day)}` : `Round ${track.round}`}
       </span>
-      <b className="block font-display text-[24px] leading-[1.05] font-extrabold">{shortRace(track.race)}</b>
+      {/* A long name may shrink a little to fit the lens (--fit, from the layout); its line keeps its height */}
+      <b className="block font-display text-[length:calc(24px*var(--fit,1))] leading-[25px] font-extrabold">
+        {shortRace(track.race)}
+      </b>
       {parked && kind === "week" ? (
         <em className="block font-body text-[15px] font-semibold not-italic tabular-nums">{countdown}</em>
       ) : parked && kind === "after" && podium.length ? (
@@ -602,35 +638,56 @@ export function SeasonMap({
   // When the map first appeared: the entrance counts from here, so a new layout (a resize) doesn't start it again
   const born = useRef<number | null>(null);
 
-  // Measure once the field is on screen and again whenever it changes size
+  // Measure once the field is on screen, again whenever it or the words change size, and once the fonts are in (the
+  // labels' size decides the lens's, and so the grid)
   useEffect(() => {
     const el = field.current;
     if (!el) return;
     let boxes: Box[] | null = null;
+    let alive = true;
+    const range = document.createRange();
     const measure = () => {
       boxes ??= measureBoxes(tracks);
       const all = boxes;
       const rect = el.getBoundingClientRect();
       const phone = window.innerWidth < PHONE_MAX;
       const height = phone ? 0 : rect.height;
-      let bottom = 0;
+      const below: Obstacle[] = [];
+      let labels: LabelSize[] = [];
       if (!phone) {
-        // The map runs down to the headline (his Dec 13 look). On a laptop an answer takes the headline's place and
-        // never moves the map (his Dec 14 ask), so no room is kept for one: the map takes the whole height
-        const head = wordsRef.current?.firstElementChild?.getBoundingClientRect();
-        bottom = head ? Math.max(150, rect.bottom - head.top + 14) : 150;
+        // The map runs down to the words (his Dec 13 look), and the ask box beside or under them. From 1100px an open
+        // answer takes the headline's place, so the headline's whole room is kept and the map never moves (his Dec 14
+        // ask); under 1100px the answer opens in the ask box, so the map runs down to the headline's capitals, as the
+        // lens does (the craft pass, round 2: a one-line headline's spare line left a band over it)
+        const words = wordsRef.current;
+        const h1 = words?.querySelector("h1");
+        let head: { left: number; right: number; top: number } | undefined;
+        if (h1 && window.innerWidth < ANSWER_IN_PLACE) {
+          range.selectNodeContents(h1);
+          const b = range.getBoundingClientRect();
+          if (b.width > 0) head = { left: b.left, right: b.right, top: b.top + capInset(h1) };
+        }
+        head ??= words?.firstElementChild?.getBoundingClientRect();
+        const ask = document.getElementById(ASK_BOX_ID)?.getBoundingClientRect();
+        for (const o of [head, ask]) {
+          if (o && o.right > o.left) below.push({ left: o.left - rect.left, right: o.right - rect.left, top: o.top - rect.top });
+        }
+        labels = readLabels(copies.current, tracks.length, parked, range);
       }
+      // Without the words measured, 150px is kept for them at the foot
+      const bottom = phone || below.length ? 0 : 150;
+      const key = sizeKey([rect.width, height, bottom, phone, below, labels]);
       setGeo((prev) =>
-        prev &&
-        prev.width === rect.width &&
-        prev.height === height &&
-        prev.bottom === bottom &&
-        prev.phone === phone &&
-        prev.boxes === all
+        prev && prev.key === key && prev.boxes === all
           ? prev
-          : { width: rect.width, height, top: TOP, bottom, phone, boxes: all },
+          : { width: rect.width, height, top: TOP, bottom, phone, boxes: all, below, labels, key },
       );
     };
+    void document.fonts?.ready.then(() => {
+      if (!alive) return;
+      capInsets.clear();
+      measure();
+    });
     // The first measure at once; later ones once the size has rested, so a streaming answer growing the words
     // re-fits the map once, not on every token (each re-fit sends the lens home)
     let first = true;
@@ -647,10 +704,12 @@ export function SeasonMap({
     ro.observe(el);
     if (wordsRef.current) ro.observe(wordsRef.current);
     return () => {
+      alive = false;
       ro.disconnect();
       window.clearTimeout(timer);
     };
-  }, [tracks, wordsRef]);
+    // The labels' copies change with the parked race, the point of the year and the podium
+  }, [tracks, wordsRef, parked, state.kind, podium]);
 
   // The order the tracks are laid out in: round order, or on a phone the parked race first
   const order = useMemo(
@@ -661,9 +720,9 @@ export function SeasonMap({
   const layout: MapLayout | null = useMemo(() => {
     if (!geo || geo.width <= 0) return null;
     const boxes = order.map((i) => geo.boxes[i]);
-    return geo.phone
-      ? phoneLayout(boxes, geo.width)
-      : laptopLayout(boxes, geo.width, geo.height, geo.top, geo.bottom);
+    if (geo.phone) return phoneLayout(boxes, geo.width);
+    const labels = geo.labels.length ? order.map((i) => geo.labels[i]) : [];
+    return laptopLayout(boxes, geo.width, geo.height, geo.top, geo.bottom, { labels, below: geo.below });
   }, [geo, order]);
 
   const drawing: Drawing | null = useMemo(() => {
@@ -719,6 +778,10 @@ export function SeasonMap({
     const phone = geo?.phone ?? false;
     const fieldWidth = geo?.width ?? 0;
     const R0 = layout.r;
+    // On a laptop the lens holds each track and its label as one stack (the craft pass, round 2): it aims at the
+    // stack's middle, and the label sits at the stack's end, never on the track. A phone's aims at the track
+    const stacks = phone ? undefined : layout.stacks;
+    const aim = cells.map((c, k) => ({ x: c.x, y: c.y + (stacks?.[k]?.dy ?? 0) }));
     // order[k] is the track at cell k; cellOf[track] is its cell
     const cellOf = new Map(order.map((t, k) => [t, k]));
     const home = parked != null ? (cellOf.get(parked) ?? 0) : null;
@@ -726,7 +789,7 @@ export function SeasonMap({
     // phone, the first track, where the scroll starts)
     let lastRun = tracks.length - 1;
     while (lastRun > 0 && !tracks[lastRun].winner) lastRun--;
-    const start = cells[home ?? (phone ? 0 : (cellOf.get(lastRun) ?? cells.length - 1))];
+    const start = aim[home ?? (phone ? 0 : (cellOf.get(lastRun) ?? cells.length - 1))];
     const prev = lensState.current;
     const now = performance.now();
     const st: NonNullable<typeof lensState.current> = {
@@ -754,6 +817,7 @@ export function SeasonMap({
       // Only a hold that comes after this layout counts (an old one would scroll a phone for nothing)
       held: holdRef.current,
       holdUntil: 0,
+      // A laptop's radius comes with its layout; a phone's is grown to its labels below
       R: R0,
       sized: 0,
       labelA: prev?.labelA ?? 0,
@@ -766,7 +830,7 @@ export function SeasonMap({
     };
     if (prev) {
       // A new layout (a resize): go home without gliding across the page
-      const c = cells[st.locked ?? home ?? 0] ?? start;
+      const c = aim[st.locked ?? home ?? 0] ?? start;
       Object.assign(st.lens, { x: c.x, y: c.y, tx: c.x, ty: c.y, vx: 0, vy: 0 });
     }
     lensState.current = st;
@@ -791,10 +855,10 @@ export function SeasonMap({
       return out;
     };
     // One lens for this window and point of the year: big enough for every label it may show, inside the room the
-    // map leaves it (between the top bar and the headline, with air)
+    // map leaves it (between the top bar and the headline, with air). A laptop's came with its layout
     const sizeLens = () => {
       const box = copies.current;
-      if (!box) return;
+      if (!box || stacks) return;
       const labels = Array.from(box.children, (v) => readLabel(v as HTMLElement, range));
       let room = fieldWidth;
       if (!phone) {
@@ -819,8 +883,8 @@ export function SeasonMap({
       }
     };
     const goTo = (k: number) => {
-      st.lens.tx = cells[k].x;
-      st.lens.ty = cells[k].y;
+      st.lens.tx = aim[k].x;
+      st.lens.ty = aim[k].y;
     };
     // The track under the lens is the bright one; the rest sit back
     const setBright = (track: number) => {
@@ -1069,20 +1133,34 @@ export function SeasonMap({
         st.opened = true;
         openRef.current();
       }
-      const n = nearestIndex(cells, lens.x, lens.y);
+      // The track the lens is on: the one whose stack it's nearest the middle of
+      const n = nearestIndex(aim, lens.x, lens.y);
       setBright(order[n]);
 
       const R = st.R;
+      // Drawn clear of the edges and the words, with air; a phone's slid up off its track turns its label over the
+      // centre. A laptop's is laid out so it isn't pushed off its track
+      const fr = el.getBoundingClientRect();
+      const spot = phone
+        ? lensPlace(lens, R + RIM + AIR, R, fieldWidth, [])
+        : lensPlace(lens, R + RIM + AIR, R, fieldWidth, obstacles(fr), R + RIM + LENS.side);
+      const lx = spot.x;
+      const ly = phone ? lens.y : spot.y;
+      // Nothing is drawn until the lens has a size and a place (a measure before the page settles can give none: the
+      // label once showed in the map's corner, unclipped, under reduced motion)
+      if (!(Number.isFinite(R) && R > 0 && Number.isFinite(lx) && Number.isFinite(ly))) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       if (st.sized !== R) {
         st.sized = R;
         if (glass.current) glass.current.style.width = glass.current.style.height = `${2 * R}px`;
-        if (ring.current) ring.current.style.width = ring.current.style.height = `${2 * (R + RIM)}px`;
+        if (ring.current) {
+          ring.current.style.width = ring.current.style.height = `${2 * (R + RIM)}px`;
+          // The rim's chalk band starts where the night ends, so no light page shows between them
+          ring.current.style.setProperty("--lens-r", `${R}px`);
+        }
       }
-      // Drawn clear of the edges and the words, with air; slid up off its track, its label turns over the centre
-      const fr = el.getBoundingClientRect();
-      const spot = lensPlace(lens, R + RIM + AIR, R, fieldWidth, phone ? [] : obstacles(fr));
-      const lx = spot.x;
-      const ly = phone ? lens.y : spot.y;
       // How far the night is open: the iris's radius
       const r = R;
       const open = r * lens.ap;
@@ -1095,7 +1173,8 @@ export function SeasonMap({
         st.labelKey = key;
         st.labelH = lab.offsetHeight;
       }
-      let flip = spot.flip;
+      // A laptop's label has its own side of the track (its stack); only a phone's turns over the centre
+      let flip = phone && spot.flip;
       if (phone) {
         // A phone's sticky ask box (raised by an answer) turns the label over the centre when it would reach it
         const ask = document.getElementById(ASK_BOX_ID)?.getBoundingClientRect();
@@ -1139,8 +1218,13 @@ export function SeasonMap({
         rs.opacity = (0.9 * lens.ring).toFixed(3);
       }
       if (lab) {
-        const top = labelTop(ly, r, st.labelH, Infinity, st.flip);
+        // A laptop's label sits at its stack's end, under its track or over it, its race's name scaled to fit; a
+        // phone's just under the centre, or over it
+        const k = st.shown == null ? undefined : cellOf.get(st.shown);
+        const stack = k == null ? undefined : stacks?.[k];
+        const top = stack ? ly + stack.top : labelTop(ly, r, st.labelH, Infinity, st.flip);
         const ls = lab.style;
+        ls.setProperty("--fit", String(stack?.fit ?? 1));
         ls.transform = `translate(${lx.toFixed(1)}px, ${top.toFixed(1)}px) translate(-50%, 0)`;
         // Clipped to the open night, in the label's own coordinates, so its pad never smudges the light page
         ls.clipPath = `circle(${open.toFixed(1)}px at 50% ${(ly - top).toFixed(1)}px)`;
@@ -1197,7 +1281,9 @@ export function SeasonMap({
             ref={ring}
             data-lens-ring=""
             aria-hidden="true"
-            className="pointer-events-none absolute top-0 left-0 rounded-full border-[1.5px] border-map-ink opacity-0 shadow-[0_18px_38px_-14px_color-mix(in_srgb,var(--color-map-night)_55%,transparent)]"
+            // A chalk band from the night's edge to the ring (--lens-r, from the loop): no line of the light page shows
+            // between them (the craft pass, round 2)
+            className="pointer-events-none absolute top-0 left-0 rounded-full border-[1.5px] border-map-ink bg-[radial-gradient(circle_closest-side,transparent_calc(var(--lens-r,999px)-0.5px),var(--color-map-chalk)_var(--lens-r,999px))] opacity-0 shadow-[0_18px_38px_-14px_color-mix(in_srgb,var(--color-map-night)_55%,transparent)]"
           />
           <div
             ref={label}
@@ -1207,10 +1293,12 @@ export function SeasonMap({
           >
             {shownTrack && (
               <>
-                {/* A soft night pad under the words, so no line of the map runs through them */}
+                {/* On a phone a soft night pad under the words, so no line of the map runs through them; a laptop's
+                    label sits clear of its track, with only the words' own night halo (round 2: the pad read as a
+                    tooltip and cut the track) */}
                 <div
                   aria-hidden="true"
-                  className="absolute inset-x-1 inset-y-0 -z-10 rounded-[12px] bg-map-night shadow-[0_0_14px_7px_var(--color-map-night)]"
+                  className="absolute inset-x-1 inset-y-0 -z-10 rounded-[12px] bg-map-night shadow-[0_0_14px_7px_var(--color-map-night)] min-[760px]:hidden"
                 />
                 <LabelLines
                   track={shownTrack}
@@ -1226,9 +1314,10 @@ export function SeasonMap({
               </>
             )}
           </div>
-          <LabelCopies tracks={tracks} parked={parked} kind={state.kind} podium={podium} boxRef={copies} />
         </>
       )}
+      {/* Measured before the map is laid out: the labels' size decides the lens's, and so the grid */}
+      <LabelCopies tracks={tracks} parked={parked} kind={state.kind} podium={podium} boxRef={copies} />
       {/* The keyboard's and screen readers' way through the map: each track a button that moves the lens to it; Enter
           puts its question in the ask box */}
       <ol

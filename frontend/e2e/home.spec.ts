@@ -312,6 +312,7 @@ test("race week opens on the parked race, first in the column on a phone, and th
 });
 
 test("the lens's label is always inside the lens, every line whole, at every width (his Dec 13 look)", async ({ page }) => {
+  test.setTimeout(90_000);
   for (const [example, at] of [
     ["off-season-2026", "2026-12-13T18:00:00Z"],
     ["race-week-abu-dhabi", "2026-12-03T12:00:00Z"],
@@ -326,6 +327,39 @@ test("the lens's label is always inside the lens, every line whole, at every wid
     await page.getByRole("button", { name: new RegExp(`^Round ${round}, `) }).focus();
     await expect(lensRound(page)).toHaveText(roundIs(round));
     await expect.poll(() => labelInLens(page), { message: `round ${round}` }).toBe("inside");
+    // On a laptop the label sits beside its track in the lens, never on it (the craft pass, round 2)
+    if (!phone(page)) await expect.poll(() => labelOffTrack(page), { message: `round ${round}` }).toBe("clear");
+  }
+});
+
+test("on the critic's laptop windows the lens holds its whole track, its label beside it, in every state", async ({
+  page,
+}) => {
+  // The craft pass, round 2: the label's plate cut the lit track at 1910 and the MacBook sizes, and a lens slid in
+  // from the window's edge lost its track at the rim. The keyboard lands the lens at once, so each track is quick;
+  // 9 page loads and 207 tracks still need longer than a test's usual 30s
+  if ((page.viewportSize()?.width ?? 0) < 1100) return;
+  test.setTimeout(240_000);
+  for (const size of [
+    { width: 1910, height: 950 },
+    { width: 1512, height: 982 },
+    { width: 1280, height: 720 },
+  ]) {
+    await page.setViewportSize(size);
+    for (const [example, at] of [
+      ["off-season-2026", "2026-12-13T18:00:00Z"],
+      ["race-week-abu-dhabi", "2026-12-03T12:00:00Z"],
+      ["after-race-abu-dhabi", "2026-12-07T12:00:00Z"],
+    ]) {
+      await open(page, example, at);
+      for (let round = 1; round <= 23; round++) {
+        const where = `${size.width}x${size.height} ${example} round ${round}`;
+        await page.getByRole("button", { name: new RegExp(`^Round ${round}, `) }).focus();
+        await expect(lensRound(page)).toHaveText(roundIs(round));
+        await expect.poll(() => labelInLens(page), { message: where }).toBe("inside");
+        await expect.poll(() => labelOffTrack(page), { message: where }).toBe("clear");
+      }
+    }
   }
 });
 
@@ -345,6 +379,33 @@ function labelInLens(page: Page) {
       return ![t.left, t.right].every((x) => [t.top, t.bottom].every((y) => Math.hypot(x - cx, y - cy) <= r + 1));
     });
     return lines.length && !out ? "inside" : `"${out?.textContent ?? ""}" outside the lens`;
+  });
+}
+
+/**
+ * "clear" when the track the lens is on is whole inside its circle and no line of its label overlaps the track's box
+ * (as drawn in the lens, magnified), with 4px to spare.
+ */
+function labelOffTrack(page: Page) {
+  return page.evaluate(() => {
+    const label = document.querySelector<HTMLElement>("[data-lens-label]");
+    const ring = document.querySelector<HTMLElement>("[data-lens-ring]");
+    const lit = document.querySelector("[data-night][data-bright]");
+    if (!label || !ring || !lit || getComputedStyle(label).opacity !== "1") return "no lens yet";
+    const t = lit.getBoundingClientRect();
+    const g = ring.getBoundingClientRect();
+    const [cx, cy, r] = [g.left + g.width / 2, g.top + g.height / 2, (g.width - 10) / 2];
+    if (![t.left, t.right].every((x) => [t.top, t.bottom].every((y) => Math.hypot(x - cx, y - cy) <= r + 1))) {
+      return "the track reaches past the lens's edge";
+    }
+    const lines = Array.from(label.querySelectorAll<HTMLElement>(":scope > span, :scope > b, :scope > em, :scope > ol > li"));
+    const on = lines.find((line) => {
+      const range = document.createRange();
+      range.selectNodeContents(line);
+      const b = range.getBoundingClientRect();
+      return b.left < t.right && b.right > t.left && b.top < t.bottom + 4 && b.bottom > t.top - 4;
+    });
+    return on ? `"${on.textContent ?? ""}" on its track` : "clear";
   });
 }
 

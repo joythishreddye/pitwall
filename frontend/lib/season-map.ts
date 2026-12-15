@@ -50,6 +50,12 @@ export interface MapLayout {
   r: number;
   /** The field's height in px (the phone column sets its own). */
   height: number;
+  /**
+   * On a laptop, each cell's track and label as one stack in the lens (`lensStack`): how far the lens's centre sits
+   * below the cell's (negative: above it), where the label's top sits from the lens's centre, and how much its race's
+   * name is scaled to fit (1: as set).
+   */
+  stacks?: { dy: number; top: number; fit: number }[];
 }
 
 /** The three points of the year, from the briefing the homepage loads (`picture.kind`). */
@@ -272,11 +278,92 @@ function turned(box: Box, rot: number): { w: number; h: number } {
 }
 
 /**
- * The laptop grid: the column count (6 to 10) that gives the biggest cells between `top` and `bottom`, each track
- * fitted to 74% of its cell's width and 60% of its height by its own outline and turned a little, each row spaced
- * evenly and the last row centred, so no two touch and none sit far apart. The rows' extra room keeps a lens on one
- * track off the rows above and below it (his Dec 13 look: more room between rows, not a smaller lens). No room is
- * kept for an answer: it opens over the map's corner (the craft pass, Dec 14).
+ * How the lens holds its track on a laptop (the craft pass, round 2: the label's plate cut the lit track, and a clamped
+ * lens lost its track at the rim). The night under it is magnified `magnify` times about its centre; the track and its
+ * label are one stack centred in it, `gap` apart, the track's box kept `pad` and each line of the label `air` inside its
+ * edge. Its rim is `rim` wide; it keeps `clear` px from the map's top and the words under the map, and `side` px from
+ * the window's sides. The grid starts at least `gutter` px in, on the headline's left edge. A race's name may shrink to
+ * `minFit` of its size so one long name doesn't make every lens bigger.
+ */
+export const LENS = { magnify: 1.12, gap: 8, pad: 6, air: 5, rim: 5, clear: 24, side: 12, gutter: 40, minFit: 0.82 } as const;
+
+/** Which of a label's lines is the race's name (after the round): the line that may shrink to fit. */
+export const RACE_LINE = 1;
+
+/** A label as measured on the page: its lines (from its top) and its height. */
+export interface LabelSize {
+  lines: LabelLine[];
+  h: number;
+}
+
+/**
+ * A track and its label as one stack in the lens, centred on it: the track (its turned box, `hh` half its height) over
+ * the label (`under`), or under it, `gap` apart, both magnified `m` times about the lens's centre. `dy` is how far the
+ * lens's centre sits below the track's centre (negative: above it); `top` is where the label's top sits from the lens's
+ * centre.
+ */
+export function lensStack(
+  hh: number,
+  h: number,
+  under: boolean,
+  m: number = LENS.magnify,
+  gap: number = LENS.gap,
+): { dy: number; top: number } {
+  const d = (gap + h) / (2 * m);
+  return under ? { dy: d, top: m * hh + (gap - h) / 2 } : { dy: -d, top: -m * hh - (gap + h) / 2 };
+}
+
+/** A line's reach either side of the label's middle once its text is scaled by `fit` (the 3px of air round it stays). */
+function fitted(half: number, fit: number): number {
+  return fit === 1 ? half : 3 + (half - 3) * fit;
+}
+
+/**
+ * The radius that holds a stack: the track's magnified box `pad` inside the edge, and each label line's ends `air`
+ * inside it, the race's name scaled by `fit`.
+ */
+export function stackRadius(hw: number, hh: number, label: LabelSize, under: boolean, fit = 1): number {
+  const m = LENS.magnify;
+  const { dy, top } = lensStack(hh, label.h, under);
+  let r = Math.hypot(m * hw, m * (Math.abs(dy) + hh)) + LENS.pad;
+  label.lines.forEach((l, i) => {
+    const far = Math.max(Math.abs(top + l.top), Math.abs(top + l.bottom));
+    r = Math.max(r, Math.hypot(i === RACE_LINE ? fitted(l.half, fit) : l.half, far) + LENS.air);
+  });
+  return r;
+}
+
+/** How low a lens's centre may sit at `x`, keeping `clear` px from each obstacle under it, measured round the circle. */
+export function floorAt(x: number, clear: number, below: Obstacle[]): number {
+  let floor = Infinity;
+  for (const o of below) {
+    const gx = x < o.left ? o.left - x : x > o.right ? x - o.right : 0;
+    if (gx < clear) floor = Math.min(floor, o.top - Math.sqrt(clear * clear - gx * gx));
+  }
+  return floor;
+}
+
+/** What the laptop grid sizes its lens from: each track's label (in the layout's order) and what sits under the map. */
+export interface LensFit {
+  labels: LabelSize[];
+  below: Obstacle[];
+}
+
+// The rows never come closer than this, whatever the window (the tracks shrink with them)
+const MIN_PITCH = 48;
+
+/**
+ * The laptop grid. Each track is fitted to 74% of its column's width and 60% of the row pitch by its own outline and
+ * turned a little. Every row starts on one left edge, at least the headline's (`LENS.gutter`); full rows spread evenly
+ * to the same margin on the right, and the short last row keeps their average gap (the craft pass, round 2). The lens
+ * holds each track and its label as one stack (`lensStack`): the label under the track, or over it on the last row,
+ * so the label never sits on the track it names. Its one radius holds every track's stack (`stackRadius`), a long
+ * race name shrinking a little first (`fit`, never under `LENS.minFit`). The rows are placed so no lens on its track is
+ * pushed off it: the first row's lens keeps its air from the top, the last row's from the words under the map
+ * (`fit.below`, and a floor `bottom` px from the field's foot); and the margins grow until a lens slid in from the
+ * window's side still holds its whole track. The radius depends on the tracks' size and the room on the radius, so
+ * they're settled together. Of 6 to 10 columns, the one with the biggest tracks wins. No room is kept for an answer:
+ * it opens in the headline's place (the craft pass, Dec 14).
  */
 export function laptopLayout(
   boxes: Box[],
@@ -284,47 +371,104 @@ export function laptopLayout(
   height: number,
   top: number,
   bottom: number,
+  fit?: LensFit,
 ): MapLayout {
   const n = boxes.length;
-  const usable = Math.max(1, height - top - bottom);
-  let best: { cols: number; rows: number; size: number } | null = null;
+  const m = LENS.magnify;
+  const base = Math.min(LENS.gutter, width * 0.04);
+  const below: Obstacle[] = [...(fit?.below ?? []), { left: -Infinity, right: Infinity, top: height - bottom }];
+  const labelOf = (k: number): LabelSize => fit?.labels[k] ?? { lines: [], h: 0 };
+  // The lens is never taller than half the room between the map's top and the highest thing under it
+  const room = Math.min(width, ...below.map((o) => o.top));
+  const most = Math.max(24, Math.min(190, room / 2 - LENS.rim - LENS.clear));
+  let best: { layout: MapLayout; score: number } | null = null;
   for (let cols = 6; cols <= 10; cols++) {
     const rows = Math.ceil(n / cols);
-    const size = Math.min(width / cols, usable / rows);
-    if (!best || size > best.size) best = { cols, rows, size };
+    let g = base;
+    let pitch = Math.max(MIN_PITCH, (height - top - bottom) / rows);
+    let y0 = top + pitch / 2;
+    let out: MapLayout | null = null;
+    for (let step = 0; step < 24; step++) {
+      const span = Math.max(1, width - 2 * g);
+      const cw = span / cols;
+      // Each track fitted and turned a little; then each full row spread evenly between the margins
+      const sized = boxes.map((box, i) => {
+        const rot = Math.round((seeded(i + 3) - 0.5) * 16);
+        const s = fitScale(box, rot, cw * 0.74, pitch * 0.6);
+        const t = turned(box, rot);
+        return { rot, s, w: t.w * s, h: t.h * s };
+      });
+      const rowsOf = Array.from({ length: rows }, (_, r) => sized.slice(r * cols, (r + 1) * cols));
+      const sum = (row: typeof sized) => row.reduce((t, f) => t + f.w, 0);
+      const spread = (row: typeof sized) => (row.length > 1 ? (span - sum(row)) / (row.length - 1) : 0);
+      const fullGaps = rowsOf.slice(0, -1).map(spread);
+      const avgGap = fullGaps.length ? fullGaps.reduce((t, x) => t + x, 0) / fullGaps.length : 0;
+      const cells: Cell[] = [];
+      const rowOf: number[] = [];
+      rowsOf.forEach((row, r) => {
+        const last = r === rows - 1 && rows > 1;
+        const gap = last ? Math.min(spread(row) || avgGap, avgGap) : spread(row);
+        let x = g;
+        row.forEach((f) => {
+          cells.push({ x: x + f.w / 2, y: y0 + r * pitch, rot: f.rot, s: f.s, hw: f.w / 2, hh: f.h / 2 });
+          rowOf.push(r);
+          x += f.w + gap;
+        });
+      });
+      // The label under its track, but over it on the last row (it sits nearest the words under the map)
+      const under = rowOf.map((r) => rows === 1 || r < rows - 1);
+      const stacked = cells.map((c, k) => lensStack(c.hh, labelOf(k).h, under[k]));
+      // One radius: every stack held with its race's name at the smallest it may be, then each name as big as it fits
+      let r = 0;
+      cells.forEach((c, k) => {
+        r = Math.max(r, stackRadius(c.hw, c.hh, labelOf(k), under[k], LENS.minFit));
+      });
+      r = Math.min(Math.ceil(r), most);
+      const stacks = stacked.map(({ dy, top: t }, k) => {
+        const line = labelOf(k).lines[RACE_LINE];
+        if (!line || line.half <= 3) return { dy, top: t, fit: 1 };
+        const far = Math.max(Math.abs(t + line.top), Math.abs(t + line.bottom));
+        const room = Math.sqrt(Math.max(0, (r - LENS.air) ** 2 - far * far));
+        return { dy, top: t, fit: Math.max(LENS.minFit, Math.min(1, (room - 3) / (line.half - 3))) };
+      });
+      out = { cells, r, height, stacks };
+      // Where the rows go so no lens on its track is pushed: the first row's lens off the top, the last row's off the
+      // words (its centre where lensPlace would draw it, kept off the window's sides)
+      const clear = r + LENS.rim + LENS.clear;
+      const side = r + LENS.rim + LENS.side;
+      let first = top;
+      let last = Infinity;
+      // And how far in a row's first and last tracks must start so a lens slid in from the side still holds them:
+      // the most a track's far edge may sit off the lens's centre, at its height in the stack
+      let margin = base;
+      const reach = (k: number) =>
+        Math.sqrt(Math.max(0, (r - LENS.pad) ** 2 - (m * (cells[k].hh + Math.abs(stacks[k].dy))) ** 2)) / m;
+      cells.forEach((c, k) => {
+        if (rowOf[k] === 0) first = Math.max(first, clear - stacks[k].dy, top + c.hh);
+        if (rowOf[k] === rows - 1) {
+          const x = Math.min(Math.max(c.x, side), Math.max(side, width - side));
+          last = Math.min(last, floorAt(x, clear, below) - stacks[k].dy);
+        }
+        const edge = k === 0 || rowOf[k - 1] !== rowOf[k] || k === n - 1 || rowOf[k + 1] !== rowOf[k];
+        if (edge) margin = Math.max(margin, side - reach(k));
+      });
+      // Each aimed half a px inside its limit, so the layout it settles on (within a tenth of a px a row) keeps them all
+      const y0Next = rows > 1 ? first + 0.5 : Math.min(first + 0.5, last - 0.5);
+      const nextPitch = rows > 1 ? Math.max(MIN_PITCH, (last - 0.5 - y0Next) / (rows - 1)) : pitch;
+      const nextG = Math.min(margin + 0.5, width / 4);
+      if (!Number.isFinite(nextPitch) || !Number.isFinite(y0Next)) break;
+      if (Math.abs(nextPitch - pitch) < 0.1 && Math.abs(y0Next - y0) < 0.1 && Math.abs(nextG - g) < 0.1) break;
+      // Damped after a few steps, so a radius set by the tracks can't swing the rows back and forth
+      const k = step < 4 ? 1 : 0.5;
+      pitch += (nextPitch - pitch) * k;
+      g += (nextG - g) * k;
+      y0 = y0Next;
+    }
+    if (!out) continue;
+    const score = medianScale(out.cells);
+    if (!best || score > best.score + 1e-9) best = { layout: out, score };
   }
-  best ??= { cols: 6, rows: Math.ceil(n / 6), size: 0 };
-  const { cols, rows } = best;
-  const cw = width / cols;
-  const ch = usable / rows;
-  // Each track fitted and turned a little; then each row spaced evenly, the same gap between every pair of
-  // neighbours (his Dec 13 ask: none touching, none far apart)
-  const fitted = boxes.map((box, i) => {
-    const rot = Math.round((seeded(i + 3) - 0.5) * 16);
-    const s = fitScale(box, rot, cw * 0.74, ch * 0.6);
-    const t = turned(box, rot);
-    return { rot, s, w: t.w * s, h: t.h * s };
-  });
-  const rowsOf = Array.from({ length: rows }, (_, r) => fitted.slice(r * cols, (r + 1) * cols));
-  const sum = (row: typeof fitted) => row.reduce((t, f) => t + f.w, 0);
-  // A full row: equal gaps, half a gap at each edge; the short last row takes the full rows' average gap, centred
-  const fullGaps = rowsOf.slice(0, -1).map((row) => (width - sum(row)) / row.length);
-  const avgGap = fullGaps.length ? fullGaps.reduce((t, g) => t + g, 0) / fullGaps.length : 0;
-  const cells: Cell[] = [];
-  rowsOf.forEach((row, r) => {
-    const last = r === rows - 1 && rows > 1;
-    const fit = (width - sum(row)) / row.length;
-    const gap = last ? Math.min(fit, avgGap) : fit;
-    const span = sum(row) + gap * (row.length - 1);
-    let x = (width - span) / 2;
-    row.forEach((f) => {
-      cells.push({ x: x + f.w / 2, y: top + (r + 0.5) * ch, rot: f.rot, s: f.s, hw: f.w / 2, hh: f.h / 2 });
-      x += f.w + gap;
-    });
-  });
-  // The lens: as big as a cell's width allows, but never reaching the rows above and below (the tracks take 60% of a
-  // row, so 0.72 of a row keeps the lens 0.95 of its radius from the next row's nearest track)
-  return { cells, r: Math.round(Math.min(170, cw * 0.74, ch * 0.72)), height };
+  return best?.layout ?? { cells: [], r: 0, height, stacks: [] };
 }
 
 /** The box around every track, with a margin: the lens follows the mouse only inside it. */
@@ -481,11 +625,14 @@ export function labelRadius(lines: LabelLine[], h: number, base: number, max: nu
  * mirrored over it, and never past `most` (the room the map leaves it). The room wins over the grid's size.
  */
 export function lensRadius(labels: { lines: LabelLine[]; h: number }[], base: number, most: number): number {
+  // Measured before the page has settled, a value can come back as no number: the grid's own size stands in for it
+  if (!Number.isFinite(most)) return Math.max(1, base);
   let r = base;
   for (const { lines, h } of labels) {
     r = Math.max(r, labelRadius(lines, h, base, most), labelRadius(lines, h, base, most, true));
   }
-  return Math.max(1, Math.min(r, most));
+  r = Math.max(1, Math.min(r, most));
+  return Number.isFinite(r) ? r : Math.max(1, base);
 }
 
 /** Something under the map that the lens keeps clear of, in the map's px: the headline, the answer, the ask box. */
@@ -497,9 +644,9 @@ export interface Obstacle {
 
 /**
  * Where the lens is drawn: on its track (`at`), slid in so its edge (radius and rim, plus air: `clear` from its
- * centre) keeps off the map's top and sides and off each obstacle below it, measured round the circle (one off to
- * the side lets it sit lower). The top wins when both can't hold. A lens slid up off its track (by more than 15% of
- * its radius `r`) turns its label over its centre (`flip`), so the label doesn't sit on the track it names.
+ * centre) keeps off the map's top and each obstacle below it, measured round the circle (one off to the side lets it
+ * sit lower), and `side` from the window's sides. The top wins when both can't hold. A lens slid up off its track (by
+ * more than 15% of its radius `r`) turns a phone's label over its centre (`flip`), so it doesn't sit on the track.
  */
 export function lensPlace(
   at: { x: number; y: number },
@@ -507,14 +654,10 @@ export function lensPlace(
   r: number,
   width: number,
   below: Obstacle[],
+  side: number = clear,
 ): { x: number; y: number; flip: boolean } {
-  const x = Math.min(Math.max(at.x, clear), Math.max(clear, width - clear));
-  let floor = Infinity;
-  for (const o of below) {
-    const gx = x < o.left ? o.left - x : x > o.right ? x - o.right : 0;
-    if (gx < clear) floor = Math.min(floor, o.top - Math.sqrt(clear * clear - gx * gx));
-  }
-  const y = Math.max(clear, Math.min(at.y, floor));
+  const x = Math.min(Math.max(at.x, side), Math.max(side, width - side));
+  const y = Math.max(clear, Math.min(at.y, floorAt(x, clear, below)));
   return { x, y, flip: at.y - y > r * 0.15 };
 }
 

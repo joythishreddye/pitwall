@@ -227,29 +227,39 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   DATA_LICENSE.md), each sized and centred by its own outline and turned a few degrees so it reads as a map. On a
   laptop each row is spaced evenly, the same gap between every pair of neighbours (none touching, none far apart). Each sits in five thin contour rings (`map-line`); the line itself
   is `map-ink`, 2.2px at the median scale, so every track's rings look the same. Laptop: a grid fitted to the window
-  from under the top bar down to the headline (8 by 3 at 1440, the last row centred), each track at most 74% of its
-  cell's width and 60% of its height, so a lens on one track stays off the rows above and below (his Dec 13 look:
-  more room between rows, not a smaller lens). An answer never moves the map (his Dec 14 ask): on a laptop it takes
-  the headline's place (below), and on a tablet the page grows below the ask box. Under 760px: one zigzag column you
-  scroll through.
-- **The lens** (rebuilt in the craft pass, Dec 14). One size for the window and the point of the year: the grid's
-  circle (0.74 of a cell's width, at most 170px radius) or, when a label needs more, the smallest that fits every
-  label it may show in that state (measured once from unseen copies, after the fonts arrive), never more than the room
-  between the top bar and the headline allows. It shows the same map at night, magnified 1.12x about its centre so it
-  reads as glass: only the track it's on is bright (its line in the winner's team colour with a bloom and a white
-  core, the rings faint in that colour); its neighbours sit at 30% with no bloom. The glass (`map-lens-glass`): a
-  floodlit middle in `map-dusk` #1C2638, a darker rim, a thin light on its top edge; a thin ink ring 5px outside it
-  casts a soft shadow on the page. It keeps 24px of air from the top bar, the window's sides, the headline's capitals
-  (or the answer in their place) and the ask box, measured round the circle: on the first row it slides down, on the
-  last column in, on the last row up, its track off-centre. The label is always inside the lens, never a caption
-  (his Dec 13 look, the mockup's rule): Round n (13px 500, `map-night-text`), the race shortened to "GP" (24px 800
-  Barlow Condensed, white) and the winner: a 3px tick in the team's colour (F1's own graphics), the surname in white,
-  ", Team" in `map-night-text` (15px). A soft `map-night` pad sits under the words (and a text halo), so no line of
-  the map runs through them, clipped to the lens. Its top sits `min(0.36r, 0.84r - height)` under the lens's centre,
-  so it may cover the foot of its track (his option A); when the lens slid up off its track (more than 15% of its
-  radius), or on a phone would reach the sticky ask box, it turns over the centre, so it doesn't sit on the track. A
-  race not yet run is grey with "Coming up, 6 Dec" (no leading zero on the homepage). No winner's grid place (his Dec
-  13 answer 6). The lens's glass is the homepage's one gradient beyond the three DESIGN.md allows elsewhere.
+  from under the top bar down to the words (8 by 3 at 1440), each track at most 74% of its column's width and 60% of
+  the row pitch. Every row starts on one left edge, the headline's (40px in, more when a lens slid in from the
+  window's side needs it to keep its whole track); full rows spread to the same margin on the right, and the short
+  last row keeps their average gap, so it reads as a row that ran out, not a centred caption (the craft pass, round
+  2). The rows sit as far apart as the lens needs (his Dec 13 look: more room between rows, not a smaller lens); an
+  open lens may reach into the next row, whose tracks are dimmed in its night. Under 1100px the last row comes down
+  to the headline's capitals, a one-line headline's spare line included; from 1100px to the headline column's top,
+  the room an open answer fills. An answer never moves the map (his Dec 14 ask): on a laptop it takes the headline's
+  place (below), and on a tablet the page grows below the ask box. Under 760px: one zigzag column you scroll through.
+- **The lens** (rebuilt in the craft pass, Dec 14; round 2 made it hold its track and label as one). One size for
+  the window and the point of the year. On a laptop the track and its label are one stack centred in the lens, 8px
+  apart: the label under its track, or over it on the last row, so it never sits on the track it names (round 2: a
+  pad under the words cut the lit track, and a lens clamped at the window's edge lost its track at the rim). The
+  radius is the smallest that holds every stack it may show in that state, the track's magnified box 6px inside the
+  glass and each line of the label 5px (measured once from unseen copies, after the fonts arrive); a long race name
+  shrinks to 82% at most first, so one name doesn't make every lens bigger. On a phone it's the grid's circle or,
+  when a label needs more, the smallest that fits every label. Never more than the room between the top bar and the
+  words allows. It shows the same map at night, magnified 1.12x about its centre so it reads as glass: only the track
+  it's on is bright (its line in the winner's team colour with a bloom and a white core, the rings faint in that
+  colour); its neighbours sit at 30% with no bloom. The glass (`map-lens-glass`): a floodlit middle in `map-dusk`
+  #1C2638, a darker rim, a thin light on its top edge; a thin ink ring 5px outside it casts a soft shadow on the page,
+  and the band between them is chalk, so no line of the light page shows inside the ring (a hard step in the ring's
+  fill, not a second gradient). It keeps 24px of air from the top bar, the headline's capitals (or the answer in their
+  place) and the ask box, measured round the circle, and 12px from the window's sides. On a laptop the rows and the
+  grid's edges are placed so a lens on its track is never pushed off it; on a phone it slides in from the window's
+  sides, its track off-centre.
+  The label is always inside the lens, never a caption (his Dec 13 look, the mockup's rule): Round n (13px 500,
+  `map-night-text`), the race shortened to "GP" (24px 800 Barlow Condensed, white) and the winner: a 3px tick in the
+  team's colour (F1's own graphics), the surname in white, ", Team" in `map-night-text` (15px), with a soft night
+  halo round the words. On a phone a `map-night` pad sits under them too, clipped to the lens, its top
+  `min(0.36r, 0.84r - height)` under the centre (his option A); when it would reach the sticky ask box (raised by an
+  answer), it turns over the centre. A race not yet run is grey with "Coming up, 6 Dec" (no leading zero on the homepage). No winner's grid place (his Dec 13 answer 6). The lens's glass is the
+  homepage's one gradient beyond the three DESIGN.md allows elsewhere.
 - **While the season loads** (the craft pass, Dec 14: it was a blank grey page), the page keeps its frame from the
   first paint: the words' room (the headline and line come up, 220ms, as the map starts to draw) and the ask box, which
   needs no season data ("Ask anything about Formula 1", which an empty Ask doesn't send), with LOADING THE SEASON and

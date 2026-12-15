@@ -36,7 +36,12 @@ import {
   lineAt,
   pingAt,
   ringAt,
+  LENS,
+  RACE_LINE,
+  lensStack,
   type Box,
+  type Cell,
+  type LabelSize,
   type MapTrack,
 } from "./season-map";
 
@@ -219,86 +224,159 @@ describe("fitScale", () => {
 
 describe("laptopLayout", () => {
   const boxes = Array.from({ length: 23 }, (_, i) => box(300 + (i % 5) * 40, 200 + (i % 3) * 60));
-  const layout = laptopLayout(boxes, 1440, 900, 90, 240);
-  const rowsOf = (l: typeof layout, counts: number[]) => {
-    let at = 0;
-    return counts.map((n) => l.cells.slice(at, (at += n)));
+  // A label as the page measures it: the round, the race (the widest line) and the winner, 67px tall
+  const labelOf = (i: number): LabelSize => ({
+    lines: [
+      { half: 36, top: 0, bottom: 19.5 },
+      { half: 70 + (i % 4) * 16, top: 19.5, bottom: 44.7 },
+      { half: 60 + (i % 3) * 12, top: 44.7, bottom: 67.2 },
+    ],
+    h: 67.2,
+  });
+  const labels = boxes.map((_, i) => labelOf(i));
+  /**
+   * A laptop window: the map under a 72px top bar; the headline's column (its two-line room, its line and the page's
+   * foot) and the ask box beside it, as the page lays them out from 1100px.
+   */
+  const at = (w: number, h: number) => {
+    const height = h - 72;
+    const ask = Math.min(540, Math.max(440, w - 740));
+    const font = Math.min(108, Math.max(52, w * 0.07));
+    const head = 1.68 * font + 40 + Math.min(40, Math.max(20, w * 0.03));
+    const below = [
+      { left: 40, right: w - 40 - 48 - ask, top: height - head },
+      { left: w - 40 - ask, right: w - 40, top: height - 184 },
+    ];
+    return { w, height, below, layout: laptopLayout(boxes, w, height, 16, 0, { labels, below }) };
   };
+  const rowsOf = (cells: Cell[]) => [...new Set(cells.map((c) => Math.round(c.y)))].sort((a, b) => a - b);
+  const M = LENS.magnify;
 
-  it("makes the mockup's 8 by 3 grid at 1440 and keeps every track inside its own cell", () => {
-    const cw = 1440 / 8;
-    const ch = (900 - 90 - 240) / 3;
-    const rows = new Set(layout.cells.map((c) => Math.floor((c.y - 90) / ch)));
-    expect(rows.size).toBe(3);
+  it("makes an 8 by 3 grid at 1440, each track inside 74% of its column and 60% of the rows' pitch", () => {
+    const { layout } = at(1440, 900);
+    const rows = rowsOf(layout.cells);
+    expect(rows).toHaveLength(3);
+    expect(layout.cells.filter((c) => Math.round(c.y) === rows[2])).toHaveLength(7);
+    const edge = layout.cells[0].x - layout.cells[0].hw;
+    const cw = (1440 - 2 * edge) / 8;
+    const [a, b, c] = [layout.cells[0].y, layout.cells[8].y, layout.cells[16].y];
+    const pitch = b - a;
+    expect(c - b).toBeCloseTo(pitch, 6);
     for (const [i, c] of layout.cells.entries()) {
       const b = boxes[i];
       const a = Math.abs((c.rot * Math.PI) / 180);
       const w = (b.w * Math.cos(a) + b.h * Math.sin(a)) * c.s;
       const h = (b.w * Math.sin(a) + b.h * Math.cos(a)) * c.s;
-      // 74% of the cell's width and 60% of its height: the rest is room between rows for the lens
       expect(w).toBeLessThanOrEqual(cw * 0.74 + 0.01);
-      expect(h).toBeLessThanOrEqual(ch * 0.6 + 0.01);
+      expect(h).toBeLessThanOrEqual(pitch * 0.6 + 1);
       expect(c.hw).toBeCloseTo(w / 2, 5);
       expect(c.hh).toBeCloseTo(h / 2, 5);
       expect(Math.abs(c.rot)).toBeLessThanOrEqual(8);
     }
   });
 
-  it("centres the short last row", () => {
-    const last = layout.cells.slice(16);
-    const mid = (last[0].x + last[last.length - 1].x) / 2;
-    expect(Math.abs(mid - 720)).toBeLessThan(1440 / 8 * 0.08);
-  });
-
-  it("spaces each row evenly: the same gap between every pair of neighbours, the short last row too (his Dec 13 ask)", () => {
-    const span = (i: number) => [layout.cells[i].x - layout.cells[i].hw, layout.cells[i].x + layout.cells[i].hw];
+  it("starts every row on one left edge, full rows spread evenly to the same margin on the right (round 2)", () => {
+    const { layout } = at(1440, 900);
+    const cells = layout.cells;
+    const span = (i: number) => [cells[i].x - cells[i].hw, cells[i].x + cells[i].hw];
     const gaps = (from: number, to: number) =>
       Array.from({ length: to - from - 1 }, (_, k) => span(from + k + 1)[0] - span(from + k)[1]);
     const rows = [gaps(0, 8), gaps(8, 16), gaps(16, 23)];
     for (const row of rows) {
       expect(Math.max(...row) - Math.min(...row)).toBeLessThan(0.5);
-      expect(Math.min(...row)).toBeGreaterThan((1440 / 8) * 0.2);
+      expect(Math.min(...row)).toBeGreaterThan(20);
     }
-    expect(Math.abs(rows[2][0] - (rows[0][0] + rows[1][0]) / 2)).toBeLessThan(0.5);
-    // A full row's margins are half a gap, so the rows line up at both edges
-    expect(span(0)[0]).toBeCloseTo(rows[0][0] / 2, 1);
-    expect(1440 - span(7)[1]).toBeCloseTo(rows[0][0] / 2, 1);
+    // The short last row takes the full rows' average gap
+    expect(rows[2][0]).toBeCloseTo((rows[0][0] + rows[1][0]) / 2, 1);
+    // One left edge for every row, at least the headline's (40px in), and the full rows end the same margin from the
+    // right; it grows past 40 only so a lens slid in from the window's side still holds its whole track
+    const edge = span(0)[0];
+    expect(edge).toBeGreaterThanOrEqual(40);
+    expect(edge).toBeLessThan(90);
+    for (const first of [8, 16]) expect(span(first)[0]).toBeCloseTo(edge, 5);
+    for (const lastOfRow of [7, 15]) expect(1440 - span(lastOfRow)[1]).toBeCloseTo(edge, 5);
   });
 
-  it("sizes the lens by the cell, at most 170px", () => {
-    expect(layout.r).toBeGreaterThan(100);
-    expect(layout.r).toBeLessThanOrEqual(170);
+  it("stacks each track and its label in the lens: centred, 8px apart, the label under it or over it on the last row", () => {
+    // A track 100px tall (hh 50) and a label 67px tall: the pair is 1.12 x 100 + 8 + 67 tall, centred
+    const under = lensStack(50, 67, true);
+    expect(under.dy).toBeCloseTo(75 / (2 * M), 9);
+    const trackBottom = M * (50 - under.dy);
+    expect(under.top - trackBottom).toBeCloseTo(8, 9);
+    expect(-M * (50 + under.dy)).toBeCloseTo(-(under.top + 67), 9);
+    const over = lensStack(50, 67, false);
+    expect(over.dy).toBeCloseTo(-under.dy, 9);
+    expect(M * (-50 - over.dy) - (over.top + 67)).toBeCloseTo(8, 9);
+    expect(M * (50 - over.dy)).toBeCloseTo(-over.top, 9);
+    const { layout } = at(1440, 900);
+    const last = Math.max(...layout.cells.map((c) => c.y));
+    layout.cells.forEach((c, k) => expect((layout.stacks?.[k].dy ?? 0) > 0).toBe(c.y < last - 1));
   });
 
-  // A 1440 x 900 window: the map from just under the top bar down to the headline (his Dec 13 look)
-  const real = laptopLayout(boxes, 1440, 828, 16, 264);
+  // The critic's laptop windows (his own first): the bar the craft pass is judged at
+  const windows: [number, number][] = [
+    [1910, 950],
+    [1728, 1117],
+    [1512, 982],
+    [1470, 956],
+    [1440, 900],
+    [1280, 800],
+    [1280, 720],
+  ];
 
-  it("leaves the rows above and below clear of a lens on any track: more room between rows, not a smaller lens (his Dec 13 look)", () => {
-    const rows = rowsOf(real, [8, 8, 7]);
-    for (let k = 0; k + 1 < rows.length; k++) {
-      for (const a of rows[k]) {
-        for (const b of rows[k + 1]) {
-          expect(b.y - b.hh - a.y).toBeGreaterThanOrEqual(real.r * 0.95);
-          expect(b.y - (a.y + a.hh)).toBeGreaterThanOrEqual(real.r * 0.95);
-        }
+  it.each(windows)("never puts the label on its track, and holds both inside the lens, at %ix%i", (w, h) => {
+    const { layout, below } = at(w, h);
+    const r = layout.r;
+    layout.cells.forEach((c, k) => {
+      const { dy, top } = layout.stacks?.[k] ?? { dy: 0, top: 0 };
+      const label = labels[k];
+      // The track's box and the label, from the lens's centre on the track
+      const [tTop, tBottom] = [M * (-c.hh - dy), M * (c.hh - dy)];
+      if (dy > 0) expect(top - tBottom).toBeGreaterThanOrEqual(LENS.gap - 1e-6);
+      else expect(tTop - (top + label.h)).toBeGreaterThanOrEqual(LENS.gap - 1e-6);
+      // Where the lens is drawn: slid in from the window's sides, never up or down off its track
+      const aim = { x: c.x, y: c.y + dy };
+      const spot = lensPlace(aim, r + LENS.rim + LENS.clear, r, w, below, r + LENS.rim + LENS.side);
+      expect(spot.y).toBeCloseTo(aim.y, 6);
+      // Even slid in, the whole track is inside the lens, and every line of the label
+      const ox = M * (c.x - spot.x);
+      for (const sx of [-1, 1]) {
+        for (const ty of [tTop, tBottom]) expect(Math.hypot(ox + sx * M * c.hw, ty)).toBeLessThanOrEqual(r - LENS.pad + 1e-6);
       }
-    }
-    // As big as the lens he saw on the first build at this size (min(180, 183) x 0.74 = 133), within a few px
-    expect(real.r).toBeGreaterThanOrEqual(128);
+      // A long race name may shrink a little to fit, never below LENS.minFit; the rest stay as set
+      const fit = layout.stacks?.[k].fit ?? 1;
+      expect(fit).toBeGreaterThanOrEqual(LENS.minFit);
+      expect(fit).toBeLessThanOrEqual(1);
+      label.lines.forEach((l, i) => {
+        const far = Math.max(Math.abs(top + l.top), Math.abs(top + l.bottom));
+        const half = i === RACE_LINE ? 3 + (l.half - 3) * fit : l.half;
+        expect(Math.hypot(half, far)).toBeLessThanOrEqual(r - LENS.air + 1e-6);
+      });
+    });
+    // Most names keep their size: only the longest shrink
+    expect(layout.stacks?.filter((x) => x.fit < 1).length ?? 0).toBeLessThan(layout.cells.length / 2);
   });
 
-  it("takes the whole height down to the headline: no room is kept for an answer, which opens over the map's corner", () => {
-    // The craft pass (Dec 14): keeping the longest answer's room free left a hole beside the last row on a wide
-    // window and crushed the map on a short laptop. Rows fill the height between the top margin and the headline
+  it("sizes one lens by its tracks and labels, smaller on a short laptop than on a wide one", () => {
+    const wide = at(1910, 950).layout;
+    const short = at(1280, 720).layout;
+    expect(short.r).toBeLessThan(wide.r);
+    // Never the old 300px lens round a 74px track (the critic's round 2): about twice the tallest stack
+    for (const l of [wide, short]) {
+      const tallest = Math.max(...l.cells.map((c) => 2 * c.hh));
+      expect(2 * l.r).toBeLessThan(2.6 * (M * tallest + LENS.gap + 67.2));
+    }
+    // And the tracks stay a fair size on the short laptop
+    expect(medianScale(short.cells)).toBeGreaterThan(medianScale(wide.cells) * 0.5);
+  });
+
+  it("without labels or words under it, still keeps the lens's air from the field's foot", () => {
     const l = laptopLayout(boxes, 1440, 828, 16, 264);
-    const rows = [...new Set(l.cells.map((c) => Math.round(c.y)))];
-    expect(rows).toHaveLength(3);
-    const ch = (828 - 16 - 264) / 3;
-    rows.forEach((y, r) => expect(y).toBeCloseTo(16 + (r + 0.5) * ch, 0));
-    // On a short laptop (1280x720: 655px under the top bar, a two-line headline) the tracks stay a fair size
-    const short = laptopLayout(boxes, 1280, 655, 16, 244);
-    expect(medianScale(short.cells)).toBeGreaterThan(medianScale(l.cells) * 0.6);
-    expect(short.r).toBeGreaterThan(80);
+    const floor = 828 - 264;
+    l.cells.forEach((c, k) => {
+      const y = c.y + (l.stacks?.[k].dy ?? 0);
+      expect(y + l.r + LENS.rim + LENS.clear).toBeLessThanOrEqual(floor + 1e-6);
+    });
   });
 });
 
