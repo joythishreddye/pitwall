@@ -392,6 +392,9 @@ export function laptopLayout(
     let g = base;
     let pitch = Math.max(MIN_PITCH, (height - top - bottom) / rows);
     let y0 = top + pitch / 2;
+    // Below 1 only when the lens meets its cap before it holds the biggest stack (big screens): the tracks shrink
+    // until it does, so a capped lens never loses its track at the rim (round 2's review)
+    let shrink = 1;
     let out: MapLayout | null = null;
     for (let step = 0; step < 24; step++) {
       const span = Math.max(1, width - 2 * g);
@@ -399,7 +402,7 @@ export function laptopLayout(
       // Each track fitted and turned a little; then each full row spread evenly between the margins
       const sized = boxes.map((box, i) => {
         const rot = Math.round((seeded(i + 3) - 0.5) * 16);
-        const s = fitScale(box, rot, cw * 0.74, pitch * 0.6);
+        const s = fitScale(box, rot, cw * 0.74 * shrink, pitch * 0.6 * shrink);
         const t = turned(box, rot);
         return { rot, s, w: t.w * s, h: t.h * s };
       });
@@ -424,11 +427,11 @@ export function laptopLayout(
       const under = rowOf.map((r) => rows === 1 || r < rows - 1);
       const stacked = cells.map((c, k) => lensStack(c.hh, labelOf(k).h, under[k]));
       // One radius: every stack held with its race's name at the smallest it may be, then each name as big as it fits
-      let r = 0;
+      let need = 0;
       cells.forEach((c, k) => {
-        r = Math.max(r, stackRadius(c.hw, c.hh, labelOf(k), under[k], LENS.minFit));
+        need = Math.max(need, stackRadius(c.hw, c.hh, labelOf(k), under[k], LENS.minFit));
       });
-      r = Math.min(Math.ceil(r), most);
+      const r = Math.min(Math.ceil(need), most);
       const stacks = stacked.map(({ dy, top: t }, k) => {
         const line = labelOf(k).lines[RACE_LINE];
         if (!line || line.half <= 3) return { dy, top: t, fit: 1 };
@@ -464,12 +467,26 @@ export function laptopLayout(
       const y0Next = rows > 1 ? first + 0.5 : Math.min(first + 0.5, last - 0.5);
       const nextPitch = rows > 1 ? Math.max(MIN_PITCH, (last - 0.5 - y0Next) / (rows - 1)) : pitch;
       const nextG = Math.min(margin + 0.5, width / 4);
+      // The tracks' share, aimed so the biggest stack needs half a px under the cap (the label's part doesn't shrink,
+      // so it takes a few steps); back to whole once the cap no longer binds
+      const nextShrink =
+        need > most - 0.5 || shrink < 1
+          ? Math.min(1, Math.max(0.25, (shrink * (most - 0.5 - LENS.pad)) / Math.max(1, need - LENS.pad)))
+          : 1;
       if (!Number.isFinite(nextPitch) || !Number.isFinite(y0Next)) break;
-      if (Math.abs(nextPitch - pitch) < 0.1 && Math.abs(y0Next - y0) < 0.1 && Math.abs(nextG - g) < 0.1) break;
+      if (
+        Math.abs(nextPitch - pitch) < 0.1 &&
+        Math.abs(y0Next - y0) < 0.1 &&
+        Math.abs(nextG - g) < 0.1 &&
+        Math.abs(nextShrink - shrink) < 1e-3 &&
+        need <= most
+      )
+        break;
       // Damped after a few steps, so a radius set by the tracks can't swing the rows back and forth
       const k = step < 4 ? 1 : 0.5;
       pitch += (nextPitch - pitch) * k;
       g += (nextG - g) * k;
+      shrink += (nextShrink - shrink) * k;
       y0 = y0Next;
     }
     if (!out) continue;

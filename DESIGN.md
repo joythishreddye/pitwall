@@ -232,8 +232,11 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   8 and 7 at every laptop size from 1280 to 1910; 10, 10 and 3 left a hole over the ask box at 1910x950). Every row
   starts on one left edge, the headline's (40px in, more when a lens slid in from the window's side needs it to keep
   its whole track); full rows spread to the same margin on the right, and the short last row keeps their average
-  gap, so it reads as a row that ran out, not a centred caption (the craft pass, round 2). The rows sit as far apart as the lens needs (his Dec 13 look: more room between rows, not a smaller lens); an
-  open lens may reach into the next row, whose tracks are dimmed in its night. Under 1100px the last row comes down
+  gap, so it reads as a row that ran out, not a centred caption (the craft pass, round 2). The rows sit as far
+  apart as the room allows once every lens holds its track. His Dec 13 look kept a lens off the rows above and below
+  (more room between rows, not a smaller lens); a lens that holds its label too can't keep that in three rows (the
+  next row clear would need rows about 240px apart at 1440x900, where three rows get 170), so since round 2 an open
+  lens reaches into the next row, whose tracks sit back at 30% in its night. Under 1100px the last row comes down
   to the headline's capitals, a one-line headline's spare line included; from 1100px to the headline column's top,
   the room an open answer fills. An answer never moves the map (his Dec 14 ask): on a laptop it takes the headline's
   place (below), and on a tablet the page grows below the ask box. Under 760px: one zigzag column you scroll through.
@@ -244,10 +247,13 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   radius is the smallest that holds every stack it may show in that state, the track's magnified box 6px inside the
   glass and each line of the label 5px (measured once from unseen copies, after the fonts arrive); a long race name
   shrinks to 82% at most first, so one name doesn't make every lens bigger. On a phone it's the grid's circle or,
-  when a label needs more, the smallest that fits every label. Never more than the room between the top bar and the
-  words allows. It shows the same map at night, magnified 1.12x about its centre so it reads as glass: only the track
+  when a label needs more, the smallest that fits every label. Never more than 190px, or than the room between the
+  top bar and the words allows; where the 190px cap binds before the lens holds the biggest stack (a 2560x1440
+  screen), the tracks shrink until it does. It shows the same map at night, magnified 1.12x about its centre so it reads as glass: only the track
   it's on is bright (its line in the winner's team colour with a bloom and a white core, the rings faint in that
-  colour); its neighbours sit at 30% with no bloom. The glass (`map-lens-glass`): a floodlit middle in `map-dusk`
+  colour); its neighbours sit at 30% with no bloom. The lit track's outer rings and bloom reach past the 8px gap
+  under the label's nearest line, and a tall track in the next row may reach its last; the words' night halo (a
+  2 to 14px night text shadow) keeps both off the letters. The glass (`map-lens-glass`): a floodlit middle in `map-dusk`
   #1C2638, a darker rim, a thin light on its top edge; a thin ink ring 5px outside it casts a soft shadow on the page,
   and the band between them is chalk, so no line of the light page shows inside the ring (a hard step in the ring's
   fill, not a second gradient). It keeps 24px of air from the top bar, the headline's capitals (or the answer in their

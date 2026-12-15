@@ -344,8 +344,15 @@ describe("laptopLayout", () => {
     [1280, 720],
   ];
 
+  // And big screens, where the lens meets its 190px cap before it holds the biggest tracks (round 2's review)
+  const big: [number, number][] = [
+    [2560, 1440],
+    [1920, 1200],
+    [2560, 1600],
+  ];
+
   // Each window with each set of tracks
-  const cases = Object.keys(sets).flatMap((name) => windows.map(([w, h]) => [name, w, h] as const));
+  const cases = Object.keys(sets).flatMap((name) => [...windows, ...big].map(([w, h]) => [name, w, h] as const));
 
   it.each(cases)("never puts the label on its track, and holds both inside the lens: %s at %ix%i", (name, w, h) => {
     const { layout, below, labels: own } = at(w, h, sets[name as keyof typeof sets]);

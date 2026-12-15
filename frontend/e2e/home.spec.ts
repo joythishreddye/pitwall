@@ -320,6 +320,8 @@ test("the lens's label is always inside the lens, every line whole, at every wid
   ]) {
     await open(page, example, at);
     await expect.poll(() => labelInLens(page)).toBe("inside");
+    // The race the page opens on too (race week's countdown, the podium after a race): beside its track, never on it
+    if (!phone(page)) await expect.poll(() => labelOffTrack(page), { message: example }).toBe("clear");
   }
   // And for every track the keyboard reaches: the longest names, the podium
   await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
