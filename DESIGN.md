@@ -248,8 +248,9 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   glass and each line of the label 5px (measured once from unseen copies, after the fonts arrive); a long race name
   shrinks to 82% at most first, so one name doesn't make every lens bigger. On a phone it's the grid's circle or,
   when a label needs more, the smallest that fits every label. Never more than 190px, or than the room between the
-  top bar and the words allows; where the 190px cap binds before the lens holds the biggest stack (a 2560x1440
-  screen), the tracks shrink until it does. It shows the same map at night, magnified 1.12x about its centre so it reads as glass: only the track
+  top bar and the words allows; where either cap binds before the lens holds the biggest stack (190px on a 2560x1440
+  screen), the tracks shrink until it does. A short last row is placed like a full one when its tracks run out to the
+  right margin, so a lens slid in from that side still holds its last track. It shows the same map at night, magnified 1.12x about its centre so it reads as glass: only the track
   it's on is bright (its line in the winner's team colour with a bloom and a white core, the rings faint in that
   colour); its neighbours sit at 30% with no bloom. The lit track's outer rings and bloom reach past the 8px gap
   under the label's nearest line, and a tall track in the next row may reach its last; the words' night halo (a

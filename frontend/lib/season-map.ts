@@ -457,11 +457,12 @@ export function laptopLayout(
           const x = Math.min(Math.max(c.x, side), Math.max(side, width - side));
           last = Math.min(last, floorAt(x, clear, below) - stacks[k].dy);
         }
-        // A row's first track is on the left margin and a full row's last on the right one; a short last row ends a
-        // slot or more before it (after a race its last track, the parked one, has the podium's tall label)
-        const starts = k === 0 || rowOf[k - 1] !== rowOf[k];
-        const ends = (k === n - 1 || rowOf[k + 1] !== rowOf[k]) && rowsOf[rowOf[k]].length === cols;
-        if (starts || ends) margin = Math.max(margin, side - reach(k));
+        // A row's first track starts on the left margin; its last ends on the right one (a full row) or short of it (a
+        // short last row, which may still run out to it: wide tracks at its end), and is judged by where it ends (after
+        // a race the last track, the parked one, has the podium's tall label, so the least reach)
+        if (k === 0 || rowOf[k - 1] !== rowOf[k]) margin = Math.max(margin, side - reach(k));
+        if (k === n - 1 || rowOf[k + 1] !== rowOf[k])
+          margin = Math.max(margin, side - reach(k) - Math.max(0, width - g - (c.x + c.hw)));
       });
       // Each aimed half a px inside its limit, so the layout it settles on (within a tenth of a px a row) keeps them all
       const y0Next = rows > 1 ? first + 0.5 : Math.min(first + 0.5, last - 0.5);

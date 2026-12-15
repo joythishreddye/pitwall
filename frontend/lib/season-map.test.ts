@@ -252,7 +252,15 @@ describe("laptopLayout", () => {
     h: 109,
   };
   const calendarLabels = calendar.map((_, i) => (i === calendar.length - 1 ? podium : labelOf(i)));
-  const sets = { "the stand-in tracks": [boxes, labels], "the 2026 calendar": [calendar, calendarLabels] } as const;
+  // Tall narrow tracks in the full rows and wide flat ones in the short last row, the parked last with the podium: the
+  // last row then runs out to the right margin as a full row does (round 2's second review)
+  const flat = Array.from({ length: 23 }, (_, i) => (i < 16 ? box(150, 470) : box(470, 150)));
+  const flatLabels = flat.map((_, i) => (i === flat.length - 1 ? podium : labelOf(i)));
+  const sets = {
+    "the stand-in tracks": [boxes, labels],
+    "the 2026 calendar": [calendar, calendarLabels],
+    "wide flat tracks in the last row": [flat, flatLabels],
+  } as const;
   /**
    * A laptop window: the map under a 72px top bar; the headline's column (its two-line room, its line and the page's
    * foot) and the ask box beside it, as the page lays them out from 1100px.
