@@ -362,8 +362,9 @@ const MIN_PITCH = 48;
  * pushed off it: the first row's lens keeps its air from the top, the last row's from the words under the map
  * (`fit.below`, and a floor `bottom` px from the field's foot); and the margins grow until a lens slid in from the
  * window's side still holds its whole track. The radius depends on the tracks' size and the room on the radius, so
- * they're settled together. Of 6 to 10 columns, the one with the biggest tracks wins. No room is kept for an answer:
- * it opens in the headline's place (the craft pass, Dec 14).
+ * they're settled together. Of 6 to 10 columns, each cut to the fewest that hold the tracks in as many rows (so the
+ * last row is never short), the one with the biggest tracks wins. No room is kept for an answer: it opens in the
+ * headline's place (the craft pass, Dec 14).
  */
 export function laptopLayout(
   boxes: Box[],
@@ -381,8 +382,12 @@ export function laptopLayout(
   // The lens is never taller than half the room between the map's top and the highest thing under it
   const room = Math.min(width, ...below.map((o) => o.top));
   const most = Math.max(24, Math.min(190, room / 2 - LENS.rim - LENS.clear));
+  // For each count of rows, the fewest columns that hold every track, so the last row is short by less than one a
+  // row (23 tracks: 8, 8 and 7, or 6, 6, 6 and 5; 10, 10 and 3 left a hole over the ask box at his 1910x950)
+  const columns = new Set<number>();
+  for (let c = 6; c <= 10; c++) columns.add(Math.max(1, Math.ceil(n / Math.max(1, Math.ceil(n / c)))));
   let best: { layout: MapLayout; score: number } | null = null;
-  for (let cols = 6; cols <= 10; cols++) {
+  for (const cols of columns) {
     const rows = Math.ceil(n / cols);
     let g = base;
     let pitch = Math.max(MIN_PITCH, (height - top - bottom) / rows);
@@ -449,8 +454,11 @@ export function laptopLayout(
           const x = Math.min(Math.max(c.x, side), Math.max(side, width - side));
           last = Math.min(last, floorAt(x, clear, below) - stacks[k].dy);
         }
-        const edge = k === 0 || rowOf[k - 1] !== rowOf[k] || k === n - 1 || rowOf[k + 1] !== rowOf[k];
-        if (edge) margin = Math.max(margin, side - reach(k));
+        // A row's first track is on the left margin and a full row's last on the right one; a short last row ends a
+        // slot or more before it (after a race its last track, the parked one, has the podium's tall label)
+        const starts = k === 0 || rowOf[k - 1] !== rowOf[k];
+        const ends = (k === n - 1 || rowOf[k + 1] !== rowOf[k]) && rowsOf[rowOf[k]].length === cols;
+        if (starts || ends) margin = Math.max(margin, side - reach(k));
       });
       // Each aimed half a px inside its limit, so the layout it settles on (within a tenth of a px a row) keeps them all
       const y0Next = rows > 1 ? first + 0.5 : Math.min(first + 0.5, last - 0.5);

@@ -234,11 +234,30 @@ describe("laptopLayout", () => {
     h: 67.2,
   });
   const labels = boxes.map((_, i) => labelOf(i));
+  // The 2026 calendar's outlines as the page measures them (getBBox, width and height, round order): its long flat
+  // tracks are what made 9 and 10 columns win at 1910x950 (round 2)
+  const OUTLINES: [number, number][] = [
+    [385, 470], [430.1, 400.3], [470, 258], [430, 155.9], [152.3, 469.8], [357.9, 470.7], [385.7, 470.5], [430, 438.5],
+    [285.6, 470.1], [291.7, 469.8], [418, 469.9], [470.3, 405.8], [271.3, 469], [470, 284.5], [430, 475.2], [420, 344.1],
+    [470, 303.9], [430, 422.4], [470, 351.9], [304.2, 470.2], [430, 265.6], [430.1, 306.7], [224.6, 469.9],
+  ];
+  const calendar = OUTLINES.map(([w, h]) => box(w, h));
+  // After a race the parked race (the last) shows the podium: five lines, 109px tall
+  const podium: LabelSize = {
+    lines: [
+      { half: 48, top: 0, bottom: 20 },
+      { half: 61, top: 20, bottom: 45 },
+      ...[49, 68, 88].map((top) => ({ half: 52.6, top, bottom: top + 20 })),
+    ],
+    h: 109,
+  };
+  const calendarLabels = calendar.map((_, i) => (i === calendar.length - 1 ? podium : labelOf(i)));
+  const sets = { "the stand-in tracks": [boxes, labels], "the 2026 calendar": [calendar, calendarLabels] } as const;
   /**
    * A laptop window: the map under a 72px top bar; the headline's column (its two-line room, its line and the page's
    * foot) and the ask box beside it, as the page lays them out from 1100px.
    */
-  const at = (w: number, h: number) => {
+  const at = (w: number, h: number, set: readonly [Box[], LabelSize[]] = [boxes, labels]) => {
     const height = h - 72;
     const ask = Math.min(540, Math.max(440, w - 740));
     const font = Math.min(108, Math.max(52, w * 0.07));
@@ -247,7 +266,8 @@ describe("laptopLayout", () => {
       { left: 40, right: w - 40 - 48 - ask, top: height - head },
       { left: w - 40 - ask, right: w - 40, top: height - 184 },
     ];
-    return { w, height, below, layout: laptopLayout(boxes, w, height, 16, 0, { labels, below }) };
+    const [tracks, own] = set;
+    return { w, height, below, labels: own, layout: laptopLayout(tracks, w, height, 16, 0, { labels: own, below }) };
   };
   const rowsOf = (cells: Cell[]) => [...new Set(cells.map((c) => Math.round(c.y)))].sort((a, b) => a - b);
   const M = LENS.magnify;
@@ -324,12 +344,15 @@ describe("laptopLayout", () => {
     [1280, 720],
   ];
 
-  it.each(windows)("never puts the label on its track, and holds both inside the lens, at %ix%i", (w, h) => {
-    const { layout, below } = at(w, h);
+  // Each window with each set of tracks
+  const cases = Object.keys(sets).flatMap((name) => windows.map(([w, h]) => [name, w, h] as const));
+
+  it.each(cases)("never puts the label on its track, and holds both inside the lens: %s at %ix%i", (name, w, h) => {
+    const { layout, below, labels: own } = at(w, h, sets[name as keyof typeof sets]);
     const r = layout.r;
     layout.cells.forEach((c, k) => {
       const { dy, top } = layout.stacks?.[k] ?? { dy: 0, top: 0 };
-      const label = labels[k];
+      const label = own[k];
       // The track's box and the label, from the lens's centre on the track
       const [tTop, tBottom] = [M * (-c.hh - dy), M * (c.hh - dy)];
       if (dy > 0) expect(top - tBottom).toBeGreaterThanOrEqual(LENS.gap - 1e-6);
@@ -355,6 +378,13 @@ describe("laptopLayout", () => {
     });
     // Most names keep their size: only the longest shrink
     expect(layout.stacks?.filter((x) => x.fit < 1).length ?? 0).toBeLessThan(layout.cells.length / 2);
+  });
+
+  it.each(cases)("never leaves the last row short: %s at %ix%i (10, 10 and 3 left a hole over the ask box)", (name, w, h) => {
+    const { layout } = at(w, h, sets[name as keyof typeof sets]);
+    const counts = rowsOf(layout.cells).map((y) => layout.cells.filter((c) => Math.round(c.y) === y).length);
+    // The fewest columns that hold the tracks in that many rows: the last row is short by less than one a row
+    expect(counts.at(-1)).toBeGreaterThan(Math.max(...counts) - counts.length);
   });
 
   it("sizes one lens by its tracks and labels, smaller on a short laptop than on a wide one", () => {

@@ -227,11 +227,12 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   DATA_LICENSE.md), each sized and centred by its own outline and turned a few degrees so it reads as a map. On a
   laptop each row is spaced evenly, the same gap between every pair of neighbours (none touching, none far apart). Each sits in five thin contour rings (`map-line`); the line itself
   is `map-ink`, 2.2px at the median scale, so every track's rings look the same. Laptop: a grid fitted to the window
-  from under the top bar down to the words (8 by 3 at 1440), each track at most 74% of its column's width and 60% of
-  the row pitch. Every row starts on one left edge, the headline's (40px in, more when a lens slid in from the
-  window's side needs it to keep its whole track); full rows spread to the same margin on the right, and the short
-  last row keeps their average gap, so it reads as a row that ran out, not a centred caption (the craft pass, round
-  2). The rows sit as far apart as the lens needs (his Dec 13 look: more room between rows, not a smaller lens); an
+  from under the top bar down to the words, each track at most 74% of its column's width and 60% of the row pitch.
+  The columns are the fewest that hold the tracks in their rows, so the last row is short by less than one a row (8,
+  8 and 7 at every laptop size from 1280 to 1910; 10, 10 and 3 left a hole over the ask box at 1910x950). Every row
+  starts on one left edge, the headline's (40px in, more when a lens slid in from the window's side needs it to keep
+  its whole track); full rows spread to the same margin on the right, and the short last row keeps their average
+  gap, so it reads as a row that ran out, not a centred caption (the craft pass, round 2). The rows sit as far apart as the lens needs (his Dec 13 look: more room between rows, not a smaller lens); an
   open lens may reach into the next row, whose tracks are dimmed in its night. Under 1100px the last row comes down
   to the headline's capitals, a one-line headline's spare line included; from 1100px to the headline column's top,
   the room an open answer fills. An answer never moves the map (his Dec 14 ask): on a laptop it takes the headline's
