@@ -1,12 +1,10 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useCountdown } from "@/lib/hooks/use-countdown";
 import { ASK_BOX_ID, countdownBoxes } from "@/lib/home";
 import { formatRaceDate } from "@/lib/format";
 import type { PodiumPicture } from "@/lib/schemas/briefing";
-
-type PodiumSlot = PodiumPicture["podium"][number];
 import {
   PHONE_MAX,
   labelRadius,
@@ -24,10 +22,13 @@ import {
   trackQuestion,
   winnerTextColor,
   type Box,
+  type Cell,
   type MapLayout,
   type MapState,
   type MapTrack,
 } from "@/lib/season-map";
+
+type PodiumSlot = PodiumPicture["podium"][number];
 
 /** What the field measured: its size, the room the words leave and each outline's own box. */
 interface Geometry {
@@ -49,6 +50,24 @@ interface Lens {
   a: number;
 }
 
+/** One track as drawn: its cell, its race, its index in `tracks` and its outline's own box. */
+interface Placed {
+  c: Cell;
+  t: MapTrack;
+  track: number;
+  box: Box;
+}
+
+/** Everything the two maps draw from, measured once per layout. */
+interface Drawing {
+  width: number;
+  height: number;
+  /** The contour rings' stroke widths and the line's, in screen px at the median scale. */
+  ws: number[];
+  lw: number;
+  placed: Placed[];
+}
+
 // The rings around each outline, in screen px at the median scale (the mockup's contour lines), and the line itself
 const RINGS = [44, 35, 26, 18, 10];
 const LINE = 2.2;
@@ -61,6 +80,10 @@ const TOP = 16;
 // The lens follows the mouse only this far round the tracks; a track takes a click this far round its own outline
 const AREA_PAD = 24;
 const TRACK_PAD = 8;
+// A hold on a phone (a tap, keyboard focus, a race name in the answer) outlasts the scroll it causes by this long;
+// a smooth scroll to a far track gets longer
+const HOLD_MS = 800;
+const HOLD_SCROLL_MS = 1600;
 
 function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -83,6 +106,153 @@ function measureBoxes(tracks: MapTrack[]): Box[] {
   svg.remove();
   return boxes;
 }
+
+/** An outline's place on screen: centred on its cell, turned and scaled. */
+function place(c: Cell, b: Box): string {
+  return `translate(${c.x.toFixed(1)} ${c.y.toFixed(1)}) rotate(${c.rot}) scale(${c.s.toFixed(4)}) translate(${(-b.cx).toFixed(1)} ${(-b.cy).toFixed(1)})`;
+}
+
+/** A width in screen px, in the outline's own units. */
+function px(c: Cell, v: number): string {
+  return (c.s > 0 ? v / c.s : 0).toFixed(1);
+}
+
+/** The parked race's colour: red for the next race in race week, its winner's after it; none in the off-season. */
+function parkedColor(kind: MapState["kind"], t: MapTrack): string | undefined {
+  return kind === "week" ? "var(--color-pw-red)" : kind === "after" && t.winner ? t.color : undefined;
+}
+
+/** A track at night: its rings faint in its colour, the line in its colour with a soft glow and a white core. */
+function NightTrack({ c, box, href, color, ws, lw }: { c: Cell; box: Box; href: string; color: string; ws: number[]; lw: number }) {
+  return (
+    <g transform={place(c, box)} fill="none" strokeLinejoin="round" strokeLinecap="round">
+      {ws.map((w) => (
+        <Fragment key={w}>
+          <use href={href} stroke={color} strokeOpacity={0.22} strokeWidth={px(c, w + 0.9)} />
+          <use href={href} style={{ stroke: "var(--color-map-night)" }} strokeWidth={px(c, w)} />
+        </Fragment>
+      ))}
+      <use href={href} style={{ stroke: color }} strokeOpacity={0.35} strokeWidth={px(c, lw * 4.2)} />
+      <use href={href} style={{ stroke: color }} strokeWidth={px(c, lw * 1.7)} />
+      <use href={href} stroke="white" strokeOpacity={0.8} strokeWidth={px(c, lw * 0.45)} />
+    </g>
+  );
+}
+
+/**
+ * The day map: every track's contour rings and ink line, drawing in once on arrival, and the races the open answer
+ * names lit as at night (fading in 300ms in the order it names them, 80ms apart once the answer is whole; each as
+ * it comes while it streams; out in 200ms). Drawn again only when the layout or the lit races change.
+ */
+const DayMap = memo(function DayMap({
+  drawing,
+  uid,
+  parked,
+  kind,
+  lit,
+  litNow,
+}: {
+  drawing: Drawing;
+  uid: string;
+  parked: number | null;
+  kind: MapState["kind"];
+  lit: number[];
+  litNow: boolean;
+}) {
+  const { width, height, ws, lw, placed } = drawing;
+  const rank = new Map(lit.map((t, i) => [t, i]));
+  return (
+    <svg aria-hidden="true" className="absolute inset-0 block h-full w-full" viewBox={`0 0 ${width} ${height}`}>
+      <defs>
+        {placed.map(({ t }) => (
+          <path key={t.round} id={`${uid}-t${t.round}`} d={t.d} />
+        ))}
+      </defs>
+      {ws.map((w) =>
+        placed.map(({ c, t, box }) => (
+          <g key={`${w}-${t.round}`} transform={place(c, box)} fill="none" strokeLinejoin="round">
+            <use href={`#${uid}-t${t.round}`} style={{ stroke: "var(--color-map-line)" }} strokeWidth={px(c, w + 0.9)} />
+            <use href={`#${uid}-t${t.round}`} style={{ stroke: "var(--color-map-chalk)" }} strokeWidth={px(c, w)} />
+          </g>
+        )),
+      )}
+      {placed.map(({ c, t, track, box }) => (
+        <g key={t.round} transform={place(c, box)} fill="none" strokeLinejoin="round" strokeLinecap="round">
+          <path
+            d={t.d}
+            pathLength={1}
+            className="animate-map-draw [stroke-dasharray:1] [stroke-dashoffset:1] motion-reduce:animate-none motion-reduce:[stroke-dashoffset:0]"
+            style={{ stroke: (track === parked && parkedColor(kind, t)) || "var(--color-map-ink)", animationDelay: `${t.round * 45}ms` }}
+            strokeWidth={px(c, lw)}
+          />
+        </g>
+      ))}
+      {placed.map(({ c, t, track, box }) => {
+        const n = rank.get(track);
+        const href = `#${uid}-t${t.round}`;
+        const color = (track === parked && parkedColor(kind, t)) || t.color;
+        return (
+          <g
+            key={`lit-${t.round}`}
+            data-lit={n != null ? "" : undefined}
+            className="opacity-0 transition-opacity duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] data-lit:opacity-100 data-lit:duration-300 motion-safe:data-lit:delay-(--lit-delay)"
+            style={{ "--lit-delay": `${litNow ? 0 : (n ?? 0) * 80}ms` } as React.CSSProperties}
+          >
+            {/* The track's own silhouette out to its widest ring, turned to night (picked by capture over a small
+                lens round each: six circles on the page, and the lens stops being the one round thing) */}
+            <use
+              href={href}
+              transform={place(c, box)}
+              style={{ fill: "var(--color-map-night)", stroke: "var(--color-map-night)" }}
+              strokeWidth={px(c, ws[0] + 0.9)}
+              strokeLinejoin="round"
+            />
+            <NightTrack c={c} box={box} href={href} color={color} ws={ws.slice(1)} lw={lw} />
+          </g>
+        );
+      })}
+    </svg>
+  );
+});
+
+/** The same map at night, shown only inside the lens (the lens's loop writes its clip and opacity). */
+const NightMap = memo(function NightMap({
+  drawing,
+  uid,
+  parked,
+  kind,
+  svgRef,
+}: {
+  drawing: Drawing;
+  uid: string;
+  parked: number | null;
+  kind: MapState["kind"];
+  svgRef: React.RefObject<SVGSVGElement | null>;
+}) {
+  const { width, height, ws, lw, placed } = drawing;
+  return (
+    <svg
+      ref={svgRef}
+      aria-hidden="true"
+      className="absolute inset-0 block h-full w-full"
+      style={{ clipPath: "circle(0px at 50% 50%)" }}
+      viewBox={`0 0 ${width} ${height}`}
+    >
+      <rect width={width} height={height} style={{ fill: "var(--color-map-night)" }} />
+      {placed.map(({ c, t, track, box }) => (
+        <NightTrack
+          key={t.round}
+          c={c}
+          box={box}
+          href={`#${uid}-t${t.round}`}
+          color={(track === parked && parkedColor(kind, t)) || t.color}
+          ws={ws}
+          lw={lw}
+        />
+      ))}
+    </svg>
+  );
+});
 
 /** "Lights out in 2d 14:03:22" for the parked race in race week. */
 function CountdownLine({ raceStart, phase, stale }: { raceStart: string; phase: string | null; stale: boolean }) {
@@ -110,6 +280,11 @@ function surnameOf(slot: PodiumSlot): string {
  * tracks (it tours when idle in the off-season); a phone's scroll moves the tracks under it. A click (a tap) on a
  * track puts its question in the ask box, without sending it. Every track is also a button for the keyboard and
  * screen readers.
+ *
+ * The engineer points back: the races its open answer names are lit on the day map (`lit`), and a race name in the
+ * answer sends the lens to its track (`hold`). The track the reader points at (the mouse resting on it, keyboard
+ * focus, a tap, a race name in the answer) goes up through `onPoint`, so the ask box can offer its question; null once
+ * the lens is let go.
  */
 export function SeasonMap({
   tracks,
@@ -118,6 +293,10 @@ export function SeasonMap({
   podium,
   wordsRef,
   onAsk,
+  lit,
+  litNow,
+  hold,
+  onPoint,
 }: {
   tracks: MapTrack[];
   state: MapState;
@@ -125,6 +304,13 @@ export function SeasonMap({
   podium: PodiumSlot[];
   wordsRef: React.RefObject<HTMLDivElement | null>;
   onAsk: (question: string) => void;
+  /** The tracks the open answer names, in the order it names them. */
+  lit: number[];
+  /** The answer is still coming: each race lights as it's named, without a stagger. */
+  litNow: boolean;
+  /** A race name in the answer pointed at (track) or let go (null); a new object each time. */
+  hold: { track: number | null } | null;
+  onPoint: (track: number | null) => void;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const field = useRef<HTMLDivElement>(null);
@@ -134,11 +320,15 @@ export function SeasonMap({
   const [geo, setGeo] = useState<Geometry | null>(null);
   // The track the label names
   const [shown, setShown] = useState<number | null>(parked);
-  // The page's ask handler changes every render; the lens's listeners read the latest without being set up again
+  // The page's handlers change every render; the lens's listeners read the latest without being set up again
   const askRef = useRef(onAsk);
+  const pointRef = useRef(onPoint);
+  const holdRef = useRef(hold);
   useEffect(() => {
     askRef.current = onAsk;
-  }, [onAsk]);
+    pointRef.current = onPoint;
+    holdRef.current = hold;
+  }, [onAsk, onPoint, hold]);
 
   // Measure once the field is on screen and again whenever it changes size
   useEffect(() => {
@@ -204,6 +394,18 @@ export function SeasonMap({
       : laptopLayout(boxes, geo.width, geo.height, geo.top, geo.bottom);
   }, [geo, order]);
 
+  const drawing: Drawing | null = useMemo(() => {
+    if (!layout || !geo) return null;
+    const scale = medianScale(layout.cells);
+    return {
+      width: geo.width,
+      height: layout.height,
+      ws: RINGS.map((w) => (w * scale) / 0.3),
+      lw: (LINE * scale) / 0.3,
+      placed: layout.cells.map((c, k) => ({ c, t: tracks[order[k]], track: order[k], box: geo.boxes[order[k]] })),
+    };
+  }, [layout, geo, order, tracks]);
+
   // The lens: positions are written straight to the DOM each frame, and only a change of track reaches React
   const lensState = useRef<{
     lens: Lens;
@@ -218,6 +420,11 @@ export function SeasonMap({
     lines: { half: number; top: number; bottom: number }[];
     labelH: number;
     labelKey: string | null;
+    // The track last sent up as pointed at, the answer's last hold acted on, and until when a phone's hold outlasts
+    // the scroll it caused
+    pointed: number | null;
+    held: { track: number | null } | null;
+    holdUntil: number;
   } | null>(null);
 
   useEffect(() => {
@@ -247,6 +454,10 @@ export function SeasonMap({
       lines: [],
       labelH: 0,
       labelKey: null,
+      pointed: prev?.pointed ?? null,
+      // Only a hold that comes after this layout counts (an old one would scroll a phone for nothing)
+      held: holdRef.current,
+      holdUntil: 0,
     };
     if (!prev) {
       st.lens.tx = start.x;
@@ -257,6 +468,7 @@ export function SeasonMap({
       Object.assign(st.lens, { x: c.x, y: c.y, tx: c.x, ty: c.y });
     }
     lensState.current = st;
+    const el = field.current;
     const show = (k: number | null) => {
       const t = k == null ? null : order[k];
       if (t !== st.shown) {
@@ -268,13 +480,42 @@ export function SeasonMap({
       st.lens.tx = cells[k].x;
       st.lens.ty = cells[k].y;
     };
+    // The track the reader points at, sent up once per change
+    const report = (track: number | null) => {
+      if (track === st.pointed) return;
+      st.pointed = track;
+      pointRef.current(track);
+    };
+    // Hold the lens on a track (a click, keyboard focus, a race name in the answer)
+    const holdOn = (k: number) => {
+      st.locked = k;
+      goTo(k);
+      show(k);
+      st.holdUntil = performance.now() + HOLD_MS;
+    };
+    // On a phone, bring a held track into the middle of the room above the ask box (smoothly, unless motion is
+    // reduced); the hold lasts through that scroll
+    const bringIntoView = (k: number) => {
+      if (!phone || st.locked !== k) return;
+      const head = Math.max(0, document.querySelector("header")?.getBoundingClientRect().bottom ?? 0);
+      const ask = document.getElementById(ASK_BOX_ID)?.getBoundingClientRect().top ?? window.innerHeight;
+      const by = el.getBoundingClientRect().top + cells[k].y - (head + ask) / 2;
+      if (Math.abs(by) < 8) return;
+      st.holdUntil = performance.now() + HOLD_SCROLL_MS;
+      window.scrollTo({ top: window.scrollY + by, behavior: reduce ? "instant" : "smooth" });
+    };
+    // Let go of a held track: the tour (off-season) or the parked race comes back
+    const letGo = () => {
+      st.locked = null;
+      st.idleAt = performance.now() - (state.kind === "off" ? 0 : IDLE_MS - 1000);
+      report(null);
+    };
 
     // On a phone the keyboard (or a tap) can hold the lens on a track; the reader's own scroll lets it go. The scroll
-    // that focusing a hidden list button causes comes within the first moments, so it doesn't count
-    let heldAt = 0;
+    // that focusing a hidden list button causes, or the one a hold starts, doesn't count
     const onScroll = () => {
       st.scrollAt = performance.now();
-      if (phone && st.locked != null && st.scrollAt - heldAt > 800) st.locked = null;
+      if (phone && st.locked != null && st.scrollAt > st.holdUntil) letGo();
     };
     // A finger that drags (past a tap's wobble) or a turned wheel is the reader scrolling, however soon after a tap
     let touchY: number | null = null;
@@ -286,19 +527,17 @@ export function SeasonMap({
     };
     const onTouchMove = (e: TouchEvent) => {
       const y = e.touches[0]?.clientY;
-      if (phone && touchY != null && y != null && Math.abs(y - touchY) > 10) st.locked = null;
+      if (phone && st.locked != null && touchY != null && y != null && Math.abs(y - touchY) > 10) letGo();
     };
     const onWheel = (e: WheelEvent) => {
-      if (phone && !inAsk(e)) st.locked = null;
+      if (phone && st.locked != null && !inAsk(e)) letGo();
     };
-    const el = field.current;
     const area = trackArea(cells, AREA_PAD);
     // The mouse leaving the tracks (or the map) lets go of a mouse-held track, so the tour (off-season) or the parked
     // race comes back
     const leave = () => {
       st.pointer = null;
-      if (!phone && st.locked != null) st.locked = null;
-      st.idleAt = performance.now() - (state.kind === "off" ? 0 : IDLE_MS - 1000);
+      if (!phone) letGo();
     };
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" || phone) return;
@@ -339,10 +578,8 @@ export function SeasonMap({
       // Only a track takes a click (a finger gets a little more room round it)
       const k = trackAt(cells, e.clientX - b.left, e.clientY - b.top, phone ? AREA_PAD : TRACK_PAD);
       if (k == null) return;
-      heldAt = performance.now();
-      st.locked = k;
-      goTo(k);
-      show(k);
+      holdOn(k);
+      report(order[k]);
       // Its question goes in the ask box, focused but not sent (his Dec 13 look: no doors)
       askRef.current(trackQuestion(tracks[order[k]]));
     };
@@ -353,15 +590,16 @@ export function SeasonMap({
     el.addEventListener("pointermove", onMove);
     el.addEventListener("pointerleave", onLeave);
     el.addEventListener("click", onClick);
-    // The keyboard's list moves the lens through a custom event (its buttons are outside this effect)
+    // The keyboard's list moves the lens through a custom event (its buttons are outside this effect); on a phone the
+    // focused track is scrolled into view
     const onFocusTrack = (e: Event) => {
       const t = (e as CustomEvent<number>).detail;
       const k = cellOf.get(t);
       if (k == null) return;
-      heldAt = performance.now();
-      st.locked = k;
-      goTo(k);
-      show(k);
+      holdOn(k);
+      report(t);
+      // After the browser's own scroll to the focused button
+      requestAnimationFrame(() => bringIntoView(k));
     };
     el.addEventListener("map-focus", onFocusTrack);
 
@@ -369,8 +607,22 @@ export function SeasonMap({
     let raf = 0;
     const frame = (t: number) => {
       const lens = st.lens;
+      // A race name in the answer pointed at (its track held, as a keyboard focus is) or let go
+      const h = holdRef.current;
+      if (h !== st.held) {
+        st.held = h;
+        const k = h?.track == null ? undefined : cellOf.get(h.track);
+        if (k != null) {
+          st.pointer = null;
+          holdOn(k);
+          bringIntoView(k);
+          report(order[k]);
+        } else if (h) {
+          letGo();
+        }
+      }
       if (phone && st.locked != null) {
-        // Held by the keyboard or a tap: the lens stays on that track until the reader scrolls
+        // Held by the keyboard, a tap or the answer: the lens stays on that track until the reader scrolls
       } else if (phone) {
         const top = el.getBoundingClientRect().top + window.scrollY;
         const at = scrollLens(cells, {
@@ -388,6 +640,7 @@ export function SeasonMap({
           const k = nearestIndex(cells, st.pointer.x, st.pointer.y);
           st.locked = k;
           goTo(k);
+          report(order[k]);
         } else if (!st.pointer && t - st.idleAt > IDLE_MS) {
           st.idleAt = t;
           if (state.kind === "off") {
@@ -495,17 +748,9 @@ export function SeasonMap({
     field.current?.dispatchEvent(new CustomEvent("map-focus", { detail: track }));
   };
 
-  const scale = layout ? medianScale(layout.cells) : 0.3;
-  const ws = RINGS.map((w) => (w * scale) / 0.3);
-  const lw = (LINE * scale) / 0.3;
-  const cells = layout?.cells ?? [];
-  const placed = cells.map((c, k) => ({ c, t: tracks[order[k]], track: order[k] }));
-  const transform = (c: (typeof cells)[number], b: Box) =>
-    `translate(${c.x.toFixed(1)} ${c.y.toFixed(1)}) rotate(${c.rot}) scale(${c.s.toFixed(4)}) translate(${(-b.cx).toFixed(1)} ${(-b.cy).toFixed(1)})`;
-  const px = (c: (typeof cells)[number], v: number) => (c.s > 0 ? v / c.s : 0).toFixed(1);
-  const parkedColor = (t: MapTrack) =>
-    state.kind === "week" ? "var(--color-pw-red)" : state.kind === "after" && t.winner ? t.color : undefined;
-
+  // Each track's cell, for its button in the keyboard's list: a focused button sits on its track, so the browser's
+  // own scroll to it on a phone goes to the track, not to the top of the column
+  const cellOfTrack = new Map(order.map((t, k) => [t, layout?.cells[k]]));
   const shownTrack = shown == null ? null : tracks[shown];
   const isParked = shown != null && shown === parked;
   const height = geo?.phone ? layout?.height : undefined;
@@ -517,65 +762,10 @@ export function SeasonMap({
       className="relative touch-pan-y overflow-hidden min-[760px]:absolute min-[760px]:inset-0 min-[760px]:bottom-[var(--answer-grow,0px)] min-[1100px]:bottom-0"
       style={height ? { height } : undefined}
     >
-      {layout && geo && (
+      {drawing && (
         <>
-          <svg
-            aria-hidden="true"
-            className="absolute inset-0 block h-full w-full"
-            viewBox={`0 0 ${geo.width} ${layout.height}`}
-          >
-            <defs>
-              {tracks.map((t) => (
-                <path key={t.round} id={`${uid}-t${t.round}`} d={t.d} />
-              ))}
-            </defs>
-            {ws.map((w) =>
-              placed.map(({ c, t, track }) => (
-                <g key={`${w}-${t.round}`} transform={transform(c, geo.boxes[track])} fill="none" strokeLinejoin="round">
-                  <use href={`#${uid}-t${t.round}`} style={{ stroke: "var(--color-map-line)" }} strokeWidth={px(c, w + 0.9)} />
-                  <use href={`#${uid}-t${t.round}`} style={{ stroke: "var(--color-map-chalk)" }} strokeWidth={px(c, w)} />
-                </g>
-              )),
-            )}
-            {placed.map(({ c, t, track }) => (
-              <g key={t.round} transform={transform(c, geo.boxes[track])} fill="none" strokeLinejoin="round" strokeLinecap="round">
-                <path
-                  d={t.d}
-                  pathLength={1}
-                  className="animate-map-draw [stroke-dasharray:1] [stroke-dashoffset:1] motion-reduce:animate-none motion-reduce:[stroke-dashoffset:0]"
-                  style={{ stroke: (track === parked && parkedColor(t)) || "var(--color-map-ink)", animationDelay: `${t.round * 45}ms` }}
-                  strokeWidth={px(c, lw)}
-                />
-              </g>
-            ))}
-          </svg>
-          <svg
-            ref={night}
-            aria-hidden="true"
-            className="absolute inset-0 block h-full w-full"
-            style={{ clipPath: "circle(0px at 50% 50%)" }}
-            viewBox={`0 0 ${geo.width} ${layout.height}`}
-          >
-            <rect width={geo.width} height={layout.height} style={{ fill: "var(--color-map-night)" }} />
-            {ws.map((w) =>
-              placed.map(({ c, t, track }) => (
-                <g key={`${w}-${t.round}`} transform={transform(c, geo.boxes[track])} fill="none" strokeLinejoin="round">
-                  <use href={`#${uid}-t${t.round}`} stroke={t.color} strokeOpacity={0.22} strokeWidth={px(c, w + 0.9)} />
-                  <use href={`#${uid}-t${t.round}`} style={{ stroke: "var(--color-map-night)" }} strokeWidth={px(c, w)} />
-                </g>
-              )),
-            )}
-            {placed.map(({ c, t, track }) => {
-              const col = (track === parked && parkedColor(t)) || t.color;
-              return (
-                <g key={t.round} transform={transform(c, geo.boxes[track])} fill="none" strokeLinejoin="round" strokeLinecap="round">
-                  <use href={`#${uid}-t${t.round}`} style={{ stroke: col }} strokeOpacity={0.35} strokeWidth={px(c, lw * 4.2)} />
-                  <use href={`#${uid}-t${t.round}`} style={{ stroke: col }} strokeWidth={px(c, lw * 1.7)} />
-                  <use href={`#${uid}-t${t.round}`} stroke="white" strokeOpacity={0.8} strokeWidth={px(c, lw * 0.45)} />
-                </g>
-              );
-            })}
-          </svg>
+          <DayMap drawing={drawing} uid={uid} parked={parked} kind={state.kind} lit={lit} litNow={litNow} />
+          <NightMap drawing={drawing} uid={uid} parked={parked} kind={state.kind} svgRef={night} />
           <div
             ref={ring}
             data-lens-ring=""
@@ -623,21 +813,31 @@ export function SeasonMap({
       )}
       {/* The keyboard's and screen readers' way through the map: each track a button that moves the lens to it; Enter
           puts its question in the ask box */}
-      <ol data-track-list="" aria-label={`The ${tracks[0]?.season ?? ""} season's races`} className="sr-only">
-        {tracks.map((t, i) => (
-          <li key={t.round}>
-            <button
-              type="button"
-              onFocus={() => focusTrack(i)}
-              onClick={() => {
-                focusTrack(i);
-                onAsk(trackQuestion(t));
-              }}
-            >
-              {`Round ${t.round}, ${t.race}: ${t.winner ? `won by ${t.winner.surname}, ${t.winner.team}` : "not run yet"}`}
-            </button>
-          </li>
-        ))}
+      <ol
+        data-track-list=""
+        aria-label={`The ${tracks[0]?.season ?? ""} season's races`}
+        className="pointer-events-none absolute inset-0 m-0 list-none p-0"
+      >
+        {tracks.map((t, i) => {
+          const c = cellOfTrack.get(i);
+          return (
+            <li key={t.round}>
+              <button
+                type="button"
+                // Unseen without a clip (a clip would hide a control's focus ring; this one's ring is the lens)
+                className="absolute top-0 left-0 size-px overflow-hidden whitespace-nowrap opacity-0"
+                style={c ? { left: c.x, top: c.y } : undefined}
+                onFocus={() => focusTrack(i)}
+                onClick={() => {
+                  focusTrack(i);
+                  onAsk(trackQuestion(t));
+                }}
+              >
+                {`Round ${t.round}, ${t.race}: ${t.winner ? `won by ${t.winner.surname}, ${t.winner.team}` : "not run yet"}`}
+              </button>
+            </li>
+          );
+        })}
       </ol>
     </div>
   );

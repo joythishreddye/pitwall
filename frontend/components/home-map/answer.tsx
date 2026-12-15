@@ -3,28 +3,78 @@
 import { useEffect, useRef } from "react";
 import { Radio, X } from "lucide-react";
 import { WaveformIndicator } from "@/components/chat";
-import { stripMarkdown } from "@/lib/format";
+import { getTeamDarkHexColor } from "@/lib/constants/teams";
 import type { ChatMessage } from "@/lib/hooks/use-chat";
-import { lastExchange } from "@/lib/season-map";
+import { lastExchange, type MapTrack, type Segment } from "@/lib/season-map";
 import { cn } from "@/lib/utils";
+
+/**
+ * A race the engineer names, in its winner's team colour (the darker shade on the light page, so the line reads;
+ * grey for a race not run yet). Pointing at it (a mouse over it, keyboard focus, a tap) sends the lens to its track;
+ * leaving lets the lens go.
+ */
+function RaceName({
+  text,
+  track,
+  color,
+  page,
+  onPoint,
+}: {
+  text: string;
+  track: number;
+  color: string;
+  page: boolean;
+  onPoint: (track: number | null) => void;
+}) {
+  return (
+    <button
+      type="button"
+      data-race-name=""
+      onPointerEnter={(e) => {
+        if (e.pointerType === "mouse") onPoint(track);
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType === "mouse") onPoint(null);
+      }}
+      onFocus={() => onPoint(track)}
+      onBlur={() => onPoint(null)}
+      onClick={() => onPoint(track)}
+      style={{ "--race": color } as React.CSSProperties}
+      className={cn(
+        "cursor-pointer underline decoration-(--race) decoration-2 underline-offset-[0.22em] transition-colors duration-100 ease-out [text-decoration-skip-ink:none]",
+        page ? "hover:bg-[color-mix(in_srgb,var(--race)_14%,transparent)]" : "hover:bg-white/10",
+      )}
+    >
+      {text}
+    </button>
+  );
+}
 
 /**
  * The latest question and the engineer's answer. On a laptop it takes the headline's place (`page`: ink on the light
  * page, the question in display type, the answer at reading size), so the engineer speaks in the page's own voice and
  * covers no track; under 1100px it sits inside the dark ask box (`box`). The question stays pinned while the answer
  * scrolls under it, from its first line (it never follows the stream down), and a fade at the foot shows there's more.
+ * The races it names point at their tracks on the map (`segments`, from the page's `raceNamer`).
  */
 export function Answer({
   messages,
+  segments,
+  tracks,
   busy,
   error,
   onHide,
+  onPoint,
   variant,
 }: {
   messages: ChatMessage[];
+  /** The answer's text, split where it names a race. */
+  segments: Segment[];
+  tracks: MapTrack[];
   busy: boolean;
   error: string | null;
   onHide: () => void;
+  onPoint: (track: number | null) => void;
   variant: "page" | "box";
 }) {
   const { question, answer } = lastExchange(messages);
@@ -56,13 +106,13 @@ export function Answer({
 
   const page = variant === "page";
   const waiting = !!answer?.isStreaming && !answer.content;
-  const text = answer
-    ? answer.content
-      ? stripMarkdown(answer.content)
-      : answer.isStreaming
-        ? null
-        : "No answer came back. Try asking again."
-    : null;
+  const said = !!answer?.content;
+  const lost = !!answer && !answer.content && !answer.isStreaming;
+  const colorOf = (track: number) => {
+    const t = tracks[track];
+    if (!t?.winner) return page ? "var(--color-map-soft)" : (t?.color ?? "currentColor");
+    return page ? getTeamDarkHexColor(t.winner.teamRef) : t.color;
+  };
 
   return (
     <div
@@ -128,20 +178,26 @@ export function Answer({
                 <WaveformIndicator isAnimating className={cn("h-4 w-[31px]", page ? "text-pw-red" : "text-pw-red-text")} />
                 Transmitting…
               </p>
-            ) : (
-              text && (
-                <p
-                  className={cn(
-                    "whitespace-pre-line",
-                    page
-                      ? "text-[clamp(16px,1.15vw,19px)] leading-[1.55] text-map-ink"
-                      : "text-[16px] leading-relaxed text-pw-text",
-                  )}
-                >
-                  {text}
-                </p>
-              )
-            )}
+            ) : said || lost ? (
+              <p
+                className={cn(
+                  "whitespace-pre-line",
+                  page
+                    ? "text-[clamp(16px,1.15vw,19px)] leading-[1.55] text-map-ink"
+                    : "text-[16px] leading-relaxed text-pw-text",
+                )}
+              >
+                {lost
+                  ? "No answer came back. Try asking again."
+                  : segments.map((s, i) =>
+                      s.track == null ? (
+                        s.text
+                      ) : (
+                        <RaceName key={i} text={s.text} track={s.track} color={colorOf(s.track)} page={page} onPoint={onPoint} />
+                      ),
+                    )}
+              </p>
+            ) : null}
             {error && (
               <p role="alert" className={cn("mt-2", page ? "text-[16px] font-medium text-pw-red-text" : "text-[15px] text-pw-red-text")}>
                 {error}

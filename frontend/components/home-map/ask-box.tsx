@@ -16,8 +16,9 @@ export function answerHeight(box: Element): number {
  * The engineer's ask box on the homepage map: dark on the light page (data-dark keeps the shell's dark colours). The
  * page owns the thread (home-map.tsx): on a laptop the answer takes the headline's place, so this box is the
  * question field alone; under 1100px the answer opens inside it (`thread`). A click on a track fills the field with
- * that race's question. An empty field asks what it offers (`placeholder`) when that's a question (`askable`); after a
- * failed ask the question comes back as text and the button reads Retry.
+ * that race's question, and a red line sweeps under it. An empty field asks what it offers (`placeholder`, which fades
+ * in when it changes: the track the reader points at) when that's a question (`askable`); after a failed ask the
+ * question comes back as text and the button reads Retry.
  */
 export function AskBox({
   draft,
@@ -30,6 +31,7 @@ export function AskBox({
   thread,
   onHide,
   inputRef,
+  filled,
 }: {
   draft: string;
   onDraft: (text: string) => void;
@@ -43,6 +45,8 @@ export function AskBox({
   thread: React.ReactNode;
   onHide: () => void;
   inputRef: React.RefObject<HTMLTextAreaElement | null>;
+  /** How many times a click on a track has filled the field: each plays the sweep again. */
+  filled: number;
 }) {
   // The failed question stands in the field until the reader changes it
   const value = draft || failed || "";
@@ -108,14 +112,25 @@ export function AskBox({
           Ask the race engineer
         </label>
         {/* The field grows to two lines with its words (a race's question wraps); the mirror behind it sizes the
-            cell and shows what's offered while the field is empty */}
-        <div className="grid min-w-0 flex-1 [&>*]:col-start-1 [&>*]:row-start-1">
+            cell and shows what's offered while the field is empty, fading in when the offer changes */}
+        <div className="relative grid min-w-0 flex-1 [&>*]:col-start-1 [&>*]:row-start-1">
           <span
+            key={value ? "" : placeholder}
             aria-hidden="true"
-            className={`pointer-events-none max-h-[88px] overflow-hidden px-4 py-[15px] text-[17px] leading-[1.4] break-words whitespace-pre-wrap md:text-[19px] ${value ? "invisible" : "text-pw-placeholder"}`}
+            className={`pointer-events-none max-h-[88px] overflow-hidden px-4 py-[15px] text-[17px] leading-[1.4] break-words whitespace-pre-wrap md:text-[19px] ${value ? "invisible" : "animate-ask-offer text-pw-placeholder"}`}
           >
             {value || placeholder}{" "}
           </span>
+          {filled > 0 && (
+            // A click on a track put its question here: a red line sweeps under the field and fades (none under
+            // reduced motion)
+            <span
+              key={filled}
+              aria-hidden="true"
+              data-ask-sweep=""
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 origin-left animate-ask-sweep bg-pw-red motion-reduce:hidden"
+            />
+          )}
           <textarea
             ref={inputRef}
             id="ask-input"

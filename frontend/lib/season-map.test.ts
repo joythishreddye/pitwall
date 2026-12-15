@@ -17,7 +17,9 @@ import {
   labelRadius,
   labelTop,
   lastExchange,
+  namedTracks,
   placeOf,
+  raceNamer,
   scrollLens,
   shortRace,
   trackArea,
@@ -105,6 +107,84 @@ describe("mapTracks", () => {
     expect(tracks[3].winner).toBeNull();
     expect(tracks[3].color).toBe(NEUTRAL_TRACK);
     expect(tracks.every((t) => t.d.startsWith("M"))).toBe(true);
+  });
+});
+
+describe("the answer's race names", () => {
+  const at = (id: number, round: number, name: string, circuit: string, location: string, country: string) => ({
+    ...race(id, round, name, circuit),
+    circuit: { name: circuit, location, country, lat: null, lng: null },
+  });
+  // Part of the 2026 calendar, as the API gives it: three races in the USA, two in Spain
+  const CALENDAR = [
+    at(4, 4, "Miami Grand Prix", "Miami International Autodrome", "Miami", "USA"),
+    at(7, 7, "Barcelona Grand Prix", "Circuit de Barcelona-Catalunya", "Barcelona", "Spain"),
+    at(9, 9, "British Grand Prix", "Silverstone Circuit", "Silverstone", "UK"),
+    at(10, 10, "Belgian Grand Prix", "Circuit de Spa-Francorchamps", "Spa", "Belgium"),
+    at(14, 14, "Spanish Grand Prix", "Madring", "Madrid", "Spain"),
+    at(16, 16, "Bahrain Grand Prix in Malaysia", "Sepang International Circuit", "Kuala Lumpur", "Malaysia"),
+    at(18, 18, "United States Grand Prix", "Circuit of the Americas", "Austin", "USA"),
+    at(19, 19, "Mexico City Grand Prix", "Autódromo Hermanos Rodríguez", "Mexico City", "Mexico"),
+    at(20, 20, "Brazilian Grand Prix", "Autódromo José Carlos Pace", "São Paulo", "Brazil"),
+    at(21, 21, "Las Vegas Grand Prix", "Las Vegas Strip Street Circuit", "Las Vegas", "USA"),
+    at(23, 23, "Abu Dhabi Grand Prix", "Yas Marina Circuit", "Abu Dhabi", "UAE"),
+  ];
+  const tracks = mapTracks(CALENDAR);
+  const names = (round: number) => tracks.find((t) => t.round === round)?.names ?? [];
+  const index = (round: number) => tracks.findIndex((t) => t.round === round);
+  const [brazil, vegas, abuDhabi] = [index(20), index(21), index(23)];
+
+  it("names each race by its name, place, city, country and circuit, and the names fans use", () => {
+    expect(names(20)).toEqual(
+      expect.arrayContaining([
+        "Brazilian Grand Prix", "Brazilian GP", "Brazil", "São Paulo", "Sao Paulo", "São Paulo Grand Prix",
+        "Interlagos", "Autódromo José Carlos Pace", "Autodromo Jose Carlos Pace",
+      ]),
+    );
+    expect(names(21)).toEqual(expect.arrayContaining(["Las Vegas Grand Prix", "Las Vegas GP", "Las Vegas", "Vegas"]));
+    expect(names(18)).toEqual(expect.arrayContaining(["United States Grand Prix", "United States GP", "Austin", "COTA"]));
+    expect(names(16)).toEqual(
+      expect.arrayContaining(["Bahrain Grand Prix in Malaysia", "Bahrain Grand Prix", "Bahrain GP", "Sepang", "Malaysia"]),
+    );
+    expect(names(9)).toEqual(expect.arrayContaining(["British Grand Prix", "Silverstone", "Britain", "United Kingdom"]));
+    expect(names(14)).toEqual(expect.arrayContaining(["Spanish Grand Prix", "Madrid", "Madring"]));
+  });
+
+  it("leaves out a nationality on its own, a country's letters and a name two races share", () => {
+    for (const round of [9, 20]) expect(names(round)).not.toContain(round === 9 ? "British" : "Brazilian");
+    for (const t of tracks) {
+      for (const shared of ["USA", "United States", "Spain", "UK", "UAE"]) expect(t.names).not.toContain(shared);
+    }
+  });
+
+  const namer = raceNamer(tracks);
+  const named = (text: string) => namer(text).filter((s) => s.track != null).map((s) => [s.text, s.track]);
+
+  it("finds the races an answer names, joining back to the same text", () => {
+    const text = "Verstappen won in Las Vegas and the Abu Dhabi GP; Norris took the Brazilian Grand Prix in São Paulo.";
+    expect(named(text)).toEqual([
+      ["Las Vegas", vegas],
+      ["Abu Dhabi GP", abuDhabi],
+      ["Brazilian Grand Prix", brazil],
+      ["São Paulo", brazil],
+    ]);
+    expect(namer(text).map((s) => s.text).join("")).toBe(text);
+    expect(namedTracks(namer(text))).toEqual([vegas, abuDhabi, brazil]);
+  });
+
+  it("matches whole words, as written, the longest name first", () => {
+    expect(named("The Dutch driver and the British fans")).toEqual([]);
+    expect(named("Brazilian drivers in Spain")).toEqual([]);
+    expect(named("monaco, las vegas")).toEqual([]);
+    expect(named("Spa's long lap")).toEqual([["Spa", index(10)]]);
+    expect(named("the Mexico City Grand Prix")).toEqual([["Mexico City Grand Prix", index(19)]]);
+    expect(named("Red Bull won at Sao Paulo")).toEqual([["Sao Paulo", brazil]]);
+    expect(named("the Las\nVegas GP")).toEqual([["Las\nVegas GP", vegas]]);
+  });
+
+  it("names nothing when there are no tracks", () => {
+    expect(raceNamer([])("Las Vegas")).toEqual([{ text: "Las Vegas", track: null }]);
+    expect(raceNamer([])("")).toEqual([]);
   });
 });
 

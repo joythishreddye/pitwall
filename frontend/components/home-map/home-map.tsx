@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { DataLinkDown } from "@/components/data-link-down";
 import { ScannerLine } from "@/components/ui/scanner-line";
+import { stripMarkdown } from "@/lib/format";
 import { useChat } from "@/lib/hooks/use-chat";
 import { useRaceCalendar, useRaceDetail } from "@/lib/hooks/use-races";
 import type { Briefing } from "@/lib/schemas/briefing";
@@ -12,7 +13,10 @@ import {
   mapState,
   mapTracks,
   mapWords,
+  namedTracks,
   parkedIndex,
+  raceNamer,
+  trackQuestion,
   withRaceWinner,
 } from "@/lib/season-map";
 import { Answer } from "./answer";
@@ -36,7 +40,9 @@ export function MapLoading({ label }: { label: string }) {
  * The homepage (DESIGN.md, The homepage): the season's tracks under a night lens, one headline, one line and the
  * engineer's ask box. The briefing picks the point of the year; the season's calendar brings the tracks and winners.
  * The page owns the engineer's thread: on a laptop an answer takes the headline's place (the engineer speaks in the
- * page's own voice and covers no track; the map never moves), under 1100px it opens inside the ask box.
+ * page's own voice and covers no track; the map never moves), under 1100px it opens inside the ask box. The engineer
+ * points back: the races an open answer names are lit on the map, and its race names move the lens. The ask box
+ * offers the question of the track the reader points at.
  */
 export function HomeMap({ briefing, stale = false }: { briefing: Briefing; stale?: boolean }) {
   const state = mapState(briefing, stale);
@@ -55,6 +61,8 @@ export function HomeMap({ briefing, stale = false }: { briefing: Briefing; stale
   const words = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const [draft, setDraft] = useState("");
+  // Counts the clicks that filled the field, so its red sweep plays again on each
+  const [filled, setFilled] = useState(0);
   const chat = useChat({ storageKey: STORAGE_KEY });
   // Put away by Hide or Escape; the next question brings the answer back
   const [hidden, setHidden] = useState(false);
@@ -68,6 +76,22 @@ export function HomeMap({ briefing, stale = false }: { briefing: Briefing; stale
     ro.observe(box);
     return () => ro.disconnect();
   }, []);
+
+  // The races the answer names, matched to their tracks once per calendar
+  const namer = useMemo(() => raceNamer(tracks), [tracks]);
+  const { question, answer } = lastExchange(chat.messages);
+  const open = !!question && !hidden;
+  const said = answer?.content ? stripMarkdown(answer.content) : "";
+  const segments = useMemo(() => namer(said), [namer, said]);
+  // Lit on the map while the answer is open, in the order it names them (one array per set of races, so the map
+  // draws again only when the set changes, not on every streamed word)
+  const litKey = open ? namedTracks(segments).join(",") : "";
+  const lit = useMemo(() => (litKey ? litKey.split(",").map(Number) : []), [litKey]);
+  // The track the reader points at (the mouse resting on it, keyboard focus, a tap, a race name in the answer), and
+  // a race name's own pointing, which the map acts on (a new object each time, so the same name again counts)
+  const [pointed, setPointed] = useState<number | null>(null);
+  const [hold, setHold] = useState<{ track: number | null } | null>(null);
+  const point = useCallback((track: number | null) => setHold({ track }), []);
 
   // A load failed and nothing has arrived. Unlike the error flags, this holds through a retry (a refetch with no data
   // goes back to pending), so the notice stays up and its few automatic retries aren't restarted on every failure
@@ -104,6 +128,7 @@ export function HomeMap({ briefing, stale = false }: { briefing: Briefing; stale
   // A click on a track: its question in the field, focused, not sent
   const fill = (question: string) => {
     setDraft(question);
+    setFilled((n) => n + 1);
     input.current?.focus({ preventScroll: true });
   };
   const ask = (question: string) => {
@@ -111,25 +136,34 @@ export function HomeMap({ briefing, stale = false }: { briefing: Briefing; stale
     setDraft("");
     void chat.sendMessage(question);
   };
-  const { question } = lastExchange(chat.messages);
-  const open = !!question && !hidden;
-  const hide = () => setHidden(true);
+  // Putting the answer away lets go of a race name it was pointing at
+  const hide = () => {
+    setHidden(true);
+    setHold((h) => (h?.track != null ? { track: null } : h));
+  };
   // Hide in the headline's place goes with the answer: the reader carries on from the question field (only there: on a
   // phone a focused field would open the keyboard)
   const hideFromPage = () => {
-    setHidden(true);
+    hide();
     input.current?.focus({ preventScroll: true });
   };
-  // With an answer open the field invites a follow-up; before, it offers a question an empty Ask sends
-  const offer = open
-    ? { text: "Ask a follow-up", askable: false }
-    : { text: askPlaceholder(state, parked == null ? null : tracks[parked], briefing.chips), askable: true };
+  // The field offers the question of the track the reader points at; else, with an answer open, it invites a
+  // follow-up; before one, it offers a question an empty Ask sends
+  const pointedTrack = pointed == null ? null : (tracks[pointed] ?? null);
+  const offer = pointedTrack
+    ? { text: trackQuestion(pointedTrack), askable: true }
+    : open
+      ? { text: "Ask a follow-up", askable: false }
+      : { text: askPlaceholder(state, parked == null ? null : tracks[parked], briefing.chips), askable: true };
   const thread = (variant: "page" | "box") => (
     <Answer
       messages={chat.messages}
+      segments={segments}
+      tracks={tracks}
       busy={chat.isLoading}
       error={chat.error}
       onHide={variant === "page" ? hideFromPage : hide}
+      onPoint={point}
       variant={variant}
     />
   );
@@ -147,6 +181,10 @@ export function HomeMap({ briefing, stale = false }: { briefing: Briefing; stale
           podium={podium}
           wordsRef={words}
           onAsk={fill}
+          lit={lit}
+          litNow={!!answer?.isStreaming}
+          hold={hold}
+          onPoint={setPointed}
         />
       </div>
       <div
@@ -189,6 +227,7 @@ export function HomeMap({ briefing, stale = false }: { briefing: Briefing; stale
             thread={open ? thread("box") : null}
             onHide={hide}
             inputRef={input}
+            filled={filled}
           />
         </div>
       </div>

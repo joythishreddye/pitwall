@@ -22,6 +22,8 @@ export interface MapTrack {
   winner: { surname: string; team: string; teamRef: string } | null;
   /** The track's colour under the lens: the winner's team, or a neutral grey before the race. */
   color: string;
+  /** What an answer may call the race (`raceNamer`): none shared with another track of the season. */
+  names: string[];
 }
 
 /** An outline's own box in its drawing's units (its centre and size). */
@@ -80,13 +82,13 @@ export function mapState(briefing: Pick<Briefing, "picture" | "phase">, stale = 
   };
 }
 
-/** The calendar's races that have an outline, in round order. */
+/** The calendar's races that have an outline, in round order, each with the names an answer may call it by. */
 export function mapTracks(races: RaceCalendarItem[]): MapTrack[] {
   const tracks: MapTrack[] = [];
   for (const race of [...races].sort((a, b) => a.round - b.round)) {
     const key = getCircuitMeta(race.circuit.name)?.key;
     const path = key ? circuitPaths[key] : undefined;
-    if (!path) continue;
+    if (!key || !path) continue;
     const w = race.winner ?? null;
     tracks.push({
       id: race.id,
@@ -97,9 +99,117 @@ export function mapTracks(races: RaceCalendarItem[]): MapTrack[] {
       day: raceDay(race),
       winner: w ? { surname: w.surname, team: w.constructor_name, teamRef: w.constructor_ref } : null,
       color: w ? getTeamHexColor(w.constructor_ref) : NEUTRAL_TRACK,
+      names: raceNames(race, key),
     });
   }
-  return tracks;
+  // A name two tracks share ("Spain" for Barcelona and Madrid, "United States" for Miami, Austin and Las Vegas)
+  // points at neither
+  const owners = new Map<string, number>();
+  for (const t of tracks) for (const n of t.names) owners.set(n, (owners.get(n) ?? 0) + 1);
+  return tracks.map((t) => ({ ...t, names: t.names.filter((n) => owners.get(n) === 1) }));
+}
+
+/**
+ * The names a circuit goes by that the calendar's own text lacks, by its key in lib/constants/circuits.ts: the ones
+ * fans and race reports use ("Interlagos", "COTA"), older spellings ("Losail") and a race's other name ("Mexican GP").
+ */
+const NICKNAMES: Record<string, string[]> = {
+  albert_park: ["Albert Park"],
+  americas: ["COTA"],
+  bahrain: ["Sakhir"],
+  catalunya: ["Catalunya", "Montmeló"],
+  hungaroring: ["Hungaroring"],
+  imola: ["Imola"],
+  interlagos: ["Interlagos"],
+  jeddah: ["Jeddah"],
+  losail: ["Losail"],
+  marina_bay: ["Marina Bay"],
+  red_bull_ring: ["Red Bull Ring"],
+  rodriguez: ["Hermanos Rodríguez", "Mexican Grand Prix", "Mexican GP"],
+  sepang: ["Sepang"],
+  spa: ["Spa-Francorchamps"],
+  vegas: ["Vegas"],
+  villeneuve: ["Gilles Villeneuve", "Montréal"],
+  yas_marina: ["Yas Marina"],
+};
+
+/** A country the calendar gives as letters, by its name: "USA" in a sentence is as often "a USA-based team". */
+const COUNTRY_NAMES: Record<string, string> = {
+  USA: "United States",
+  UK: "United Kingdom",
+  UAE: "United Arab Emirates",
+};
+
+/**
+ * Every name a race goes by, from the calendar's own text: the race ("Brazilian Grand Prix", "Brazilian GP"), its
+ * place ("Abu Dhabi", or "Brazil" for an adjective, which on its own also describes drivers), its city, country and
+ * circuit, the circuit's other names, a place with "Grand Prix" or "GP" ("São Paulo Grand Prix"), and each again
+ * without its accents ("Sao Paulo").
+ */
+function raceNames(race: RaceCalendarItem, key: string): string[] {
+  const stem = race.name.replace(/\s+Grand Prix.*$/, "").trim();
+  const adjective = stem in PLACES;
+  const names = new Set([race.name, shortRace(race.name), `${stem} Grand Prix`, `${stem} GP`, race.circuit.name]);
+  const places = [adjective ? PLACES[stem] : stem, race.circuit.location, ...(NICKNAMES[key] ?? [])];
+  for (const place of places) {
+    if (!place) continue;
+    names.add(place);
+    if (!/Grand Prix|\bGP\b/.test(place)) {
+      names.add(`${place} Grand Prix`);
+      names.add(`${place} GP`);
+    }
+  }
+  const country = race.circuit.country;
+  if (country) names.add(COUNTRY_NAMES[country] ?? country);
+  for (const name of [...names]) {
+    const plain = name.normalize("NFD").replace(/\p{M}/gu, "");
+    if (plain !== name) names.add(plain);
+  }
+  // A country's letters alone ("KSA") never count: in a sentence they're as often part of a word ("a UK-based team")
+  return [...names].filter((n) => !/^[A-Z]{2,3}$/.test(n));
+}
+
+/** A run of an answer's text, and the track it names (null for plain text). */
+export interface Segment {
+  text: string;
+  track: number | null;
+}
+
+/**
+ * The answer's race names, matched to their tracks (indexes into `tracks`): whole words only ("Spain" isn't "Spa",
+ * "Brazilian driver" isn't "Brazil"), case as written, the longest name first ("Mexico City Grand Prix", not "Mexico
+ * City" and then plain text; "Red Bull Ring", while "Red Bull" names no race). The segments join back to the text.
+ */
+export function raceNamer(tracks: Pick<MapTrack, "names">[]): (text: string) => Segment[] {
+  const owner = new Map<string, number>();
+  tracks.forEach((t, i) => {
+    for (const n of t.names) owner.set(n, i);
+  });
+  if (!owner.size) return (text) => (text ? [{ text, track: null }] : []);
+  const alternatives = [...owner.keys()]
+    .sort((a, b) => b.length - a.length)
+    .map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+"));
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(?:${alternatives.join("|")})(?![\\p{L}\\p{N}])`, "gu");
+  return (text) => {
+    const out: Segment[] = [];
+    let at = 0;
+    for (const m of text.matchAll(pattern)) {
+      const track = owner.get(m[0].replace(/\s+/g, " "));
+      if (track == null) continue;
+      if (m.index > at) out.push({ text: text.slice(at, m.index), track: null });
+      out.push({ text: m[0], track });
+      at = m.index + m[0].length;
+    }
+    if (at < text.length) out.push({ text: text.slice(at), track: null });
+    return out;
+  };
+}
+
+/** The tracks an answer names, each once, in the order it first names them. */
+export function namedTracks(segments: Segment[]): number[] {
+  const seen: number[] = [];
+  for (const s of segments) if (s.track != null && !seen.includes(s.track)) seen.push(s.track);
+  return seen;
 }
 
 /**

@@ -461,6 +461,77 @@ test("the ask box answers live through the engineer, only when asked", async ({ 
   await expect(page.locator("#ask").getByRole("link", { name: "Open the chat" })).toHaveAttribute("href", "/chat");
 });
 
+test("the engineer points back: an answer's races light their tracks, and a race name sends the lens there", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/chat", (route) => {
+    const said = "Verstappen won in Las Vegas, and Norris took the Brazilian GP.";
+    const events = [{ type: "token", data: said }, { type: "done" }];
+    return route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""),
+    });
+  });
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  await expect(page.locator("[data-lit]")).toHaveCount(0);
+  await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
+  const vegas = page.getByRole("log", { name: "Answers" }).getByRole("button", { name: "Las Vegas" });
+  await expect(vegas).toBeVisible();
+  // Both races it names are lit on the map; "Norris" and "Verstappen" name none
+  await expect(page.locator("[data-lit]")).toHaveCount(2);
+  // Pointing at a race name sends the lens to its track (on a phone, scrolled into view) and offers its question
+  if (phone(page)) await vegas.click();
+  else await vegas.hover();
+  await expect(lensRound(page)).toHaveText(roundIs(21));
+  await expect(box(page)).toHaveAttribute("placeholder", "How did Verstappen win the 2026 Las Vegas Grand Prix?");
+  if (phone(page)) {
+    await expect
+      .poll(async () => {
+        const [, y] = await trackMiddle(page, 20);
+        const ask = await page.locator("#ask").boundingBox();
+        return y > 0 && y < (ask?.y ?? 0);
+      })
+      .toBe(true);
+  } else {
+    // Leaving it lets the lens go: the field invites a follow-up again
+    await page.mouse.move(5, 5);
+    await expect(box(page)).toHaveAttribute("placeholder", "Ask a follow-up");
+  }
+  // Put away, the answer takes its lit races with it
+  await page.getByRole("button", { name: "Hide the answer" }).click();
+  await expect(page.locator("[data-lit]")).toHaveCount(0);
+});
+
+test("the ask box offers the question of the track the mouse rests on, and its own once the mouse leaves", async ({
+  page,
+}) => {
+  if (phone(page)) return;
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  const own = "How did Antonelli win the 2026 title?";
+  await expect(box(page)).toHaveAttribute("placeholder", own);
+  const [x, y] = await trackMiddle(page, 0);
+  await page.mouse.move(x, y, { steps: 4 });
+  await expect(box(page)).toHaveAttribute("placeholder", "How did Russell win the 2026 Australian Grand Prix?");
+  // Up off the map (the first row's track): the lens goes back and so does the offer
+  await page.mouse.move(x, 2, { steps: 4 });
+  await expect(box(page)).toHaveAttribute("placeholder", own);
+});
+
+test("on a phone, a track the keyboard focuses is brought into view above the ask box", async ({ page }) => {
+  if (!phone(page)) return;
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  await page.getByRole("button", { name: /^Round 10, / }).focus();
+  await expect(lensRound(page)).toHaveText(roundIs(10));
+  await expect
+    .poll(async () => {
+      const [, y] = await trackMiddle(page, 9);
+      const ask = await page.locator("#ask").boundingBox();
+      return y > 0 && y < (ask?.y ?? 0);
+    })
+    .toBe(true);
+});
+
 /** A chat that answers at length, raising the ask box. */
 async function longAnswers(page: Page) {
   await page.route("**/api/v1/chat", (route) => {
