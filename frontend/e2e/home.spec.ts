@@ -206,6 +206,34 @@ test("the keyboard's focus on a track shows on the lens: a red rim held while it
   await expect(rim).toBeHidden();
 });
 
+test("a new layout keeps the lens and its red rim on the track the keyboard holds", async ({ page }) => {
+  // Claude review (Dec 16): a resize or a zoom set the lens up again and sent it home, and the keyboard's rim rode it
+  // there while the focus stayed on its track
+  if (phone(page)) return;
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  const rim = page.locator("[data-ring-focus]");
+  await page.getByRole("button", { name: /^Round 5, / }).focus();
+  await page.keyboard.press("Tab");
+  await expect(lensRound(page)).toHaveText(roundIs(6));
+  await expect(rim).toBeVisible();
+  const [was] = await trackMiddle(page, 5);
+  // Another laptop (or tablet) width: the map lays out again once the size rests (200ms), and its tracks move
+  const size = page.viewportSize() ?? { width: 1440, height: 900 };
+  await page.setViewportSize({ width: size.width + 160, height: size.height });
+  await expect.poll(async () => Math.abs((await trackMiddle(page, 5))[0] - was)).toBeGreaterThan(4);
+  // Past the new lens's first frames (a lens sent elsewhere would have swapped its label by now): still round 6's,
+  // its rim held, over round 6 where it now is
+  await page.waitForTimeout(1000);
+  await expect(page.getByRole("button", { name: /^Round 6, / })).toBeFocused();
+  await expect(lensRound(page)).toHaveText(roundIs(6));
+  await expect(rim).toBeVisible();
+  const ring = await page.locator("[data-lens-ring]").boundingBox();
+  const [tx, ty] = await trackMiddle(page, 5);
+  const r = (ring?.width ?? 0) / 2;
+  expect(r).toBeGreaterThan(0);
+  expect(Math.hypot((ring?.x ?? 0) + r - tx, (ring?.y ?? 0) + r - ty)).toBeLessThan(r * 0.7);
+});
+
 test("while the engineer thinks, the lens's rim pulses red, and it stops when the first words come", async ({ page }) => {
   let release = () => {};
   const held = new Promise<void>((done) => {
@@ -240,7 +268,8 @@ test("while the engineer thinks, the lens's rim pulses red, and it stops when th
 });
 
 test("an answer put away while the engineer thinks takes the rim's pulse with it", async ({ page }) => {
-  // The guidelines review (round 4): the rim kept pulsing after Hide or Escape, while nothing on the page was waiting
+  // The guidelines review (round 4): the rim kept pulsing after Hide or Escape, with no answer open for the map to wait
+  // with. Ask's equalizer carries on: it follows the ask, which is still under way
   await page.route("**/api/v1/chat", () => new Promise(() => {}));
   await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
   const wait = page.locator("[data-ring-wait]");
@@ -258,13 +287,40 @@ test("after a failed ask the question waits in the field with Retry, and an empt
   await page.route("**/api/v1/chat", (route) => route.fulfill({ status: 500, json: { detail: "down" } }));
   await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
   const send = page.locator("#ask button[type='submit']");
+  // From 1100px the box's "Ask me more" waits till an answer is in: beside a failed one it said two things at once
+  const next = page.locator("#ask [data-follow-up]");
+  const wide = (page.viewportSize()?.width ?? 0) >= 1100;
   await box(page).fill("Who won in Monaco?");
   await send.click();
   await expect(send).toHaveText("Retry");
   await expect(box(page)).toHaveValue("Who won in Monaco?");
+  // The failure says so once, in its alert, with no "No answer came back" over it
+  const answers = page.getByRole("log", { name: "Answers" });
+  await expect(answers.getByRole("alert")).toContainText("Can't reach PitWall's race engineer");
+  await expect(answers).not.toContainText("No answer came back");
+  if (wide) await expect(next).toHaveCount(0);
   await box(page).fill("");
   await expect(box(page)).toHaveValue("");
   await expect(send).toHaveText("Ask");
+  // Emptied, the field doesn't bring "Ask me more" back beside the failure (Claude review, Dec 16)
+  if (wide) await expect(next).toHaveCount(0);
+});
+
+test("a reload while the engineer answers keeps the question and says no answer came back", async ({ page }) => {
+  // Claude review (Dec 16): the tab keeps only finished messages (use-chat.ts), so after a reload mid-answer the thread
+  // ends on the question; on a laptop the dark band showed it alone, with nothing under it
+  await page.route("**/api/v1/chat", () => new Promise(() => {}));
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  await box(page).fill("Who won in Monaco?");
+  await page.locator("#ask button[type='submit']").click();
+  const answers = page.getByRole("log", { name: "Answers" });
+  await expect(answers).toContainText("Transmitting");
+  await page.reload();
+  await expect(page.locator("[data-map-field] svg").first()).toBeVisible();
+  await expect(answers).toContainText("Who won in Monaco?");
+  await expect(answers).toContainText("No answer came back. Try asking again.");
+  // One message: from 1100px the box doesn't invite the next question beside it
+  if ((page.viewportSize()?.width ?? 0) >= 1100) await expect(page.locator("#ask [data-follow-up]")).toHaveCount(0);
 });
 
 test("on a phone a long question keeps to two lines over its answer, so the answer still has room", async ({ page }) => {
@@ -542,6 +598,35 @@ test("race week: a resize right after the mouse leaves still brings the lens bac
   await page.setViewportSize({ width: size.width - 40, height: size.height });
   await expect(lensRound(page)).toHaveText(roundIs(23), { timeout: 6000 });
   await expectLabelClear(page);
+});
+
+test("race week: the keyboard leaving the map lets go of its track, so the lens goes back to the race", async ({
+  page,
+}) => {
+  // Claude review (Dec 16): the keyboard's focus held the lens with nothing to let it go, so it never went back to the
+  // race, and an empty Ask sent the last focused track's question
+  await open(page, "race-week-abu-dhabi", "2026-12-03T12:00:00Z");
+  await expect(lensRound(page)).toHaveText(roundIs(23));
+  // A phone's hold lasts till the reader scrolls, as a tap's does
+  if (phone(page)) return;
+  const offer = await box(page).getAttribute("placeholder");
+  await page.getByRole("button", { name: /^Round 1, / }).focus();
+  await expect(lensRound(page)).toHaveText(roundIs(1));
+  await expect(box(page)).toHaveAttribute("placeholder", "How did Russell win the 2026 Australian Grand Prix?");
+  // Out of the map backwards, past round 1
+  await page.keyboard.press("Shift+Tab");
+  expect(await page.evaluate(() => !!document.activeElement?.closest("[data-map-field]"))).toBe(false);
+  await expect(lensRound(page)).toHaveText(roundIs(23), { timeout: 6000 });
+  await expect(box(page)).toHaveAttribute("placeholder", offer ?? "");
+  // Enter on a track hands the focus to the ask box with its question: the lens stays on that track while the question
+  // waits there unasked, as after a click
+  await page.getByRole("button", { name: /^Round 1, / }).focus();
+  await page.keyboard.press("Enter");
+  await expect(box(page)).toBeFocused();
+  // Past the 1s after which a let-go lens goes back to the race
+  await page.waitForTimeout(2000);
+  await expect(lensRound(page)).toHaveText(roundIs(1));
+  await expect(lensCue(page)).toHaveCSS("visibility", "visible");
 });
 
 test("race week opens on the parked race, first in the column on a phone, and the ask box stays in view", async ({

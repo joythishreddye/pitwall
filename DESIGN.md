@@ -189,7 +189,9 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   (200ms in 10 steps, then the second line in 160ms, 8 steps: the craft pass, round 3), a red line sweeps under the
   field (300ms, then fades), and the lens's ring and the ask box's edge flash red once together (520ms). While the
   engineer thinks, from the ask till the answer's first words, the lens's rim pulses red in time with the equalizer
-  (1s each way), so the map waits with it (round 4, critic 3's B5); the keyboard's focus on a track holds the click's
+  (1s each way), so the map waits with it (round 4, critic 3's B5), as long as the answer is open: Hide or Escape puts
+  the answer away and stills the rim, though Ask's equalizer carries on (the guidelines review, round 4); the
+  keyboard's focus on a track holds the click's
   red rim on the lens, 2px, while it stays and the lens is still on that track (its button is unseen; the lens is its
   focus ring: round 4, B6; a mouse or a race name that moves the lens elsewhere takes the rim with it). Under reduced
   motion nothing draws in, ripples, glides or tours: the rings and the lens are there from the first frame, the lens
@@ -204,8 +206,7 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   - the wordmark: a red slanted tile (40 by 30px) holding a white radio icon, then PITWALL in Barlow Condensed
     800 italic, 28px, letter spacing 0.02em;
   - 7 nav items: HOME, STANDINGS, RACES, DRIVERS, PREDICTIONS, LIVE, ACADEMY, in Barlow Condensed 600, 17px,
-    letter spacing 0.07em, `muted`, 28px apart (each link's own 14px padding a side, so every gap is the same and
-    every link a 44px target); the active one in white with a 3px `red` underline under its words;
+    letter spacing 0.07em, `muted`; the active one in white with a 3px `red` underline;
   - the red ASK THE ENGINEER button at the right end (slanted, 18px 700 italic, white): it opens the engineer,
     and replaces the old Chat nav item. On the homepage it's an outline button instead (a 1px `control-rule` edge,
     a `panel` face, `strong` text and a `red-text` mic), so the ask box's red Ask is the page's one red control.
@@ -234,7 +235,10 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   own redesign. Its own colours are the `map-*` tokens: `map-chalk` #E6E8E8 (the page), `map-ink` #15171B (lines,
   headline, the ask box), `map-soft` #4A5058 (the line under the headline), `map-line` #A3A9B0 (the contour rings),
   `map-night` #0D0F13 (the lens) and `map-night-text` #AEB4BB (small text in the lens). The ask box stays dark
-  (`data-dark` keeps the shell's dark values inside it), so its focus ring is white; elsewhere on `/` it's ink.
+  (`data-dark` keeps the shell's dark values inside it), so its focus ring is white; elsewhere on `/` it's ink. On `/`
+  the full top bar's 7 nav items sit 28px apart, each link's own 14px padding a side, so every gap is the same and
+  every link a 44px target, with the active one's 3px `red` underline under its words (the craft pass, round 2);
+  every other page keeps The shell's nav until its own redesign.
 - **The tracks.** Every race of the season, outlines from `lib/constants/circuits.ts` (licences in
   DATA_LICENSE.md), each sized and centred by its own outline and turned a few degrees so it reads as a map. On a
   laptop each row is spaced evenly, the same gap between every pair of neighbours (none touching, none far apart). Each sits in five thin contour rings (`map-line`); the line itself

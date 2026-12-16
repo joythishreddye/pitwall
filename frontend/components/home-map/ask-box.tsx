@@ -45,6 +45,7 @@ export function AskBox({
   onAsk,
   busy,
   failed,
+  answered,
   thread,
   onHide,
   inputRef,
@@ -60,6 +61,11 @@ export function AskBox({
   busy: boolean;
   /** The question whose answer failed: back in the field until the reader types something else. */
   failed: string | null;
+  /**
+   * The answer is in, whole: not still coming, failed or lost. The follow-up line waits for it, and goes by this rather
+   * than `failed`, which a reader who empties the field after a failed ask clears (Claude review, Dec 16).
+   */
+  answered: boolean;
   /** The answer, shown inside the box under 1100px (null when there's none to show). */
   thread: React.ReactNode;
   onHide: () => void;
@@ -164,7 +170,7 @@ export function AskBox({
         // things at once). The line's top margin collapses through this box, so top-0 is its first line's top
         <div className="relative hidden min-[1100px]:block">
           <div className={cn(thread && "invisible")}>{line}</div>
-          {thread && !busy && !failed && (
+          {thread && !busy && answered && (
             <p
               data-follow-up=""
               className="absolute inset-x-0 top-0 text-[clamp(21px,1.75vw,30px)] leading-[1.25] font-medium text-pw-muted"

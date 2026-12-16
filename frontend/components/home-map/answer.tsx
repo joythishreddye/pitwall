@@ -102,7 +102,9 @@ export function Answer({
   const page = variant === "page";
   const waiting = !!answer?.isStreaming && !answer.content;
   const said = !!answer?.content;
-  const lost = !!answer && !answer.content && !answer.isStreaming;
+  // No answer came back: it ended empty, or a reload mid-answer left the question alone (the tab keeps only finished
+  // messages, use-chat.ts: Claude review, Dec 16). A failed ask says so in its alert instead
+  const lost = !!question && !said && !answer?.isStreaming && !busy && !error;
   const colorOf = (track: number) => tracks[track]?.color ?? "currentColor";
 
   return (

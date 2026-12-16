@@ -961,6 +961,11 @@ export function SeasonMap({
     }
     lensState.current = st;
     const el = field.current;
+    // The keyboard's mark (its red rim) was the old lens's: the new one starts home, so the mark goes, unless a track's
+    // button still has the focus, which takes the lens back to its track, rim and all (`keyOn` below; Claude review,
+    // Dec 16: after a resize or a zoom the rim rode the lens home while the focus stayed on its track)
+    const wasKeyed = el.dataset.keyed != null;
+    delete el.dataset.keyed;
     const range = document.createRange();
     // A new drawing starts with no track lit under the lens
     night.current?.querySelectorAll("[data-bright]").forEach((g) => g.removeAttribute("data-bright"));
@@ -1177,21 +1182,38 @@ export function SeasonMap({
     el.addEventListener("pointermove", onMove);
     el.addEventListener("pointerleave", onLeave);
     el.addEventListener("click", onClick);
-    // The keyboard's list moves the lens through a custom event (its buttons are outside this effect); on a phone the
-    // focused track is scrolled into view
-    const onFocusTrack = (e: Event) => {
-      const t = (e as CustomEvent<number>).detail;
+    // The keyboard's track: the lens holds it at once, and its red rim shows while this mark and the focus both stay
+    // (the guidelines review, round 4: after a mouse move or a scroll took the lens away, the rim marked a track
+    // without the focus); on a phone it's scrolled into view, after the browser's own scroll to the focused button
+    const keyOn = (t: number) => {
       const k = cellOf.get(t);
       if (k == null) return;
       holdOn(k, true);
-      // The lens holds the keyboard's track: its red rim shows while this mark and the focus both stay (the guidelines
-      // review, round 4: after a mouse move or a scroll took the lens away, the rim marked a track without the focus)
       el.dataset.keyed = "";
       report(t);
-      // After the browser's own scroll to the focused button
       requestAnimationFrame(() => bringIntoView(k));
     };
+    // The keyboard's list moves the lens through a custom event (its buttons are outside this effect)
+    const onFocusTrack = (e: Event) => keyOn((e as CustomEvent<number>).detail);
     el.addEventListener("map-focus", onFocusTrack);
+    // Focus leaving the list (Tab past either end, a click elsewhere, or Enter handing its question to the field) lets
+    // go of its track on a laptop, as the mouse leaving the tracks does: the tour or the parked race comes back, and
+    // the box stops offering that track's question (Claude review, Dec 16). A question waiting in the field still
+    // keeps the lens on its track (`cue`). A phone's hold lasts till the reader scrolls, as a tap's does
+    const onFocusOut = (e: FocusEvent) => {
+      const list = e.target instanceof Element ? e.target.closest("[data-track-list]") : null;
+      if (!list || phone) return;
+      if (e.relatedTarget instanceof Node && list.contains(e.relatedTarget)) return;
+      letGo();
+    };
+    el.addEventListener("focusout", onFocusOut);
+    // A new layout while the lens held the keyboard's track, the focus still on it: the lens holds it again (the
+    // list's buttons are in track order)
+    if (wasKeyed) {
+      const focused = document.activeElement;
+      const t = focused ? [...el.querySelectorAll("[data-track-list] button")].indexOf(focused) : -1;
+      if (t >= 0) keyOn(t);
+    }
 
     // The entrance opens the lens first, as the map starts to draw (ENTRANCE.open)
     const lensOn = st.on ? null : window.setTimeout(comeOn, Math.max(0, bornAt + ENTRANCE.open - now));
@@ -1406,6 +1428,7 @@ export function SeasonMap({
       el.removeEventListener("pointerleave", onLeave);
       el.removeEventListener("click", onClick);
       el.removeEventListener("map-focus", onFocusTrack);
+      el.removeEventListener("focusout", onFocusOut);
     };
   }, [layout, order, parked, tracks, podium, geo?.phone, geo?.width, state.kind, wordsRef]);
 

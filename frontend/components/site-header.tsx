@@ -119,6 +119,9 @@ function toChatWithoutBox(e: MouseEvent<HTMLAnchorElement>, router: ReturnType<t
 
 export function SiteHeader() {
   const pathname = usePathname();
+  // The full bar's items are spaced by their own padding on the homepage only (DESIGN.md, The homepage); every other
+  // page keeps the shell's nav till its own redesign
+  const padded = pathname === "/";
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const menuId = useId();
   // The menu belongs to the page it was opened on, so moving to another page closes it without an effect
@@ -146,31 +149,30 @@ export function SiteHeader() {
       {/* The full bar */}
       <div className="mx-auto hidden h-16 w-full max-w-[1440px] items-center gap-10 px-10 min-[1100px]:flex">
         <Wordmark />
-        {/* The space between the items is each link's own padding, so every gap is the same (HOME and LIVE, centred in
-            44px boxes, once widened theirs by up to 6.5px) and every link is still a 44px target. The nav's negative
-            margin keeps 40px between the wordmark and HOME */}
-        <nav aria-label="Main" className="-mx-3.5 flex h-full items-stretch">
+        {/* On the homepage the space between the items is each link's own padding, so every gap is the same (HOME and
+            LIVE, centred in 44px boxes, once widened theirs by up to 6.5px) and every link is still a 44px target; the
+            nav's negative margin keeps 40px between the wordmark and HOME, and the underline spans the words, not the
+            padding. Elsewhere the items are 44px boxes 28px apart, the underline across the box */}
+        <nav aria-label="Main" className={cn("flex h-full items-stretch", padded ? "-mx-3.5" : "gap-7")}>
           {NAV_ITEMS.map(({ href, label }) => {
             const active = isActive(pathname, href);
+            const underline = active ? "border-pw-red" : "border-transparent";
             return (
               <Link
                 key={href}
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex cursor-pointer px-3.5 font-display text-[17px] font-semibold tracking-[0.07em] transition-colors duration-100 ease-out",
+                  "flex cursor-pointer font-display text-[17px] font-semibold tracking-[0.07em] transition-colors duration-100 ease-out",
+                  padded ? "px-3.5" : ["min-w-11 items-center justify-center border-b-[3px] pt-[3px]", underline],
                   active ? "text-pw-strong" : "text-pw-muted hover:text-pw-strong",
                 )}
               >
-                {/* The underline spans the words, not the padding */}
-                <span
-                  className={cn(
-                    "flex items-center border-b-[3px] pt-[3px]",
-                    active ? "border-pw-red" : "border-transparent",
-                  )}
-                >
-                  {label}
-                </span>
+                {padded ? (
+                  <span className={cn("flex items-center border-b-[3px] pt-[3px]", underline)}>{label}</span>
+                ) : (
+                  label
+                )}
               </Link>
             );
           })}

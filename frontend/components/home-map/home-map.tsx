@@ -195,6 +195,8 @@ export function HomeMap({
   // came back), so `cleared` holds the failed question the reader emptied
   const [cleared, setCleared] = useState<string | null>(null);
   const failed = chat.error && question && cleared !== question.id ? question.content : null;
+  // The answer is in, whole: the box's follow-up line waits for it (not beside one still coming, failed or lost)
+  const answered = !!answer?.content && !answer.isStreaming && !chat.error;
   const draftChange = (value: string) => {
     setDraft(value);
     if (failed && !value && question) setCleared(question.id);
@@ -343,6 +345,7 @@ export function HomeMap({
             onAsk={ask}
             busy={chat.isLoading}
             failed={failed}
+            answered={answered}
             thread={open ? thread("box") : null}
             onHide={hideFromBox}
             inputRef={input}

@@ -136,8 +136,9 @@ test.describe("the shell", () => {
     expect(await face()).toBe(RED);
   });
 
-  // The space between the full bar's items is each link's own padding, so every gap is the same: HOME and LIVE,
-  // centred in 44px boxes, once sat up to 6.5px further from their neighbours (the craft pass's L10)
+  // On the homepage only, the space between the full bar's items is each link's own padding, so every gap is the
+  // same: HOME and LIVE, centred in 44px boxes, once sat up to 6.5px further from their neighbours (the craft pass's
+  // L10). Every other page keeps the shell's nav (the next test)
   test("the full bar's items sit the same distance apart", async ({ page }) => {
     await openHome(page);
     if (!wide(page)) return;
@@ -151,6 +152,46 @@ test.describe("the shell", () => {
     });
     expect(gaps).toHaveLength(6);
     expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(1);
+  });
+
+  // The homepage's padded nav is the homepage's own (DESIGN.md, The homepage): every other page keeps the shell's till
+  // its own redesign, 44px boxes 28px apart, 40px after the wordmark, the active one underlined across its whole box
+  // (Claude review, Dec 16: the homepage's spacing had moved every page's nav)
+  test("on other pages the full bar's items keep their 44px boxes 28px apart, the active one underlined across it", async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(NOW);
+    await page.goto("/academy");
+    if (!wide(page)) return;
+    const nav = page.getByRole("navigation", { name: "Main" });
+    // Polled: under reduced motion every property takes a 0.01ms transition (globals.css)
+    await expect
+      .poll(() =>
+        nav.evaluate((el) => {
+          const links = [...el.querySelectorAll("a")];
+          const boxes = links.map((a) => a.getBoundingClientRect());
+          const mark = document.querySelector('header a[aria-label="PitWall home"]')?.getBoundingClientRect();
+          const active = links.find((a) => a.getAttribute("aria-current") === "page");
+          const line = active ? getComputedStyle(active) : null;
+          return {
+            gap: getComputedStyle(el).columnGap,
+            fromWordmark: Math.round(boxes[0].left - (mark?.right ?? 0)),
+            gaps: boxes.slice(1).map((b, i) => Math.round(b.left - boxes[i].right)),
+            boxes: links.map((a) => `${getComputedStyle(a).minWidth} ${getComputedStyle(a).paddingLeft}`),
+            // The underline is the link's own border, its words straight inside it
+            underline: line && `${active?.textContent} ${line.borderBottomWidth} ${line.borderBottomStyle} ${line.borderBottomColor}`,
+            inside: active?.childElementCount,
+          };
+        }),
+      )
+      .toEqual({
+        gap: "28px",
+        fromWordmark: 40,
+        gaps: [28, 28, 28, 28, 28, 28],
+        boxes: Array(7).fill("44px 0px"),
+        underline: "ACADEMY 3px solid rgb(217, 0, 27)",
+        inside: 0,
+      });
   });
 
   // A page that fills the window under the top bar (the chat) sizes itself by --pw-header-h (globals.css)
