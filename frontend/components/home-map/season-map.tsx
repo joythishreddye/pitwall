@@ -488,7 +488,8 @@ const NightMap = memo(function NightMap({
     <svg
       ref={svgRef}
       aria-hidden="true"
-      className="absolute inset-0 block h-full w-full"
+      // No CSS transitions: the lens's loop writes its clip and opacity each frame (see the glass below)
+      className="absolute inset-0 block h-full w-full transition-none"
       style={{ clipPath: "circle(0px at 50% 50%)", transform: `scale(${MAGNIFY})` }}
       viewBox={`0 0 ${width} ${height}`}
     >
@@ -1262,8 +1263,7 @@ export function SeasonMap({
         : lensPlace(lens, R + RIM + AIR, R, fieldWidth, obstacles(fr), R + RIM + LENS.side);
       const lx = spot.x;
       const ly = phone ? lens.y : spot.y;
-      // Nothing is drawn until the lens has a size and a place (a measure before the page settles can give none: the
-      // label once showed in the map's corner, unclipped, under reduced motion)
+      // Nothing is drawn until the lens has a size and a place (a measure before the page settles could give none)
       if (!(Number.isFinite(R) && R > 0 && Number.isFinite(lx) && Number.isFinite(ly))) {
         raf = requestAnimationFrame(frame);
         return;
@@ -1433,12 +1433,15 @@ export function SeasonMap({
             chars={chars}
           />
           <NightMap drawing={drawing} uid={uid} parked={parked} kind={state.kind} svgRef={night} />
-          {/* The lens's glass: a floodlit middle, a darker rim, a thin light on its top edge */}
+          {/* The lens's glass: a floodlit middle, a darker rim, a thin light on its top edge. It, the ring, the label and
+              the night map take no CSS transitions: the loop writes them every frame, and reduced motion's global
+              0.01ms transition (globals.css) made one per write, so a frame could show the label faded in but not yet
+              moved, in the map's corner (the craft pass, round 3) */}
           <div
             ref={glass}
             data-lens-glass=""
             aria-hidden="true"
-            className="map-lens-glass pointer-events-none absolute top-0 left-0 rounded-full opacity-0"
+            className="map-lens-glass pointer-events-none absolute top-0 left-0 rounded-full opacity-0 transition-none"
           />
           <div
             ref={ring}
@@ -1446,7 +1449,7 @@ export function SeasonMap({
             aria-hidden="true"
             // A chalk band from the night's edge to the ring (--lens-r, from the loop): no line of the light page shows
             // between them (the craft pass, round 2)
-            className="pointer-events-none absolute top-0 left-0 rounded-full border-[1.5px] border-map-ink bg-[radial-gradient(circle_closest-side,transparent_calc(var(--lens-r,999px)-0.5px),var(--color-map-chalk)_var(--lens-r,999px))] opacity-0 shadow-[0_18px_38px_-14px_color-mix(in_srgb,var(--color-map-night)_55%,transparent)]"
+            className="pointer-events-none absolute top-0 left-0 rounded-full border-[1.5px] border-map-ink transition-none bg-[radial-gradient(circle_closest-side,transparent_calc(var(--lens-r,999px)-0.5px),var(--color-map-chalk)_var(--lens-r,999px))] opacity-0 shadow-[0_18px_38px_-14px_color-mix(in_srgb,var(--color-map-night)_55%,transparent)]"
           >
             {flash > 0 && (
               // A click on a track: the ring flashes red once over its ink edge (keyed, so each click plays it again;
@@ -1465,7 +1468,7 @@ export function SeasonMap({
             // red text (#FF5C6C); the light page's is too dark on the night
             data-dark=""
             data-track={shown ?? undefined}
-            className={`pointer-events-none absolute top-0 left-0 isolate opacity-0 ${LABEL_BOX} [text-shadow:0_0_2px_var(--color-map-night),0_0_4px_var(--color-map-night),0_0_8px_var(--color-map-night),0_0_14px_var(--color-map-night)]`}
+            className={`pointer-events-none absolute top-0 left-0 isolate opacity-0 transition-none ${LABEL_BOX} [text-shadow:0_0_2px_var(--color-map-night),0_0_4px_var(--color-map-night),0_0_8px_var(--color-map-night),0_0_14px_var(--color-map-night)]`}
           >
             {shownTrack && (
               <>
