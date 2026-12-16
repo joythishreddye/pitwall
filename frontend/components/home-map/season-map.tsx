@@ -117,7 +117,7 @@ const HOLD_SCROLL_MS = 1600;
 // it keeps less from the window's sides (LENS.side), so a track in the first or last column stays whole in it
 const RIM = LENS.rim;
 const AIR = LENS.clear;
-// The night under the lens is magnified a little about its centre, so the lens reads as glass, not a hole
+// The night under the lens is magnified a little about its centre, as through a window's glass
 const MAGNIFY = LENS.magnify;
 // The lens moves on a critically damped spring (stiffness per second): it starts gently and lands without overshoot,
 // like something with weight; a phone's keeps up with the scroll
@@ -695,6 +695,7 @@ export function SeasonMap({
   onAsk,
   lit,
   litNow,
+  waiting,
   hold,
   onPoint,
   onOpen,
@@ -714,12 +715,14 @@ export function SeasonMap({
   lit: number[];
   /** The answer is still coming: each race lights as it's named, without a stagger. */
   litNow: boolean;
+  /** An answer is asked for and none of its words are in yet: the lens's rim pulses with the engineer's equalizer. */
+  waiting: boolean;
   /** A race name in the answer pointed at (track) or let go (null); a new object each time. */
   hold: { track: number | null } | null;
   onPoint: (track: number | null) => void;
   /** The lens has opened for the first time. */
   onOpen: () => void;
-  /** The engineer's line under the headline (its laptop copy: the lens opens after it). */
+  /** The engineer's line under the headline (its laptop copy: the off-season's tour waits for it). */
   line: string;
   /** The tracks its driver won, in round order: they light as it types. */
   wins: number[];
@@ -1454,8 +1457,9 @@ export function SeasonMap({
     <div
       ref={field}
       data-map-field=""
-      // Vertical drags scroll the page and two fingers still zoom it; a tap's feedback is the lens, so no grey flash
-      className="relative touch-pan-y touch-pinch-zoom overflow-hidden [-webkit-tap-highlight-color:transparent] min-[760px]:absolute min-[760px]:inset-0 min-[760px]:bottom-[var(--answer-grow,0px)] min-[1100px]:bottom-0"
+      // The browser's own pans and zooms all work (the map reads no drags: a zoomed-in reader pans sideways too); a
+      // tap's feedback is the lens, so no grey flash. A group, so the lens can show the keyboard's focus on a track
+      className="group/map relative touch-manipulation overflow-hidden [-webkit-tap-highlight-color:transparent] min-[760px]:absolute min-[760px]:inset-0 min-[760px]:bottom-[var(--answer-grow,0px)] min-[1100px]:bottom-0"
       style={height ? { height } : undefined}
     >
       {drawing && (
@@ -1471,7 +1475,7 @@ export function SeasonMap({
             chars={chars}
           />
           <NightMap drawing={drawing} uid={uid} parked={parked} kind={state.kind} svgRef={night} />
-          {/* The lens's glass: a floodlit middle, a darker rim, a thin light on its top edge. It, the ring, the label and
+          {/* The lens's glass: a floodlit middle, a darker rim, a shadow inside its top edge. It, the ring, the label and
               the night map take no CSS transitions: the loop writes them every frame, and reduced motion's global
               0.01ms transition (globals.css) made one per write, so a frame could show the label faded in but not yet
               moved, in the map's corner (the craft pass, round 3) */}
@@ -1498,6 +1502,20 @@ export function SeasonMap({
                 key={flash}
                 data-ring-flash=""
                 className="absolute inset-[2px] animate-ring-flash rounded-full border-[1.5px] border-pw-red motion-reduce:hidden"
+              />
+            )}
+            {/* The keyboard's focus on a track (its button is unseen, the lens is its ring): the click's red rim held,
+                2px, while the focus stays (the craft pass, round 4, critic 3's B6: focus looked like hover and the tour) */}
+            <span
+              data-ring-focus=""
+              className="absolute inset-[2px] hidden rounded-full border-2 border-pw-red group-has-[[data-track-list]_button:focus-visible]/map:block"
+            />
+            {waiting && (
+              // While the engineer thinks, the rim pulses red with its equalizer till the first words come (critic 3's
+              // B5); under reduced motion it holds, steady
+              <span
+                data-ring-wait=""
+                className="absolute inset-[2px] animate-ring-wait rounded-full border-[1.5px] border-pw-red motion-reduce:animate-none"
               />
             )}
           </div>

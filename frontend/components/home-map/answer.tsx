@@ -149,10 +149,12 @@ export function Answer({
       <div
         ref={scroller}
         // A drag at the answers' end doesn't carry on into the page. Tab reaches it, so the keyboard can scroll a long
-        // answer; focused, its ring is drawn inside and the fade lifts, since the fade's mask would hide the ring
+        // answer; focused, its ring is drawn inside (globals.css, focus ring 5) and the fade lifts, since the fade's mask
+        // would hide the ring (and so it does while a race name inside has the keyboard's focus, which the fade would dim)
+        data-ring-inside=""
         tabIndex={0}
         className={cn(
-          "min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-offset-[-2px] data-[more=true]:[mask-image:linear-gradient(to_bottom,black_calc(100%-40px),transparent)] focus-visible:data-[more=true]:[mask-image:none]",
+          "min-h-0 flex-1 overflow-y-auto overscroll-contain data-[more=true]:[mask-image:linear-gradient(to_bottom,black_calc(100%-40px),transparent)] focus-visible:data-[more=true]:[mask-image:none] has-[:focus-visible]:data-[more=true]:[mask-image:none]",
           page ? "mt-1 pr-2" : "mt-1.5",
         )}
       >
@@ -170,7 +172,7 @@ export function Answer({
             <p
               key="said"
               className={cn(
-                "whitespace-pre-line",
+                "whitespace-pre-line break-words",
                 page ? "text-[18px] leading-[1.5] text-pw-text" : "text-[16px] leading-relaxed text-pw-text",
               )}
             >

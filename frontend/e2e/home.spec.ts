@@ -181,6 +181,52 @@ test("the keyboard goes from track to track, and leaves the map at round 1 backw
   expect(await inMap()).toBe(false);
 });
 
+test("the keyboard's focus on a track shows on the lens: a red rim held while it stays, gone once it leaves the map", async ({
+  page,
+}) => {
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  const rim = page.locator("[data-ring-focus]");
+  await expect(rim).toBeHidden();
+  await page.getByRole("button", { name: /^Round 5, / }).focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: /^Round 6, / })).toBeFocused();
+  await expect(lensRound(page)).toHaveText(roundIs(6));
+  await expect(rim).toBeVisible();
+  expect(await rim.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe("rgb(217, 0, 27)");
+  // Tabbing on out of the map takes it away
+  await page.getByRole("button", { name: /^Round 23, / }).focus();
+  await page.keyboard.press("Tab");
+  await expect(rim).toBeHidden();
+});
+
+test("while the engineer thinks, the lens's rim pulses red, and it stops when the first words come", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route("**/api/v1/chat", async (route) => {
+    await held;
+    const events = [{ type: "token", data: "The race came down to the last stint." }, { type: "done" }];
+    await route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""),
+    });
+  });
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  const wait = page.locator("[data-ring-wait]");
+  await expect(wait).toHaveCount(0);
+  await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
+  await expect(wait).toHaveCount(1);
+  // Under reduced motion (these tests' default) it holds steady; with motion it pulses
+  expect(await wait.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect.poll(() => wait.evaluate((el) => getComputedStyle(el).animationName)).toBe("ring-wait");
+  release();
+  await expect(page.getByRole("log", { name: "Answers" })).toContainText("the last stint");
+  await expect(wait).toHaveCount(0);
+});
+
 test("a mouse that rests on a track and then moves to its neighbour moves the lens there", async ({ page }) => {
   await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
   // A phone has no mouse: its lens follows the scroll (the phone tests below)
@@ -266,6 +312,13 @@ test("the map runs down to the words; an answer opens from its top, and Hide or 
       .evaluateAll((paths) => Math.max(...paths.map((p) => p.getBoundingClientRect().bottom)));
     expect(top).toBeGreaterThan(lowest);
   }
+  // Tab reaches the answer, so the keyboard can scroll a long one; its ring is drawn inside, on the dark (polled: under
+  // reduced motion the ring still takes a 0.01ms transition, so a read in the same frame sees its starting values)
+  const ringOffset = (el: Element) =>
+    el.matches(":focus-visible") ? getComputedStyle(el).outlineOffset : "no focus ring";
+  await page.getByRole("button", { name: "Hide the answer" }).focus();
+  await page.keyboard.press("Tab");
+  await expect.poll(() => answers.locator("[data-more]").evaluate(ringOffset)).toBe("-2px");
   await page.getByRole("button", { name: "Hide the answer" }).click();
   await expect(answers).toHaveCount(0);
   // Focus stays with the reader: on a laptop in the question field; under 1100px, where Hide went with the answer, on
@@ -277,6 +330,16 @@ test("the map runs down to the words; an answer opens from its top, and Hide or 
   await expect(answers).toContainText("the last stint");
   await page.keyboard.press("Escape");
   await expect(answers).toHaveCount(0);
+  if (!wide) {
+    // Hide from the keyboard puts focus on the box: its ring is drawn inside it, on the dark (outside, white on the
+    // light page, it couldn't be seen)
+    await ask.click();
+    await expect(answers).toContainText("the last stint");
+    await page.getByRole("button", { name: "Hide the answer" }).press("Enter");
+    await expect(answers).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => document.activeElement?.id ?? "")).toBe("ask");
+    await expect.poll(() => page.locator("#ask").evaluate(ringOffset)).toBe("-2px");
+  }
 });
 
 test("a click on a track puts its question in the box (a tap on a phone)", async ({ page }) => {

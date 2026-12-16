@@ -187,9 +187,13 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   it's on brightens and its neighbours dim (150ms). The races an answer names light up (300ms, 80ms apart) and the ask
   box's offer fades in (180ms). A click pays off in three beats: its question types into the field line by line
   (200ms in 10 steps, then the second line in 160ms, 8 steps: the craft pass, round 3), a red line sweeps under the
-  field (300ms, then fades), and the lens's ring and the ask box's edge flash red once together (520ms). Under reduced
+  field (300ms, then fades), and the lens's ring and the ask box's edge flash red once together (520ms). While the
+  engineer thinks, from the ask till the answer's first words, the lens's rim pulses red in time with the equalizer
+  (1s each way), so the map waits with it (round 4, critic 3's B5); the keyboard's focus on a track holds the click's
+  red rim on the lens, 2px, while it stays (its button is unseen; the lens is its focus ring: round 4, B6). Under reduced
   motion nothing draws in, ripples, glides or tours: the rings and the lens are there from the first frame, the lens
-  jumps where it's sent, the named races fade in together, and nothing types in, sweeps, flashes or keys up.
+  jumps where it's sent, the named races fade in together, nothing types in, sweeps, flashes or keys up, and the
+  thinking rim holds steady.
 - **Motion (`motion/react`) is installed but unused.** Don't add page transitions or `whileHover` with it; new
   motion goes in GSAP.
 
@@ -324,7 +328,8 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   capitals); from 1100px inside the ask box, under its header, at speech size (Barlow 500 `clamp(21px, 1.75vw, 30px)`,
   white, two lines at every laptop size), so the line and the box read as one speaker (round 3, S1). The name of the
   driver whose wins it lights is set in their team's colour (the darker shade on the light page), the map's key (round
-  3, S3). Under the headline it starts with the radio chip (the ask box's, a size down); in the box the box's own chip
+  3, S3), where that colour reads as text at the line's size, 4.5:1 on its ground (round 4: Red Bull's, Ferrari's and
+  Audi's colours stay off the box, Cadillac's shade off the page; the name keeps the line's colour there). Under the headline it starts with the radio chip (the ask box's, a size down); in the box the box's own chip
   is its tag. Then the briefing's first line that doesn't repeat the headline (the off-season's CHAMPION line, else its
   TITLE line), then an invitation that says what a click asks (round 3, S5: "it" pointed at the title while a click
   asks about a race). In race week and after a race it names the race the lens parks on, as the field's offer does:

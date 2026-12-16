@@ -90,6 +90,16 @@
       opacity: 0;
     }
   }
+  /* While the engineer thinks, the lens's rim pulses red, in time with the equalizer's bars (a second each way) */
+  --animate-ring-wait: ring-wait 1s ease-in-out infinite alternate both;
+  @keyframes ring-wait {
+    from {
+      opacity: 0.2;
+    }
+    to {
+      opacity: 1;
+    }
+  }
   /* What the ask box offers fades in when it changes (the track the reader points at) */
   --animate-ask-offer: ask-offer 180ms ease-out both;
   @keyframes ask-offer {
@@ -252,8 +262,10 @@ html:has([data-home-map]) :is([data-shell], [data-home-map]) {
 html:has([data-home-map]) [data-shell] > div {
   max-width: none;
 }
-/* The ask box on the homepage stays dark: the shell's own values again */
+/* The ask box on the homepage stays dark: the shell's own values again, and dark scrollbars and form parts on it (the
+   page is light) */
 html:has([data-home-map]) [data-home-map] [data-dark] {
+  color-scheme: dark;
   --color-pw-ground: #0A0B0F;
   --color-pw-panel: #13151B;
   --color-pw-raised: #1A1D25;
@@ -333,6 +345,12 @@ html:has([data-home-map]) [data-home-map] [data-dark] {
 :root:not([data-tab-focus]) :is(input, textarea):focus-visible {
   outline: none;
 }
+/* 5. A dark surface on the light homepage (the ask box, the answer's scroller) draws the ring inside, on the dark:
+      outside, the white ring on the light page can't be seen. Outside every layer like the ring above, so it wins;
+      a Tailwind outline-offset class sits in a layer and loses to rule 3 */
+[data-ring-inside]:focus-visible {
+  outline-offset: -2px;
+}
 
 /* ── The new look's shapes and type (DESIGN.md) ── */
 /* Controls get slanted ends: --slant is the cut, 6 to 10px by size */
@@ -356,8 +374,8 @@ html:has([data-home-map]) [data-home-map] [data-dark] {
   background-image: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.07) 0 2px, transparent 2px 16px);
 }
 
-/* The homepage lens's glass (DESIGN.md, The homepage: the lens): a floodlit middle, a darker rim and a thin light on
-   its top edge, so it reads as glass over the map, not a hole cut in it */
+/* The homepage lens's glass (DESIGN.md, The homepage: the lens): a floodlit middle and a darker rim, the night seen
+   through a window cut into the map */
 @utility map-lens-glass {
   background-image:
     radial-gradient(circle at 50% 34%, color-mix(in srgb, var(--color-map-dusk) 60%, transparent), transparent 62%),

@@ -107,7 +107,10 @@ export function AskBox({
     <div
       id={ASK_BOX_ID}
       data-dark=""
-      // Focus can land on the box itself: where the answer inside it is put away with focus in it (home-map.tsx)
+      // Focus can land on the box itself: where the answer inside it is put away with focus in it (home-map.tsx). Its
+      // ring is drawn inside the box, on the dark (globals.css, focus ring 5): outside, the white ring on the light page
+      // couldn't be seen
+      data-ring-inside=""
       tabIndex={-1}
       onKeyDown={(e) => {
         if (e.key === "Escape" && thread) onHide();

@@ -1,5 +1,6 @@
 import { getCircuitMeta, circuitPaths } from "@/lib/constants/circuits";
 import { getTeamDarkHexColor, getTeamHexColor } from "@/lib/constants/teams";
+import { contrastRatio } from "@/lib/contrast";
 import { formatRaceDate, raceDay } from "@/lib/format";
 import type { Briefing, BriefingLine } from "@/lib/schemas/briefing";
 import type { RaceCalendarItem } from "@/lib/schemas/races";
@@ -932,20 +933,30 @@ export function engineerLine(
 /** A name as a whole word, as `raceNamer` and `winsOf` match names. */
 const wholeWord = (name: string) => new RegExp(`(?<![\\p{L}\\p{N}])${reEscape(name)}(?![\\p{L}\\p{N}])`, "u");
 
+/** The grounds the line's key name sits on (globals.css): the ask box's `map-ink` and the light page's `map-chalk`. */
+export const KEY_GROUNDS = { box: "#15171B", page: "#E6E8E8" } as const;
+
 /**
  * The map's key in the engineer's line (the craft pass, round 3, S3): the driver whose wins it lights, as the line
  * names them, so the words and the day map share one colour story. Their team's colour (for the dark ask box) and its
- * darker shade (for the light page, as the day map's lit wins settle). None when the line lights nothing or doesn't
- * name that driver.
+ * darker shade (for the light page, as the day map's lit wins settle), each only where it reads as text at the line's
+ * size, 4.5:1 (DESIGN.md: Red Bull's and Ferrari's colours only as large text, Audi's never); else null, and the name
+ * keeps the line's own colour. None when the line lights nothing or doesn't name that driver.
  */
 export function lineKey(
   text: string,
   wins: number[],
   tracks: MapTrack[],
-): { name: string; color: string; dark: string } | null {
+): { name: string; color: string | null; dark: string | null } | null {
   const winner = wins.length ? tracks[wins[0]]?.winner : null;
   if (!winner || !wholeWord(winner.surname).test(text)) return null;
-  return { name: winner.surname, color: tracks[wins[0]].color, dark: getTeamDarkHexColor(winner.teamRef) };
+  const color = tracks[wins[0]].color;
+  const dark = getTeamDarkHexColor(winner.teamRef);
+  return {
+    name: winner.surname,
+    color: contrastRatio(color, KEY_GROUNDS.box) >= 4.5 ? color : null,
+    dark: contrastRatio(dark, KEY_GROUNDS.page) >= 4.5 ? dark : null,
+  };
 }
 
 /** The line split round its key's name (its first mention), each part with where it starts in the line. */

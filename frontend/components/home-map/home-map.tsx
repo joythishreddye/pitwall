@@ -109,7 +109,7 @@ export function HomeMap({
     () => (lines ? engineerLine(lines, tracks, parkedTrack) : null),
     [lines, tracks, parkedTrack],
   );
-  // Its driver's name in their colour, the map's key (the darker shade on the light page)
+  // Its driver's name in their colour, the map's key (the darker shade on the light page), where that colour reads
   const key = useMemo(() => (line ? lineKey(line.text, line.wins, tracks) : null), [line, tracks]);
   const words = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -252,6 +252,7 @@ export function HomeMap({
             onAsk={fill}
             lit={lit}
             litNow={!!answer?.isStreaming}
+            waiting={!!answer?.isStreaming && !answer.content}
             hold={hold}
             onPoint={pointAt}
             onOpen={keyUp}
@@ -297,7 +298,7 @@ export function HomeMap({
                     text={line.text}
                     phoneText={line.phoneText}
                     className={LINE}
-                    lineKey={key && { name: key.name, color: key.dark }}
+                    lineKey={key?.dark ? { name: key.name, color: key.dark } : null}
                   />
                 )}
               </div>
@@ -344,7 +345,7 @@ export function HomeMap({
                   text={line.text}
                   phoneText={line.phoneText}
                   className={BOX_LINE}
-                  lineKey={key && { name: key.name, color: key.color }}
+                  lineKey={key?.color ? { name: key.name, color: key.color } : null}
                   chip={false}
                 />
               ) : (

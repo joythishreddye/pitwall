@@ -48,6 +48,7 @@ import {
   lensStack,
   engineerLine,
   lineKey,
+  KEY_GROUNDS,
   lineParts,
   lineEndAt,
   openingLine,
@@ -1042,6 +1043,29 @@ describe("lineKey", () => {
     expect(lineKey(text, [], tracks)).toBeNull();
     expect(lineKey(text, [0], tracks)).toBeNull();
     expect(lineKey("Antonellis everywhere.", [1], tracks)).toBeNull();
+  });
+
+  it("keeps a team's colour only where it reads as text: Red Bull, Ferrari and Audi not on the box, Cadillac's shade not on the page", () => {
+    const champ = (ref: string, team: string) =>
+      lineKey("Hadjar is the champion.", [0], mapTracks([race(1, 1, "Australian Grand Prix", "Albert Park", ["Hadjar", ref, team])]));
+    for (const [ref, team] of [
+      ["red_bull", "Red Bull"],
+      ["ferrari", "Ferrari"],
+      ["audi", "Audi"],
+    ]) {
+      expect(champ(ref, team)?.color).toBeNull();
+    }
+    expect(champ("cadillac", "Cadillac")?.dark).toBeNull();
+    // The rest keep theirs, and the name stays the key either way
+    expect(champ("mclaren", "McLaren")?.color).toBe(getTeamHexColor("mclaren"));
+    expect(champ("ferrari", "Ferrari")?.dark).toBe(getTeamDarkHexColor("ferrari"));
+    expect(champ("audi", "Audi")?.name).toBe("Hadjar");
+  });
+
+  it("checks against the grounds globals.css paints", () => {
+    const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
+    expect(css).toContain(`--color-map-ink: ${KEY_GROUNDS.box};`);
+    expect(css).toContain(`--color-map-chalk: ${KEY_GROUNDS.page};`);
   });
 });
 
