@@ -307,14 +307,16 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   capitals), wrapped pretty: the engineer's (the craft pass, round 2, his yes Dec 15). The radio chip (the ask box's,
   a size down), the briefing's first line that doesn't repeat the headline (the off-season's CHAMPION line, else its
   TITLE line), then "Click any track and ask me how it was won." once every track has a winner, "…ask me about it."
-  before (a race not run asks what to know before it; "Tap" on a phone). Off-season "The 2026 season, track by
+  before (a race not run asks what to know before it; "Tap" on a phone or a tablet without a fine pointer). Screen
+  readers hear it whole, as "Your AI race engineer: …". Off-season "The 2026 season, track by
   track." over "Antonelli is the 2026 champion. Click any track and ask me how it was won."; race week "Abu Dhabi,
   this Sunday." over its TITLE line ("Antonelli is champion: 111 points clear. Click any track and ask me about
   it."); after a race the briefing's title ("Verstappen wins in Abu Dhabi.", no winner's grid place) over its TITLE
   line. Past the briefing's validUntil with no fresh one, race week stops saying the race is on
   ("Abu Dhabi: checking for the latest.", the lens "Checking for the latest").
 - **The engineer's line is the one text that settles after 400ms.** It types in once from 1.4s, 45 characters a
-  second, over an unseen copy that holds its room (screen readers get it whole), as the races its driver won light
+  second, its chip keying up with the first word, over an unseen copy that holds its room (screen readers get it
+  whole), as the races its driver won light
   in round order: a glow in the team's colour settling into a heavier line in its darker shade (the calendar's
   winner its line names; none when it names no winner, or two it can't tell apart). The lens opens 300ms after it
   ends, or at once where the reader points. Under reduced motion it's all there at once.

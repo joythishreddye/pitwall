@@ -839,6 +839,8 @@ async function load(page: Page) {
 
 /** One frame of the opening, as the page shows it. */
 interface Frame {
+  /** The typed copy's radio chip's opacity: 0 until the first word. */
+  chip: number;
   /** How much of the line has typed in, in the copy that shows, and its whole length. */
   typed: number;
   full: number;
@@ -854,8 +856,10 @@ function read(page: Page): Promise<Frame> {
     const over = [...document.querySelectorAll("[data-line-over]")].find((o) => o.getClientRects().length > 0);
     const typed = over?.querySelector<HTMLElement>("[data-line-typed]");
     const ring = document.querySelector("[data-lens-ring]");
-    if (!typed || !ring) throw new Error(typed ? "no lens" : "no line typing in");
+    const chip = over?.querySelector("[data-line-chip]");
+    if (!typed || !ring || !chip) throw new Error(typed ? (chip ? "no lens" : "no chip") : "no line typing in");
     return {
+      chip: Number(getComputedStyle(chip).opacity),
       typed: typed.firstElementChild?.textContent?.length ?? 0,
       full: typed.dataset.text?.length ?? 0,
       on: [...document.querySelectorAll("[data-win][data-win-on]")].map((g) => Number(g.getAttribute("data-win"))),
@@ -890,6 +894,9 @@ test.describe("with motion", () => {
     expect(new Set(seen.map((s) => s.full))).toEqual(new Set([whole.length]));
     const done = seen.findIndex((s) => s.typed === s.full);
     expect([seen[23].typed, done > 23]).toEqual([0, true]); // nothing typed 1.2s in
+    // Its chip keys up with the first word, not alone under the headline as the map draws (frame 27 is 1400ms)
+    expect(seen.slice(0, 28).every((s) => s.chip === 0)).toBe(true);
+    expect(seen.at(-1)?.chip).toBe(1);
     const typed = seen.map((s) => s.typed);
     expect(typed).toEqual([...typed].sort((a, b) => a - b)); // never backwards
     expect(seen.slice(0, done).every((s) => s.ring === 0)).toBe(true); // the lens shut while it types

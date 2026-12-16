@@ -1322,6 +1322,8 @@ export function SeasonMap({
       for (const span of typed) {
         const text = span.dataset.text ?? "";
         const n = typedAt(since, text.length);
+        // From its first character the copy is typing: its chip keys up
+        span.parentElement?.toggleAttribute("data-typing", n > 0);
         const [shown, rest] = span.children;
         // The rest stays in, unseen, so the typed part wraps as the whole line does
         if (shown && rest && shown.textContent !== text.slice(0, n)) {
