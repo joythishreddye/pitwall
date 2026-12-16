@@ -5,13 +5,13 @@ import { API_BASE } from "@/lib/api-client";
 import { readerTimeZone } from "@/lib/time-zone";
 
 const OFFLINE_MESSAGE =
-  "Can't reach PitWall's race engineer right now. Try again in a minute.";
+  "Can't reach PitWall's race engineer right now. Try again.";
 
 // What a visitor reads when an answer fails for a reason the page can't name, in the engineer's own voice
 // (DESIGN.md): what happened, then what to do. Never a developer's error text.
 const NO_ANSWER_MESSAGE = "My answer didn't come through. Try asking again.";
 const CUT_OFF_MESSAGE = "My answer was cut off. Try asking again.";
-const UNKNOWN_FAILURE_MESSAGE = "I couldn't answer that just now. Try again in a minute.";
+const UNKNOWN_FAILURE_MESSAGE = "I couldn't answer that just now. Try again.";
 // A 429 is a refusal for a minute (a burst) or for the day (a reader's share, the day's answers), and the page
 // can't tell which (the API doesn't expose Retry-After), so the sentence promises neither
 const TOO_MANY_MESSAGE = "I've had too many questions for now. Try again later.";
