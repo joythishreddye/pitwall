@@ -261,8 +261,9 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   colour); its neighbours sit at 30% with no bloom. The lit track's outer rings and bloom reach past the 8px gap
   under the label's nearest line, and a tall track in the next row may reach its last; the words' night halo (a
   2 to 14px night text shadow) keeps both off the letters. The glass (`map-lens-glass`): a floodlit middle in `map-dusk`
-  #1C2638, a darker rim, a thin light on its top edge; a thin ink ring 5px outside it casts a soft shadow on the page,
-  and the band between them is chalk, so no line of the light page shows inside the ring (a hard step in the ring's
+  #1C2638, a darker rim, a shadow inside its top edge and a faint light at its foot; its edge is a 1.5px white rim with
+  the map running right up to it, and nothing casts a shadow on the page, so it reads as a window cut into the map, not
+  a disc laid on it (the craft pass, round 3: the ink ring and its drop shadow made a puck; hard steps in the rim's
   fill, not a second gradient). It keeps 24px of air from the top bar, the headline's capitals (or the answer's surface in
   their place) and the ask box, measured round the circle, and 12px from the window's sides. On a laptop the rows and the
   grid's edges are placed so a lens on its track is never pushed off it; on a phone it slides in from the window's
@@ -336,7 +337,9 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   second, its chip keying up with the first word, over an unseen copy that holds its room (screen readers get it
   whole), as the races its driver won light
   in round order: a glow in the team's colour settling into a heavier line in its darker shade (the calendar's
-  winner its line names; none when it names no winner, or two it can't tell apart). The lens opens 300ms after it
+  winner its line names; none when it names no winner, or two it can't tell apart). While an answer lights its races
+  the wins step back to plain ink (300ms), so only the answer's races glow, and they come back when it's put away,
+  without the entrance (the craft pass, round 3, S3). The lens opens 300ms after it
   ends, or at once where the reader points. Under reduced motion it's all there at once.
 - **The ask box,** bottom right from 1100px, growing with the window (`clamp(540px, 40vw, 780px)`: 576px at 1440, 764px
   at 1910; it stayed 540px at every laptop size until round 3, S1), the headline's cell stretched to its height so the
@@ -344,7 +347,8 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   (Barlow Condensed 700 italic, 18px, white, after the red radio chip), "Open the chat" (to `/chat`), from 1100px the
   engineer's line (above; unseen while an answer is open, its room kept, so the box never changes height) and a
   question field two lines tall whatever it offers (19px, 17px on a phone), so the box never changes height under a
-  moving lens, with a red slanted Ask as tall as the field (its slant 17px, 16px on a phone: the same angle at that
+  moving lens, one line of it on the field's middle, level with Ask's word, two filling it (round 3, L5), with a red
+  slanted Ask as tall as the field (its slant 17px, 16px on a phone: the same angle at that
   height, past the 6 to 10px of the shell's smaller controls). It offers a question an empty
   Ask sends: the briefing's first in the off-season, the parked race's own in race week and after a race ("How did
   Verstappen win the 2026 Abu Dhabi Grand Prix?", one step past what the headline says). With an answer open it offers
@@ -354,7 +358,8 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   laptop's mouse may rest on the track it clicked): then it's still "Ask a follow-up". A click on a track puts that question in the field as text, typing in line by line (a cover in
   the field's colour over each line, drawn off it in steps: 200ms, then 160ms for the second), and a 2px red line
   sweeps under the field (300ms, then fades) as the box's edge flashes red with the lens's ring (none of it under
-  reduced motion). After a failed answer the question comes back in the field and
+  reduced motion). While an answer comes, Ask stays red and carries the engineer's equalizer over its word
+  (round 3, L5: dark on the box, it read as gone). After a failed answer the question comes back in the field and
   Ask reads Retry. The top bar's ASK on `/` puts the cursor in the field. The chat is called only when someone asks.
 - **The answer opens on the ask box's dark material** (the craft pass, Dec 14; round 3, S2: one answer surface at
   every size, attached to the box). On a laptop it takes the headline's place: the headline keeps its room unseen, so

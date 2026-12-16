@@ -113,6 +113,10 @@ test("off-season: the season's 23 tracks, one headline, one line and the ask box
   await expect(page.locator('section[aria-labelledby="hero-heading"]')).toHaveCount(0);
   await expect(page.getByText("FINAL STANDINGS")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Open the race" })).toHaveCount(0);
+  // The lens is a window cut into the map: a white rim, no ink ring and no shadow on the page (the craft pass, round 3)
+  const ring = page.locator("[data-lens-ring]");
+  await expect(ring).toHaveCSS("box-shadow", "none");
+  await expect(ring).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
   await page.waitForLoadState("networkidle");
   expect(seen.chat).toEqual([]);
   expect(seen.errors).toEqual([]);
@@ -699,6 +703,8 @@ test("the engineer points back: an answer's races light their tracks, and a race
   await expect(vegas).toBeVisible();
   // Both races it names are lit on the map; "Norris" and "Verstappen" name none
   await expect(page.locator("[data-lit]")).toHaveCount(2);
+  // ...and the champion's wins step back, so only the answer's races glow (the craft pass, round 3, S3)
+  await expect(page.locator("[data-wins]")).toHaveCSS("opacity", "0");
   // Each in the lens's material: its silhouette feathered and painted the glass's dusk night, from the map's own
   // filter and gradient (the ids carry the map's id, so two maps never share one)
   const filter = await page.locator("[data-lit] g[filter]").first().getAttribute("filter");
@@ -730,9 +736,10 @@ test("the engineer points back: an answer's races light their tracks, and a race
     await page.mouse.move(5, 5);
     await expect(box(page)).toHaveAttribute("placeholder", "Ask a follow-up");
   }
-  // Put away, the answer takes its lit races with it
+  // Put away, the answer takes its lit races with it, and the champion's wins come back
   await page.getByRole("button", { name: "Hide the answer" }).click();
   await expect(page.locator("[data-lit]")).toHaveCount(0);
+  await expect(page.locator("[data-wins]")).toHaveCSS("opacity", "1");
 });
 
 test("the ask box offers the question of the track the mouse rests on, and its own once the mouse leaves", async ({
@@ -818,12 +825,56 @@ test("the ask box's field is two lines tall whatever it offers, and Ask is as ta
   const rest = await sizes();
   expect(rest?.field).toBeCloseTo(rest?.twoLines ?? 0, 0);
   expect(rest?.ask).toBeCloseTo(rest?.field ?? 0, 0);
+  // What the field shows sits level with Ask's word: one line on the field's middle, two filling it from its top (the
+  // craft pass, round 3, L5: a one-line offer sat 13px above Ask's word)
+  const level = () =>
+    page.locator("#ask").evaluate((el) => {
+      const text = el.querySelector("[data-field-text]");
+      const word = el.querySelector('button[type="submit"] > span > span');
+      const input = el.querySelector("textarea");
+      if (!text || !word || !input) return null;
+      const rects = [...text.getClientRects()].filter((r) => r.width > 1);
+      const top = Math.min(...rects.map((r) => r.top));
+      const bottom = Math.max(...rects.map((r) => r.bottom));
+      const w = word.getBoundingClientRect();
+      const lh = parseFloat(getComputedStyle(input).lineHeight);
+      return {
+        lines: new Set(rects.map((r) => Math.round(r.top))).size,
+        off: Math.abs((top + bottom) / 2 - (w.top + w.height / 2)),
+        // The field's own text sits where the mirror's does: one line half a line lower
+        pad: Math.round(parseFloat(getComputedStyle(input).paddingTop) - 15),
+        half: Math.round(lh / 2),
+      };
+    });
+  const check = async () => {
+    await expect.poll(async () => (await level())?.off ?? 99).toBeLessThan(2);
+    const m = await level();
+    expect(m?.pad).toBe(m?.lines === 1 ? m.half : 0);
+  };
+  await check();
   if (phone(page)) return;
-  // Round 1's question takes two lines; the box keeps its height
+  // Round 1's question (two lines in the box at 1440); the box keeps its height
   const [x, y] = await trackMiddle(page, 0);
   await page.mouse.move(x, y, { steps: 4 });
   await expect(box(page)).toHaveAttribute("placeholder", /Australian Grand Prix/);
   expect((await sizes())?.box).toBeCloseTo(rest?.box ?? 0, 0);
+  await check();
+  if ((page.viewportSize()?.width ?? 0) >= 1100) expect((await level())?.lines).toBe(2);
+});
+
+// The craft pass, round 3 (L5): while an answer came, Ask went dark on the dark box and read as gone
+test("while an answer comes, Ask stays red and carries the engineer's equalizer, keeping its name and width", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/chat", () => new Promise(() => {}));
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  const ask = page.locator("#ask").getByRole("button", { name: "Ask" });
+  const width = (await ask.boundingBox())?.width ?? 0;
+  await ask.click();
+  await expect(ask).toHaveAttribute("aria-disabled", "true");
+  await expect(ask.locator("svg")).toBeVisible();
+  await expect(ask.locator(":scope > span")).toHaveCSS("background-color", "rgb(217, 0, 27)");
+  expect((await ask.boundingBox())?.width).toBeCloseTo(width, 0);
 });
 
 // The answer's Hide sat up to 425px from the question it closes (L9), and a two-line question left about four lines

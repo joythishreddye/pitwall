@@ -1,7 +1,9 @@
 "use client";
 
+import { useEffect, useLayoutEffect, useRef } from "react";
 import Link from "next/link";
 import { Radio, X } from "lucide-react";
+import { WaveformIndicator } from "@/components/chat/WaveformIndicator";
 import { SlantFace } from "@/components/ui/slant-face";
 import { ASK_BOX_ID } from "@/lib/home";
 import { cn } from "@/lib/utils";
@@ -11,6 +13,17 @@ export function answerHeight(box: Element): number {
   let h = 0;
   for (const part of box.querySelectorAll<HTMLElement>(':scope > [data-thread]')) h += part.offsetHeight;
   return h;
+}
+
+/**
+ * Marks the field one line or two (`data-lines`), counted from the mirror's text, so one line can sit on its middle:
+ * the distinct tops of its line boxes, leaving out empty ones (a wrapped line can end in one of its own).
+ */
+function markLines(field: HTMLElement | null, text: HTMLElement | null) {
+  if (!field || !text) return;
+  const tops = new Set<number>();
+  for (const r of text.getClientRects()) if (r.width > 1) tops.add(Math.round(r.top));
+  field.dataset.lines = tops.size > 1 ? "2" : "1";
 }
 
 /**
@@ -64,6 +77,20 @@ export function AskBox({
   // The failed question stands in the field until the reader changes it
   const value = draft || failed || "";
   const retry = !!failed && value === failed;
+
+  // One line of text sits on the field's middle line, level with Ask; two fill the field (the craft pass, round 3, L5:
+  // a one-line offer sat 13px above Ask's word). Counted from the mirror, which always holds what the field shows: after
+  // each change, before it's drawn, and as the box's width changes. Unmarked (before the page is live) counts as one
+  const field = useRef<HTMLDivElement>(null);
+  const shown = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => markLines(field.current, shown.current), [value, placeholder]);
+  useEffect(() => {
+    const el = field.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => markLines(el, shown.current));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const submit = (event?: React.FormEvent) => {
     event?.preventDefault();
@@ -142,14 +169,19 @@ export function AskBox({
         </label>
         {/* The field is two lines tall whatever it offers (a race's question wraps), so the box never changes height
             under a moving lens; the mirror behind it shows what's offered while the field is empty, fading in when the
-            offer changes */}
-        <div className="relative grid min-w-0 flex-1 [&>*]:col-start-1 [&>*]:row-start-1">
+            offer changes. One line is moved down half a line, onto the field's middle (`data-lines`) */}
+        <div ref={field} className="group/field relative grid min-w-0 flex-1 [&>*]:col-start-1 [&>*]:row-start-1">
           <span
             key={value ? "" : placeholder}
             aria-hidden="true"
-            className={`pointer-events-none line-clamp-2 h-[calc(2lh+30px)] px-4 py-[15px] text-[17px] leading-[1.4] break-words whitespace-pre-wrap md:text-[19px] ${value ? "invisible" : "animate-ask-offer text-pw-placeholder"}`}
+            className={cn(
+              "pointer-events-none line-clamp-2 h-[calc(2lh+30px)] px-4 pt-[calc(15px+0.5lh)] pb-[15px] text-[17px] leading-[1.4] break-words whitespace-pre-wrap group-data-[lines=2]/field:pt-[15px] md:text-[19px]",
+              value ? "invisible" : "animate-ask-offer text-pw-placeholder",
+            )}
           >
-            {value || placeholder}{" "}
+            <span ref={shown} data-field-text="">
+              {value || placeholder}
+            </span>{" "}
           </span>
           {filled > 0 &&
             // A click on a track put its question here, whole: it types in line by line, a cover in the field's colour
@@ -163,7 +195,10 @@ export function AskBox({
                 data-ask-type=""
                 className={cn(
                   "pointer-events-none absolute right-0 left-4 h-[1lh] origin-right bg-pw-raised-2 text-[17px] leading-[1.4] motion-reduce:hidden md:text-[19px]",
-                  n ? "top-[calc(15px+1lh)] animate-ask-type-next" : "top-[15px] animate-ask-type",
+                  // Over the text's lines wherever they sit: one line on the field's middle, two filling it
+                  n
+                    ? "top-[calc(15px+1.5lh)] animate-ask-type-next group-data-[lines=2]/field:top-[calc(15px+1lh)]"
+                    : "top-[calc(15px+0.5lh)] animate-ask-type group-data-[lines=2]/field:top-[15px]",
                 )}
               />
             ))}
@@ -195,7 +230,7 @@ export function AskBox({
             // Enter asks, so a phone's keyboard labels its key Send
             enterKeyHint="send"
             placeholder={placeholder}
-            className="h-[calc(2lh+30px)] resize-none overflow-y-auto bg-transparent px-4 py-[15px] text-[17px] leading-[1.4] text-pw-strong placeholder:text-transparent md:text-[19px]"
+            className="h-[calc(2lh+30px)] resize-none overflow-y-auto bg-transparent px-4 pt-[calc(15px+0.5lh)] pb-[15px] text-[17px] leading-[1.4] text-pw-strong group-data-[lines=2]/field:pt-[15px] placeholder:text-transparent md:text-[19px]"
           />
         </div>
         <button
@@ -206,8 +241,18 @@ export function AskBox({
           aria-disabled={busy}
           className="group flex shrink-0 cursor-pointer font-display text-[20px] font-extrabold tracking-[0.04em] text-pw-on-red [--slant:16px] aria-disabled:cursor-not-allowed md:[--slant:17px]"
         >
-          <SlantFace start className="justify-center bg-pw-red pr-[26px] pl-[32px] group-aria-disabled:bg-pw-raised">
-            {retry ? "Retry" : "Ask"}
+          <SlantFace start className="justify-center bg-pw-red pr-[26px] pl-[32px]">
+            {/* While the answer comes it stays red and carries the engineer's equalizer over its word, which keeps the
+                button's width and name (dark on the dark box, it read as gone: the craft pass, round 3, L5) */}
+            <span className={cn("relative", busy && "text-transparent")}>
+              {retry ? "Retry" : "Ask"}
+              {busy && (
+                <WaveformIndicator
+                  isAnimating
+                  className="absolute top-1/2 left-1/2 h-4 w-[31px] -translate-x-1/2 -translate-y-1/2 text-pw-on-red"
+                />
+              )}
+            </span>
           </SlantFace>
         </button>
       </form>

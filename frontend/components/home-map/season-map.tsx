@@ -304,8 +304,8 @@ function NightTrack({
  * running past the widest (ENTRANCE); keyed by ring and round, so a new layout moves them without playing it again.
  * The races the engineer's line's driver won light as the line types (`wins`, `data-win`: the line's clock sets
  * `data-win-on` at each one's `data-at`): a glow in the team's colour settling into a heavier line in its darker
- * shade, under the lit races, so an answer's silhouette covers a win it names. Drawn again only when the layout, the
- * wins or the lit races change.
+ * shade, under the lit races, so an answer's silhouette covers a win it names; while an answer lights any races, the
+ * wins step back (`data-quiet`). Drawn again only when the layout, the wins or the lit races change.
  */
 const DayMap = memo(function DayMap({
   drawing,
@@ -408,33 +408,41 @@ const DayMap = memo(function DayMap({
           />
         </g>
       ))}
-      {wins.map((track, i) => {
-        const k = kOf.get(track);
-        const p = k == null ? undefined : placed[k];
-        if (!p?.t.winner) return null;
-        const href = `#${uid}-t${p.t.round}`;
-        const team = p.t.winner.teamRef;
-        return (
-          <g
-            key={`win-${p.t.round}`}
-            data-win={p.t.round}
-            data-at={at[i]}
-            transform={place(p.c, p.box)}
-            fill="none"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            className="group opacity-0 transition-opacity duration-500 ease-out data-win-on:opacity-100 motion-reduce:opacity-100"
-          >
-            <use
-              href={href}
-              style={{ stroke: getTeamHexColor(team) }}
-              strokeWidth={px(p.c, lw * 5)}
-              className="opacity-0 motion-safe:group-data-win-on:animate-map-win-glow"
-            />
-            <use href={href} style={{ stroke: getTeamDarkHexColor(team) }} strokeWidth={px(p.c, lw * 1.8)} />
-          </g>
-        );
-      })}
+      {/* The champion's wins step back while an answer lights its races, so only the answer's glow; they come back,
+          without the entrance, when it's put away (the craft pass, round 3, S3) */}
+      <g
+        data-wins=""
+        data-quiet={lit.length ? "" : undefined}
+        className="transition-opacity duration-300 ease-out data-quiet:opacity-0 motion-reduce:transition-none"
+      >
+        {wins.map((track, i) => {
+          const k = kOf.get(track);
+          const p = k == null ? undefined : placed[k];
+          if (!p?.t.winner) return null;
+          const href = `#${uid}-t${p.t.round}`;
+          const team = p.t.winner.teamRef;
+          return (
+            <g
+              key={`win-${p.t.round}`}
+              data-win={p.t.round}
+              data-at={at[i]}
+              transform={place(p.c, p.box)}
+              fill="none"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              className="group opacity-0 transition-opacity duration-500 ease-out data-win-on:opacity-100 motion-reduce:opacity-100"
+            >
+              <use
+                href={href}
+                style={{ stroke: getTeamHexColor(team) }}
+                strokeWidth={px(p.c, lw * 5)}
+                className="opacity-0 motion-safe:group-data-win-on:animate-map-win-glow"
+              />
+              <use href={href} style={{ stroke: getTeamDarkHexColor(team) }} strokeWidth={px(p.c, lw * 1.8)} />
+            </g>
+          );
+        })}
+      </g>
       {placed.map(({ c, t, track, box }) => {
         const n = rank.get(track);
         const href = `#${uid}-t${t.round}`;
@@ -1469,17 +1477,19 @@ export function SeasonMap({
             ref={ring}
             data-lens-ring=""
             aria-hidden="true"
-            // A chalk band from the night's edge to the ring (--lens-r, from the loop): no line of the light page shows
-            // between them (the craft pass, round 2)
-            className="pointer-events-none absolute top-0 left-0 rounded-full border-[1.5px] border-map-ink transition-none bg-[radial-gradient(circle_closest-side,transparent_calc(var(--lens-r,999px)-0.5px),var(--color-map-chalk)_var(--lens-r,999px))] opacity-0 shadow-[0_18px_38px_-14px_color-mix(in_srgb,var(--color-map-night)_55%,transparent)]"
+            // The cut's edge: a 1.5px white rim on the night's edge (--lens-r, from the loop; hard steps, starting half a
+            // pixel inside the night so no seam shows), the map running right up to it, and no shadow on the page, so the
+            // lens reads as a window cut into the map, not a disc laid on it (the craft pass, round 3, L3). Its border
+            // keeps the ring's size, unseen
+            className="pointer-events-none absolute top-0 left-0 rounded-full border-[1.5px] border-transparent transition-none bg-[radial-gradient(circle_closest-side,transparent_calc(var(--lens-r,999px)-0.5px),var(--color-white)_calc(var(--lens-r,999px)-0.5px),var(--color-white)_calc(var(--lens-r,999px)+1.5px),transparent_calc(var(--lens-r,999px)+1.5px))] opacity-0"
           >
             {flash > 0 && (
-              // A click on a track: the ring flashes red once over its ink edge (keyed, so each click plays it again;
-              // none under reduced motion)
+              // A click on a track: the rim flashes red once (keyed, so each click plays it again; none under reduced
+              // motion). Inset 2px from the ring's padding box (the night's edge plus 3.5px), so it lies on the rim
               <span
                 key={flash}
                 data-ring-flash=""
-                className="absolute -inset-[1.5px] animate-ring-flash rounded-full border-[1.5px] border-pw-red motion-reduce:hidden"
+                className="absolute inset-[2px] animate-ring-flash rounded-full border-[1.5px] border-pw-red motion-reduce:hidden"
               />
             )}
           </div>
