@@ -63,9 +63,11 @@
       opacity: 0;
     }
   }
-  /* ...and its question types in: a cover in the field's colour drawn off the words left to right, in steps (the value
-     is whole from the start, so Enter mid-way asks all of it) */
-  --animate-ask-type: ask-type 300ms steps(14, end) both;
+  /* ...and its question types in, line by line: a cover in the field's colour over each line, drawn off its words left
+     to right in steps, the second line's once the first's is done (the value is whole from the start, so Enter mid-way
+     asks all of it). One wipe across both lines read as a curtain (the craft pass, round 3, B3) */
+  --animate-ask-type: ask-type 200ms steps(10, end) both;
+  --animate-ask-type-next: ask-type 160ms steps(8, end) 200ms both;
   @keyframes ask-type {
     from {
       transform: scaleX(1);

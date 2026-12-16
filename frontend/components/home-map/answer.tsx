@@ -127,11 +127,11 @@ export function Answer({
         {question &&
           (page ? (
             // One line where it fits, so the answer under it gets about six lines
-            <h2 className="line-clamp-2 font-display text-[clamp(22px,1.65vw,26px)] leading-[1.05] font-extrabold tracking-[-0.01em] text-balance text-pw-strong">
+            <h2 className="line-clamp-2 min-w-0 font-display text-[clamp(22px,1.65vw,26px)] leading-[1.05] font-extrabold tracking-[-0.01em] text-balance break-words text-pw-strong">
               {question.content}
             </h2>
           ) : (
-            <p className="font-display text-[16px] leading-tight font-bold tracking-[0.03em] text-pw-strong">
+            <p className="min-w-0 font-display text-[16px] leading-tight font-bold tracking-[0.03em] break-words text-pw-strong">
               {question.content}
             </p>
           ))}
@@ -148,9 +148,11 @@ export function Answer({
       </div>
       <div
         ref={scroller}
-        // A drag at the answers' end doesn't carry on into the page
+        // A drag at the answers' end doesn't carry on into the page. Tab reaches it, so the keyboard can scroll a long
+        // answer; focused, its ring is drawn inside and the fade lifts, since the fade's mask would hide the ring
+        tabIndex={0}
         className={cn(
-          "min-h-0 flex-1 overflow-y-auto overscroll-contain data-[more=true]:[mask-image:linear-gradient(to_bottom,black_calc(100%-40px),transparent)]",
+          "min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-offset-[-2px] data-[more=true]:[mask-image:linear-gradient(to_bottom,black_calc(100%-40px),transparent)] focus-visible:data-[more=true]:[mask-image:none]",
           page ? "mt-1 pr-2" : "mt-1.5",
         )}
       >

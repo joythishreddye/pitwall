@@ -17,7 +17,8 @@ export function answerHeight(box: Element): number {
  * The engineer's ask box on the homepage map: dark on the light page (data-dark keeps the shell's dark colours). The
  * page owns the thread (home-map.tsx): on a laptop the answer takes the headline's place, so this box is the
  * question field alone; under 1100px the answer opens inside it (`thread`). A click on a track fills the field with
- * that race's question, which types in as a red line sweeps under it. An empty field asks what it offers
+ * that race's question, which types in line by line as a red line sweeps under it and the box's edge flashes red with
+ * the lens's ring. An empty field asks what it offers
  * (`placeholder`, which fades in when it changes: the track the reader points at) when that's a question
  * (`askable`); after a failed ask the question comes back as text and the button reads Retry. From 1100px the
  * engineer's line sits inside, under the header, at speech size (`line`: the craft pass, round 3, S1), so the line and
@@ -79,10 +80,12 @@ export function AskBox({
     <div
       id={ASK_BOX_ID}
       data-dark=""
+      // Focus can land on the box itself: where the answer inside it is put away with focus in it (home-map.tsx)
+      tabIndex={-1}
       onKeyDown={(e) => {
         if (e.key === "Escape" && thread) onHide();
       }}
-      className="scroll-mt-4 bg-map-ink px-4 pt-3 pb-4 font-body text-pw-text md:px-5 md:pb-5"
+      className="relative scroll-mt-4 bg-map-ink px-4 pt-3 pb-4 font-body text-pw-text md:px-5 md:pb-5"
     >
       <div className="flex items-center justify-between gap-3">
         <p className="flex items-center gap-2.5 font-display text-[17px] font-bold tracking-[0.07em] text-pw-strong italic md:text-[18px]">
@@ -114,6 +117,7 @@ export function AskBox({
               type="button"
               onClick={onHide}
               aria-label="Hide the answer"
+              data-hide=""
               // On a laptop the answer sits in the headline's place, with its own Hide
               className="-mr-2.5 flex h-11 w-11 cursor-pointer items-center justify-center text-pw-muted transition-colors duration-100 ease-out hover:text-pw-strong min-[1100px]:hidden"
             >
@@ -147,17 +151,22 @@ export function AskBox({
           >
             {value || placeholder}{" "}
           </span>
-          {filled > 0 && (
-            // A click on a track put its question here, whole: it types in, a cover in the field's colour drawn off
-            // the words left to right in steps (a cover, not a clip, so the focus ring stays whole). Before the sweep,
-            // so the sweep's red line runs over it (neither under reduced motion)
-            <span
-              key={`type-${filled}`}
-              aria-hidden="true"
-              data-ask-type=""
-              className="pointer-events-none absolute inset-y-0 right-0 left-4 origin-right animate-ask-type bg-pw-raised-2 motion-reduce:hidden"
-            />
-          )}
+          {filled > 0 &&
+            // A click on a track put its question here, whole: it types in line by line, a cover in the field's colour
+            // over each line (one line tall in the field's own type) drawn off its words left to right in steps, the
+            // second once the first is done (a cover, not a clip, so the focus ring stays whole). Before the sweep, so
+            // the sweep's red line runs over them (neither under reduced motion)
+            [0, 1].map((n) => (
+              <span
+                key={`type-${filled}-${n}`}
+                aria-hidden="true"
+                data-ask-type=""
+                className={cn(
+                  "pointer-events-none absolute right-0 left-4 h-[1lh] origin-right bg-pw-raised-2 text-[17px] leading-[1.4] motion-reduce:hidden md:text-[19px]",
+                  n ? "top-[calc(15px+1lh)] animate-ask-type-next" : "top-[15px] animate-ask-type",
+                )}
+              />
+            ))}
           {filled > 0 && (
             // ...and a red line sweeps under the field and fades
             <span
@@ -183,6 +192,8 @@ export function AskBox({
               }
             }}
             maxLength={2000}
+            // Enter asks, so a phone's keyboard labels its key Send
+            enterKeyHint="send"
             placeholder={placeholder}
             className="h-[calc(2lh+30px)] resize-none overflow-y-auto bg-transparent px-4 py-[15px] text-[17px] leading-[1.4] text-pw-strong placeholder:text-transparent md:text-[19px]"
           />
@@ -200,6 +211,18 @@ export function AskBox({
           </SlantFace>
         </button>
       </form>
+
+      {filled > 0 && (
+        // ...and the box's edge flashes red at the instant the lens's ring does, the same flash, so the click reads as
+        // handing its question over (the craft pass, round 3, B2). Last, so it's drawn over the field (keyed: each
+        // click plays it again; none under reduced motion)
+        <span
+          key={`edge-${filled}`}
+          aria-hidden="true"
+          data-ask-flash=""
+          className="pointer-events-none absolute inset-0 animate-ring-flash border-2 border-pw-red motion-reduce:hidden"
+        />
+      )}
     </div>
   );
 }

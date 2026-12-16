@@ -4,6 +4,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { DataLinkDown } from "@/components/data-link-down";
 import { ScannerLine } from "@/components/ui/scanner-line";
 import { stripMarkdown } from "@/lib/format";
+import { ASK_BOX_ID } from "@/lib/home";
 import { useChat } from "@/lib/hooks/use-chat";
 import { useRaceCalendar, useRaceDetail } from "@/lib/hooks/use-races";
 import type { Briefing, PodiumPicture } from "@/lib/schemas/briefing";
@@ -201,6 +202,14 @@ export function HomeMap({
     hide();
     input.current?.focus({ preventScroll: true });
   };
+  // Under 1100px the answer and its Hide sit inside the box, so putting it away would drop focus held in them to the
+  // page's top: it stays in the box, on the box itself (not its field, which on a phone opens the keyboard)
+  const hideFromBox = () => {
+    const box = document.getElementById(ASK_BOX_ID);
+    const lost = !!document.activeElement?.closest(`#${ASK_BOX_ID} :is([data-thread], [data-hide])`);
+    hide();
+    if (lost) box?.focus({ preventScroll: true });
+  };
   // The field offers the question of the track the reader points at (not the one just answered: a phone's tap holds
   // its track); else, with an answer open, it invites a follow-up; before one, it offers a question an empty Ask sends
   // (once the season is in: till then, plain words)
@@ -216,7 +225,7 @@ export function HomeMap({
       tracks={tracks}
       busy={chat.isLoading}
       error={chat.error}
-      onHide={variant === "page" ? hideFromPage : hide}
+      onHide={variant === "page" ? hideFromPage : hideFromBox}
       onPoint={point}
       variant={variant}
     />
@@ -320,7 +329,7 @@ export function HomeMap({
             busy={chat.isLoading}
             failed={chat.error && question ? question.content : null}
             thread={open ? thread("box") : null}
-            onHide={hide}
+            onHide={hideFromBox}
             inputRef={input}
             filled={filled}
             keyed={keyed}

@@ -970,6 +970,17 @@ export function SeasonMap({
       }
       return out;
     };
+    /**
+     * A phone's sticky ask box at rest, in the field's px: the lens keeps its air from it, so on a short phone the first
+     * screen's lens slides up off the first track a little rather than run under the box (the craft pass, round 3, S4:
+     * 3px under it at 360x780). Raised by an answer, the box is left out: the label turns over the centre instead.
+     */
+    const restingAsk = (fr: DOMRect): Obstacle[] => {
+      const box = document.getElementById(ASK_BOX_ID);
+      if (!box || box.querySelector(":scope > [data-thread]")) return [];
+      const b = box.getBoundingClientRect();
+      return b.width > 0 ? [{ left: b.left - fr.left, right: b.right - fr.left, top: b.top - fr.top }] : [];
+    };
     // One lens for this window and point of the year: big enough for every label it may show, inside the room the
     // map leaves it (between the top bar and the headline, with air). A laptop's came with its layout
     const sizeLens = () => {
@@ -1262,14 +1273,15 @@ export function SeasonMap({
       setBright(order[n]);
 
       const R = st.R;
-      // Drawn clear of the edges and the words, with air; a phone's slid up off its track turns its label over the
-      // centre. A laptop's is laid out so it isn't pushed off its track
+      // Drawn clear of the edges and the words, with air. A phone's only ever slides up, off its track, to keep clear of
+      // the resting ask box (never down off the column's top); its label turns over the centre only to clear a raised
+      // box (below). A laptop's is laid out so it isn't pushed off its track
       const fr = el.getBoundingClientRect();
       const spot = phone
-        ? lensPlace(lens, R + RIM + AIR, R, fieldWidth, [])
+        ? lensPlace(lens, R + RIM + AIR, R, fieldWidth, restingAsk(fr))
         : lensPlace(lens, R + RIM + AIR, R, fieldWidth, obstacles(fr), R + RIM + LENS.side);
       const lx = spot.x;
-      const ly = phone ? lens.y : spot.y;
+      const ly = phone ? Math.min(lens.y, spot.y) : spot.y;
       // Nothing is drawn until the lens has a size and a place (a measure before the page settles could give none)
       if (!(Number.isFinite(R) && R > 0 && Number.isFinite(lx) && Number.isFinite(ly))) {
         raf = requestAnimationFrame(frame);
@@ -1426,7 +1438,8 @@ export function SeasonMap({
     <div
       ref={field}
       data-map-field=""
-      className="relative touch-pan-y overflow-hidden min-[760px]:absolute min-[760px]:inset-0 min-[760px]:bottom-[var(--answer-grow,0px)] min-[1100px]:bottom-0"
+      // Vertical drags scroll the page and two fingers still zoom it; a tap's feedback is the lens, so no grey flash
+      className="relative touch-pan-y touch-pinch-zoom overflow-hidden [-webkit-tap-highlight-color:transparent] min-[760px]:absolute min-[760px]:inset-0 min-[760px]:bottom-[var(--answer-grow,0px)] min-[1100px]:bottom-0"
       style={height ? { height } : undefined}
     >
       {drawing && (

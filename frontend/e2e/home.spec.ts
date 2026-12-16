@@ -264,6 +264,10 @@ test("the map runs down to the words; an answer opens from its top, and Hide or 
   }
   await page.getByRole("button", { name: "Hide the answer" }).click();
   await expect(answers).toHaveCount(0);
+  // Focus stays with the reader: on a laptop in the question field; under 1100px, where Hide went with the answer, on
+  // the box itself (on a phone a focused field would open the keyboard)
+  const wide = (page.viewportSize()?.width ?? 0) >= 1100;
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id ?? "")).toBe(wide ? "ask-input" : "ask");
   // The next question brings the answers back; Escape inside the box puts them away too
   await ask.click();
   await expect(answers).toContainText("the last stint");
@@ -296,9 +300,11 @@ test("after a click the label says Enter to ask, until the reader types or point
   // In the round's place: the round is still there, unseen
   await expect(lensRound(page)).toHaveCSS("visibility", "hidden");
   await expect(lensRound(page)).toHaveText(roundIs(1));
-  // Under reduced motion (as the suite runs) the ring doesn't flash and the question doesn't type in
+  // Under reduced motion (as the suite runs) the ring and the box's edge don't flash and the question doesn't type in
   await expect(page.locator("[data-ring-flash]")).toBeHidden();
-  await expect(page.locator("[data-ask-type]")).toBeHidden();
+  await expect(page.locator("[data-ask-flash]")).toBeHidden();
+  await expect(page.locator("[data-ask-type]")).toHaveCount(2);
+  for (const cover of await page.locator("[data-ask-type]").all()) await expect(cover).toBeHidden();
   const width = (await ring.boundingBox())?.width;
   await box(page).press("End");
   await page.keyboard.type(" Again");
@@ -332,7 +338,7 @@ test("after a click the label says Enter to ask, until the reader types or point
 test.describe("with motion, a click", () => {
   test.use({ reducedMotion: "no-preference" });
 
-  test("a click flashes the lens's ring red once and types its question into the box, whole from the start", async ({
+  test("a click flashes the lens's ring and the box's edge red at once and types its question in line by line, whole from the start", async ({
     page,
   }) => {
     await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
@@ -344,7 +350,16 @@ test.describe("with motion, a click", () => {
       .toBeGreaterThan(0.8);
     await clickTrack(page, 0);
     await expect(page.locator("[data-ring-flash]")).toBeVisible();
-    await expect(page.locator("[data-ask-type]")).toHaveCount(1);
+    // The box's edge flashes with the ring: the same animation, started by the same click (the craft pass, round 3, B2)
+    const flash = page.locator("[data-ask-flash]");
+    await expect(flash).toBeVisible();
+    expect(await flash.evaluate((el) => getComputedStyle(el).animationName)).toBe(
+      await page.locator("[data-ring-flash]").evaluate((el) => getComputedStyle(el).animationName),
+    );
+    // One cover a line, the second line's once the first's is done (B3: one wipe across both read as a curtain)
+    const covers = page.locator("[data-ask-type]");
+    await expect(covers).toHaveCount(2);
+    expect(await covers.evaluateAll((els) => els.map((el) => getComputedStyle(el).animationDelay))).toEqual(["0s", "0.2s"]);
     // What types in is a cover drawn off the words: the value is whole at once, so Enter mid-way asks all of it
     expect(await box(page).inputValue()).toBe("How did Russell win the 2026 Australian Grand Prix?");
   });
@@ -518,6 +533,29 @@ async function expectLabelClear(page: Page) {
     )
     .toBe("clear");
 }
+
+// The craft pass, round 3 (S4): at 360x780 the first screen's lens ran 3px under the sticky ask box
+test("on a short, narrow phone the first screen's lens keeps its 24px of air from the ask box", async ({ page }) => {
+  if (!phone(page)) return;
+  await page.setViewportSize({ width: 360, height: 780 });
+  for (const [example, at] of [
+    ["off-season-2026", "2026-12-13T18:00:00Z"],
+    ["race-week-abu-dhabi", "2026-12-03T12:00:00Z"],
+  ]) {
+    await open(page, example, at);
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const ring = document.querySelector("[data-lens-ring]")?.getBoundingClientRect();
+          const box = document.getElementById("ask")?.getBoundingClientRect();
+          return ring && box && ring.width > 0 ? Math.round(box.top - ring.bottom) : -1;
+        }),
+      )
+      .toBeGreaterThanOrEqual(23);
+    await expectLabelClear(page);
+    await expect.poll(() => labelInLens(page)).toBe("inside");
+  }
+});
 
 test("a parked race's label is in view and clear on arrival, on a tall and a shorter phone screen", async ({ page }) => {
   for (const height of phone(page) ? [900, 844, 740] : [page.viewportSize()?.height ?? 900]) {

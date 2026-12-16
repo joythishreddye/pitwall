@@ -184,8 +184,9 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   tour's wrap from the last round to the first closes the iris, moves the lens and opens it again (no grey ghost of a
   fading lens). Under the lens the track
   it's on brightens and its neighbours dim (150ms). The races an answer names light up (300ms, 80ms apart) and the ask
-  box's offer fades in (180ms). A click pays off in three beats: its question types into the field (300ms, 14 steps),
-  a red line sweeps under the field (300ms, then fades) and the lens's ring flashes red once (520ms). Under reduced
+  box's offer fades in (180ms). A click pays off in three beats: its question types into the field line by line
+  (200ms in 10 steps, then the second line in 160ms, 8 steps: the craft pass, round 3), a red line sweeps under the
+  field (300ms, then fades), and the lens's ring and the ask box's edge flash red once together (520ms). Under reduced
   motion nothing draws in, ripples, glides or tours: the rings and the lens are there from the first frame, the lens
   jumps where it's sent, the named races fade in together, and nothing types in, sweeps, flashes or keys up.
 - **Motion (`motion/react`) is installed but unused.** Don't add page transitions or `whileHover` with it; new
@@ -265,7 +266,8 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   fill, not a second gradient). It keeps 24px of air from the top bar, the headline's capitals (or the answer's surface in
   their place) and the ask box, measured round the circle, and 12px from the window's sides. On a laptop the rows and the
   grid's edges are placed so a lens on its track is never pushed off it; on a phone it slides in from the window's
-  sides, its track off-centre.
+  sides, and up from the resting ask box on a short phone's first screen (360x780: the craft pass, round 3), its track
+  off-centre.
   The label is always inside the lens, never a caption (his Dec 13 look, the mockup's rule): Round n (13px 500,
   `map-night-text`), the race shortened to "GP" (24px 800 Barlow Condensed, white) and the winner: a 3px tick in the
   team's colour (F1's own graphics), the surname in white, ", Team" in `map-night-text` (15px), with a soft night
@@ -288,8 +290,8 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   nearest track; it holds while the mouse is inside it or within 1.6 radii and still nearest its track, so a
   neighbouring track still takes over. A click (a tap) on a track fills the ask box with that race's question and
   focuses it, without sending it, and pays off where the eye is (the craft pass, round 2): the lens's ring flashes red
-  once (a 1.5px red ring, no glow), the question types into the field (300ms; the field holds it whole from the
-  start, so Enter mid-way asks all of it), and the label's round line reads "↵ Enter to ask" (white, the glyph in
+  once (a 1.5px red ring, no glow) and the ask box's edge with it (2px), the question types into the field line by
+  line (360ms; the field holds it whole from the start, so Enter mid-way asks all of it), and the label's round line reads "↵ Enter to ask" (white, the glyph in
   `red-text` at its dark value #FF5C6C, in the round's place, so the label and the lens keep their size; "Tap Ask to
   send" on a touch screen, Ask in `red-text`) until the reader types, asks or points at another track.
   Meanwhile the lens waits on that track: the mouse leaving for the ask box doesn't send it home or on its tour.
@@ -349,9 +351,10 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   "Ask a follow-up", which an empty Ask doesn't send. Over both, it offers the question of the track the reader points
   at (the mouse resting on it, keyboard focus, a race name in the answer; not the tour), fading in over 180ms, until
   the lens is let go, unless that's the question the open answer answers (a phone's tap holds its track, and a
-  laptop's mouse may rest on the track it clicked): then it's still "Ask a follow-up". A click on a track puts that question in the field as text, typing in (300ms: a cover in the
-  field's colour drawn off it in 14 steps), and a 2px red line sweeps under the field (300ms, then fades; neither
-  under reduced motion). After a failed answer the question comes back in the field and
+  laptop's mouse may rest on the track it clicked): then it's still "Ask a follow-up". A click on a track puts that question in the field as text, typing in line by line (a cover in
+  the field's colour over each line, drawn off it in steps: 200ms, then 160ms for the second), and a 2px red line
+  sweeps under the field (300ms, then fades) as the box's edge flashes red with the lens's ring (none of it under
+  reduced motion). After a failed answer the question comes back in the field and
   Ask reads Retry. The top bar's ASK on `/` puts the cursor in the field. The chat is called only when someone asks.
 - **The answer opens on the ask box's dark material** (the craft pass, Dec 14; round 3, S2: one answer surface at
   every size, attached to the box). On a laptop it takes the headline's place: the headline keeps its room unseen, so
