@@ -68,8 +68,9 @@ export interface MapDown {
  * box, which needs no season data, with the map's place saying what's happening.
  * The line under the headline is the engineer's: the briefing's opening line and an invitation, typed in as the map's
  * drawing ends while the races its driver won light (`EngineerLine`, `engineerLine`).
- * The page owns the engineer's thread: on a laptop an answer takes the headline's place (the engineer speaks in the
- * page's own voice and covers no track; the map never moves), under 1100px it opens inside the ask box. The engineer
+ * The page owns the engineer's thread: on a laptop an answer takes the headline's place on the box's dark material,
+ * butting the box (one band that answers where you asked and covers no track; the map never moves), under 1100px it
+ * opens inside the ask box. The engineer
  * points back: the races an open answer names are lit on the map, and its race names move the lens. The ask box
  * offers the question of the track the reader points at, and its radio chip keys up once as the lens first opens. A
  * click on a track pays off at the lens: its question types into the field, the ring flashes red, and while the
@@ -271,7 +272,7 @@ export function HomeMap({
       >
         <div className="relative z-[3] order-1 px-4 pt-5 pb-1 min-[760px]:p-0 min-[1100px]:flex min-[1100px]:flex-col min-[1100px]:justify-end min-[1100px]:self-stretch">
           {/* On a laptop an open answer takes the headline's place: the headline keeps its room (unseen), so the map
-              never moves, and the answer fills it */}
+              never moves, and the answer's dark surface fills the band beside the box */}
           <div className={open ? "min-[1100px]:invisible" : undefined}>
             {text ? (
               // They come up as the map starts to draw
@@ -294,8 +295,13 @@ export function HomeMap({
             )}
           </div>
           {open && (
+            // On the box's dark material, reaching across the grid's 48px gap (gap-x-12) to butt the box, so the box
+            // reads as widening left to answer where you asked (the craft pass, round 3, S2); the map's lens keeps
+            // clear of it (season-map.tsx, `obstacles`)
             <div
-              className="absolute inset-0 hidden min-[1100px]:block"
+              data-dark=""
+              data-answer-surface=""
+              className="absolute inset-y-0 left-0 -right-12 hidden bg-map-ink px-5 pt-3 pb-5 font-body text-pw-text min-[1100px]:block"
               onKeyDown={(e) => {
                 if (e.key === "Escape") hideFromPage();
               }}

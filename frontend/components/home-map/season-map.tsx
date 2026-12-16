@@ -948,14 +948,21 @@ export function SeasonMap({
     // A new drawing starts with no track lit under the lens
     night.current?.querySelectorAll("[data-bright]").forEach((g) => g.removeAttribute("data-bright"));
 
-    /** What sits under the map, in the field's px: the ask box, and the headline's capitals or the answer in its place. */
+    /**
+     * What sits under the map, in the field's px: the ask box, and the headline's capitals or, on a laptop with an
+     * answer open, the answer's dark surface in its place (its whole box: the craft pass, round 3, S2).
+     */
     const obstacles = (fr: DOMRect): Obstacle[] => {
       const out: Obstacle[] = [];
       const ask = document.getElementById(ASK_BOX_ID)?.getBoundingClientRect();
       if (ask && ask.width > 0) out.push({ left: ask.left - fr.left, right: ask.right - fr.left, top: ask.top - fr.top });
       const words = wordsRef.current;
-      const asked = words?.querySelector('[data-answer="page"] h2');
-      const head = asked && asked.getClientRects().length ? asked : words?.querySelector("h1");
+      const surface = words?.querySelector("[data-answer-surface]")?.getBoundingClientRect();
+      if (surface && surface.width > 0) {
+        out.push({ left: surface.left - fr.left, right: surface.right - fr.left, top: surface.top - fr.top });
+        return out;
+      }
+      const head = words?.querySelector("h1");
       if (head) {
         range.selectNodeContents(head);
         const b = range.getBoundingClientRect();

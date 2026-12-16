@@ -1,29 +1,25 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Radio, X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { WaveformIndicator } from "@/components/chat";
-import { getTeamDarkHexColor } from "@/lib/constants/teams";
 import type { ChatMessage } from "@/lib/hooks/use-chat";
 import { lastExchange, type MapTrack, type Segment } from "@/lib/season-map";
 import { cn } from "@/lib/utils";
 
 /**
- * A race the engineer names, in its winner's team colour (the darker shade on the light page, so the line reads;
- * grey for a race not run yet). Pointing at it (a mouse over it, keyboard focus, a tap) sends the lens to its track;
- * leaving lets the lens go.
+ * A race the engineer names, in its winner's team colour (grey for a race not run yet), on the box's dark material.
+ * Pointing at it (a mouse over it, keyboard focus, a tap) sends the lens to its track; leaving lets the lens go.
  */
 function RaceName({
   text,
   track,
   color,
-  page,
   onPoint,
 }: {
   text: string;
   track: number;
   color: string;
-  page: boolean;
   onPoint: (track: number | null) => void;
 }) {
   return (
@@ -40,10 +36,7 @@ function RaceName({
       onBlur={() => onPoint(null)}
       onClick={() => onPoint(track)}
       style={{ "--race": color } as React.CSSProperties}
-      className={cn(
-        "cursor-pointer underline decoration-(--race) decoration-2 underline-offset-[0.22em] transition-colors duration-100 ease-out [text-decoration-skip-ink:none]",
-        page ? "hover:bg-[color-mix(in_srgb,var(--race)_14%,transparent)]" : "hover:bg-white/10",
-      )}
+      className="cursor-pointer underline decoration-(--race) decoration-2 underline-offset-[0.22em] transition-colors duration-100 ease-out [text-decoration-skip-ink:none] hover:bg-white/10"
     >
       {text}
     </button>
@@ -51,11 +44,13 @@ function RaceName({
 }
 
 /**
- * The latest question and the engineer's answer. On a laptop it takes the headline's place (`page`: ink on the light
- * page, the question in display type, the answer at reading size), so the engineer speaks in the page's own voice and
- * covers no track; under 1100px it sits inside the dark ask box (`box`). The question stays pinned while the answer
- * scrolls under it, from its first line (it never follows the stream down), and a fade at the foot shows there's more.
- * The races it names point at their tracks on the map (`segments`, from the page's `raceNamer`).
+ * The latest question and the engineer's answer, on the ask box's dark material at every size: on a laptop in the
+ * headline's place, on a surface that butts the box (`page`: the question in display type as its header, in line with
+ * the box's, the answer at 18px in one column), so the box reads as widening to answer where you asked and covers no
+ * track (the craft pass, round 3, S2); under 1100px inside the box itself (`box`). The question stays pinned while the
+ * answer scrolls under it, from its first line (it never follows the stream down); only while there's more below does
+ * a fade at the foot and a chevron say so. The races it names point at their tracks on the map (`segments`, from the
+ * page's `raceNamer`).
  */
 export function Answer({
   messages,
@@ -108,11 +103,7 @@ export function Answer({
   const waiting = !!answer?.isStreaming && !answer.content;
   const said = !!answer?.content;
   const lost = !!answer && !answer.content && !answer.isStreaming;
-  const colorOf = (track: number) => {
-    const t = tracks[track];
-    if (!t?.winner) return page ? "var(--color-map-soft)" : (t?.color ?? "currentColor");
-    return page ? getTeamDarkHexColor(t.winner.teamRef) : t.color;
-  };
+  const colorOf = (track: number) => tracks[track]?.color ?? "currentColor";
 
   return (
     <div
@@ -121,7 +112,7 @@ export function Answer({
       aria-busy={busy}
       data-answer={variant}
       className={cn(
-        "flex min-h-0 flex-col",
+        "group/answer relative flex min-h-0 flex-col",
         page
           ? // One reading column, its Hide at the column's top right
             "h-full max-w-[68ch]"
@@ -131,11 +122,12 @@ export function Answer({
             "mt-2 max-h-[clamp(88px,calc(100svh-652px),228px)] min-[760px]:max-h-[300px]",
       )}
     >
-      <div className="flex items-start justify-between gap-4">
+      {/* On a laptop the question's row is as tall as the box's header row beside it, so the two read as one header */}
+      <div className={cn("flex justify-between gap-4", page ? "min-h-9 items-center" : "items-start")}>
         {question &&
           (page ? (
-            // One line where it fits, so the answer under it gets about seven lines
-            <h2 className="line-clamp-2 font-display text-[clamp(22px,1.65vw,26px)] leading-[1.05] font-extrabold tracking-[-0.01em] text-balance text-map-ink">
+            // One line where it fits, so the answer under it gets about six lines
+            <h2 className="line-clamp-2 font-display text-[clamp(22px,1.65vw,26px)] leading-[1.05] font-extrabold tracking-[-0.01em] text-balance text-pw-strong">
               {question.content}
             </h2>
           ) : (
@@ -148,7 +140,7 @@ export function Answer({
             type="button"
             onClick={onHide}
             aria-label="Hide the answer"
-            className="-my-2.5 -mr-2.5 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center text-map-soft transition-colors duration-100 ease-out hover:text-map-ink"
+            className="-my-1 -mr-2.5 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center self-start text-pw-muted transition-colors duration-100 ease-out hover:text-pw-strong"
           >
             <X className="h-[22px] w-[22px]" strokeWidth={2.2} aria-hidden="true" />
           </button>
@@ -159,57 +151,51 @@ export function Answer({
         // A drag at the answers' end doesn't carry on into the page
         className={cn(
           "min-h-0 flex-1 overflow-y-auto overscroll-contain data-[more=true]:[mask-image:linear-gradient(to_bottom,black_calc(100%-40px),transparent)]",
-          page ? "mt-3 pr-2" : "mt-1.5",
+          page ? "mt-1 pr-2" : "mt-1.5",
         )}
       >
-        <div className={cn("flex", page ? "gap-3.5" : "gap-2.5")}>
-          {page && (
-            <span
-              aria-hidden="true"
-              className="slant mt-[5px] flex h-[20px] w-[26px] shrink-0 items-center justify-center bg-pw-red [--slant:5px]"
+        {/* No chip of its own: the box's chip, in the header beside it, names the speaker for the whole band. The
+            waiting line and the answer are two nodes (their keys): one node for both carried the waiting line's grey
+            into the answer under reduced motion, whose 0.01ms transitions on every property (globals.css) hold a
+            changed colour at its old value until the next frame, and a still page may draw none */}
+        <div className="min-w-0">
+          {waiting ? (
+            <p key="waiting" className={cn("flex items-center gap-2.5 text-pw-muted", page ? "text-[18px]" : "text-[16px]")}>
+              <WaveformIndicator isAnimating className="h-4 w-[31px] text-pw-red-text" />
+              Transmitting…
+            </p>
+          ) : said || lost ? (
+            <p
+              key="said"
+              className={cn(
+                "whitespace-pre-line",
+                page ? "text-[18px] leading-[1.5] text-pw-text" : "text-[16px] leading-relaxed text-pw-text",
+              )}
             >
-              <Radio className="h-[12px] w-[12px] text-pw-on-red" strokeWidth={2.6} />
-            </span>
+              {lost
+                ? "No answer came back. Try asking again."
+                : segments.map((s, i) =>
+                    s.track == null ? (
+                      s.text
+                    ) : (
+                      <RaceName key={i} text={s.text} track={s.track} color={colorOf(s.track)} onPoint={onPoint} />
+                    ),
+                  )}
+            </p>
+          ) : null}
+          {error && (
+            <p role="alert" className={cn("mt-2", page ? "text-[16px] font-medium text-pw-red-text" : "text-[15px] text-pw-red-text")}>
+              {error}
+            </p>
           )}
-          <div className="min-w-0">
-            {waiting ? (
-              <p
-                className={cn(
-                  "flex items-center gap-2.5",
-                  page ? "text-[17px] text-map-soft" : "text-[16px] text-pw-muted",
-                )}
-              >
-                <WaveformIndicator isAnimating className={cn("h-4 w-[31px]", page ? "text-pw-red" : "text-pw-red-text")} />
-                Transmitting…
-              </p>
-            ) : said || lost ? (
-              <p
-                className={cn(
-                  "whitespace-pre-line",
-                  page
-                    ? "text-[17px] leading-[1.5] text-map-ink"
-                    : "text-[16px] leading-relaxed text-pw-text",
-                )}
-              >
-                {lost
-                  ? "No answer came back. Try asking again."
-                  : segments.map((s, i) =>
-                      s.track == null ? (
-                        s.text
-                      ) : (
-                        <RaceName key={i} text={s.text} track={s.track} color={colorOf(s.track)} page={page} onPoint={onPoint} />
-                      ),
-                    )}
-              </p>
-            ) : null}
-            {error && (
-              <p role="alert" className={cn("mt-2", page ? "text-[16px] font-medium text-pw-red-text" : "text-[15px] text-pw-red-text")}>
-                {error}
-              </p>
-            )}
-          </div>
         </div>
       </div>
+      {/* More below: with the fade, a chevron at the column's foot, only while there's more to scroll */}
+      <ChevronDown
+        aria-hidden="true"
+        strokeWidth={2.4}
+        className="pointer-events-none absolute right-0 bottom-0 h-[18px] w-[18px] text-pw-muted opacity-0 group-has-[[data-more=true]]/answer:opacity-100"
+      />
     </div>
   );
 }

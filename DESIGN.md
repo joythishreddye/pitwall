@@ -262,8 +262,8 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   2 to 14px night text shadow) keeps both off the letters. The glass (`map-lens-glass`): a floodlit middle in `map-dusk`
   #1C2638, a darker rim, a thin light on its top edge; a thin ink ring 5px outside it casts a soft shadow on the page,
   and the band between them is chalk, so no line of the light page shows inside the ring (a hard step in the ring's
-  fill, not a second gradient). It keeps 24px of air from the top bar, the headline's capitals (or the answer in their
-  place) and the ask box, measured round the circle, and 12px from the window's sides. On a laptop the rows and the
+  fill, not a second gradient). It keeps 24px of air from the top bar, the headline's capitals (or the answer's surface in
+  their place) and the ask box, measured round the circle, and 12px from the window's sides. On a laptop the rows and the
   grid's edges are placed so a lens on its track is never pushed off it; on a phone it slides in from the window's
   sides, its track off-centre.
   The label is always inside the lens, never a caption (his Dec 13 look, the mockup's rule): Round n (13px 500,
@@ -308,8 +308,8 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   out over 200ms when the answer is put away. A silhouette, not a small lens round each: six circles made the lens
   just one of many. The race names in the answer (the race, "X GP", its place, city, country and circuit, and the
   names fans use, such as Interlagos or COTA; never a nationality on its own, which also describes drivers, nor a name
-  two of the season's races share, such as Spain) are underlined 2px in the winner's team colour (the team's darker
-  shade on the light page, `map-soft` for a race not run). A mouse over one, keyboard focus or a tap sends the lens to
+  two of the season's races share, such as Spain) are underlined 2px in the winner's team colour (grey for a race not
+  run; the answer sits on the box's dark material at every size). A mouse over one, keyboard focus or a tap sends the lens to
   its track and holds it there; on a phone the page scrolls the track into view. Leaving lets the lens go.
 - **Words.** The headline in Barlow Condensed 800 (`clamp(52px, 7vw, 108px)`, 50px on a phone; from 1100px a size
   down, `clamp(56px, 5.6vw, 88px)`: 80.6px at 1440, so the engineer's line is the second thing read: the craft pass,
@@ -353,13 +353,17 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   field's colour drawn off it in 14 steps), and a 2px red line sweeps under the field (300ms, then fades; neither
   under reduced motion). After a failed answer the question comes back in the field and
   Ask reads Retry. The top bar's ASK on `/` puts the cursor in the field. The chat is called only when someone asks.
-- **The answer takes the headline's place on a laptop** (the craft pass, Dec 14): the headline keeps its room unseen,
-  so the map never moves, and the question fills it in Barlow Condensed 800 (`clamp(22px, 1.65vw, 26px)`, line
-  height 1.05, ink, one line where it fits and two at most) over the answer in Barlow 17px at line height 1.5 (about
-  7 lines at 1440) after the red radio chip, in one 68ch column with Hide (x) at its top right: the engineer speaks in the page's own voice and covers no track. The answer scrolls
-  under its pinned question from its first line (it never follows the stream down), with a 40px fade at the foot
-  while there's more; a waveform and "Transmitting…" while it starts; Hide (x) or Escape brings the headline back.
-  Under 1100px the answer opens inside the ask box (at most 300px on a tablet, shorter on a short phone).
+- **The answer opens on the ask box's dark material** (the craft pass, Dec 14; round 3, S2: one answer surface at
+  every size, attached to the box). On a laptop it takes the headline's place: the headline keeps its room unseen, so
+  the map never moves, and a `map-ink` surface fills the band beside the box, reaching across the 48px gap to butt
+  it, so the box reads as widening left to answer where you asked. Its header is the question, in a 36px row in line
+  with the box's, in Barlow Condensed 800 (`clamp(22px, 1.65vw, 26px)`, line height 1.05, white, one line where it
+  fits and two at most), over the answer in Barlow 18px at line height 1.5 (about 6 lines at 1440) in one 68ch column
+  with Hide (x) at its top right; no chip of its own (the box's names the speaker). It covers no track. The answer
+  scrolls under its pinned question from its first line (it never follows the stream down); only while there's more
+  below, a 40px fade at the foot and a chevron say so; a waveform and "Transmitting…" while it starts; Hide (x) or
+  Escape brings the headline back. Under 1100px the answer opens inside the ask box (at most 300px on a tablet,
+  shorter on a short phone).
 
 ## Checks
 - `verify.json` (repo root) runs the UI check on every change under `frontend/`: the production build against the

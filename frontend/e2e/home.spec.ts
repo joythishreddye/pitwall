@@ -789,8 +789,9 @@ test("the ask box's field is two lines tall whatever it offers, and Ask is as ta
 });
 
 // The answer's Hide sat up to 425px from the question it closes (L9), and a two-line question left about four lines
-// of answer at 1440 (S3)
-test("on a laptop the answer reads as one column: its question on one line, Hide at its top right, 7 lines of answer", async ({
+// of answer at 1440 (S3). Round 3 (S2): the answer landed on the light page, away from the box it was asked in, so it
+// opens on the box's dark material, butting the box, at 18px (about six lines at 1440)
+test("on a laptop the answer opens on the box's dark material beside it: its question on one line, Hide at its top right, 18px", async ({
   page,
 }) => {
   if ((page.viewportSize()?.width ?? 0) < 1100) return;
@@ -808,8 +809,11 @@ test("on a laptop the answer reads as one column: its question on one line, Hide
     const hide = log.querySelector('[aria-label="Hide the answer"]');
     const scroller = log.querySelector<HTMLElement>("[data-more]");
     const p = scroller?.querySelector("p");
-    if (!h2 || !hide || !scroller || !p) return null;
+    const surface = log.closest("[data-answer-surface]");
+    const box = document.getElementById("ask");
+    if (!h2 || !hide || !scroller || !p || !surface || !box) return null;
     const [q, x, a] = [h2.getBoundingClientRect(), hide.getBoundingClientRect(), p.getBoundingClientRect()];
+    const [s, b] = [surface.getBoundingClientRect(), box.getBoundingClientRect()];
     const ps = getComputedStyle(p);
     return {
       hideRight: x.right - a.right,
@@ -818,6 +822,10 @@ test("on a laptop the answer reads as one column: its question on one line, Hide
       size: ps.fontSize,
       leading: parseFloat(ps.lineHeight) / parseFloat(ps.fontSize),
       lines: scroller.clientHeight / parseFloat(ps.lineHeight),
+      // The surface butts the box, as tall as it, in its colour: one dark band
+      seam: [b.left - s.right, b.top - s.top, b.bottom - s.bottom],
+      colours: [getComputedStyle(surface).backgroundColor, getComputedStyle(box).backgroundColor],
+      text: [getComputedStyle(h2).color, ps.color],
     };
   });
   // Hide overhangs the column by 10px and the scroller keeps 8px on its right
@@ -825,9 +833,13 @@ test("on a laptop the answer reads as one column: its question on one line, Hide
   expect(m?.hideRight).toBeLessThanOrEqual(30);
   expect(m?.hideTop).toBeLessThanOrEqual(0);
   expect(m?.questionLines).toBeLessThan(1.5);
-  expect(m?.size).toBe("17px");
+  expect(m?.size).toBe("18px");
   expect(m?.leading).toBeCloseTo(1.5, 2);
-  expect(m?.lines).toBeGreaterThanOrEqual(7);
+  expect(m?.lines).toBeGreaterThanOrEqual(5.5);
+  for (const gap of m?.seam ?? [1]) expect(Math.abs(gap)).toBeLessThanOrEqual(0.5);
+  expect(m?.colours[0]).toBe(m?.colours[1]);
+  // White question, light answer on the dark
+  expect(m?.text).toEqual(["rgb(255, 255, 255)", "rgb(244, 245, 247)"]);
 });
 
 // B8: a phone's tap holds its track, and a laptop's mouse may rest on the track it clicked, so the field offered the
