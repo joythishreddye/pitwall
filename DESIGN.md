@@ -142,8 +142,8 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   A briefing already past its `validUntil` when the page starts from it reads UPDATING from the first paint.
 - **No text still fading in or counting up 400ms after it appears.** Entrances (stagger included) finish within
   300ms; counters show the value on load and animate only when the value changes (150ms). The UI check reads
-  contrast 400ms after load, and half-faded text fails it. (The homepage's one exception, a chart's lines, is
-  under Motion.)
+  contrast 400ms after load, and half-faded text fails it. (The homepage's exceptions, a chart's lines and the
+  engineer's line, are under Motion and The homepage.)
 - No corner radius on panels, rows or tiles; controls get slanted ends, not rounded ones (the question box's send
   button slants its left end only, flush with the panel's edge, as option A's board draws it); `50%` only for dots,
   avatars and markers.
@@ -167,10 +167,12 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   3.5s (a line, not text). Stagger at most 50ms per item.
 - Hovers: a line's background to `hover`, a chip's to `chip-hover` with white text, a nav item's text to white.
 - The boards are still pictures. The homepage map moves. Its entrance (the craft pass, Dec 14; `ENTRANCE` in
-  `lib/season-map.ts`, under 3s in all): each outline draws in once (1.3s, 45ms apart in the map's order); 700ms after
+  `lib/season-map.ts`; the lens opens 300ms after the engineer's line ends, about 3.4s): each outline draws in once
+  (1.3s, 45ms apart in the map's order); 700ms after
   a line starts, its five rings ripple out from it, innermost first, 50ms apart (260ms each), and a ping runs out past
-  the widest and fades (640ms), a radio call like the brand's mark; as the last track's rings start (on a phone, once
-  the first track's are out) the lens's ring settles in from 94% and the night irises open inside it on the headline's
+  the widest and fades (640ms), a radio call like the brand's mark; from 1.4s the engineer's line types in under the
+  headline while its driver's wins light, and 300ms after it ends (never before the last track's rings start, or on a
+  phone the first track's are out) the lens's ring settles in from 94% and the night irises open inside it on the headline's
   race (the parked race, or the off-season's last race run); its label comes up as it lands, the ask box's red radio
   chip keys up once (a red flash running out from it, 720ms), and the off-season's tour waits 3.5s from there. A
   mouse over the tracks, a click, a key, a race name in an answer or a phone's scroll opens the lens at once where it
@@ -302,12 +304,20 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   line height 0.94 in plain ink; its room is two lines plus 0.13em for the last line's descenders, and from 1100px
   it's at most 8em wide, so on a wide window it fills both lines instead of leaving one empty over it. One line in
   Barlow 17px 500 `map-soft` (15px on a phone) sits 10px under it (16 to 20px from the headline's descenders to its
-  capitals), wrapped pretty. The line says what the engineer does, not how to hover (the touring lens teaches
-  that): off-season "The 2026 season, track by track." over "Click a track to ask the AI race engineer. It answers
-  from every Grand Prix since 2018." (the knowledge base's race reports start in 2018); race week "Abu Dhabi, this
-  Sunday."; after a race the briefing's title ("Verstappen wins in Abu Dhabi."); in both, "The last race of 2026.
-  Click any track to ask the AI race engineer." (no winner's grid place). Past the briefing's validUntil with no fresh one, race week stops saying the race is on
+  capitals), wrapped pretty: the engineer's (the craft pass, round 2, his yes Dec 15). The radio chip (the ask box's,
+  a size down), the briefing's first line that doesn't repeat the headline (the off-season's CHAMPION line, else its
+  TITLE line), then "Click any track and ask me how it was won." once every track has a winner, "…ask me about it."
+  before (a race not run asks what to know before it; "Tap" on a phone). Off-season "The 2026 season, track by
+  track." over "Antonelli is the 2026 champion. Click any track and ask me how it was won."; race week "Abu Dhabi,
+  this Sunday." over its TITLE line ("Antonelli is champion: 111 points clear. Click any track and ask me about
+  it."); after a race the briefing's title ("Verstappen wins in Abu Dhabi.", no winner's grid place) over its TITLE
+  line. Past the briefing's validUntil with no fresh one, race week stops saying the race is on
   ("Abu Dhabi: checking for the latest.", the lens "Checking for the latest").
+- **The engineer's line is the one text that settles after 400ms.** It types in once from 1.4s, 45 characters a
+  second, over an unseen copy that holds its room (screen readers get it whole), as the races its driver won light
+  in round order: a glow in the team's colour settling into a heavier line in its darker shade (the calendar's
+  winner its line names; none when it names no winner, or two it can't tell apart). The lens opens 300ms after it
+  ends, or at once where the reader points. Under reduced motion it's all there at once.
 - **The ask box,** bottom right from 1100px (540px wide, less on a narrow laptop so the headline keeps two lines:
   `clamp(440px, 100vw - 740px, 540px)`), under the words on tablets, sticky at the foot on a phone: YOUR AI RACE
   ENGINEER (Barlow Condensed 700 italic, 18px, white, after the red radio chip), "Open the chat" (to `/chat`) and a

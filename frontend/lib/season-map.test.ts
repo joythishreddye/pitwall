@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { Briefing } from "@/lib/schemas/briefing";
+import type { Briefing, BriefingLine } from "@/lib/schemas/briefing";
 import type { RaceCalendarItem } from "@/lib/schemas/races";
 import {
   FOLLOW_UP,
@@ -41,6 +43,13 @@ import {
   LENS,
   RACE_LINE,
   lensStack,
+  engineerLine,
+  lineEndAt,
+  openAt,
+  openingLine,
+  typedAt,
+  winTimes,
+  winsOf,
   type Box,
   type Cell,
   type LabelSize,
@@ -681,12 +690,8 @@ describe("the words", () => {
       briefing: briefing({ kind: "title_fight", title: "", season: 2026, afterRound: 23, drivers: [] }),
       season: 2026,
       parked: null,
-      roundsInSeason: 23,
     });
     expect(off.headline).toBe("The 2026 season, track by track.");
-    // The line says what the engineer does, not how to hover (the lens teaches that)
-    expect(off.line).toBe("Click a track to ask the AI race engineer. It answers from every Grand Prix since 2018.");
-    expect(off.phoneLine).toBe("Tap a track to ask the AI race engineer. It answers from every Grand Prix since 2018.");
 
     const sessions = {
       kind: "sessions" as const,
@@ -701,17 +706,14 @@ describe("the words", () => {
       briefing: briefing(sessions, "Abu Dhabi Grand Prix"),
       season: 2026,
       parked: abuDhabi,
-      roundsInSeason: 23,
     });
     expect(week.headline).toBe("Abu Dhabi, this Sunday.");
-    expect(week.line).toBe("The last race of 2026. Click any track to ask the AI race engineer.");
 
     const soon = mapWords({
       state: { kind: "week", season: 2026, circuit: "Yas Marina Circuit", raceStart: sessions.raceStart, phase: "results_soon", stale: false },
       briefing: briefing(sessions, "Abu Dhabi Grand Prix"),
       season: 2026,
       parked: abuDhabi,
-      roundsInSeason: 23,
     });
     expect(soon.headline).toBe("Abu Dhabi: the result is coming in.");
 
@@ -721,7 +723,6 @@ describe("the words", () => {
       briefing: briefing(sessions, "Abu Dhabi Grand Prix"),
       season: 2026,
       parked: abuDhabi,
-      roundsInSeason: 23,
     });
     expect(gone.headline).toBe("Abu Dhabi: checking for the latest.");
 
@@ -731,21 +732,17 @@ describe("the words", () => {
       briefing: briefing({ kind: "podium", title: "", raceId: 1388, podium: [{ ...slot, position: 1, grid: 4 }] }),
       season: 2026,
       parked: abuDhabi,
-      roundsInSeason: 23,
     });
     expect(after.headline).toBe("Verstappen wins in Abu Dhabi.");
-    expect(after.line).toBe("The last race of 2026. Click any track to ask the AI race engineer.");
-    expect(after.phoneLine).toBe("The last race of 2026. Tap any track to ask the AI race engineer.");
 
+    // No winner's grid place anywhere (his Dec 13 answer 6): the headline is all that's left
     const fromPole = mapWords({
       state: { kind: "after", raceId: 1388 },
       briefing: briefing({ kind: "podium", title: "", raceId: 1388, podium: [{ ...slot, position: 1, grid: 1 }] }),
       season: 2026,
       parked: { ...abuDhabi, round: 21 },
-      roundsInSeason: 23,
     });
-    // No winner's grid place anywhere (his Dec 13 answer 6)
-    expect(fromPole.line).toBe("Round 21 of 23. Click any track to ask the AI race engineer.");
+    expect(fromPole).toEqual({ headline: after.headline });
   });
 
   it("offers the parked race's own question in race week and after a race, and the briefing's first in the off-season", () => {
@@ -798,5 +795,215 @@ describe("withRaceWinner", () => {
     // A race the calendar already names keeps its own
     expect(withRaceWinner(tracks, 174, { name: "X Y", team: "T", teamId: "haas" })[0].winner?.surname).toBe("Russell");
     expect(withRaceWinner(tracks, 1388, undefined)).toBe(tracks);
+  });
+});
+
+const FIXTURES = join(process.cwd(), "e2e/fixtures/api");
+const fixture = <T,>(file: string): T => JSON.parse(readFileSync(join(FIXTURES, file), "utf8")) as T;
+const BRIEFINGS = [
+  "after-race-abu-dhabi",
+  "after-race-las-vegas",
+  "after-race-qatar",
+  "off-season-2026",
+  "off-season-2027-calendar-in",
+  "race-week-abu-dhabi",
+  "race-week-australia-2027",
+  "race-week-qatar",
+  "results-soon-las-vegas",
+];
+const calendar = (file: string) => fixture<RaceCalendarItem[]>(file);
+
+const aLine = (call: string, drivers: BriefingLine["drivers"] = [], tag = "TITLE"): BriefingLine =>
+  ({ tag, call, detail: "", drivers, icon: null, teamId: null }) as BriefingLine;
+
+describe("openingLine", () => {
+  it("is the TITLE or CHAMPION line of each of the nine briefings", () => {
+    for (const name of BRIEFINGS) {
+      const b = fixture<Briefing>(`briefing/${name}.json`);
+      const line = openingLine(b.lines);
+      expect(line, name).not.toBeNull();
+      expect(["TITLE", "CHAMPION"], name).toContain(line!.tag);
+      expect(line).toBe(b.lines.find((l) => l.tag !== "RACE WEEK"));
+    }
+  });
+
+  it("is null for no lines, or a lone RACE WEEK line (it repeats the headline)", () => {
+    expect(openingLine([])).toBeNull();
+    expect(openingLine([aLine("Abu Dhabi, this Sunday.", [], "RACE WEEK")])).toBeNull();
+  });
+
+  it("skips a leading RACE WEEK line", () => {
+    const title = aLine("Antonelli is champion: 111 points clear.");
+    expect(openingLine([aLine("x", [], "RACE WEEK"), title])).toBe(title);
+  });
+});
+
+describe("winsOf", () => {
+  const rows: [number, string, string, string?][] = [
+    [1, "Russell", "mercedes"],
+    [2, "Antonelli", "mercedes"],
+    [3, "Verstappen", "red_bull"],
+    [4, "Antonelli", "mercedes"],
+    [5, "Hamilton", "ferrari"],
+    [6, "Pérez", "red_bull"],
+    [7, "Antonellis", "ferrari"],
+    [8, "Verstappen", "red_bull"],
+  ];
+  // Real circuits: mapTracks keeps only the races it has an outline for
+  const CIRCUITS = [
+    "Albert Park Grand Prix Circuit",
+    "Shanghai International Circuit",
+    "Suzuka Circuit",
+    "Miami International Autodrome",
+    "Circuit Gilles Villeneuve",
+    "Circuit de Monaco",
+    "Circuit de Barcelona-Catalunya",
+    "Red Bull Ring",
+    "Silverstone Circuit",
+  ];
+  const tracks = mapTracks([
+    ...rows.map(([r, surname, team]) => race(100 + r, r, `Race ${r} Grand Prix`, CIRCUITS[r - 1], [surname, team, team])),
+    race(200, 9, "Race 9 Grand Prix", CIRCUITS[8]),
+  ]);
+  it("runs on all nine tracks", () => expect(tracks).toHaveLength(9));
+  const idx = (surname: string) => tracks.flatMap((t, i) => (t.winner?.surname === surname ? [i] : []));
+  const face = (code: string, teamId: string | null = null) => [{ code, headshotUrl: null, teamId }] as BriefingLine["drivers"];
+
+  it("gives a lone named winner's tracks, in the map's order", () => {
+    const out = winsOf(aLine("Verstappen is champion.", face("VER", "red_bull")), tracks);
+    expect(out).toEqual(idx("Verstappen"));
+    expect(out).toHaveLength(2);
+    expect([...out].sort((a, b) => a - b)).toEqual(out);
+  });
+
+  it("is empty for no line, and for a call that names nobody", () => {
+    expect(winsOf(null, tracks)).toEqual([]);
+    expect(winsOf(aLine("Level on points at the top."), tracks)).toEqual([]);
+  });
+
+  it("takes the face's winner when two are named and one of them is not the face", () => {
+    const out = winsOf(aLine("Second is open: Verstappen 304, Hamilton 267.", face("VER", "red_bull")), tracks);
+    expect(out).toEqual(idx("Verstappen"));
+  });
+
+  it("lets the face's code decide between two teammates named, and is empty when still tied", () => {
+    const call = "Russell and Antonelli are level.";
+    expect(winsOf(aLine(call, face("ANT", "mercedes")), tracks)).toEqual(idx("Antonelli"));
+    expect(winsOf(aLine(call, face("RUS", "mercedes")), tracks)).toEqual(idx("Russell"));
+    expect(winsOf(aLine(call, face("HAM", "mercedes")), tracks)).toEqual([]);
+    expect(winsOf(aLine(call, []), tracks)).toEqual([]);
+  });
+
+  it("matches a possessive, not a longer name, and an accented surname", () => {
+    expect(winsOf(aLine("Antonelli's lead is 20.", face("ANT", "mercedes")), tracks)).toEqual(idx("Antonelli"));
+    // "Antonellis" is its own winner (round 7), not Antonelli with an s
+    expect(winsOf(aLine("Antonellis is out.", face("ANT")), tracks)).toEqual(idx("Antonellis"));
+    expect(winsOf(aLine("Antonelli is out.", face("ANT")), tracks)).not.toContain(idx("Antonellis")[0]);
+    expect(winsOf(aLine("Pérez leads.", face("PER", "red_bull")), tracks)).toEqual(idx("Pérez"));
+  });
+
+  it("does not match a name inside a longer word", () => {
+    const small = mapTracks([race(1, 1, "A Grand Prix", "Suzuka Circuit", ["Antonelli", "mercedes", "Mercedes"])]);
+    expect(small).toHaveLength(1);
+    expect(winsOf(aLine("Antonellis lead."), small)).toEqual([]);
+    expect(winsOf(aLine("Antonelli's lead."), small)).toEqual([0]);
+  });
+});
+
+describe("the opening line on the real fixtures", () => {
+  const off = fixture<Briefing>("briefing/off-season-2026.json");
+  const picture = off.picture as Extract<Briefing["picture"], { kind: "title_fight" }>;
+
+  it("lights the calendar's 9 wins in the off-season, with rounds 22 and 23 unrun", () => {
+    const tracks = mapTracks(calendar("seasons-2026-races.json"));
+    expect(winsOf(openingLine(off.lines), tracks)).toHaveLength(9);
+  });
+
+  it("lights the briefing's own win count once every round is won", () => {
+    const tracks = mapTracks(calendar("seasons-2026-races-final.json"));
+    expect(tracks.every((t) => t.winner)).toBe(true);
+    const wins = picture.drivers[0].wins;
+    expect(wins).toBe(10);
+    expect(winsOf(openingLine(off.lines), tracks)).toHaveLength(wins ?? -1);
+  });
+
+  it("lights 10 after Qatar, once the podium's winner is put on the stock calendar", () => {
+    const qatar = fixture<Briefing>("briefing/after-race-qatar.json");
+    const podium = qatar.picture as Extract<Briefing["picture"], { kind: "podium" }>;
+    const p1 = podium.podium.find((s) => s.position === 1);
+    expect(p1?.name).toMatch(/Antonelli/);
+    const tracks = withRaceWinner(mapTracks(calendar("seasons-2026-races.json")), 195, p1);
+    expect(winsOf(openingLine(qatar.lines), tracks)).toHaveLength(10);
+  });
+});
+
+describe("engineerLine", () => {
+  const line = aLine("Antonelli is the 2026 champion.", [{ code: "ANT", headshotUrl: null, teamId: "mercedes" }]);
+  const run = mapTracks([
+    race(1, 1, "Australian Grand Prix", "Albert Park", ["Antonelli", "mercedes", "Mercedes"]),
+    race(2, 2, "Chinese Grand Prix", "Shanghai", ["Russell", "mercedes", "Mercedes"]),
+  ]);
+  const unrun = mapTracks([race(1, 1, "Australian Grand Prix", "Albert Park", ["Antonelli", "mercedes", "Mercedes"]), race(2, 2, "Chinese Grand Prix", "Shanghai")]);
+
+  it("ends with how it was won when every track has a winner", () => {
+    const out = engineerLine([line], run);
+    expect(out.text).toBe("Antonelli is the 2026 champion. Click any track and ask me how it was won.");
+    expect(out.phoneText).toBe("Antonelli is the 2026 champion. Tap any track and ask me how it was won.");
+    expect(out.wins).toEqual(winsOf(line, run));
+    expect(out.wins).toEqual([run.findIndex((t) => t.winner?.surname === "Antonelli")]);
+  });
+
+  it("ends with about it when a track has no winner", () => {
+    const out = engineerLine([line], unrun);
+    expect(out.text).toBe("Antonelli is the 2026 champion. Click any track and ask me about it.");
+    expect(out.phoneText).toBe("Antonelli is the 2026 champion. Tap any track and ask me about it.");
+  });
+
+  it("is the invitation alone with no line, and about it with no tracks", () => {
+    expect(engineerLine([], run)).toEqual({
+      text: "Click any track and ask me how it was won.",
+      phoneText: "Tap any track and ask me how it was won.",
+      wins: [],
+    });
+    expect(engineerLine([aLine("Abu Dhabi, this Sunday.", [], "RACE WEEK")], unrun)).toEqual({
+      text: "Click any track and ask me about it.",
+      phoneText: "Tap any track and ask me about it.",
+      wins: [],
+    });
+    expect(engineerLine([line], []).text).toBe("Antonelli is the 2026 champion. Click any track and ask me about it.");
+  });
+});
+
+describe("the line's clock", () => {
+  it("adds the typing's start, speed and settle to the entrance", () => {
+    expect([ENTRANCE.typeAt, ENTRANCE.cps, ENTRANCE.settle]).toEqual([1400, 45, 300]);
+  });
+
+  it("types nothing before it starts, then one character every 1/45 s, and all of it at the end", () => {
+    expect(typedAt(1399, 74)).toBe(0);
+    expect(typedAt(1400, 74)).toBe(0);
+    expect(typedAt(1400 + 100, 74)).toBe(4);
+    expect(typedAt(lineEndAt(74), 74)).toBe(74);
+    expect(typedAt(99999, 74)).toBe(74);
+    expect(typedAt(5000, 0)).toBe(0);
+  });
+
+  it("ends 74 characters at 3045 ms", () => {
+    expect(lineEndAt(74)).toBe(3045);
+    expect(lineEndAt(0)).toBe(1400);
+  });
+
+  it("opens the lens a settle after the line ends, on a laptop and a phone alike", () => {
+    expect(openAt(23, false, 5, 74)).toBe(3345);
+    expect(openAt(23, true, 5, 74)).toBe(3345);
+    // A short line never opens it earlier than the drawing does
+    expect(openAt(23, false, 5, 0)).toBe(Math.max(lensAt(23, false, 5), 1400 + 300));
+  });
+
+  it("lights each win as the typing reaches its place, never before its line is drawn", () => {
+    expect(winTimes([1, 2, 3], 74)).toEqual([1400, 1948, 2497]);
+    // No line to type: the track's own drawing (990 + 1300) is what it waits for
+    expect(winTimes([22], 0)).toEqual([2290]);
+    expect(winTimes([], 74)).toEqual([]);
   });
 });

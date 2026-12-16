@@ -1,7 +1,7 @@
 import { getCircuitMeta, circuitPaths } from "@/lib/constants/circuits";
 import { getTeamHexColor } from "@/lib/constants/teams";
 import { formatRaceDate, raceDay } from "@/lib/format";
-import type { Briefing } from "@/lib/schemas/briefing";
+import type { Briefing, BriefingLine } from "@/lib/schemas/briefing";
 import type { RaceCalendarItem } from "@/lib/schemas/races";
 
 /*
@@ -705,11 +705,24 @@ export function springStep(x: number, v: number, to: number, w: number, dt: numb
  *   +700  `ringLead` after a track's line starts, its rings ripple out from it, innermost first, `ringGap` apart
  *         (`ring` each), and as the widest comes in a ping runs past it and fades (`ping`): a radio call, the brand's
  *         mark (the craft pass, Dec 14: the first frame was 23 grey ring blobs with no lines, read as a skeleton)
- *   1690  on a laptop (23 tracks), as the last track's rings start, the lens's ring settles in and the night irises
- *         open on the headline's race; on a phone once the first track's rings are out (the rest of the column is out
- *         of view). The label comes up as it lands, then the ask box's radio chip keys up once
+ *   1400  the engineer's line types in under the headline, `cps` characters a second, and as it goes the races its
+ *         driver won light one by one in round order (none before its own line has drawn)
+ *   3345  (the off-season's 74 characters) `settle` after the line ends, the lens's ring settles in and the night
+ *         irises open on the headline's race (`openAt`; never before the last track's rings start on a laptop, or the
+ *         first track's are out on a phone). The label comes up as it lands, then the ask box's radio chip keys up once.
+ *         Pointing opens it at once
  */
-export const ENTRANCE = { stagger: 45, draw: 1300, ringLead: 700, ringGap: 50, ring: 260, ping: 640 } as const;
+export const ENTRANCE = {
+  stagger: 45,
+  draw: 1300,
+  ringLead: 700,
+  ringGap: 50,
+  ring: 260,
+  ping: 640,
+  typeAt: 1400,
+  cps: 45,
+  settle: 300,
+} as const;
 
 /** When the k-th track (in the map's order) starts to draw. */
 export function lineAt(k: number): number {
@@ -732,6 +745,34 @@ export function pingAt(k: number, rings: number): number {
  */
 export function lensAt(count: number, phone: boolean, rings: number): number {
   return phone ? pingAt(0, rings) + ENTRANCE.ring : ringAt(Math.max(0, count - 1), 0);
+}
+
+/** How many of the engineer's line's `chars` have typed in `since` ms after the map appeared. */
+export function typedAt(since: number, chars: number): number {
+  return Math.min(chars, Math.max(0, Math.floor(((since - ENTRANCE.typeAt) * ENTRANCE.cps) / 1000)));
+}
+
+/** When the engineer's line of `chars` characters has typed in whole. */
+export function lineEndAt(chars: number): number {
+  return ENTRANCE.typeAt + Math.ceil((chars * 1000) / ENTRANCE.cps);
+}
+
+/** When the lens opens with nobody pointing: `settle` after the engineer's line ends, never before `lensAt`. */
+export function openAt(count: number, phone: boolean, rings: number, chars: number): number {
+  return Math.max(lensAt(count, phone, rings), lineEndAt(chars) + ENTRANCE.settle);
+}
+
+/**
+ * When each of the line's driver's wins lights, `ks` being their places in the map's order, in round order: spread
+ * over the line's typing, each no sooner than its own line has drawn, and never before the one before it.
+ */
+export function winTimes(ks: number[], chars: number): number[] {
+  const span = lineEndAt(chars) - ENTRANCE.typeAt;
+  let last = 0;
+  return ks.map((k, i) => {
+    last = Math.max(last, ENTRANCE.typeAt + Math.round((i / ks.length) * span), lineAt(k) + ENTRANCE.draw);
+    return last;
+  });
 }
 
 /** The lens's small line for a track: "Antonelli, Mercedes", or the race's day before it's run. */
@@ -780,31 +821,16 @@ export function placeOf(race: string): string {
 }
 
 /**
- * The headline and the line under it, for each point of the year. The line says what the engineer does (the craft
- * pass, Dec 14: the lens teaches the hover on its own; the words go to the engineer, the page's star). "Every Grand
- * Prix since 2018" is the engineer's knowledge base: a race report for each race from 2018 on (backend/knowledge/races).
+ * The headline for each point of the year. The line under it is the engineer's (`engineerLine`).
  */
 export function mapWords(args: {
   state: MapState;
   briefing: Pick<Briefing, "title" | "eyebrow" | "picture">;
   season: number;
   parked: MapTrack | null;
-  roundsInSeason: number;
-}): { headline: string; line: string; phoneLine: string } {
+}): { headline: string } {
   const { state, briefing, parked } = args;
-  if (state.kind === "off") {
-    return {
-      headline: `The ${args.season} season, track by track.`,
-      line: "Click a track to ask the AI race engineer. It answers from every Grand Prix since 2018.",
-      phoneLine: "Tap a track to ask the AI race engineer. It answers from every Grand Prix since 2018.",
-    };
-  }
-  const last = parked != null && parked.round === args.roundsInSeason;
-  const which = parked
-    ? last
-      ? `The last race of ${parked.season}.`
-      : `Round ${parked.round} of ${args.roundsInSeason}.`
-    : "";
+  if (state.kind === "off") return { headline: `The ${args.season} season, track by track.` };
   if (state.kind === "week") {
     const place = placeOf(parked?.race ?? briefing.title);
     const p = briefing.picture;
@@ -818,18 +844,55 @@ export function mapWords(args: {
           : day
             ? `${place}, this ${day}.`
             : `${place}, this week.`;
-    return {
-      headline,
-      line: `${which} Click any track to ask the AI race engineer.`.trim(),
-      phoneLine: `${which} Tap any track to ask the AI race engineer.`.trim(),
-    };
+    return { headline };
   }
-  // No winner's grid place (his Dec 13 answer 6): "The last race of 2026." / "Round 21 of 23."
-  return {
-    headline: `${briefing.title}.`,
-    line: `${which} Click any track to ask the AI race engineer.`.trim(),
-    phoneLine: `${which} Tap any track to ask the AI race engineer.`.trim(),
+  return { headline: `${briefing.title}.` };
+}
+
+/** The briefing's first line that doesn't repeat the headline (race week's RACE WEEK line does), or null. */
+export function openingLine<L extends Pick<BriefingLine, "tag">>(lines: L[]): L | null {
+  return lines.find((l) => l.tag !== "RACE WEEK") ?? null;
+}
+
+const reEscape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * The tracks (indexes, in round order) the line's driver won: the calendar's winner its call names, whole words only
+ * as `raceNamer` matches (the calendar's winner has no code or ref). Two named: the one who won for the face's team,
+ * then the one whose name starts with its code; still two, or none, lights nothing.
+ */
+export function winsOf(line: Pick<BriefingLine, "call" | "drivers"> | null, tracks: MapTrack[]): number[] {
+  if (!line) return [];
+  const face = line.drivers[0];
+  const said = (s: string) => new RegExp(`(?<![\\p{L}\\p{N}])${reEscape(s)}(?![\\p{L}\\p{N}])`, "u").test(line.call);
+  let who = [...new Set(tracks.flatMap((t) => (t.winner ? [t.winner.surname] : [])))].filter(said);
+  const narrow = (keep: (s: string) => boolean) => {
+    const kept = who.filter(keep);
+    if (kept.length) who = kept;
   };
+  if (who.length > 1 && face?.teamId) {
+    const team = face.teamId;
+    narrow((s) => tracks.some((t) => t.winner?.surname === s && t.winner.teamRef === team));
+  }
+  if (who.length > 1 && face) {
+    narrow((s) => s.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase().startsWith(face.code));
+  }
+  return who.length === 1 ? tracks.flatMap((t, i) => (t.winner?.surname === who[0] ? [i] : [])) : [];
+}
+
+/**
+ * The engineer's line under the headline: the briefing's opening line, then an invitation in its voice ("Tap" on a
+ * phone): how a race was won once every track has a winner, else about it (a race not run yet asks what to know
+ * before it). With it, the tracks its driver won, which light as it types.
+ */
+export function engineerLine(
+  lines: Pick<BriefingLine, "tag" | "call" | "drivers">[],
+  tracks: MapTrack[],
+): { text: string; phoneText: string; wins: number[] } {
+  const line = openingLine(lines);
+  const ask = tracks.length > 0 && tracks.every((t) => t.winner) ? "ask me how it was won." : "ask me about it.";
+  const call = line ? `${line.call} ` : "";
+  return { text: `${call}Click any track and ${ask}`, phoneText: `${call}Tap any track and ${ask}`, wins: winsOf(line, tracks) };
 }
 
 /**

@@ -10,6 +10,7 @@ import type { Briefing, PodiumPicture } from "@/lib/schemas/briefing";
 import {
   askOffer,
   askPlaceholder,
+  engineerLine,
   lastExchange,
   mapState,
   mapTracks,
@@ -21,12 +22,15 @@ import {
 } from "@/lib/season-map";
 import { Answer } from "./answer";
 import { AskBox, answerHeight } from "./ask-box";
+import { EngineerLine } from "./engineer-line";
 import { SeasonMap } from "./season-map";
 
 // The homepage keeps its own thread for the tab, apart from the chat page's
 const STORAGE_KEY = "pitwall_home_ask";
 // No podium outside after a race: one array, so the lens's measured labels aren't drawn again on every render
 const NO_PODIUM: PodiumPicture["podium"] = [];
+// No wins to light before the engineer's line is in: one array, so the day map isn't drawn again on every render
+const NO_WINS: number[] = [];
 // What the ask box offers before the season is in (an empty Ask doesn't send it)
 const ASK_ANYTHING = "Ask anything about Formula 1";
 // The headline and its line (their room is kept while the season loads, so nothing moves when they come). The room is
@@ -58,6 +62,8 @@ export interface MapDown {
  * engineer's ask box. The briefing picks the point of the year; the season's calendar brings the tracks and winners.
  * Until both are in (or when one fails, `down` for the briefing) the page keeps its frame: the words' room and the ask
  * box, which needs no season data, with the map's place saying what's happening.
+ * The line under the headline is the engineer's: the briefing's opening line and an invitation, typed in as the map's
+ * drawing ends while the races its driver won light (`EngineerLine`, `engineerLine`).
  * The page owns the engineer's thread: on a laptop an answer takes the headline's place (the engineer speaks in the
  * page's own voice and covers no track; the map never moves), under 1100px it opens inside the ask box. The engineer
  * points back: the races an open answer names are lit on the map, and its race names move the lens. The ask box
@@ -86,6 +92,10 @@ export function HomeMap({
       : all;
   }, [calendar.data, picture]);
   const parked = state ? parkedIndex(tracks, state) : null;
+  // The engineer's line under the headline, and the tracks its driver won (they light as it types). On the briefing's
+  // lines, not the whole briefing: every refetch stamps a new generatedAt, and a new wins array draws the day map again
+  const lines = briefing?.lines ?? null;
+  const line = useMemo(() => (lines ? engineerLine(lines, tracks) : null), [lines, tracks]);
   const words = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const [draft, setDraft] = useState("");
@@ -141,13 +151,12 @@ export function HomeMap({
   const ready = !notice && !!briefing && !!state && !!calendar.data && season != null;
   const mapped = ready && tracks.length > 0;
   const text =
-    mapped && briefing && state && calendar.data && season != null
+    mapped && briefing && state && season != null
       ? mapWords({
           state,
           briefing,
           season,
           parked: parked == null ? null : tracks[parked],
-          roundsInSeason: Math.max(0, ...calendar.data.map((r) => r.round)),
         })
       : null;
   const podium = picture?.kind === "podium" ? picture.podium : NO_PODIUM;
@@ -213,6 +222,8 @@ export function HomeMap({
             hold={hold}
             onPoint={setPointed}
             onOpen={keyUp}
+            line={line?.text ?? ""}
+            wins={line?.wins ?? NO_WINS}
           />
         ) : (
           // The map's place while the season loads, or when it can't (about the room the map takes above the words)
@@ -245,10 +256,7 @@ export function HomeMap({
               // They come up as the map starts to draw
               <div className="animate-map-words">
                 <h1 className={HEADLINE}>{text.headline}</h1>
-                <p className={LINE}>
-                  <span className="min-[760px]:hidden">{text.phoneLine}</span>
-                  <span className="hidden min-[760px]:inline">{text.line}</span>
-                </p>
+                {line && <EngineerLine text={line.text} phoneText={line.phoneText} className={LINE} />}
               </div>
             ) : (
               <div aria-hidden="true">

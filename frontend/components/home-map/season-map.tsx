@@ -12,7 +12,6 @@ import {
   PHONE_MAX,
   labelTop,
   laptopLayout,
-  lensAt,
   lensPlace,
   lensRadius,
   lineAt,
@@ -20,6 +19,7 @@ import {
   ringAt,
   medianScale,
   nearestIndex,
+  openAt,
   phoneLayout,
   phoneOrder,
   scrollLens,
@@ -28,6 +28,8 @@ import {
   springStep,
   trackArea,
   trackAt,
+  typedAt,
+  winTimes,
   trackLine,
   trackQuestion,
   type Box,
@@ -296,8 +298,10 @@ function NightTrack({
  * The day map: every track's contour rings and ink line, and the races the open answer names lit as at night (fading
  * in 300ms in the order it names them, 80ms apart once the answer is whole; each as it comes while it streams; out in
  * 200ms). On arrival each line draws in and then its rings ripple out from it, with a ping running past the widest
- * (ENTRANCE); keyed by ring and round, so a new layout moves them without playing it again. Drawn again only when the
- * layout or the lit races change.
+ * (ENTRANCE); keyed by ring and round, so a new layout moves them without playing it again. The races the engineer's
+ * line's driver won light as the line types (`wins`, `data-win`: the line's clock sets `data-win-on` at each one's
+ * `data-at`): a glow in the team's colour settling into a heavier line in its darker shade, under the lit races, so an
+ * answer's silhouette covers a win it names. Drawn again only when the layout, the wins or the lit races change.
  */
 const DayMap = memo(function DayMap({
   drawing,
@@ -306,6 +310,8 @@ const DayMap = memo(function DayMap({
   kind,
   lit,
   litNow,
+  wins,
+  chars,
 }: {
   drawing: Drawing;
   uid: string;
@@ -313,9 +319,19 @@ const DayMap = memo(function DayMap({
   kind: MapState["kind"];
   lit: number[];
   litNow: boolean;
+  /** The tracks the engineer's line's driver won, in round order. */
+  wins: number[];
+  /** The engineer's line's length: its wins light over its typing. */
+  chars: number;
 }) {
   const { width, height, ws, lw, placed } = drawing;
   const rank = new Map(lit.map((t, i) => [t, i]));
+  // Each track's place in the map's order, and when each win lights
+  const kOf = new Map(placed.map((p, k) => [p.track, k]));
+  const at = winTimes(
+    wins.map((t) => kOf.get(t) ?? 0),
+    chars,
+  );
   return (
     <svg aria-hidden="true" className="absolute inset-0 block h-full w-full" viewBox={`0 0 ${width} ${height}`}>
       <defs>
@@ -374,6 +390,33 @@ const DayMap = memo(function DayMap({
           />
         </g>
       ))}
+      {wins.map((track, i) => {
+        const k = kOf.get(track);
+        const p = k == null ? undefined : placed[k];
+        if (!p?.t.winner) return null;
+        const href = `#${uid}-t${p.t.round}`;
+        const team = p.t.winner.teamRef;
+        return (
+          <g
+            key={`win-${p.t.round}`}
+            data-win={p.t.round}
+            data-at={at[i]}
+            transform={place(p.c, p.box)}
+            fill="none"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            className="group opacity-0 transition-opacity duration-500 ease-out data-win-on:opacity-100 motion-reduce:opacity-100"
+          >
+            <use
+              href={href}
+              style={{ stroke: getTeamHexColor(team) }}
+              strokeWidth={px(p.c, lw * 5)}
+              className="opacity-0 motion-safe:group-data-win-on:animate-map-win-glow"
+            />
+            <use href={href} style={{ stroke: getTeamDarkHexColor(team) }} strokeWidth={px(p.c, lw * 1.8)} />
+          </g>
+        );
+      })}
       {placed.map(({ c, t, track, box }) => {
         const n = rank.get(track);
         const href = `#${uid}-t${t.round}`;
@@ -577,8 +620,9 @@ const LabelCopies = memo(function LabelCopies({
  *
  * The lens is one size for the window and the point of the year, keeps 24px of air round it, magnifies the night a
  * little and lights only the track it's on; its label fades while it travels and swaps only while unseen. It opens as
- * an iris once the entrance reaches it (`lensAt`), or at once where the reader points first, and says so through
- * `onOpen` (once), so the ask box's radio chip can key up as it lands.
+ * an iris once the engineer's line has typed in (`openAt`), or at once where the reader points first, and says so
+ * through `onOpen` (once), so the ask box's radio chip can key up as it lands. The line types in on the entrance's
+ * clock (`line`, into the words' `[data-line-typed]` spans), and the races its driver won light as it goes (`wins`).
  *
  * The engineer points back: the races its open answer names are lit on the day map (`lit`), and a race name in the
  * answer sends the lens to its track (`hold`). The track the reader points at (the mouse resting on it, keyboard
@@ -597,6 +641,8 @@ export function SeasonMap({
   hold,
   onPoint,
   onOpen,
+  line,
+  wins,
 }: {
   tracks: MapTrack[];
   state: MapState;
@@ -613,6 +659,10 @@ export function SeasonMap({
   onPoint: (track: number | null) => void;
   /** The lens has opened for the first time. */
   onOpen: () => void;
+  /** The engineer's line under the headline (its laptop copy: the lens opens after it). */
+  line: string;
+  /** The tracks its driver won, in round order: they light as it types. */
+  wins: number[];
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const field = useRef<HTMLDivElement>(null);
@@ -629,12 +679,15 @@ export function SeasonMap({
   const pointRef = useRef(onPoint);
   const holdRef = useRef(hold);
   const openRef = useRef(onOpen);
+  // The engineer's line's length, for the lens's first opening: a new line alone doesn't set the lens up again
+  const charsRef = useRef(line.length);
   useEffect(() => {
     askRef.current = onAsk;
     pointRef.current = onPoint;
     holdRef.current = hold;
     openRef.current = onOpen;
-  }, [onAsk, onPoint, hold, onOpen]);
+    charsRef.current = line.length;
+  }, [onAsk, onPoint, hold, onOpen, line]);
   // When the map first appeared: the entrance counts from here, so a new layout (a resize) doesn't start it again
   const born = useRef<number | null>(null);
 
@@ -770,6 +823,9 @@ export function SeasonMap({
     jump: boolean;
     last: number;
   } | null>(null);
+
+  // The engineer's line's length: its driver's wins light over its typing
+  const chars = line.length;
 
   useEffect(() => {
     if (!layout || !field.current || !layout.cells.length) return;
@@ -1039,11 +1095,12 @@ export function SeasonMap({
     };
     el.addEventListener("map-focus", onFocusTrack);
 
-    // The entrance opens the lens when its drawing gets there (lensAt), counted from when the map first appeared
+    // The entrance opens the lens once the engineer's line has typed in (openAt), counted from when the map first
+    // appeared
     const bornAt = (born.current ??= now);
     const lensOn = st.on
       ? null
-      : window.setTimeout(comeOn, Math.max(0, bornAt + lensAt(cells.length, phone, RINGS.length) - now));
+      : window.setTimeout(comeOn, Math.max(0, bornAt + openAt(cells.length, phone, RINGS.length, charsRef.current) - now));
     let raf = 0;
     const frame = (t: number) => {
       const dtMs = Math.min(64, Math.max(0, t - st.last));
@@ -1248,6 +1305,42 @@ export function SeasonMap({
     };
   }, [layout, order, parked, tracks, podium, geo?.phone, geo?.width, state.kind, wordsRef]);
 
+  // The engineer's line types in on the entrance's clock, and its driver's wins light as it goes: by elapsed time, so a
+  // tab that was away catches up. Under reduced motion CSS shows both whole, and it writes them whole at once too, so
+  // turning motion back on mid-visit shows them whole. It writes only the typed spans' text, which React leaves empty,
+  // so a render never wipes it
+  useEffect(() => {
+    if (!layout) return;
+    const at = (born.current ??= performance.now());
+    const reduce = prefersReducedMotion();
+    const typed = [...(wordsRef.current?.querySelectorAll<HTMLElement>("[data-line-typed]") ?? [])];
+    const lights = [...(field.current?.querySelectorAll<SVGGElement>("[data-win]") ?? [])];
+    let raf = 0;
+    const frame = (t: number) => {
+      const since = reduce ? Infinity : t - at;
+      let more = false;
+      for (const span of typed) {
+        const text = span.dataset.text ?? "";
+        const n = typedAt(since, text.length);
+        const [shown, rest] = span.children;
+        // The rest stays in, unseen, so the typed part wraps as the whole line does
+        if (shown && rest && shown.textContent !== text.slice(0, n)) {
+          shown.textContent = text.slice(0, n);
+          rest.textContent = text.slice(n);
+        }
+        if (n < text.length) more = true;
+      }
+      for (const g of lights) {
+        if (g.hasAttribute("data-win-on")) continue;
+        if (since >= Number(g.dataset.at)) g.setAttribute("data-win-on", "");
+        else more = true;
+      }
+      if (more) raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [layout, wins, line, wordsRef]);
+
   const focusTrack = (track: number) => {
     field.current?.dispatchEvent(new CustomEvent("map-focus", { detail: track }));
   };
@@ -1268,7 +1361,16 @@ export function SeasonMap({
     >
       {drawing && (
         <>
-          <DayMap drawing={drawing} uid={uid} parked={parked} kind={state.kind} lit={lit} litNow={litNow} />
+          <DayMap
+            drawing={drawing}
+            uid={uid}
+            parked={parked}
+            kind={state.kind}
+            lit={lit}
+            litNow={litNow}
+            wins={wins}
+            chars={chars}
+          />
           <NightMap drawing={drawing} uid={uid} parked={parked} kind={state.kind} svgRef={night} />
           {/* The lens's glass: a floodlit middle, a darker rim, a thin light on its top edge */}
           <div

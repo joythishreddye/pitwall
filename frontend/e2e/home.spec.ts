@@ -80,6 +80,21 @@ const STATES = [
   ["after-race-abu-dhabi", "2026-12-07T12:00:00Z"],
 ] as const;
 
+/** A saved fixture from e2e/fixtures/api/, as the page gets it. */
+function json<T>(file: string): T {
+  return JSON.parse(readFileSync(path.join(API(), file), "utf8")) as T;
+}
+/** What these tests read from a saved briefing (the off-season's picture, the title fight, has its drivers). */
+interface SavedBriefing {
+  lines: { tag: string; call: string }[];
+  picture: { drivers?: { wins: number }[] };
+}
+/** What these tests read from a saved calendar's race. */
+interface SavedRace {
+  round: number;
+  winner: { surname: string } | null;
+}
+
 test("off-season: the season's 23 tracks, one headline, one line and the ask box, and nothing calls the chat", async ({
   page,
 }) => {
@@ -620,7 +635,10 @@ test("the headline: leading 0.94 in plain ink, its line 16 to 20px under its des
     const m = await page.evaluate(() => {
       const h1 = document.querySelector("h1");
       const p = h1?.nextElementSibling;
-      const shown = p && [...p.querySelectorAll("span")].find((s) => s.getClientRects().length > 0);
+      // The line's words as laid out: the text of the room its shown copy keeps, after the radio chip (U3: each copy's
+      // first span is its sr-only text, a 1px box that isn't where the words are)
+      const room = p && [...p.querySelectorAll("[data-line-sizer]")].find((s) => s.getClientRects().length > 0);
+      const shown = room?.lastChild;
       if (!h1 || !p || !shown) return null;
       const r = document.createRange();
       r.selectNodeContents(h1);
@@ -684,6 +702,9 @@ test("on a laptop the answer reads as one column: its question on one line, Hide
   await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
   const answers = page.getByRole("log", { name: "Answers" });
   await expect(answers).toContainText("the last stint");
+  // The headline's room is kept unseen under the answer, and the engineer's line with it (reduced motion included)
+  await expect(page.locator("h1")).toBeHidden();
+  await expect(page.locator("[data-line-sizer]:visible, [data-line-over]:visible")).toHaveCount(0);
   const m = await answers.evaluate((log) => {
     const h2 = log.querySelector("h2");
     const hide = log.querySelector('[aria-label="Hide the answer"]');
@@ -749,6 +770,146 @@ test("on a wide laptop every fixture headline fills its room's two lines", async
     });
     expect(lines, example).toBe(2);
   }
+});
+
+// The craft pass, round 2 (U3): the engineer opens the page. The line under the headline is the briefing's first line
+// that doesn't repeat the headline, then an invitation; it types in from 1.4s as the races its driver won light, and
+// the lens opens 300ms after it ends, or at once where the reader points. Under reduced motion it's all there at once
+
+// :visible keeps the 1px clipped sr-only copy (Playwright checks size and visibility, not clips), not the hidden one
+const line = (page: Page) => page.locator("[data-line]:visible");
+/** The races the line's driver won, on the day map. */
+const wins = (page: Page) => page.locator("[data-win]");
+/** The invitation's verb: a phone's copy says Tap. */
+const tap = (page: Page) => (phone(page) ? "Tap" : "Click");
+
+test("the engineer's line: the briefing's call and the invitation, whole at once, and its driver's wins lit", async ({
+  page,
+}) => {
+  // The stock calendar predates Qatar (rounds 22 and 23 not run): Antonelli has 9 wins on it, and the invitation is
+  // the one for a season with a race still to come (after a race, Abu Dhabi takes its winner from the podium)
+  const antonelli = json<SavedRace[]>("seasons-2026-races.json")
+    .filter((r) => r.winner?.surname === "Antonelli")
+    .map((r) => r.round);
+  expect(antonelli).toEqual([2, 3, 4, 5, 6, 10, 13, 14, 18]);
+  for (const [example, at] of STATES) {
+    await open(page, example, at);
+    // The briefing's first line that doesn't repeat the headline (race week's RACE WEEK line does); it names him
+    const call = json<SavedBriefing>(`briefing/${example}.json`).lines.find((l) => l.tag !== "RACE WEEK")?.call ?? "";
+    expect(call, example).toContain("Antonelli");
+    await expect(line(page), example).toHaveText(`${call} ${tap(page)} any track and ask me about it.`);
+    // Whole from the first paint (the suite runs under reduced motion): the copy that holds the line's room shows, and
+    // nothing types over it
+    const sizer = page.locator("[data-line-sizer]:visible");
+    await expect(sizer, example).toHaveCSS("visibility", "visible", { timeout: 400 });
+    await expect(page.locator("[data-line-over]:visible"), example).toHaveCount(0);
+    const rounds = () => wins(page).evaluateAll((gs) => gs.map((g) => Number(g.getAttribute("data-win"))));
+    await expect.poll(rounds, { message: example }).toEqual(antonelli);
+    await expect(wins(page).last(), example).toHaveCSS("opacity", "1", { timeout: 400 });
+  }
+});
+
+/**
+ * The off-season on a calendar with every race run (so the invitation asks how each was won, and Antonelli has 10
+ * wins), on a paused clock as the craft pass's captures run it: the page's time moves only when the test runs it, from
+ * the moment the map appears (its entrance, the line's typing included, counts from there).
+ */
+async function load(page: Page) {
+  await page.route("**/api/v1/briefing**", (route) =>
+    route.fulfill({ path: path.join(API(), "briefing", "off-season-2026.json") }),
+  );
+  await page.route("**/api/v1/seasons/2026/races**", (route) =>
+    route.fulfill({ path: path.join(API(), "seasons-2026-races-final.json") }),
+  );
+  const t0 = new Date("2026-12-13T18:00:00Z").getTime();
+  await page.clock.install({ time: t0 });
+  await page.clock.pauseAt(t0 + 1000);
+  await page.goto("/");
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  // The data comes over the network and the page hears of it on timers: a millisecond at a time until the map is up
+  const svg = page.locator("[data-map-field] svg");
+  for (let i = 0; i < 200 && !(await svg.count()); i++) {
+    await page.waitForTimeout(25);
+    await page.clock.runFor(1);
+  }
+  await expect(svg.first()).toBeVisible();
+}
+
+/** One frame of the opening, as the page shows it. */
+interface Frame {
+  /** How much of the line has typed in, in the copy that shows, and its whole length. */
+  typed: number;
+  full: number;
+  /** The rounds lit as the line's driver's wins. */
+  on: number[];
+  /** The lens's ring's opacity: 0 while the lens is shut. */
+  ring: number;
+}
+
+function read(page: Page): Promise<Frame> {
+  return page.evaluate(() => {
+    // The copy that shows: the other width's is display: none, so it has no boxes
+    const over = [...document.querySelectorAll("[data-line-over]")].find((o) => o.getClientRects().length > 0);
+    const typed = over?.querySelector<HTMLElement>("[data-line-typed]");
+    const ring = document.querySelector("[data-lens-ring]");
+    if (!typed || !ring) throw new Error(typed ? "no lens" : "no line typing in");
+    return {
+      typed: typed.firstElementChild?.textContent?.length ?? 0,
+      full: typed.dataset.text?.length ?? 0,
+      on: [...document.querySelectorAll("[data-win][data-win-on]")].map((g) => Number(g.getAttribute("data-win"))),
+      ring: Number(getComputedStyle(ring).opacity),
+    };
+  });
+}
+
+test.describe("with motion", () => {
+  test.use({ reducedMotion: "no-preference" });
+
+  test("the engineer's line types in from 1.4s as its driver's wins light in round order, then the lens opens", async ({
+    page,
+  }) => {
+    await load(page);
+    const rounds = json<SavedRace[]>("seasons-2026-races-final.json")
+      .filter((r) => r.winner?.surname === "Antonelli")
+      .map((r) => r.round);
+    expect(rounds).toEqual([2, 3, 4, 5, 6, 10, 13, 14, 18, 22]);
+    // Every round run: as many wins as the briefing counts, and the invitation asks how each was won
+    expect(json<SavedBriefing>("briefing/off-season-2026.json").picture.drivers?.[0]?.wins).toBe(rounds.length);
+    await expect(wins(page)).toHaveCount(rounds.length);
+    const whole = `Antonelli is the 2026 champion. ${tap(page)} any track and ask me how it was won.`;
+    await expect(line(page)).toHaveText(whole);
+    // Five seconds of the page's clock, a frame every 50ms: frame i is (i + 1) x 50ms after the map appeared
+    const seen: Frame[] = [];
+    for (let i = 0; i < 100; i++) {
+      await page.clock.runFor(50);
+      seen.push(await read(page));
+    }
+    // What types in is that line
+    expect(new Set(seen.map((s) => s.full))).toEqual(new Set([whole.length]));
+    const done = seen.findIndex((s) => s.typed === s.full);
+    expect([seen[23].typed, done > 23]).toEqual([0, true]); // nothing typed 1.2s in
+    const typed = seen.map((s) => s.typed);
+    expect(typed).toEqual([...typed].sort((a, b) => a - b)); // never backwards
+    expect(seen.slice(0, done).every((s) => s.ring === 0)).toBe(true); // the lens shut while it types
+    expect(seen.slice(done, done + 20).some((s) => s.ring > 0.5)).toBe(true); // open within 1s of its end
+    const first = rounds.map((r) => seen.findIndex((s) => s.on.includes(r)));
+    expect([...seen[done].on].sort((a, b) => a - b)).toEqual(rounds); // all lit by the line's end
+    expect(first).toEqual([...first].sort((a, b) => a - b)); // in round order
+    expect(new Set(first).size).toBeGreaterThan(5); // one by one
+  });
+
+  test("pointing at a track opens the lens at once, while the line is still typing", async ({ page }) => {
+    // A phone has no mouse: its scroll opens the lens
+    if (phone(page)) return;
+    await load(page);
+    await page.clock.runFor(1600);
+    await page.mouse.move(...(await trackMiddle(page, 5)));
+    for (let i = 0; i < 40; i++) await page.clock.runFor(16);
+    const s = await read(page);
+    expect([s.ring > 0.5, s.typed > 0, s.typed < s.full]).toEqual([true, true, true]); // open at once, mid-line
+  });
 });
 
 test("on a phone, a track the keyboard focuses is brought into view above the ask box", async ({ page }) => {

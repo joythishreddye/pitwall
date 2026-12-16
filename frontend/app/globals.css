@@ -100,6 +100,20 @@
       opacity: 0;
     }
   }
+  /* A win of the engineer's line's driver lights as the line types: a glow in the team's colour that settles into its
+     heavier, darker line (lib/season-map.ts, winTimes; none under reduced motion) */
+  --animate-map-win-glow: map-win-glow 900ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  @keyframes map-win-glow {
+    0% {
+      opacity: 0;
+    }
+    30% {
+      opacity: 0.5;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
   /* The headline and its line come up as the map starts to draw */
   --animate-map-words: map-words 220ms cubic-bezier(0.32, 0.72, 0, 1) both;
   @keyframes map-words {
