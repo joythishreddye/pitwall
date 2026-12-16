@@ -67,7 +67,9 @@ export interface MapDown {
  * The page owns the engineer's thread: on a laptop an answer takes the headline's place (the engineer speaks in the
  * page's own voice and covers no track; the map never moves), under 1100px it opens inside the ask box. The engineer
  * points back: the races an open answer names are lit on the map, and its race names move the lens. The ask box
- * offers the question of the track the reader points at, and its radio chip keys up once as the lens first opens.
+ * offers the question of the track the reader points at, and its radio chip keys up once as the lens first opens. A
+ * click on a track pays off at the lens: its question types into the field, the ring flashes red, and while the
+ * question waits there unasked the lens's label says Enter asks it.
  */
 export function HomeMap({
   briefing,
@@ -132,6 +134,14 @@ export function HomeMap({
   const [pointed, setPointed] = useState<number | null>(null);
   const [hold, setHold] = useState<{ track: number | null } | null>(null);
   const point = useCallback((track: number | null) => setHold({ track }), []);
+  // The track a click put in the field, and its question: while that question waits there unasked, the lens's label
+  // says Enter asks it (typing or asking changes the draft); pointing at another track takes it away (the tour doesn't
+  // point)
+  const [cue, setCue] = useState<{ track: number; question: string } | null>(null);
+  const pointAt = useCallback((track: number | null) => {
+    setPointed(track);
+    if (track != null) setCue((c) => (c && c.track !== track ? null : c));
+  }, []);
   // The lens has opened for the first time: the ask box's radio chip keys up once
   const [keyed, setKeyed] = useState(false);
   const keyUp = useCallback(() => setKeyed(true), []);
@@ -160,12 +170,14 @@ export function HomeMap({
         })
       : null;
   const podium = picture?.kind === "podium" ? picture.podium : NO_PODIUM;
-  // A click on a track: its question in the field, focused, not sent
-  const fill = (question: string) => {
+  // A click on a track: its question in the field, focused, not sent, and the lens cued on its track
+  const fill = (question: string, track: number) => {
     setDraft(question);
     setFilled((n) => n + 1);
+    setCue({ track, question });
     input.current?.focus({ preventScroll: true });
   };
+  const cued = cue && draft === cue.question && !open ? cue.track : null;
   const ask = (question: string) => {
     setHidden(false);
     setDraft("");
@@ -220,10 +232,12 @@ export function HomeMap({
             lit={lit}
             litNow={!!answer?.isStreaming}
             hold={hold}
-            onPoint={setPointed}
+            onPoint={pointAt}
             onOpen={keyUp}
             line={line?.text ?? ""}
             wins={line?.wins ?? NO_WINS}
+            cue={cued}
+            flash={filled}
           />
         ) : (
           // The map's place while the season loads, or when it can't (about the room the map takes above the words)

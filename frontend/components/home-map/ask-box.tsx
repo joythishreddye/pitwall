@@ -16,9 +16,9 @@ export function answerHeight(box: Element): number {
  * The engineer's ask box on the homepage map: dark on the light page (data-dark keeps the shell's dark colours). The
  * page owns the thread (home-map.tsx): on a laptop the answer takes the headline's place, so this box is the
  * question field alone; under 1100px the answer opens inside it (`thread`). A click on a track fills the field with
- * that race's question, and a red line sweeps under it. An empty field asks what it offers (`placeholder`, which fades
- * in when it changes: the track the reader points at) when that's a question (`askable`); after a failed ask the
- * question comes back as text and the button reads Retry.
+ * that race's question, which types in as a red line sweeps under it. An empty field asks what it offers
+ * (`placeholder`, which fades in when it changes: the track the reader points at) when that's a question
+ * (`askable`); after a failed ask the question comes back as text and the button reads Retry.
  */
 export function AskBox({
   draft,
@@ -46,7 +46,7 @@ export function AskBox({
   thread: React.ReactNode;
   onHide: () => void;
   inputRef: React.RefObject<HTMLTextAreaElement | null>;
-  /** How many times a click on a track has filled the field: each plays the sweep again. */
+  /** How many times a click on a track has filled the field: each plays the typing and the sweep again. */
   filled: number;
   /** The map's lens has opened: the radio chip keys up once (the entrance's last beat). */
   keyed?: boolean;
@@ -135,8 +135,18 @@ export function AskBox({
             {value || placeholder}{" "}
           </span>
           {filled > 0 && (
-            // A click on a track put its question here: a red line sweeps under the field and fades (none under
-            // reduced motion)
+            // A click on a track put its question here, whole: it types in, a cover in the field's colour drawn off
+            // the words left to right in steps (a cover, not a clip, so the focus ring stays whole). Before the sweep,
+            // so the sweep's red line runs over it (neither under reduced motion)
+            <span
+              key={`type-${filled}`}
+              aria-hidden="true"
+              data-ask-type=""
+              className="pointer-events-none absolute inset-y-0 right-0 left-4 origin-right animate-ask-type bg-pw-raised-2 motion-reduce:hidden"
+            />
+          )}
+          {filled > 0 && (
+            // ...and a red line sweeps under the field and fades
             <span
               key={filled}
               aria-hidden="true"

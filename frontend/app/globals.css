@@ -63,6 +63,30 @@
       opacity: 0;
     }
   }
+  /* ...and its question types in: a cover in the field's colour drawn off the words left to right, in steps (the value
+     is whole from the start, so Enter mid-way asks all of it) */
+  --animate-ask-type: ask-type 300ms steps(14, end) both;
+  @keyframes ask-type {
+    from {
+      transform: scaleX(1);
+    }
+    to {
+      transform: scaleX(0);
+    }
+  }
+  /* ...and the lens's ring flashes red once */
+  --animate-ring-flash: ring-flash 520ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  @keyframes ring-flash {
+    0% {
+      opacity: 0;
+    }
+    15% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
   /* What the ask box offers fades in when it changes (the track the reader points at) */
   --animate-ask-offer: ask-offer 180ms ease-out both;
   @keyframes ask-offer {

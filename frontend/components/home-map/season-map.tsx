@@ -248,7 +248,7 @@ function dayInk(kind: MapState["kind"], isParked: boolean, t: MapTrack): string 
 /**
  * A track at night: its rings faint in its colour, the line in its colour with a soft bloom and a white core. In the
  * lens (`track` given) only the track under it is bright: its neighbours sit back at 30% with no bloom, 150ms either
- * way. Lit on the day map (no `track`) it's whole.
+ * way. Lit on the day map (no `track`) it's whole, its rings on the lit silhouette's own paint (`ground`).
  */
 function NightTrack({
   c,
@@ -258,6 +258,7 @@ function NightTrack({
   ws,
   lw,
   track,
+  ground = "var(--color-map-night)",
 }: {
   c: Cell;
   box: Box;
@@ -266,6 +267,8 @@ function NightTrack({
   ws: number[];
   lw: number;
   track?: number;
+  /** What fills between the rings' lines: the night, or on the day map the lens's dusk night under them. */
+  ground?: string;
 }) {
   const dim = track != null;
   return (
@@ -280,7 +283,7 @@ function NightTrack({
       {ws.map((w) => (
         <Fragment key={w}>
           <use href={href} stroke={color} strokeOpacity={0.22} strokeWidth={px(c, w + 0.9)} />
-          <use href={href} style={{ stroke: "var(--color-map-night)" }} strokeWidth={px(c, w)} />
+          <use href={href} style={{ stroke: ground }} strokeWidth={px(c, w)} />
         </Fragment>
       ))}
       <g className={dim ? "opacity-0 transition-opacity duration-150 ease-out group-data-bright:opacity-100" : undefined}>
@@ -295,13 +298,14 @@ function NightTrack({
 }
 
 /**
- * The day map: every track's contour rings and ink line, and the races the open answer names lit as at night (fading
- * in 300ms in the order it names them, 80ms apart once the answer is whole; each as it comes while it streams; out in
- * 200ms). On arrival each line draws in and then its rings ripple out from it, with a ping running past the widest
- * (ENTRANCE); keyed by ring and round, so a new layout moves them without playing it again. The races the engineer's
- * line's driver won light as the line types (`wins`, `data-win`: the line's clock sets `data-win-on` at each one's
- * `data-at`): a glow in the team's colour settling into a heavier line in its darker shade, under the lit races, so an
- * answer's silhouette covers a win it names. Drawn again only when the layout, the wins or the lit races change.
+ * The day map: every track's contour rings and ink line, and the races the open answer names lit as at night, in the
+ * lens's material (fading in 300ms in the order it names them, 80ms apart once the answer is whole; each as it comes
+ * while it streams; out in 200ms). On arrival each line draws in and then its rings ripple out from it, with a ping
+ * running past the widest (ENTRANCE); keyed by ring and round, so a new layout moves them without playing it again.
+ * The races the engineer's line's driver won light as the line types (`wins`, `data-win`: the line's clock sets
+ * `data-win-on` at each one's `data-at`): a glow in the team's colour settling into a heavier line in its darker
+ * shade, under the lit races, so an answer's silhouette covers a win it names. Drawn again only when the layout, the
+ * wins or the lit races change.
  */
 const DayMap = memo(function DayMap({
   drawing,
@@ -332,12 +336,26 @@ const DayMap = memo(function DayMap({
     wins.map((t) => kOf.get(t) ?? 0),
     chars,
   );
+  // A lit race's paint: the lens's dusk night
+  const dusk = `url(#${uid}-dusk)`;
   return (
     <svg aria-hidden="true" className="absolute inset-0 block h-full w-full" viewBox={`0 0 ${width} ${height}`}>
       <defs>
         {placed.map(({ t }) => (
           <path key={t.round} id={`${uid}-t${t.round}`} d={t.d} />
         ))}
+        {/* The lit races' material (the craft pass, round 2): the lens's glass (map-lens-glass: dusk at 60%, centred at
+            50% 34%, gone by 62%) made opaque over the night, in each track's own box, so a lit race reads as a piece of
+            the lens; and a feathered edge. The blur is in the map's px (it sits on an untransformed group), so it's the
+            same on every track. Its region is the whole map: one from each group's box leaves out the silhouette's wide
+            stroke (a box counts the fill alone), and every track's would be cut flat on a side */}
+        <radialGradient id={`${uid}-dusk`} cx="50%" cy="34%" r="62%">
+          <stop offset="0" style={{ stopColor: "color-mix(in srgb, var(--color-map-dusk) 60%, var(--color-map-night))" }} />
+          <stop offset="1" style={{ stopColor: "var(--color-map-night)" }} />
+        </radialGradient>
+        <filter id={`${uid}-feather`} filterUnits="userSpaceOnUse" x="0" y="0" width={width} height={height}>
+          <feGaussianBlur stdDeviation={(ws[0] * 0.1).toFixed(2)} />
+        </filter>
       </defs>
       {/* The entrance's pings, under every ring, so each shows only once it has run out past its track's rings: a
           ring the width of the widest growing out as it fades (its line under a chalk stroke, faded as one) */}
@@ -428,16 +446,19 @@ const DayMap = memo(function DayMap({
             className="opacity-0 transition-opacity duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] data-lit:opacity-100 data-lit:duration-300 motion-safe:data-lit:delay-(--lit-delay)"
             style={{ "--lit-delay": `${litNow ? 0 : (n ?? 0) * 80}ms` } as React.CSSProperties}
           >
-            {/* The track's own silhouette out to its widest ring, turned to night (picked by capture over a small
-                lens round each: six circles on the page, and the lens stops being the one round thing) */}
-            <use
-              href={href}
-              transform={place(c, box)}
-              style={{ fill: "var(--color-map-night)", stroke: "var(--color-map-night)" }}
-              strokeWidth={px(c, ws[0] + 0.9)}
-              strokeLinejoin="round"
-            />
-            <NightTrack c={c} box={box} href={href} color={color} ws={ws.slice(1)} lw={lw} />
+            {/* The track's own silhouette out to its widest ring, turned to the lens's night (picked by capture over a
+                small lens round each: six circles on the page, and the lens stops being the one round thing), its
+                edge feathered; its rings sit on the same paint, so the dusk shows through them as it does in the lens */}
+            <g filter={`url(#${uid}-feather)`}>
+              <use
+                href={href}
+                transform={place(c, box)}
+                style={{ fill: dusk, stroke: dusk }}
+                strokeWidth={px(c, ws[0] + 0.9)}
+                strokeLinejoin="round"
+              />
+            </g>
+            <NightTrack c={c} box={box} href={href} color={color} ws={ws.slice(1)} lw={lw} ground={dusk} />
           </g>
         );
       })}
@@ -521,7 +542,8 @@ function Tick({ color }: { color: string }) {
 
 /**
  * What the lens says about a track: its round (and day, for the parked race), the race, and under it the winner (a
- * team tick, the name in white, the team in grey), the day it's run, race week's countdown or the podium.
+ * team tick, the name in white, the team in grey), the day it's run, race week's countdown or the podium. After a
+ * click on the track (`cue`) the round line reads "↵ Enter to ask" instead, white with the glyph red.
  */
 function LabelLines({
   track,
@@ -529,6 +551,7 @@ function LabelLines({
   kind,
   podium,
   countdown,
+  cue = false,
 }: {
   track: MapTrack;
   parked: boolean;
@@ -536,11 +559,30 @@ function LabelLines({
   podium: PodiumSlot[];
   /** Race week's line under the parked race (live in the lens, a stand-in when measuring). */
   countdown: React.ReactNode;
+  /** A click put this track's question in the ask box, unasked: the round line says Enter asks it. */
+  cue?: boolean;
 }) {
   return (
     <>
-      <span className="block font-body text-[13px] font-medium text-map-night-text">
-        {parked && track.day ? `Round ${track.round}, ${shortDate(track.day)}` : `Round ${track.round}`}
+      {/* Both texts in one cell, the unused one unseen, so every label is measured with both and the lens's size never
+          depends on the cue (no new line: the label keeps its height). The glyph isn't in Barlow's subset, so it's
+          set solid: a fallback font's box can't make the line taller */}
+      <span className="grid font-body text-[13px] font-medium text-map-night-text *:col-start-1 *:row-start-1">
+        <span data-round="" className={cue ? "invisible" : undefined}>
+          {parked && track.day ? `Round ${track.round}, ${shortDate(track.day)}` : `Round ${track.round}`}
+        </span>
+        <span data-cue="" className={cue ? "text-white" : "invisible"}>
+          {/* Enter where a pointer and keyboard are; on a touch screen the ask box's own button, keyboard or not */}
+          <span className="pointer-coarse:hidden">
+            <span aria-hidden="true" className="leading-none text-pw-red-text">
+              ↵
+            </span>{" "}
+            Enter to ask
+          </span>
+          <span className="hidden pointer-coarse:inline">
+            Tap <span className="text-pw-red-text">Ask</span> to send
+          </span>
+        </span>
       </span>
       {/* A long name may shrink a little to fit the lens (--fit, from the layout); its line keeps its height */}
       <b className="block font-display text-[length:calc(24px*var(--fit,1))] leading-[25px] font-extrabold">
@@ -615,8 +657,9 @@ const LabelCopies = memo(function LabelCopies({
  * The season's tracks drawn as fine contour lines on the light page; a round night lens shows each race underneath,
  * in its winner's team colour, with the round, race, winner and team inside it. A mouse moves the lens over the
  * tracks (it tours when idle in the off-season); a phone's scroll moves the tracks under it. A click (a tap) on a
- * track puts its question in the ask box, without sending it. Every track is also a button for the keyboard and
- * screen readers.
+ * track puts its question in the ask box, without sending it: the ring flashes red once (`flash`), and while the
+ * question waits there unasked (`cue`) the label's round line says Enter asks it and the lens waits on its track.
+ * Every track is also a button for the keyboard and screen readers.
  *
  * The lens is one size for the window and the point of the year, keeps 24px of air round it, magnifies the night a
  * little and lights only the track it's on; its label fades while it travels and swaps only while unseen. It opens as
@@ -643,13 +686,16 @@ export function SeasonMap({
   onOpen,
   line,
   wins,
+  cue,
+  flash,
 }: {
   tracks: MapTrack[];
   state: MapState;
   parked: number | null;
   podium: PodiumSlot[];
   wordsRef: React.RefObject<HTMLDivElement | null>;
-  onAsk: (question: string) => void;
+  /** A click (or Enter on a track's button) asks for the track's question in the ask box. */
+  onAsk: (question: string, track: number) => void;
   /** The tracks the open answer names, in the order it names them. */
   lit: number[];
   /** The answer is still coming: each race lights as it's named, without a stagger. */
@@ -663,6 +709,10 @@ export function SeasonMap({
   line: string;
   /** The tracks its driver won, in round order: they light as it types. */
   wins: number[];
+  /** The track whose question a click put in the ask box, while it waits there unasked (null: none). */
+  cue: number | null;
+  /** How many times a click has filled the ask box: each flashes the ring once. */
+  flash: number;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const field = useRef<HTMLDivElement>(null);
@@ -681,13 +731,15 @@ export function SeasonMap({
   const openRef = useRef(onOpen);
   // The engineer's line's length, for the lens's first opening: a new line alone doesn't set the lens up again
   const charsRef = useRef(line.length);
+  const cueRef = useRef(cue);
   useEffect(() => {
     askRef.current = onAsk;
     pointRef.current = onPoint;
     holdRef.current = hold;
     openRef.current = onOpen;
     charsRef.current = line.length;
-  }, [onAsk, onPoint, hold, onOpen, line]);
+    cueRef.current = cue;
+  }, [onAsk, onPoint, hold, onOpen, line, cue]);
   // When the map first appeared: the entrance counts from here, so a new layout (a resize) doesn't start it again
   const born = useRef<number | null>(null);
 
@@ -1073,7 +1125,7 @@ export function SeasonMap({
       holdOn(k);
       report(order[k]);
       // Its question goes in the ask box, focused but not sent (his Dec 13 look: no doors)
-      askRef.current(trackQuestion(tracks[order[k]]));
+      askRef.current(trackQuestion(tracks[order[k]]), order[k]);
     };
     addEventListener("scroll", onScroll, { passive: true });
     addEventListener("touchstart", onTouchStart, { passive: true });
@@ -1140,6 +1192,13 @@ export function SeasonMap({
           st.locked = k;
           goTo(k);
           report(order[k]);
+        } else if (!st.pointer && cueRef.current != null) {
+          // A click's question waiting unasked in the ask box keeps the lens on its track, so its label says Enter
+          // asks it: back there if the mouse dragged the lens off on its way to the box, and never toured or sent
+          // home. The idle wait starts again once the question goes
+          st.idleAt = t;
+          const k = cellOf.get(cueRef.current);
+          if (k != null) goTo(k);
         } else if (!st.pointer && t - st.idleAt > IDLE_MS) {
           st.idleAt = t;
           if (state.kind === "off") {
@@ -1388,10 +1447,23 @@ export function SeasonMap({
             // A chalk band from the night's edge to the ring (--lens-r, from the loop): no line of the light page shows
             // between them (the craft pass, round 2)
             className="pointer-events-none absolute top-0 left-0 rounded-full border-[1.5px] border-map-ink bg-[radial-gradient(circle_closest-side,transparent_calc(var(--lens-r,999px)-0.5px),var(--color-map-chalk)_var(--lens-r,999px))] opacity-0 shadow-[0_18px_38px_-14px_color-mix(in_srgb,var(--color-map-night)_55%,transparent)]"
-          />
+          >
+            {flash > 0 && (
+              // A click on a track: the ring flashes red once over its ink edge (keyed, so each click plays it again;
+              // none under reduced motion)
+              <span
+                key={flash}
+                data-ring-flash=""
+                className="absolute -inset-[1.5px] animate-ring-flash rounded-full border-[1.5px] border-pw-red motion-reduce:hidden"
+              />
+            )}
+          </div>
           <div
             ref={label}
             data-lens-label=""
+            // The shell's dark colours inside, as in the ask box (globals.css), so the cue's red glyph is the night's
+            // red text (#FF5C6C); the light page's is too dark on the night
+            data-dark=""
             data-track={shown ?? undefined}
             className={`pointer-events-none absolute top-0 left-0 isolate opacity-0 ${LABEL_BOX} [text-shadow:0_0_2px_var(--color-map-night),0_0_4px_var(--color-map-night),0_0_8px_var(--color-map-night),0_0_14px_var(--color-map-night)]`}
           >
@@ -1414,6 +1486,7 @@ export function SeasonMap({
                       <CountdownLine raceStart={state.raceStart} phase={state.phase} stale={state.stale} />
                     ) : null
                   }
+                  cue={cue != null && shown === cue}
                 />
               </>
             )}
@@ -1441,7 +1514,7 @@ export function SeasonMap({
                 onFocus={() => focusTrack(i)}
                 onClick={() => {
                   focusTrack(i);
-                  onAsk(trackQuestion(t));
+                  onAsk(trackQuestion(t), i);
                 }}
               >
                 {`Round ${t.round}, ${t.race}: ${t.winner ? `won by ${t.winner.surname}, ${t.winner.team}` : "not run yet"}`}

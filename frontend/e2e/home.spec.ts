@@ -49,8 +49,13 @@ async function open(page: Page, example: string, at: string) {
 }
 
 const label = (page: Page) => page.locator("[data-lens-label]");
-/** The label's first line, "Round 23, 06 Dec" or "Round 5": the track the lens is on. */
-const lensRound = (page: Page) => label(page).locator("span").first();
+/**
+ * The label's round, "Round 23, 6 Dec" or "Round 5": the track the lens is on (still there, unseen, while the line
+ * says "↵ Enter to ask" in its place).
+ */
+const lensRound = (page: Page) => label(page).locator("[data-round]");
+/** What the label's round line says after a click, in the round's place. */
+const lensCue = (page: Page) => label(page).locator("[data-cue]");
 const roundIs = (n: number) => new RegExp(`^Round ${n}(,|$)`);
 const box = (page: Page) => page.getByRole("textbox", { name: "Ask the race engineer" });
 const field = (page: Page) => page.locator("[data-map-field]");
@@ -274,6 +279,73 @@ test("a click on a track puts its question in the box (a tap on a phone)", async
   await expect(lensRound(page)).toHaveText(roundIs(1));
   await expect(box(page)).toHaveValue("How did Russell win the 2026 Australian Grand Prix?");
   await expect(box(page)).toBeFocused();
+});
+
+// The craft pass, round 2 (U4): a click paid off only in the ask box, far from where the reader looked (S2)
+test("after a click the label says Enter to ask, until the reader types or points at another track", async ({
+  page,
+}) => {
+  const ring = page.locator("[data-lens-ring]");
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  await clickTrack(page, 0);
+  await expect(lensCue(page)).toHaveCSS("visibility", "visible");
+  // The words shown (a touch screen's "Tap Ask to send" is display: none under the suite's mouse)
+  await expect(lensCue(page)).toHaveText("↵ Enter to ask", { useInnerText: true });
+  // In the round's place: the round is still there, unseen
+  await expect(lensRound(page)).toHaveCSS("visibility", "hidden");
+  await expect(lensRound(page)).toHaveText(roundIs(1));
+  // Under reduced motion (as the suite runs) the ring doesn't flash and the question doesn't type in
+  await expect(page.locator("[data-ring-flash]")).toBeHidden();
+  await expect(page.locator("[data-ask-type]")).toBeHidden();
+  const width = (await ring.boundingBox())?.width;
+  await box(page).press("End");
+  await page.keyboard.type(" Again");
+  await expect(lensCue(page)).toHaveCSS("visibility", "hidden");
+  await expect(lensRound(page)).toHaveCSS("visibility", "visible");
+  // The same lens: every label was measured with both texts
+  expect((await ring.boundingBox())?.width).toBe(width);
+  // A phone has no mouse: its lens holds the tapped track until the reader scrolls
+  if (phone(page)) return;
+  // Clicked again, the cue is back; a mouse that rests on another track takes it away
+  await clickTrack(page, 0);
+  await expect(lensCue(page)).toHaveCSS("visibility", "visible");
+  const [x, y] = await trackMiddle(page, 5);
+  await expect(async () => {
+    await page.mouse.move(x, y, { steps: 4 });
+    await expect(lensRound(page)).toHaveText(roundIs(6), { timeout: 1000 });
+  }).toPass();
+  await expect(lensCue(page)).toHaveCSS("visibility", "hidden");
+  await expect(box(page)).toHaveValue("How did Russell win the 2026 Australian Grand Prix?");
+  // Race week: the mouse leaving for the ask box doesn't send the lens back to the race while the question waits
+  await open(page, "race-week-abu-dhabi", "2026-12-03T12:00:00Z");
+  await clickTrack(page, 0);
+  await expect(lensCue(page)).toHaveCSS("visibility", "visible");
+  await box(page).hover();
+  // Past the 1s after which the mouse leaving brings the parked race back
+  await page.waitForTimeout(2000);
+  await expect(lensRound(page)).toHaveText(roundIs(1));
+  await expect(lensCue(page)).toHaveCSS("visibility", "visible");
+});
+
+test.describe("with motion, a click", () => {
+  test.use({ reducedMotion: "no-preference" });
+
+  test("a click flashes the lens's ring red once and types its question into the box, whole from the start", async ({
+    page,
+  }) => {
+    await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+    // Past the opening: the lens is open (its ring at 90%)
+    await expect
+      .poll(() => page.locator("[data-lens-ring]").evaluate((el) => Number(getComputedStyle(el).opacity)), {
+        timeout: 8000,
+      })
+      .toBeGreaterThan(0.8);
+    await clickTrack(page, 0);
+    await expect(page.locator("[data-ring-flash]")).toBeVisible();
+    await expect(page.locator("[data-ask-type]")).toHaveCount(1);
+    // What types in is a cover drawn off the words: the value is whole at once, so Enter mid-way asks all of it
+    expect(await box(page).inputValue()).toBe("How did Russell win the 2026 Australian Grand Prix?");
+  });
 });
 
 test("on a phone, a swipe right after a tap lets the lens go, so it follows the scroll again", async ({ page }) => {
@@ -587,6 +659,19 @@ test("the engineer points back: an answer's races light their tracks, and a race
   await expect(vegas).toBeVisible();
   // Both races it names are lit on the map; "Norris" and "Verstappen" name none
   await expect(page.locator("[data-lit]")).toHaveCount(2);
+  // Each in the lens's material: its silhouette feathered and painted the glass's dusk night, from the map's own
+  // filter and gradient (the ids carry the map's id, so two maps never share one)
+  const filter = await page.locator("[data-lit] g[filter]").first().getAttribute("filter");
+  const feather = /^url\(#(.+-feather)\)$/.exec(filter ?? "")?.[1] ?? "";
+  expect(feather, filter ?? "no filter").not.toBe("");
+  const dusk = feather.replace(/-feather$/, "-dusk");
+  await expect(page.locator(`[id="${feather}"]`)).toHaveCount(1);
+  await expect(page.locator(`[id="${dusk}"]`)).toHaveCount(1);
+  const paint = await page
+    .locator("[data-lit] g[filter] use")
+    .first()
+    .evaluate((use) => [getComputedStyle(use).fill, getComputedStyle(use).stroke]);
+  for (const p of paint) expect(p).toContain(dusk);
   // Pointing at a race name sends the lens to its track (on a phone, scrolled into view) and offers its question
   if (phone(page)) await vegas.click();
   else await vegas.hover();
@@ -752,8 +837,9 @@ test("after an answer the field invites a follow-up, even with the asked race's 
   await expect(box(page)).toHaveAttribute("placeholder", asked);
   await box(page).press("Enter");
   await expect(page.getByRole("log", { name: "Answers" })).toContainText("He won it on the last stint.");
-  // Still pointed at, and not offered again
+  // Still pointed at, and not offered again; asked, the label's round is back in place of "↵ Enter to ask"
   await expect(lensRound(page)).toHaveText(roundIs(5));
+  await expect(lensCue(page)).toHaveCSS("visibility", "hidden");
   await expect(box(page)).toHaveAttribute("placeholder", "Ask a follow-up");
 });
 
