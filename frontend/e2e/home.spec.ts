@@ -880,6 +880,79 @@ test("while an answer comes, Ask stays red and carries the engineer's equalizer,
 // The answer's Hide sat up to 425px from the question it closes (L9), and a two-line question left about four lines
 // of answer at 1440 (S3). Round 3 (S2): the answer landed on the light page, away from the box it was asked in, so it
 // opens on the box's dark material, butting the box, at 18px (about six lines at 1440)
+// The craft pass, round 3 (U5): with an answer open beside it, the box's line room read as a dead band
+test("on a laptop, while an answer is open, a quieter line in the box says what's next, in the line's room", async ({
+  page,
+}) => {
+  if ((page.viewportSize()?.width ?? 0) < 1100) return;
+  await longAnswers(page);
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  const box = page.locator("#ask");
+  const next = box.locator("[data-follow-up]");
+  await expect(next).toHaveCount(0);
+  const before = await box.evaluate((b) => b.getBoundingClientRect().height);
+  await box.getByRole("button", { name: "Ask" }).click();
+  await expect(page.getByRole("log", { name: "Answers" })).toContainText("the last stint");
+  await expect(next).toBeVisible();
+  // A copy for each kind of pointer, one shown: "click" where the reader points
+  await expect(next.locator("span:visible")).toHaveText("Ask me more, or click another track.");
+  const m = await box.evaluate((b) => {
+    // The line's room (kept unseen) and the follow-up's shown words, as laid out
+    const room = [...b.querySelectorAll("[data-line-sizer]")].find((s) => s.getClientRects().length > 0);
+    const shown = [...b.querySelectorAll("[data-follow-up] > span")].find((s) => s.getClientRects().length > 0);
+    if (!room || !shown) return null;
+    const top = (n: Node) => {
+      const r = document.createRange();
+      r.selectNodeContents(n);
+      return r.getClientRects()[0]?.top ?? 0;
+    };
+    return {
+      offset: top(shown) - top(room),
+      sizes: [getComputedStyle(shown).fontSize, getComputedStyle(room).fontSize],
+      room: getComputedStyle(room).visibility,
+      height: b.getBoundingClientRect().height,
+    };
+  });
+  expect(Math.abs(m?.offset ?? 99)).toBeLessThanOrEqual(1);
+  expect(m?.sizes[0]).toBe(m?.sizes[1]);
+  expect(m?.room).toBe("hidden");
+  expect(Math.abs((m?.height ?? 0) - before)).toBeLessThanOrEqual(0.5);
+  // Hide brings the engineer's line back
+  await page.getByRole("button", { name: "Hide the answer" }).click();
+  await expect(next).toHaveCount(0);
+  await expect(box.locator("[data-line-sizer]:visible")).toHaveCount(1);
+});
+
+// The craft pass, round 3 (U5): the invitation names the parked race, and U1 sized the box for a two-line line (a
+// third would take the map's room)
+test("in the ask box the engineer's line is two lines at most at every laptop size, in every state", async ({ page }) => {
+  if ((page.viewportSize()?.width ?? 0) < 1100) return;
+  const lines = () =>
+    page.locator("#ask").evaluate((b) => {
+      const room = [...b.querySelectorAll("[data-line-sizer]")].find((s) => s.getClientRects().length > 0);
+      if (!room) return 0;
+      const r = document.createRange();
+      r.selectNodeContents(room);
+      return new Set([...r.getClientRects()].filter((x) => x.width > 1).map((x) => Math.round(x.top))).size;
+    });
+  const final = "**/api/v1/seasons/2026/races**";
+  for (const [width, height] of [[1280, 720], [1440, 900], [1910, 950]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const [example, at] of STATES) {
+      await open(page, example, at);
+      const n = await lines();
+      expect([n > 0, n <= 2], `${example} at ${width}x${height}: ${n} lines`).toEqual([true, true]);
+    }
+    // The off-season on the final calendar asks how each race was won, its longest invitation
+    await page.route(final, (route) => route.fulfill({ path: path.join(API(), "seasons-2026-races-final.json") }));
+    await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+    await expect(line(page)).toContainText("how that race was won.");
+    const n = await lines();
+    expect([n > 0, n <= 2], `the final calendar at ${width}x${height}: ${n} lines`).toEqual([true, true]);
+    await page.unroute(final);
+  }
+});
+
 test("on a laptop the answer opens on the box's dark material beside it: its question on one line, Hide at its top right, 18px", async ({
   page,
 }) => {
@@ -986,8 +1059,15 @@ const tap = (page: Page) => (phone(page) ? "Tap" : "Click");
 test("the engineer's line: the briefing's call and the invitation, whole at once, and its driver's wins lit", async ({
   page,
 }) => {
-  // The stock calendar predates Qatar (rounds 22 and 23 not run): Antonelli has 9 wins on it, and the invitation is
-  // the one for a season with a race still to come (after a race, Abu Dhabi takes its winner from the podium)
+  // The stock calendar predates Qatar (rounds 22 and 23 not run): Antonelli has 9 wins on it. The invitation says what
+  // a click asks (the craft pass, round 3, S5): with no race parked and one still to come, about that race; in race
+  // week and after a race it names the parked race, as the field's offer does (after a race, Abu Dhabi takes its
+  // winner from the podium)
+  const invitation: Record<(typeof STATES)[number][0], string> = {
+    "off-season-2026": "any track to ask me about that race.",
+    "race-week-abu-dhabi": "the Abu Dhabi GP to ask me what to expect.",
+    "after-race-abu-dhabi": "the Abu Dhabi GP to ask me how it was won.",
+  };
   const antonelli = json<SavedRace[]>("seasons-2026-races.json")
     .filter((r) => r.winner?.surname === "Antonelli")
     .map((r) => r.round);
@@ -997,7 +1077,7 @@ test("the engineer's line: the briefing's call and the invitation, whole at once
     // The briefing's first line that doesn't repeat the headline (race week's RACE WEEK line does); it names him
     const call = json<SavedBriefing>(`briefing/${example}.json`).lines.find((l) => l.tag !== "RACE WEEK")?.call ?? "";
     expect(call, example).toContain("Antonelli");
-    await expect(line(page), example).toHaveText(`${call} ${tap(page)} any track and ask me about it.`);
+    await expect(line(page), example).toHaveText(`${call} ${tap(page)} ${invitation[example]}`);
     // Whole from the first paint (the suite runs under reduced motion): the copy that holds the line's room shows, and
     // nothing types over it
     const sizer = page.locator("[data-line-sizer]:visible");
@@ -1085,7 +1165,7 @@ test.describe("with motion", () => {
     // Every round run: as many wins as the briefing counts, and the invitation asks how each was won
     expect(json<SavedBriefing>("briefing/off-season-2026.json").picture.drivers?.[0]?.wins).toBe(rounds.length);
     await expect(wins(page)).toHaveCount(rounds.length);
-    const whole = `Antonelli is the 2026 champion. ${tap(page)} any track and ask me how it was won.`;
+    const whole = `Antonelli is the 2026 champion. ${tap(page)} any track to ask me how that race was won.`;
     await expect(line(page)).toHaveText(whole);
     // Five seconds of the page's clock, a frame every 50ms: frame i is (i + 1) x 50ms after the map appeared
     const seen: Frame[] = [];

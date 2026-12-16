@@ -325,13 +325,18 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   driver whose wins it lights is set in their team's colour (the darker shade on the light page), the map's key (round
   3, S3). Under the headline it starts with the radio chip (the ask box's, a size down); in the box the box's own chip
   is its tag. Then the briefing's first line that doesn't repeat the headline (the off-season's CHAMPION line, else its
-  TITLE line), then "Click any track and ask me how it was won." once every track has a winner, "…ask me about it."
-  before (a race not run asks what to know before it; "Tap" on a phone or a tablet without a fine pointer). Screen
-  readers hear it whole, as "Your AI race engineer: …". Off-season "The 2026 season, track by
-  track." over "Antonelli is the 2026 champion. Click any track and ask me how it was won."; race week "Abu Dhabi,
-  this Sunday." over its TITLE line ("Antonelli is champion: 111 points clear. Click any track and ask me about
-  it."); after a race the briefing's title ("Verstappen wins in Abu Dhabi.", no winner's grid place) over its TITLE
-  line. Past the briefing's validUntil with no fresh one, race week stops saying the race is on
+  TITLE line), then an invitation that says what a click asks (round 3, S5: "it" pointed at the title while a click
+  asks about a race). In race week and after a race it names the race the lens parks on, as the field's offer does:
+  "Click the Abu Dhabi GP to ask me what to expect." before it, "…to ask me how it was won." after. Else any track:
+  "Click any track to ask me how that race was won." once every track has a winner, "…to ask me about that race."
+  before ("Tap" on a phone or a tablet without a fine pointer). Two lines in the box at every laptop size. From
+  1100px, while an answer is open beside the box, the line keeps its room unseen and a quieter line in `pw-muted` at
+  the same size says what's next in its place ("Ask me more, or click another track."), so the box keeps its height
+  and its room isn't a dead band (round 3, U5). Screen readers hear the line whole, as "Your AI race engineer: …".
+  Off-season "The 2026 season, track by track." over "Antonelli is the 2026 champion. Click any track to ask me how
+  that race was won."; race week "Abu Dhabi, this Sunday." over its TITLE line ("Antonelli is champion: 111 points
+  clear. Click the Abu Dhabi GP to ask me what to expect."); after a race the briefing's title ("Verstappen wins in
+  Abu Dhabi.", no winner's grid place) over its TITLE line and "Click the Abu Dhabi GP to ask me how it was won." Past the briefing's validUntil with no fresh one, race week stops saying the race is on
   ("Abu Dhabi: checking for the latest.", the lens "Checking for the latest").
 - **The engineer's line is the one text that settles after 400ms.** It types in once from 1.4s, 45 characters a
   second, its chip keying up with the first word, over an unseen copy that holds its room (screen readers get it

@@ -882,17 +882,28 @@ export function winsOf(line: Pick<BriefingLine, "call" | "drivers"> | null, trac
 
 /**
  * The engineer's line under the headline: the briefing's opening line, then an invitation in its voice ("Tap" on a
- * phone): how a race was won once every track has a winner, else about it (a race not run yet asks what to know
- * before it). With it, the tracks its driver won, which light as it types.
+ * phone) that says what a click asks (the craft pass, round 3, S5: "it" pointed at the title while a click asks about
+ * a race). In race week and after a race it names the race the lens parks on, as the field's own offer does: what to
+ * expect before it, how it was won after. Else any track: how that race was won once every track has a winner, about
+ * that race before. No tracks, no invitation. With it, the tracks its driver won, which light as it types.
  */
 export function engineerLine(
   lines: Pick<BriefingLine, "tag" | "call" | "drivers">[],
   tracks: MapTrack[],
+  parked: Pick<MapTrack, "race" | "winner"> | null = null,
 ): { text: string; phoneText: string; wins: number[] } {
   const line = openingLine(lines);
-  const ask = tracks.length > 0 && tracks.every((t) => t.winner) ? "ask me how it was won." : "ask me about it.";
-  const call = line ? `${line.call} ` : "";
-  return { text: `${call}Click any track and ${ask}`, phoneText: `${call}Tap any track and ${ask}`, wins: winsOf(line, tracks) };
+  const invite = (verb: string) => {
+    if (parked) {
+      // The race's name kept on one line with its "the" (no line ending "Click the")
+      const race = `the ${shortRace(parked.race)}`.replace(/ /g, "\u00a0");
+      return `${verb} ${race} to ask me ${parked.winner ? "how it was won." : "what to expect."}`;
+    }
+    if (!tracks.length) return "";
+    return `${verb} any track to ask me ${tracks.every((t) => t.winner) ? "how that race was won." : "about that race."}`;
+  };
+  const say = (verb: string) => [line?.call ?? "", invite(verb)].filter(Boolean).join(" ");
+  return { text: say("Click"), phoneText: say("Tap"), wins: winsOf(line, tracks) };
 }
 
 /** A name as a whole word, as `raceNamer` and `winsOf` match names. */

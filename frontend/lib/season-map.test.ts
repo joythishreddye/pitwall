@@ -948,32 +948,49 @@ describe("engineerLine", () => {
   ]);
   const unrun = mapTracks([race(1, 1, "Australian Grand Prix", "Albert Park", ["Antonelli", "mercedes", "Mercedes"]), race(2, 2, "Chinese Grand Prix", "Shanghai")]);
 
-  it("ends with how it was won when every track has a winner", () => {
+  it("asks how that race was won when every track has a winner", () => {
     const out = engineerLine([line], run);
-    expect(out.text).toBe("Antonelli is the 2026 champion. Click any track and ask me how it was won.");
-    expect(out.phoneText).toBe("Antonelli is the 2026 champion. Tap any track and ask me how it was won.");
+    expect(out.text).toBe("Antonelli is the 2026 champion. Click any track to ask me how that race was won.");
+    expect(out.phoneText).toBe("Antonelli is the 2026 champion. Tap any track to ask me how that race was won.");
     expect(out.wins).toEqual(winsOf(line, run));
     expect(out.wins).toEqual([run.findIndex((t) => t.winner?.surname === "Antonelli")]);
   });
 
-  it("ends with about it when a track has no winner", () => {
+  it("asks about that race when a track has no winner", () => {
     const out = engineerLine([line], unrun);
-    expect(out.text).toBe("Antonelli is the 2026 champion. Click any track and ask me about it.");
-    expect(out.phoneText).toBe("Antonelli is the 2026 champion. Tap any track and ask me about it.");
+    expect(out.text).toBe("Antonelli is the 2026 champion. Click any track to ask me about that race.");
+    expect(out.phoneText).toBe("Antonelli is the 2026 champion. Tap any track to ask me about that race.");
   });
 
-  it("is the invitation alone with no line, and about it with no tracks", () => {
+  // The craft pass, round 3 (S5): the invitation says what a click asks, and in race week and after a race it names
+  // the race the lens parks on, as the field's offer does (trackQuestion)
+  it("names the parked race: what to expect before it, how it was won after", () => {
+    const title = aLine("Antonelli is champion: 111 points clear.", [{ code: "ANT", headshotUrl: null, teamId: "mercedes" }], "TITLE");
+    const ahead = engineerLine([title], unrun, unrun[1]);
+    expect(ahead.text).toBe("Antonelli is champion: 111 points clear. Click the\u00a0Chinese\u00a0GP to ask me what to expect.");
+    expect(ahead.phoneText).toBe("Antonelli is champion: 111 points clear. Tap the\u00a0Chinese\u00a0GP to ask me what to expect.");
+    expect(trackQuestion(unrun[1])).toBe("What should I know before the 2026 Chinese Grand Prix?");
+    const after = engineerLine([title], run, run[1]);
+    expect(after.text).toBe("Antonelli is champion: 111 points clear. Click the\u00a0Chinese\u00a0GP to ask me how it was won.");
+    expect(trackQuestion(run[1])).toBe("How did Russell win the 2026 Chinese Grand Prix?");
+  });
+
+  it("is the invitation alone with no line, and the line alone with no tracks", () => {
     expect(engineerLine([], run)).toEqual({
-      text: "Click any track and ask me how it was won.",
-      phoneText: "Tap any track and ask me how it was won.",
+      text: "Click any track to ask me how that race was won.",
+      phoneText: "Tap any track to ask me how that race was won.",
       wins: [],
     });
     expect(engineerLine([aLine("Abu Dhabi, this Sunday.", [], "RACE WEEK")], unrun)).toEqual({
-      text: "Click any track and ask me about it.",
-      phoneText: "Tap any track and ask me about it.",
+      text: "Click any track to ask me about that race.",
+      phoneText: "Tap any track to ask me about that race.",
       wins: [],
     });
-    expect(engineerLine([line], []).text).toBe("Antonelli is the 2026 champion. Click any track and ask me about it.");
+    expect(engineerLine([line], [])).toEqual({
+      text: "Antonelli is the 2026 champion.",
+      phoneText: "Antonelli is the 2026 champion.",
+      wins: [],
+    });
   });
 });
 
@@ -984,7 +1001,7 @@ describe("lineKey", () => {
     race(1, 1, "Australian Grand Prix", "Albert Park", ["Russell", "mercedes", "Mercedes"]),
     race(2, 2, "Chinese Grand Prix", "Shanghai", ["Antonelli", "mercedes", "Mercedes"]),
   ]);
-  const text = "Antonelli is the 2026 champion. Click any track and ask me how it was won.";
+  const text = "Antonelli is the 2026 champion. Click any track to ask me how that race was won.";
 
   it("is the name of the driver whose wins the line lights, in their team's colour and its darker shade", () => {
     expect(lineKey(text, [1], tracks)).toEqual({

@@ -100,10 +100,15 @@ export function HomeMap({
       : all;
   }, [calendar.data, picture]);
   const parked = state ? parkedIndex(tracks, state) : null;
+  const parkedTrack = parked == null ? null : (tracks[parked] ?? null);
   // The engineer's line under the headline, and the tracks its driver won (they light as it types). On the briefing's
-  // lines, not the whole briefing: every refetch stamps a new generatedAt, and a new wins array draws the day map again
+  // lines, not the whole briefing: every refetch stamps a new generatedAt, and a new wins array draws the day map again.
+  // Its invitation names the race the lens parks on, as the field's offer does
   const lines = briefing?.lines ?? null;
-  const line = useMemo(() => (lines ? engineerLine(lines, tracks) : null), [lines, tracks]);
+  const line = useMemo(
+    () => (lines ? engineerLine(lines, tracks, parkedTrack) : null),
+    [lines, tracks, parkedTrack],
+  );
   // Its driver's name in their colour, the map's key (the darker shade on the light page)
   const key = useMemo(() => (line ? lineKey(line.text, line.wins, tracks) : null), [line, tracks]);
   const words = useRef<HTMLDivElement>(null);
@@ -174,7 +179,7 @@ export function HomeMap({
           state,
           briefing,
           season,
-          parked: parked == null ? null : tracks[parked],
+          parked: parkedTrack,
         })
       : null;
   const podium = picture?.kind === "podium" ? picture.podium : NO_PODIUM;
@@ -215,7 +220,7 @@ export function HomeMap({
   // (once the season is in: till then, plain words)
   const idle =
     mapped && state && briefing
-      ? { text: askPlaceholder(state, parked == null ? null : tracks[parked], briefing.chips), askable: true }
+      ? { text: askPlaceholder(state, parkedTrack, briefing.chips), askable: true }
       : { text: ASK_ANYTHING, askable: false };
   const offer = askOffer(pointed == null ? null : (tracks[pointed] ?? null), open ? (question?.content ?? null) : null, idle);
   const thread = (variant: "page" | "box") => (

@@ -154,7 +154,23 @@ export function AskBox({
         </div>
       </div>
 
-      {line && <div className={cn("hidden min-[1100px]:block", thread && "invisible")}>{line}</div>}
+      {line && (
+        // From 1100px the engineer's line. While an answer is open beside the box, the line holds its room unseen and a
+        // quieter one says what's next in its place (the craft pass, round 3, U5: the room read as a dead band), so the
+        // box keeps its height. The line's top margin collapses through this box, so top-0 is its first line's top
+        <div className="relative hidden min-[1100px]:block">
+          <div className={cn(thread && "invisible")}>{line}</div>
+          {thread && (
+            <p
+              data-follow-up=""
+              className="absolute inset-x-0 top-0 text-[clamp(21px,1.75vw,30px)] leading-[1.25] font-medium text-pw-muted"
+            >
+              <span className="pointer-fine:hidden">Ask me more, or tap another track.</span>
+              <span className="hidden pointer-fine:inline">Ask me more, or click another track.</span>
+            </p>
+          )}
+        </div>
+      )}
 
       {thread && (
         // flow-root keeps the answers' margin inside, so the height the page grows by (answerHeight) is the whole of it
