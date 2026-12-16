@@ -185,7 +185,8 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   tour's wrap from the last round to the first closes the iris, moves the lens and opens it again (no grey ghost of a
   fading lens). Under the lens the track
   it's on brightens and its neighbours dim (150ms). The races an answer names light up (300ms, 80ms apart) and the ask
-  box's offer fades in (180ms). A click pays off in three beats: its question types into the field line by line
+  box's offer fades in (180ms; the page's own offer, coming in with the season, shows at once). A click pays off in
+  three beats: its question types into the field line by line
   (200ms in 10 steps, then the second line in 160ms, 8 steps: the craft pass, round 3), a red line sweeps under the
   field (300ms, then fades), and the lens's ring and the ask box's edge flash red once together (520ms). While the
   engineer thinks, from the ask till the answer's first words, the lens's rim pulses red in time with the equalizer

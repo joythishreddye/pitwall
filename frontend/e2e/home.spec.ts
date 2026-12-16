@@ -848,6 +848,37 @@ test("while the season loads the page's frame is up: the ask box takes a questio
   expect(seen.chat).toEqual([]);
 });
 
+test("the season's own offer takes the plain words' place at once; a track the reader points at fades its question in", async ({
+  page,
+}) => {
+  // The UI gate (Dec 16): on a slow load the season came in just as its check read the page, and caught the offer half
+  // way through its fade, at 2.4:1. The fade is for what the reader points at
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/api/v1/briefing**", async (route) => {
+    await held;
+    await route.fulfill({ path: path.join(API(), "briefing", "off-season-2026.json") });
+  });
+  await page.clock.setFixedTime(new Date("2026-12-13T18:00:00Z"));
+  await page.goto("/");
+  // The offer's line in the field, marked once the plain words' own fade is done: a new line wouldn't carry the mark
+  const offer = page.locator("#ask span:has(> [data-field-text])");
+  await expect(offer).toHaveText("Ask anything about Formula 1");
+  await expect.poll(() => offer.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+  await offer.evaluate((el) => el.setAttribute("data-seen", ""));
+  release();
+  await expect(offer).toHaveText("How did Antonelli win the 2026 title?");
+  expect(await offer.evaluate((el) => [el.hasAttribute("data-seen"), getComputedStyle(el).opacity])).toEqual([true, "1"]);
+  // A track the keyboard points at: its question is a new line, which fades in
+  await page.getByRole("button", { name: /^Round 5, / }).focus();
+  await expect(offer).toHaveText("How did Antonelli win the 2026 Canadian Grand Prix?");
+  expect(await offer.evaluate((el) => [el.hasAttribute("data-seen"), getComputedStyle(el).animationName])).toEqual([
+    false,
+    "ask-offer",
+  ]);
+});
+
 test("a briefing that keeps failing shows its notice in the map's place, with the ask box still there", async ({
   page,
 }) => {

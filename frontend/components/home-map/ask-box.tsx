@@ -32,7 +32,8 @@ function markLines(field: HTMLElement | null, text: HTMLElement | null) {
  * question field alone; under 1100px the answer opens inside it (`thread`). A click on a track fills the field with
  * that race's question, which types in line by line as a red line sweeps under it and the box's edge flashes red with
  * the lens's ring. An empty field asks what it offers
- * (`placeholder`, which fades in when it changes: the track the reader points at) when that's a question
+ * (`placeholder`, which fades in when it changes to what the reader points at; the page's own offer, `own`, shows at
+ * once) when that's a question
  * (`askable`); after a failed ask the question comes back as text and the button reads Retry. From 1100px the
  * engineer's line sits inside, under the header, at speech size (`line`: the craft pass, round 3, S1), so the line and
  * the box read as one speaker; both of the map's floor checks read this box, so the map keeps clear of it.
@@ -41,6 +42,7 @@ export function AskBox({
   draft,
   onDraft,
   placeholder,
+  own,
   askable,
   onAsk,
   busy,
@@ -56,6 +58,12 @@ export function AskBox({
   draft: string;
   onDraft: (text: string) => void;
   placeholder: string;
+  /**
+   * The field offers the page's own words: the plain words, then the season's offer once it's in (or a track's question
+   * that reads the same). A change among them shows at once, so a slow load never leaves the offer half faded in (the UI
+   * gate, Dec 16); what the reader points at, or a follow-up, fades in.
+   */
+  own: boolean;
   askable: boolean;
   onAsk: (question: string) => void;
   busy: boolean;
@@ -195,12 +203,13 @@ export function AskBox({
         </label>
         {/* The field is two lines tall whatever it offers (a race's question wraps), so the box never changes height
             under a moving lens; the mirror behind it shows what's offered while the field is empty, fading in when the
-            offer changes. One line is moved down half a line, onto the field's middle (`data-lines`). The mirror has no
+            offer changes to something new (not the page's own offer coming in: `own` keeps its line). One line is
+            moved down half a line, onto the field's middle (`data-lines`). The mirror has no
             bottom padding, so a question needing a third line (race week on a 360px phone) is cut at its second line's
             foot, where the clamp's ellipsis ends it, not seen half under the field's edge */}
         <div ref={field} className="group/field relative grid min-w-0 flex-1 [&>*]:col-start-1 [&>*]:row-start-1">
           <span
-            key={value ? "" : placeholder}
+            key={value ? "" : own ? "own" : placeholder}
             aria-hidden="true"
             className={cn(
               "pointer-events-none line-clamp-2 h-[calc(2lh+15px)] px-4 pt-[calc(15px+0.5lh)] text-[17px] leading-[1.4] break-words whitespace-pre-wrap group-data-[lines=2]/field:pt-[15px] md:text-[19px]",

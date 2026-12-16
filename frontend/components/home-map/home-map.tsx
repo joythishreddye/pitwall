@@ -341,6 +341,7 @@ export function HomeMap({
             draft={draft}
             onDraft={draftChange}
             placeholder={offer.text}
+            own={offer.text === idle.text}
             askable={offer.askable}
             onAsk={ask}
             busy={chat.isLoading}
