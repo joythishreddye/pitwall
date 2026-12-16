@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { getTeamDarkHexColor, getTeamHexColor } from "@/lib/constants/teams";
 import type { Briefing, BriefingLine } from "@/lib/schemas/briefing";
 import type { RaceCalendarItem } from "@/lib/schemas/races";
 import {
@@ -44,6 +45,8 @@ import {
   RACE_LINE,
   lensStack,
   engineerLine,
+  lineKey,
+  lineParts,
   lineEndAt,
   openAt,
   openingLine,
@@ -971,6 +974,50 @@ describe("engineerLine", () => {
       wins: [],
     });
     expect(engineerLine([line], []).text).toBe("Antonelli is the 2026 champion. Click any track and ask me about it.");
+  });
+});
+
+// The craft pass, round 3 (S3): the line names the driver whose wins the map lights, in their team's colour, so the
+// words are the map's key
+describe("lineKey", () => {
+  const tracks = mapTracks([
+    race(1, 1, "Australian Grand Prix", "Albert Park", ["Russell", "mercedes", "Mercedes"]),
+    race(2, 2, "Chinese Grand Prix", "Shanghai", ["Antonelli", "mercedes", "Mercedes"]),
+  ]);
+  const text = "Antonelli is the 2026 champion. Click any track and ask me how it was won.";
+
+  it("is the name of the driver whose wins the line lights, in their team's colour and its darker shade", () => {
+    expect(lineKey(text, [1], tracks)).toEqual({
+      name: "Antonelli",
+      color: getTeamHexColor("mercedes"),
+      dark: getTeamDarkHexColor("mercedes"),
+    });
+  });
+
+  it("is none when the line lights nothing, or doesn't name that driver as a whole word", () => {
+    expect(lineKey(text, [], tracks)).toBeNull();
+    expect(lineKey(text, [0], tracks)).toBeNull();
+    expect(lineKey("Antonellis everywhere.", [1], tracks)).toBeNull();
+  });
+});
+
+describe("lineParts", () => {
+  it("splits the line round the name's first mention, each part with where it starts", () => {
+    expect(lineParts("Antonelli is champion: Antonelli again.", "Antonelli")).toEqual([
+      { text: "Antonelli", from: 0, key: true },
+      { text: " is champion: Antonelli again.", from: 9, key: false },
+    ]);
+    expect(lineParts("So Antonelli won.", "Antonelli")).toEqual([
+      { text: "So ", from: 0, key: false },
+      { text: "Antonelli", from: 3, key: true },
+      { text: " won.", from: 12, key: false },
+    ]);
+  });
+
+  it("is the whole line with no name, or a name it doesn't hold", () => {
+    const whole = [{ text: "Click any track.", from: 0, key: false }];
+    expect(lineParts("Click any track.", null)).toEqual(whole);
+    expect(lineParts("Click any track.", "Antonelli")).toEqual(whole);
   });
 });
 

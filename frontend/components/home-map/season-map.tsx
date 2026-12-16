@@ -1380,9 +1380,11 @@ export function SeasonMap({
       let more = false;
       for (const span of typed) {
         const text = span.dataset.text ?? "";
-        const n = typedAt(since, text.length);
+        // A line set in parts (its key's name in colour) types as one: each part from where it starts
+        const from = Number(span.dataset.from ?? 0);
+        const n = Math.max(0, typedAt(since, from + text.length) - from);
         // From its first character the copy is typing: its chip keys up
-        span.parentElement?.toggleAttribute("data-typing", n > 0);
+        if (!from) span.parentElement?.toggleAttribute("data-typing", n > 0);
         const [shown, rest] = span.children;
         // The rest stays in, unseen, so the typed part wraps as the whole line does
         if (shown && rest && shown.textContent !== text.slice(0, n)) {

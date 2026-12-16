@@ -221,22 +221,24 @@ test("the lens stays over the tracks: the mouse on the words or the ask box is a
   }
 });
 
-test("the map runs down to the headline; an answer opens from its top, and Hide or Escape puts it away", async ({
+test("the map runs down to the words; an answer opens from its top, and Hide or Escape puts it away", async ({
   page,
 }) => {
   // The craft pass (Dec 14): no room is kept free for an answer (it left a hole beside the last row on a wide window
   // and crushed the map on a short laptop); on a laptop the answer takes the headline's place, and the map never
-  // moves (the next test)
+  // moves (the next test). Round 3 (S1): from 1100px the engineer's line sits in the ask box, so the words' top is the
+  // headline's or the box's, whichever is higher
   if (phone(page)) return;
   await longAnswers(page);
   await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
   const gap = () =>
     page.evaluate(() => {
       const h1 = document.querySelector("h1");
-      if (!h1) return -1;
+      const box = document.getElementById("ask");
+      if (!h1 || !box) return -1;
       const range = document.createRange();
       range.selectNodeContents(h1);
-      const headTop = range.getBoundingClientRect().top;
+      const headTop = Math.min(range.getBoundingClientRect().top, box.getBoundingClientRect().top);
       const tracks = Array.from(document.querySelectorAll('[data-map-field] path[pathLength="1"]')).map((p) =>
         p.getBoundingClientRect(),
       );
@@ -712,19 +714,23 @@ test("the ask box offers the question of the track the mouse rests on, and its o
 
 // The craft pass, round 2 (U2): the headline's descenders hit its second line's capitals at 0.84, a chalk stroke
 // notched them, and the line under it sat 3 to 4px below them
-test("the headline: leading 0.94 in plain ink, its line 16 to 20px under its descenders, wrapped pretty", async ({
+test("the headline: leading 0.94 in plain ink, its line 16 to 20px under its descenders (from 1100px in the ask box), wrapped pretty", async ({
   page,
 }) => {
+  const wide = (page.viewportSize()?.width ?? 0) >= 1100;
   for (const [example, at] of STATES) {
     await open(page, example, at);
     const m = await page.evaluate(() => {
       const h1 = document.querySelector("h1");
-      const p = h1?.nextElementSibling;
       // The line's words as laid out: the text of the room its shown copy keeps, after the radio chip (U3: each copy's
-      // first span is its sr-only text, a 1px box that isn't where the words are)
-      const room = p && [...p.querySelectorAll("[data-line-sizer]")].find((s) => s.getClientRects().length > 0);
+      // first span is its sr-only text, a 1px box that isn't where the words are). Under the headline, or from 1100px
+      // in the ask box (the craft pass, round 3, S1)
+      const room = [...document.querySelectorAll("[data-line-sizer]")].find((s) => s.getClientRects().length > 0);
+      const p = room?.closest("p");
       const shown = room?.lastChild;
       if (!h1 || !p || !shown) return null;
+      const box = document.getElementById("ask");
+      const field = box?.querySelector("textarea");
       const r = document.createRange();
       r.selectNodeContents(h1);
       // The last line's text box ends at its baseline + 0.2em, the descenders' line
@@ -735,13 +741,20 @@ test("the headline: leading 0.94 in plain ink, its line 16 to 20px under its des
       const caps = (r.getClientRects()[0]?.top ?? 0) + 0.3 * parseFloat(ps.fontSize);
       return {
         gap: caps - descenders,
+        // In the box: between its header and its field
+        inBox: !!box?.contains(p) && p.getBoundingClientRect().bottom <= (field?.getBoundingClientRect().top ?? 0),
         leading: parseFloat(hs.lineHeight) / parseFloat(hs.fontSize),
         strokes: [hs, ps].map((s) => s.getPropertyValue("-webkit-text-stroke-width")),
         wrap: ps.getPropertyValue("text-wrap-style") || ps.getPropertyValue("text-wrap"),
       };
     });
-    expect(m?.gap, example).toBeGreaterThanOrEqual(16);
-    expect(m?.gap, example).toBeLessThanOrEqual(20);
+    if (wide) {
+      expect(m?.inBox, example).toBe(true);
+    } else {
+      expect(m?.inBox, example).toBe(false);
+      expect(m?.gap, example).toBeGreaterThanOrEqual(16);
+      expect(m?.gap, example).toBeLessThanOrEqual(20);
+    }
     expect(m?.leading).toBeCloseTo(0.94, 2);
     expect(m?.strokes).toEqual(["0px", "0px"]);
     expect(m?.wrap).toContain("pretty");
@@ -925,8 +938,9 @@ async function load(page: Page) {
 
 /** One frame of the opening, as the page shows it. */
 interface Frame {
-  /** The typed copy's radio chip's opacity: 0 until the first word. */
-  chip: number;
+  /** The typed copy's radio chip's opacity: 0 until the first word; null from 1100px, where the line sits in the ask box
+   * under the box's own chip. */
+  chip: number | null;
   /** How much of the line has typed in, in the copy that shows, and its whole length. */
   typed: number;
   full: number;
@@ -940,14 +954,16 @@ function read(page: Page): Promise<Frame> {
   return page.evaluate(() => {
     // The copy that shows: the other width's is display: none, so it has no boxes
     const over = [...document.querySelectorAll("[data-line-over]")].find((o) => o.getClientRects().length > 0);
-    const typed = over?.querySelector<HTMLElement>("[data-line-typed]");
+    // The line types in parts (its driver's name in colour): all of them
+    const parts = [...(over?.querySelectorAll<HTMLElement>("[data-line-typed]") ?? [])];
     const ring = document.querySelector("[data-lens-ring]");
     const chip = over?.querySelector("[data-line-chip]");
-    if (!typed || !ring || !chip) throw new Error(typed ? (chip ? "no lens" : "no chip") : "no line typing in");
+    if (!parts.length || !ring) throw new Error(parts.length ? "no lens" : "no line typing in");
+    const sum = (f: (p: HTMLElement) => number) => parts.reduce((n, p) => n + f(p), 0);
     return {
-      chip: Number(getComputedStyle(chip).opacity),
-      typed: typed.firstElementChild?.textContent?.length ?? 0,
-      full: typed.dataset.text?.length ?? 0,
+      chip: chip ? Number(getComputedStyle(chip).opacity) : null,
+      typed: sum((p) => p.firstElementChild?.textContent?.length ?? 0),
+      full: sum((p) => p.dataset.text?.length ?? 0),
       on: [...document.querySelectorAll("[data-win][data-win-on]")].map((g) => Number(g.getAttribute("data-win"))),
       ring: Number(getComputedStyle(ring).opacity),
     };
@@ -980,9 +996,14 @@ test.describe("with motion", () => {
     expect(new Set(seen.map((s) => s.full))).toEqual(new Set([whole.length]));
     const done = seen.findIndex((s) => s.typed === s.full);
     expect([seen[23].typed, done > 23]).toEqual([0, true]); // nothing typed 1.2s in
-    // Its chip keys up with the first word, not alone under the headline as the map draws (frame 27 is 1400ms)
-    expect(seen.slice(0, 28).every((s) => s.chip === 0)).toBe(true);
-    expect(seen.at(-1)?.chip).toBe(1);
+    if ((page.viewportSize()?.width ?? 0) >= 1100) {
+      // In the ask box the line sits under the box's own chip, with none of its own (the craft pass, round 3, S1)
+      expect(seen.every((s) => s.chip === null)).toBe(true);
+    } else {
+      // Its chip keys up with the first word, not alone under the headline as the map draws (frame 27 is 1400ms)
+      expect(seen.slice(0, 28).every((s) => s.chip === 0)).toBe(true);
+      expect(seen.at(-1)?.chip).toBe(1);
+    }
     const typed = seen.map((s) => s.typed);
     expect(typed).toEqual([...typed].sort((a, b) => a - b)); // never backwards
     expect(seen.slice(0, done).every((s) => s.ring === 0)).toBe(true); // the lens shut while it types

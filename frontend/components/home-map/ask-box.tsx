@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Radio, X } from "lucide-react";
 import { SlantFace } from "@/components/ui/slant-face";
 import { ASK_BOX_ID } from "@/lib/home";
+import { cn } from "@/lib/utils";
 
 /** How much the answers add to the ask box now: its height less this is its height with nothing asked. */
 export function answerHeight(box: Element): number {
@@ -18,7 +19,9 @@ export function answerHeight(box: Element): number {
  * question field alone; under 1100px the answer opens inside it (`thread`). A click on a track fills the field with
  * that race's question, which types in as a red line sweeps under it. An empty field asks what it offers
  * (`placeholder`, which fades in when it changes: the track the reader points at) when that's a question
- * (`askable`); after a failed ask the question comes back as text and the button reads Retry.
+ * (`askable`); after a failed ask the question comes back as text and the button reads Retry. From 1100px the
+ * engineer's line sits inside, under the header, at speech size (`line`: the craft pass, round 3, S1), so the line and
+ * the box read as one speaker; both of the map's floor checks read this box, so the map keeps clear of it.
  */
 export function AskBox({
   draft,
@@ -33,6 +36,7 @@ export function AskBox({
   inputRef,
   filled,
   keyed = false,
+  line = null,
 }: {
   draft: string;
   onDraft: (text: string) => void;
@@ -50,6 +54,11 @@ export function AskBox({
   filled: number;
   /** The map's lens has opened: the radio chip keys up once (the entrance's last beat). */
   keyed?: boolean;
+  /**
+   * The engineer's line, shown here from 1100px (under it the line sits under the headline). Unseen while an answer is
+   * open, its room kept, so the box never changes height under the map.
+   */
+  line?: React.ReactNode;
 }) {
   // The failed question stands in the field until the reader changes it
   const value = draft || failed || "";
@@ -92,9 +101,11 @@ export function AskBox({
           YOUR AI RACE ENGINEER
         </p>
         <div className="flex items-center gap-1">
+          {/* A 44px target on every pointer; from 1100px it reaches 4px into the box's padding and the line's margin
+              (-my-1), so the header row is 36px and the box no taller than the headline's old column */}
           <Link
             href="/chat"
-            className="flex min-h-11 cursor-pointer items-center text-[15px] text-pw-muted underline decoration-pw-rule underline-offset-2 transition-colors duration-100 ease-out hover:text-pw-strong"
+            className="flex min-h-11 cursor-pointer items-center text-[15px] text-pw-muted underline decoration-pw-rule underline-offset-2 transition-colors duration-100 ease-out hover:text-pw-strong min-[1100px]:-my-1"
           >
             Open the chat
           </Link>
@@ -112,6 +123,8 @@ export function AskBox({
         </div>
       </div>
 
+      {line && <div className={cn("hidden min-[1100px]:block", thread && "invisible")}>{line}</div>}
+
       {thread && (
         // flow-root keeps the answers' margin inside, so the height the page grows by (answerHeight) is the whole of it
         <div data-thread="" className="flow-root min-[1100px]:hidden">
@@ -119,7 +132,7 @@ export function AskBox({
         </div>
       )}
 
-      <form onSubmit={submit} className="mt-2.5 flex items-stretch bg-pw-raised-2">
+      <form onSubmit={submit} className="mt-2.5 flex items-stretch bg-pw-raised-2 min-[1100px]:mt-3.5">
         <label htmlFor="ask-input" className="sr-only">
           Ask the race engineer
         </label>

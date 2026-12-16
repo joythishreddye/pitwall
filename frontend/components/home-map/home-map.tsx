@@ -12,6 +12,7 @@ import {
   askPlaceholder,
   engineerLine,
   lastExchange,
+  lineKey,
   mapState,
   mapTracks,
   mapWords,
@@ -35,11 +36,14 @@ const NO_WINS: number[] = [];
 const ASK_ANYTHING = "Ask anything about Formula 1";
 // The headline and its line (their room is kept while the season loads, so nothing moves when they come). The room is
 // two lines plus 0.13em under the last for its descenders (a y hangs 0.129em below its line box at 0.94), so the line
-// under it sits 16 to 20px below them. At most 8em wide from 1100px, so on a wide window the headline fills its room's
-// two lines instead of leaving one empty over it
+// under it sits 16 to 20px below them. From 1100px a size down (the engineer's line, in the ask box, is the second
+// thing read: the craft pass, round 3, S1) and at most 8em wide, so on a wide window it fills its room's two lines
+// instead of leaving one empty over it
 const HEADLINE =
-  "flex min-h-[2.01em] items-end pb-[0.13em] font-display text-[50px] leading-[0.94] font-extrabold tracking-[-0.015em] text-balance text-map-ink min-[760px]:text-[clamp(52px,7vw,108px)] min-[1100px]:max-w-[8em]";
-const LINE = "mt-2.5 text-[15px] font-medium text-pretty text-map-soft min-[760px]:text-[17px]";
+  "flex min-h-[2.01em] items-end pb-[0.13em] font-display text-[50px] leading-[0.94] font-extrabold tracking-[-0.015em] text-balance text-map-ink min-[760px]:text-[clamp(52px,7vw,108px)] min-[1100px]:max-w-[8em] min-[1100px]:text-[clamp(56px,5.6vw,88px)]";
+// The engineer's line under the headline (a phone and a tablet), and from 1100px in the ask box at speech size
+const LINE = "mt-2.5 text-[15px] font-medium text-pretty text-map-soft min-[760px]:text-[17px] min-[1100px]:hidden";
+const BOX_LINE = "mt-1 text-[clamp(21px,1.75vw,30px)] leading-[1.25] font-medium text-pretty text-pw-strong";
 
 /** Loading words in the map's light look. */
 function MapLoading({ label }: { label: string }) {
@@ -98,6 +102,8 @@ export function HomeMap({
   // lines, not the whole briefing: every refetch stamps a new generatedAt, and a new wins array draws the day map again
   const lines = briefing?.lines ?? null;
   const line = useMemo(() => (lines ? engineerLine(lines, tracks) : null), [lines, tracks]);
+  // Its driver's name in their colour, the map's key (the darker shade on the light page)
+  const key = useMemo(() => (line ? lineKey(line.text, line.wins, tracks) : null), [line, tracks]);
   const words = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const [draft, setDraft] = useState("");
@@ -259,10 +265,11 @@ export function HomeMap({
       </div>
       <div
         ref={words}
-        // The ask box takes up to 540px beside the headline, less on a narrow laptop so the headline keeps two lines
-        className="contents min-[760px]:pointer-events-none min-[760px]:absolute min-[760px]:inset-x-0 min-[760px]:bottom-0 min-[760px]:z-[3] min-[760px]:grid min-[760px]:grid-cols-1 min-[1100px]:grid-cols-[minmax(0,1fr)_clamp(440px,calc(100vw_-_740px),540px)] min-[760px]:items-end min-[760px]:gap-x-12 min-[760px]:gap-y-6 min-[760px]:px-10 min-[760px]:pb-[clamp(20px,3vw,40px)] min-[760px]:[&>*]:pointer-events-auto"
+        // From 1100px the ask box grows with the window beside the headline (540px to 780px: the craft pass, round 3,
+        // S1), and the headline's cell stretches to the box's height, so the map runs down to one even band
+        className="contents min-[760px]:pointer-events-none min-[760px]:absolute min-[760px]:inset-x-0 min-[760px]:bottom-0 min-[760px]:z-[3] min-[760px]:grid min-[760px]:grid-cols-1 min-[1100px]:grid-cols-[minmax(0,1fr)_clamp(540px,40vw,780px)] min-[760px]:items-end min-[760px]:gap-x-12 min-[760px]:gap-y-6 min-[760px]:px-10 min-[760px]:pb-[clamp(20px,3vw,40px)] min-[760px]:[&>*]:pointer-events-auto"
       >
-        <div className="relative z-[3] order-1 px-4 pt-5 pb-1 min-[760px]:p-0">
+        <div className="relative z-[3] order-1 px-4 pt-5 pb-1 min-[760px]:p-0 min-[1100px]:flex min-[1100px]:flex-col min-[1100px]:justify-end min-[1100px]:self-stretch">
           {/* On a laptop an open answer takes the headline's place: the headline keeps its room (unseen), so the map
               never moves, and the answer fills it */}
           <div className={open ? "min-[1100px]:invisible" : undefined}>
@@ -270,7 +277,14 @@ export function HomeMap({
               // They come up as the map starts to draw
               <div className="animate-map-words">
                 <h1 className={HEADLINE}>{text.headline}</h1>
-                {line && <EngineerLine text={line.text} phoneText={line.phoneText} className={LINE} />}
+                {line && (
+                  <EngineerLine
+                    text={line.text}
+                    phoneText={line.phoneText}
+                    className={LINE}
+                    lineKey={key && { name: key.name, color: key.dark }}
+                  />
+                )}
               </div>
             ) : (
               <div aria-hidden="true">
@@ -304,6 +318,24 @@ export function HomeMap({
             inputRef={input}
             filled={filled}
             keyed={keyed}
+            line={
+              text && line ? (
+                <EngineerLine
+                  text={line.text}
+                  phoneText={line.phoneText}
+                  className={BOX_LINE}
+                  lineKey={key && { name: key.name, color: key.color }}
+                  chip={false}
+                />
+              ) : (
+                // Its room while the season loads: two lines, so the box doesn't grow when it comes
+                <p aria-hidden="true" className={BOX_LINE}>
+                  &nbsp;
+                  <br />
+                  &nbsp;
+                </p>
+              )
+            }
           />
         </div>
       </div>

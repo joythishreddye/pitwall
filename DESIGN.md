@@ -311,12 +311,17 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   two of the season's races share, such as Spain) are underlined 2px in the winner's team colour (the team's darker
   shade on the light page, `map-soft` for a race not run). A mouse over one, keyboard focus or a tap sends the lens to
   its track and holds it there; on a phone the page scrolls the track into view. Leaving lets the lens go.
-- **Words.** The headline in Barlow Condensed 800 (`clamp(52px, 7vw, 108px)`: 100.8px at 1440, 50px on a phone),
-  line height 0.94 in plain ink; its room is two lines plus 0.13em for the last line's descenders, and from 1100px
-  it's at most 8em wide, so on a wide window it fills both lines instead of leaving one empty over it. One line in
-  Barlow 17px 500 `map-soft` (15px on a phone) sits 10px under it (16 to 20px from the headline's descenders to its
-  capitals), wrapped pretty: the engineer's (the craft pass, round 2, his yes Dec 15). The radio chip (the ask box's,
-  a size down), the briefing's first line that doesn't repeat the headline (the off-season's CHAMPION line, else its
+- **Words.** The headline in Barlow Condensed 800 (`clamp(52px, 7vw, 108px)`, 50px on a phone; from 1100px a size
+  down, `clamp(56px, 5.6vw, 88px)`: 80.6px at 1440, so the engineer's line is the second thing read: the craft pass,
+  round 3, S1), line height 0.94 in plain ink; its room is two lines plus 0.13em for the last line's descenders, and
+  from 1100px it's at most 8em wide, so on a wide window it fills both lines instead of leaving one empty over it. One
+  line, the engineer's (the craft pass, round 2, his yes Dec 15), wrapped pretty: on a phone and a tablet in Barlow
+  17px 500 `map-soft` (15px on a phone) 10px under the headline (16 to 20px from its descenders to the line's
+  capitals); from 1100px inside the ask box, under its header, at speech size (Barlow 500 `clamp(21px, 1.75vw, 30px)`,
+  white, two lines at every laptop size), so the line and the box read as one speaker (round 3, S1). The name of the
+  driver whose wins it lights is set in their team's colour (the darker shade on the light page), the map's key (round
+  3, S3). Under the headline it starts with the radio chip (the ask box's, a size down); in the box the box's own chip
+  is its tag. Then the briefing's first line that doesn't repeat the headline (the off-season's CHAMPION line, else its
   TITLE line), then "Click any track and ask me how it was won." once every track has a winner, "…ask me about it."
   before (a race not run asks what to know before it; "Tap" on a phone or a tablet without a fine pointer). Screen
   readers hear it whole, as "Your AI race engineer: …". Off-season "The 2026 season, track by
@@ -331,9 +336,11 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   in round order: a glow in the team's colour settling into a heavier line in its darker shade (the calendar's
   winner its line names; none when it names no winner, or two it can't tell apart). The lens opens 300ms after it
   ends, or at once where the reader points. Under reduced motion it's all there at once.
-- **The ask box,** bottom right from 1100px (540px wide, less on a narrow laptop so the headline keeps two lines:
-  `clamp(440px, 100vw - 740px, 540px)`), under the words on tablets, sticky at the foot on a phone: YOUR AI RACE
-  ENGINEER (Barlow Condensed 700 italic, 18px, white, after the red radio chip), "Open the chat" (to `/chat`) and a
+- **The ask box,** bottom right from 1100px, growing with the window (`clamp(540px, 40vw, 780px)`: 576px at 1440, 764px
+  at 1910; it stayed 540px at every laptop size until round 3, S1), the headline's cell stretched to its height so the
+  map runs down to one even band; under the words on tablets, sticky at the foot on a phone: YOUR AI RACE ENGINEER
+  (Barlow Condensed 700 italic, 18px, white, after the red radio chip), "Open the chat" (to `/chat`), from 1100px the
+  engineer's line (above; unseen while an answer is open, its room kept, so the box never changes height) and a
   question field two lines tall whatever it offers (19px, 17px on a phone), so the box never changes height under a
   moving lens, with a red slanted Ask as tall as the field (its slant 17px, 16px on a phone: the same angle at that
   height, past the 6 to 10px of the shell's smaller controls). It offers a question an empty

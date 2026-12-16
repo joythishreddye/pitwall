@@ -1,5 +1,5 @@
 import { getCircuitMeta, circuitPaths } from "@/lib/constants/circuits";
-import { getTeamHexColor } from "@/lib/constants/teams";
+import { getTeamDarkHexColor, getTeamHexColor } from "@/lib/constants/teams";
 import { formatRaceDate, raceDay } from "@/lib/format";
 import type { Briefing, BriefingLine } from "@/lib/schemas/briefing";
 import type { RaceCalendarItem } from "@/lib/schemas/races";
@@ -893,6 +893,37 @@ export function engineerLine(
   const ask = tracks.length > 0 && tracks.every((t) => t.winner) ? "ask me how it was won." : "ask me about it.";
   const call = line ? `${line.call} ` : "";
   return { text: `${call}Click any track and ${ask}`, phoneText: `${call}Tap any track and ${ask}`, wins: winsOf(line, tracks) };
+}
+
+/** A name as a whole word, as `raceNamer` and `winsOf` match names. */
+const wholeWord = (name: string) => new RegExp(`(?<![\\p{L}\\p{N}])${reEscape(name)}(?![\\p{L}\\p{N}])`, "u");
+
+/**
+ * The map's key in the engineer's line (the craft pass, round 3, S3): the driver whose wins it lights, as the line
+ * names them, so the words and the day map share one colour story. Their team's colour (for the dark ask box) and its
+ * darker shade (for the light page, as the day map's lit wins settle). None when the line lights nothing or doesn't
+ * name that driver.
+ */
+export function lineKey(
+  text: string,
+  wins: number[],
+  tracks: MapTrack[],
+): { name: string; color: string; dark: string } | null {
+  const winner = wins.length ? tracks[wins[0]]?.winner : null;
+  if (!winner || !wholeWord(winner.surname).test(text)) return null;
+  return { name: winner.surname, color: tracks[wins[0]].color, dark: getTeamDarkHexColor(winner.teamRef) };
+}
+
+/** The line split round its key's name (its first mention), each part with where it starts in the line. */
+export function lineParts(text: string, name: string | null): { text: string; from: number; key: boolean }[] {
+  const at = name ? text.search(wholeWord(name)) : -1;
+  if (!name || at < 0) return [{ text, from: 0, key: false }];
+  const end = at + name.length;
+  return [
+    { text: text.slice(0, at), from: 0, key: false },
+    { text: name, from: at, key: true },
+    { text: text.slice(end), from: end, key: false },
+  ].filter((p) => p.text);
 }
 
 /**
