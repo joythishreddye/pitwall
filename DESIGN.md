@@ -338,7 +338,8 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   before ("Tap" on a phone or a tablet without a fine pointer). Two lines in the box at every laptop size. From
   1100px, while an answer is open beside the box, the line keeps its room unseen and a quieter line in `pw-muted` at
   the same size says what's next in its place ("Ask me more, or click another track."), so the box keeps its height
-  and its room isn't a dead band (round 3, U5). Screen readers hear the line whole, as "Your AI race engineer: …".
+  and its room isn't a dead band (round 3, U5). It waits till the answer is in: beside a waiting or failed answer it
+  said two things at once (round 4, critic 4). Screen readers hear the line whole, as "Your AI race engineer: …".
   Off-season "The 2026 season, track by track." over "Antonelli is the 2026 champion. Click any track to ask me how
   that race was won."; race week "Abu Dhabi, this Sunday." over its TITLE line ("Antonelli is champion: 111 points
   clear. Click the Abu Dhabi GP to ask me what to expect."); after a race the briefing's title ("Verstappen wins in
@@ -358,7 +359,8 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   (Barlow Condensed 700 italic, 18px, white, after the red radio chip), "Open the chat" (to `/chat`), from 1100px the
   engineer's line (above; unseen while an answer is open, its room kept, so the box never changes height) and a
   question field two lines tall whatever it offers (19px, 17px on a phone), so the box never changes height under a
-  moving lens, one line of it on the field's middle, level with Ask's word, two filling it (round 3, L5), with a red
+  moving lens, one line of it on the field's middle, level with Ask's word, two filling it (round 3, L5; a question
+  needing a third, race week's on a 360px phone, ends at the second with an ellipsis, nothing under it: round 4), with a red
   slanted Ask as tall as the field (its slant 17px, 16px on a phone: the same angle at that
   height, past the 6 to 10px of the shell's smaller controls). It offers a question an empty
   Ask sends: the briefing's first in the off-season, the parked race's own in race week and after a race ("How did

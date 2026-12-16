@@ -218,6 +218,10 @@ test("while the engineer thinks, the lens's rim pulses red, and it stops when th
   await expect(wait).toHaveCount(0);
   await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
   await expect(wait).toHaveCount(1);
+  // One message while it thinks: the box doesn't invite the next question yet (critic 4: "Ask me more" beside the
+  // waiting answer said two things at once); on a laptop it does once the answer is in
+  const next = page.locator("#ask [data-follow-up]");
+  await expect(next).toHaveCount(0);
   // Under reduced motion (these tests' default) it holds steady; with motion it pulses
   expect(await wait.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -225,6 +229,7 @@ test("while the engineer thinks, the lens's rim pulses red, and it stops when th
   release();
   await expect(page.getByRole("log", { name: "Answers" })).toContainText("the last stint");
   await expect(wait).toHaveCount(0);
+  if ((page.viewportSize()?.width ?? 0) >= 1100) await expect(next).toBeVisible();
 });
 
 test("a mouse that rests on a track and then moves to its neighbour moves the lens there", async ({ page }) => {
@@ -923,6 +928,31 @@ test("the ask box's field is two lines tall whatever it offers, and Ask is as ta
   expect((await sizes())?.box).toBeCloseTo(rest?.box ?? 0, 0);
   await check();
   if ((page.viewportSize()?.width ?? 0) >= 1100) expect((await level())?.lines).toBe(2);
+});
+
+// Critic 4 (L5): on a 360px phone race week's question needs a third line; the field shows two, the clamp's ellipsis
+// ending the second, and nothing of the third shows half under the field's edge
+test("on a 360px phone a question too long for the field ends at its second line, with nothing showing under it", async ({
+  page,
+}) => {
+  if (!phone(page)) return;
+  await page.setViewportSize({ width: 360, height: 780 });
+  await open(page, "race-week-abu-dhabi", "2026-12-03T12:00:00Z");
+  await expect(box(page)).toHaveAttribute("placeholder", /Abu Dhabi Grand Prix\?$/);
+  const cut = () =>
+    page.locator("#ask [data-field-text]").evaluate((el) => {
+      const mirror = el.parentElement;
+      if (!mirror) return null;
+      const rects = [...el.getClientRects()].filter((r) => r.width > 1).sort((a, b) => a.top - b.top);
+      const lines = [...new Set(rects.map((r) => Math.round(r.top)))];
+      const second = rects.find((r) => Math.round(r.top) === lines[1]);
+      if (!second) return { lines: lines.length, below: 99 };
+      // A line's foot: its text's box plus half the leading
+      const foot = second.bottom + (parseFloat(getComputedStyle(mirror).lineHeight) - second.height) / 2;
+      return { lines: lines.length, below: Math.round(mirror.getBoundingClientRect().bottom - foot) };
+    });
+  await expect.poll(async () => (await cut())?.lines).toBe(3);
+  expect((await cut())?.below).toBeLessThan(2);
 });
 
 // The craft pass, round 3 (L5): while an answer came, Ask went dark on the dark box and read as gone

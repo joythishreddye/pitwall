@@ -160,10 +160,11 @@ export function AskBox({
       {line && (
         // From 1100px the engineer's line. While an answer is open beside the box, the line holds its room unseen and a
         // quieter one says what's next in its place (the craft pass, round 3, U5: the room read as a dead band), so the
-        // box keeps its height. The line's top margin collapses through this box, so top-0 is its first line's top
+        // box keeps its height; it waits till the answer is in (critic 4: beside a waiting or failed answer it said two
+        // things at once). The line's top margin collapses through this box, so top-0 is its first line's top
         <div className="relative hidden min-[1100px]:block">
           <div className={cn(thread && "invisible")}>{line}</div>
-          {thread && (
+          {thread && !busy && !failed && (
             <p
               data-follow-up=""
               className="absolute inset-x-0 top-0 text-[clamp(21px,1.75vw,30px)] leading-[1.25] font-medium text-pw-muted"
@@ -188,13 +189,15 @@ export function AskBox({
         </label>
         {/* The field is two lines tall whatever it offers (a race's question wraps), so the box never changes height
             under a moving lens; the mirror behind it shows what's offered while the field is empty, fading in when the
-            offer changes. One line is moved down half a line, onto the field's middle (`data-lines`) */}
+            offer changes. One line is moved down half a line, onto the field's middle (`data-lines`). The mirror has no
+            bottom padding, so a question needing a third line (race week on a 360px phone) is cut at its second line's
+            foot, where the clamp's ellipsis ends it, not seen half under the field's edge */}
         <div ref={field} className="group/field relative grid min-w-0 flex-1 [&>*]:col-start-1 [&>*]:row-start-1">
           <span
             key={value ? "" : placeholder}
             aria-hidden="true"
             className={cn(
-              "pointer-events-none line-clamp-2 h-[calc(2lh+30px)] px-4 pt-[calc(15px+0.5lh)] pb-[15px] text-[17px] leading-[1.4] break-words whitespace-pre-wrap group-data-[lines=2]/field:pt-[15px] md:text-[19px]",
+              "pointer-events-none line-clamp-2 h-[calc(2lh+15px)] px-4 pt-[calc(15px+0.5lh)] text-[17px] leading-[1.4] break-words whitespace-pre-wrap group-data-[lines=2]/field:pt-[15px] md:text-[19px]",
               value ? "invisible" : "animate-ask-offer text-pw-placeholder",
             )}
           >
