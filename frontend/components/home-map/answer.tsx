@@ -131,7 +131,8 @@ export function Answer({
               {question.content}
             </h2>
           ) : (
-            <p className="min-w-0 font-display text-[16px] leading-tight font-bold tracking-[0.03em] break-words text-pw-strong">
+            // Two lines at most, so a long question can't take the short phone's whole answer room (Codex review, Dec 16)
+            <p className="line-clamp-2 min-w-0 font-display text-[16px] leading-tight font-bold tracking-[0.03em] break-words text-pw-strong">
               {question.content}
             </p>
           ))}
@@ -149,12 +150,13 @@ export function Answer({
       <div
         ref={scroller}
         // A drag at the answers' end doesn't carry on into the page. Tab reaches it, so the keyboard can scroll a long
-        // answer; focused, its ring is drawn inside (globals.css, focus ring 5) and the fade lifts, since the fade's mask
-        // would hide the ring (and so it does while a race name inside has the keyboard's focus, which the fade would dim)
+        // answer; focused, its ring is drawn inside (globals.css, focus ring 5), 4px of padding keeping it off the first
+        // letters (the box moved out by as much, so the words stay put), and the fade lifts, since the fade's mask would
+        // hide the ring (and so it does while a race name inside has the keyboard's focus, which the fade would dim)
         data-ring-inside=""
         tabIndex={0}
         className={cn(
-          "min-h-0 flex-1 overflow-y-auto overscroll-contain data-[more=true]:[mask-image:linear-gradient(to_bottom,black_calc(100%-40px),transparent)] focus-visible:data-[more=true]:[mask-image:none] has-[:focus-visible]:data-[more=true]:[mask-image:none]",
+          "-ml-1 min-h-0 flex-1 overflow-y-auto overscroll-contain pl-1 data-[more=true]:[mask-image:linear-gradient(to_bottom,black_calc(100%-40px),transparent)] focus-visible:data-[more=true]:[mask-image:none] has-[:focus-visible]:data-[more=true]:[mask-image:none]",
           page ? "mt-1 pr-2" : "mt-1.5",
         )}
       >

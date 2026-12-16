@@ -232,6 +232,60 @@ test("while the engineer thinks, the lens's rim pulses red, and it stops when th
   if ((page.viewportSize()?.width ?? 0) >= 1100) await expect(next).toBeVisible();
 });
 
+test("an answer put away while the engineer thinks takes the rim's pulse with it", async ({ page }) => {
+  // The guidelines review (round 4): the rim kept pulsing after Hide or Escape, while nothing on the page was waiting
+  await page.route("**/api/v1/chat", () => new Promise(() => {}));
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  const wait = page.locator("[data-ring-wait]");
+  await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
+  await expect(wait).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("log", { name: "Answers" })).toHaveCount(0);
+  await expect(wait).toHaveCount(0);
+});
+
+test("after a failed ask the question waits in the field with Retry, and an emptied field stays empty", async ({
+  page,
+}) => {
+  // Codex review (Dec 16): emptying the field brought the failed question straight back
+  await page.route("**/api/v1/chat", (route) => route.fulfill({ status: 500, json: { detail: "down" } }));
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  const send = page.locator("#ask button[type='submit']");
+  await box(page).fill("Who won in Monaco?");
+  await send.click();
+  await expect(send).toHaveText("Retry");
+  await expect(box(page)).toHaveValue("Who won in Monaco?");
+  await box(page).fill("");
+  await expect(box(page)).toHaveValue("");
+  await expect(send).toHaveText("Ask");
+});
+
+test("on a phone a long question keeps to two lines over its answer, so the answer still has room", async ({ page }) => {
+  // Codex review (Dec 16): a long question took the short phone's whole answer room and ran into the field
+  if (!phone(page)) return;
+  await page.setViewportSize({ width: 390, height: 740 });
+  await longAnswers(page);
+  await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+  await box(page).fill("Why did the title go to the last race, and what did each of the contenders need there? ".repeat(4));
+  await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
+  const answers = page.getByRole("log", { name: "Answers" });
+  await expect(answers).toContainText("the last stint");
+  const m = await answers.evaluate((log) => {
+    const q = log.firstElementChild?.querySelector("p");
+    const scroller = log.querySelector<HTMLElement>("[data-more]");
+    const form = document.querySelector("#ask form");
+    if (!q || !scroller || !form) return null;
+    return {
+      lines: Math.round(q.getBoundingClientRect().height / parseFloat(getComputedStyle(q).lineHeight)),
+      room: scroller.clientHeight,
+      over: Math.round(log.getBoundingClientRect().bottom - form.getBoundingClientRect().top),
+    };
+  });
+  expect(m?.lines).toBe(2);
+  expect(m?.room).toBeGreaterThan(30);
+  expect(m?.over).toBeLessThanOrEqual(0);
+});
+
 test("a mouse that rests on a track and then moves to its neighbour moves the lens there", async ({ page }) => {
   await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
   // A phone has no mouse: its lens follows the scroll (the phone tests below)

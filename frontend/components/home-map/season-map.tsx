@@ -604,8 +604,8 @@ function LabelLines({
       {parked && kind === "week" ? (
         <em className="block font-body text-[15px] font-semibold not-italic tabular-nums">{countdown}</em>
       ) : parked && kind === "after" && podium.length ? (
-        // The podium as a timing tower: places, ticks and names in line
-        <ol className="mt-1 inline-block text-left font-body text-[15px] leading-[1.3] font-semibold">
+        // The podium as a timing tower: places, ticks and names in line (tabular figures, so the ticks don't step)
+        <ol className="mt-1 inline-block text-left font-body text-[15px] leading-[1.3] font-semibold tabular-nums">
           {podium.map((slot) => (
             <li key={slot.position}>
               <i className="mr-2 not-italic text-map-night-text">{slot.position}</i>

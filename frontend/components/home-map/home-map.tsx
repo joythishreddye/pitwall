@@ -191,6 +191,14 @@ export function HomeMap({
     input.current?.focus({ preventScroll: true });
   };
   const cued = cue && draft === cue.question && !open ? cue.track : null;
+  // A failed question stands in the field until the reader edits it; emptied, it stays gone (Codex review, Dec 16: it
+  // came back), so `cleared` holds the failed question the reader emptied
+  const [cleared, setCleared] = useState<string | null>(null);
+  const failed = chat.error && question && cleared !== question.id ? question.content : null;
+  const draftChange = (value: string) => {
+    setDraft(value);
+    if (failed && !value && question) setCleared(question.id);
+  };
   const ask = (question: string) => {
     setHidden(false);
     setDraft("");
@@ -252,7 +260,8 @@ export function HomeMap({
             onAsk={fill}
             lit={lit}
             litNow={!!answer?.isStreaming}
-            waiting={!!answer?.isStreaming && !answer.content}
+            // Only while the answer is open: put away mid-wait, the rim stops (the guidelines review, round 4)
+            waiting={open && !!answer?.isStreaming && !answer.content}
             hold={hold}
             onPoint={pointAt}
             onOpen={keyUp}
@@ -328,12 +337,12 @@ export function HomeMap({
         <div ref={watchAsk} className="sticky bottom-0 z-[4] order-3 min-[760px]:static">
           <AskBox
             draft={draft}
-            onDraft={setDraft}
+            onDraft={draftChange}
             placeholder={offer.text}
             askable={offer.askable}
             onAsk={ask}
             busy={chat.isLoading}
-            failed={chat.error && question ? question.content : null}
+            failed={failed}
             thread={open ? thread("box") : null}
             onHide={hideFromBox}
             inputRef={input}
