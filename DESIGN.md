@@ -183,10 +183,11 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   unseen, so names never flicker past. The keyboard's focus lands at once, label and all (nothing trails the keys); the
   tour's wrap from the last round to the first closes the iris, moves the lens and opens it again (no grey ghost of a
   fading lens). Under the lens the track
-  it's on brightens and its neighbours dim (150ms). The races an answer names light up (300ms, 80ms apart), the ask
-  box's offer fades in (180ms) and a click's red line sweeps under the field (300ms). Under reduced motion nothing
-  draws in, ripples, glides or tours: the rings and the lens are there from the first frame, the lens jumps where it's
-  sent, the named races fade in together, and nothing sweeps or keys up.
+  it's on brightens and its neighbours dim (150ms). The races an answer names light up (300ms, 80ms apart) and the ask
+  box's offer fades in (180ms). A click pays off in three beats: its question types into the field (300ms, 14 steps),
+  a red line sweeps under the field (300ms, then fades) and the lens's ring flashes red once (520ms). Under reduced
+  motion nothing draws in, ripples, glides or tours: the rings and the lens are there from the first frame, the lens
+  jumps where it's sent, the named races fade in together, and nothing types in, sweeps, flashes or keys up.
 - **Motion (`motion/react`) is installed but unused.** Don't add page transitions or `whileHover` with it; new
   motion goes in GSAP.
 
