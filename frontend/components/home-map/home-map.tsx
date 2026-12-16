@@ -12,6 +12,7 @@ import {
   askOffer,
   askPlaceholder,
   engineerLine,
+  headlineLines,
   lastExchange,
   lineKey,
   mapState,
@@ -38,10 +39,15 @@ const ASK_ANYTHING = "Ask anything about Formula 1";
 // The headline and its line (their room is kept while the season loads, so nothing moves when they come). The room is
 // two lines plus 0.13em under the last for its descenders (a y hangs 0.129em below its line box at 0.94), so the line
 // under it sits 16 to 20px below them. From 1100px a size down (the engineer's line, in the ask box, is the second
-// thing read: the craft pass, round 3, S1) and at most 8em wide, so on a wide window it fills its room's two lines
-// instead of leaving one empty over it
+// thing read: the craft pass, round 3, S1), at most 8em wide, a block at the top of its room (its lines split in the
+// markup) and raised 0.166em, so its capitals are level with the ask box's top beside it (round 5)
 const HEADLINE =
-  "flex min-h-[2.01em] items-end pb-[0.13em] font-display text-[50px] leading-[0.94] font-extrabold tracking-[-0.015em] text-balance text-map-ink min-[760px]:text-[clamp(52px,7vw,108px)] min-[1100px]:max-w-[8em] min-[1100px]:text-[clamp(56px,5.6vw,88px)]";
+  "flex min-h-[2.01em] items-end pb-[0.13em] font-display text-[50px] leading-[0.94] font-extrabold tracking-[-0.015em] text-balance text-map-ink min-[760px]:text-[clamp(52px,7vw,108px)] min-[1100px]:-mt-[0.166em] min-[1100px]:block min-[1100px]:max-w-[8em] min-[1100px]:text-[clamp(56px,5.6vw,88px)]";
+// From 1100px the headline is as wide as its longer line (its two lines split in the markup, `headlineLines`), so the
+// ask box sits 48px from its words. While the season loads, its room holds the off-season headline's longer line ("The
+// 2026 season,", 6.23em), so in the off-season the box is where it will stay when the words come (round 5)
+const HEADLINE_SHOWN = `${HEADLINE} min-[1100px]:w-fit`;
+const HEADLINE_ROOM = `${HEADLINE} min-[1100px]:w-[6.23em]`;
 // The engineer's line under the headline (a phone and a tablet), and from 1100px in the ask box at speech size
 const LINE = "mt-2.5 text-[15px] font-medium text-pretty text-map-soft min-[760px]:text-[17px] min-[1100px]:hidden";
 const BOX_LINE = "mt-1 text-[clamp(21px,1.75vw,30px)] leading-[1.25] font-medium text-pretty text-pw-strong";
@@ -69,9 +75,10 @@ export interface MapDown {
  * box, which needs no season data, with the map's place saying what's happening.
  * The line under the headline is the engineer's: the briefing's opening line and an invitation, typed in as the map's
  * drawing ends while the races its driver won light (`EngineerLine`, `engineerLine`).
- * The page owns the engineer's thread: on a laptop an answer takes the headline's place on the box's dark material,
- * butting the box (one band that answers where you asked and covers no track; the map never moves), under 1100px it
- * opens inside the ask box. The engineer
+ * On a laptop the headline and the ask box are one unit, centred in the band under the map.
+ * The page owns the engineer's thread: on a laptop an answer covers the band from its left edge to the box, on the
+ * box's dark material (one band that answers where you asked and covers no track; the map never moves), under 1100px
+ * it opens inside the ask box. The engineer
  * points back: the races an open answer names are lit on the map, and its race names move the lens. The ask box
  * offers the question of the track the reader points at, and its radio chip keys up once as the lens first opens. A
  * click on a track pays off at the lens: its question types into the field, the ring flashes red, and while the
@@ -182,6 +189,8 @@ export function HomeMap({
           parked: parkedTrack,
         })
       : null;
+  // From 1100px the headline's two lines; under it one text, wrapped pretty
+  const split = text ? headlineLines(text.headline) : null;
   const podium = picture?.kind === "podium" ? picture.podium : NO_PODIUM;
   // A click on a track: its question in the field, focused, not sent, and the lens cued on its track
   const fill = (question: string, track: number) => {
@@ -292,18 +301,35 @@ export function HomeMap({
       </div>
       <div
         ref={words}
-        // From 1100px the ask box grows with the window beside the headline (540px to 780px: the craft pass, round 3,
-        // S1), and the headline's cell stretches to the box's height, so the map runs down to one even band
-        className="contents min-[760px]:pointer-events-none min-[760px]:absolute min-[760px]:inset-x-0 min-[760px]:bottom-0 min-[760px]:z-[3] min-[760px]:grid min-[760px]:grid-cols-1 min-[1100px]:grid-cols-[minmax(0,1fr)_clamp(540px,40vw,780px)] min-[760px]:items-end min-[760px]:gap-x-12 min-[760px]:gap-y-6 min-[760px]:px-10 min-[760px]:pb-[clamp(20px,3vw,40px)] min-[760px]:[&>*]:pointer-events-auto"
+        data-words=""
+        // From 1100px the headline and the ask box are one unit, 48px apart (the middle column), centred between the
+        // band's paddings, so the blank paper splits evenly on both sides (the craft pass, round 5: his pick, B
+        // centred). The box grows with the window (540px to 780px: round 3, S1), and the headline's cell stretches to
+        // its height, so the map runs down to one even band
+        className="contents min-[760px]:pointer-events-none min-[760px]:absolute min-[760px]:inset-x-0 min-[760px]:bottom-0 min-[760px]:z-[3] min-[760px]:grid min-[760px]:grid-cols-1 min-[1100px]:grid-cols-[minmax(0,1fr)_auto_48px_clamp(540px,40vw,780px)_minmax(0,1fr)] min-[760px]:items-end min-[760px]:gap-y-6 min-[760px]:px-10 min-[760px]:pb-[clamp(20px,3vw,40px)] min-[760px]:[&>*]:pointer-events-auto"
       >
-        <div className="relative z-[3] order-1 px-4 pt-5 pb-1 min-[760px]:p-0 min-[1100px]:flex min-[1100px]:flex-col min-[1100px]:justify-end min-[1100px]:self-stretch">
+        <div className="relative z-[3] order-1 px-4 pt-5 pb-1 min-[760px]:p-0 min-[1100px]:col-start-2 min-[1100px]:row-start-1 min-[1100px]:flex min-[1100px]:flex-col min-[1100px]:self-stretch">
           {/* On a laptop an open answer takes the headline's place: the headline keeps its room (unseen), so the map
-              never moves, and the answer's dark surface fills the band beside the box */}
+              never moves, and the answer's dark surface covers the band from its left padding to the box */}
           <div className={open ? "min-[1100px]:invisible" : undefined}>
             {text ? (
               // They come up as the map starts to draw
               <div className="animate-map-words">
-                <h1 className={HEADLINE}>{text.headline}</h1>
+                <h1 className={HEADLINE_SHOWN}>
+                  {/* Under 1100px no box of its own: the h1 is a flex box there, and its text one item, as it always
+                      was (the lens and the map measure the words, not a span stretched to the band); the br shows
+                      from 1100px, where the h1 is a block */}
+                  <span className="contents min-[1100px]:inline">
+                    {split?.[0]}
+                    {split?.[1] ? (
+                      <>
+                        {" "}
+                        <br className="hidden min-[1100px]:inline" />
+                        {split[1]}
+                      </>
+                    ) : null}
+                  </span>
+                </h1>
                 {line && (
                   <EngineerLine
                     text={line.text}
@@ -315,28 +341,35 @@ export function HomeMap({
               </div>
             ) : (
               <div aria-hidden="true">
-                <div className={HEADLINE} />
+                <div className={HEADLINE_ROOM} />
                 <p className={LINE}>&nbsp;</p>
               </div>
             )}
           </div>
-          {open && (
-            // On the box's dark material, reaching across the grid's 48px gap (gap-x-12) to butt the box, so the box
-            // reads as widening left to answer where you asked (the craft pass, round 3, S2); the map's lens keeps
-            // clear of it (season-map.tsx, `obstacles`)
+        </div>
+        {open ? (
+          // His pick (round 5, (a)): on the box's dark material from the band's left padding to the box, over the
+          // blank paper, the headline kept unseen and the 48px between them, so the box reads as widening left to
+          // answer where you asked (round 3, S2). The surface is laid over this cell, so the answer's words never size
+          // the band; the map's lens keeps clear of it (season-map.tsx, `obstacles`). Over the headline's cell (z-3, and
+          // order-1 paints it after a cell with no order), which stays in the grid under it and would take the mouse
+          <div className="relative z-[4] hidden min-[1100px]:col-start-1 min-[1100px]:col-end-4 min-[1100px]:row-start-1 min-[1100px]:block min-[1100px]:self-stretch">
             <div
               data-dark=""
               data-answer-surface=""
-              className="absolute inset-y-0 left-0 -right-12 hidden bg-map-ink px-5 pt-3 pb-5 font-body text-pw-text min-[1100px]:block"
+              className="absolute inset-0 bg-map-ink px-5 pt-3 pb-5 font-body text-pw-text"
               onKeyDown={(e) => {
                 if (e.key === "Escape") hideFromPage();
               }}
             >
               {thread("page")}
             </div>
-          )}
-        </div>
-        <div ref={watchAsk} className="sticky bottom-0 z-[4] order-3 min-[760px]:static">
+          </div>
+        ) : null}
+        <div
+          ref={watchAsk}
+          className="sticky bottom-0 z-[4] order-3 min-[760px]:static min-[1100px]:col-start-4 min-[1100px]:row-start-1"
+        >
           <AskBox
             draft={draft}
             onDraft={draftChange}

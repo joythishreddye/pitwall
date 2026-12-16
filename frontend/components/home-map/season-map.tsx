@@ -779,12 +779,18 @@ export function SeasonMap({
       if (!phone) {
         // The map runs down to the words (his Dec 13 look), and the ask box beside or under them. From 1100px an open
         // answer takes the headline's place, so the headline's whole room is kept and the map never moves (his Dec 14
-        // ask); under 1100px the answer opens in the ask box, so the map runs down to the headline's capitals, as the
-        // lens does (the craft pass, round 2: a one-line headline's spare line left a band over it)
+        // ask), and the room is the band's whole width: the headline and the box sit centred in it as one unit (the
+        // craft pass, round 5), so where they sit, with a short headline or a long one, never moves the map. Under
+        // 1100px the answer opens in the ask box, so the map runs down to the headline's capitals, as the lens does
+        // (round 2: a one-line headline's spare line left a band over it)
         const words = wordsRef.current;
         const h1 = words?.querySelector("h1");
         let head: { left: number; right: number; top: number } | undefined;
-        if (h1 && window.innerWidth < ANSWER_IN_PLACE) {
+        if (words && window.innerWidth >= ANSWER_IN_PLACE) {
+          const b = words.getBoundingClientRect();
+          const cs = getComputedStyle(words);
+          head = { left: b.left + parseFloat(cs.paddingLeft), right: b.right - parseFloat(cs.paddingRight), top: b.top };
+        } else if (h1) {
           range.selectNodeContents(h1);
           const b = range.getBoundingClientRect();
           if (b.width > 0) head = { left: b.left, right: b.right, top: b.top + capInset(h1) };

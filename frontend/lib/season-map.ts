@@ -283,7 +283,7 @@ function turned(box: Box, rot: number): { w: number; h: number } {
  * lens lost its track at the rim). The night under it is magnified `magnify` times about its centre; the track and its
  * label are one stack centred in it, `gap` apart, the track's box kept `pad` and each line of the label `air` inside its
  * edge. Its rim is `rim` wide; it keeps `clear` px from the map's top and the words under the map, and `side` px from
- * the window's sides. The grid starts at least `gutter` px in, on the headline's left edge. A race's name may shrink to
+ * the window's sides. The grid starts at least `gutter` px in, on the words' band's left edge. A race's name may shrink to
  * `minFit` of its size so one long name doesn't make every lens bigger.
  */
 export const LENS = { magnify: 1.12, gap: 8, pad: 6, air: 5, rim: 5, clear: 24, side: 12, gutter: 40, minFit: 0.82 } as const;
@@ -355,7 +355,7 @@ const MIN_PITCH = 48;
 
 /**
  * The laptop grid. Each track is fitted to 74% of its column's width and 60% of the row pitch by its own outline and
- * turned a little. Every row starts on one left edge, at least the headline's (`LENS.gutter`); full rows spread evenly
+ * turned a little. Every row starts on one left edge, at least the band's 40px (`LENS.gutter`); full rows spread evenly
  * to the same margin on the right, and the short last row keeps their average gap (the craft pass, round 2). The lens
  * holds each track and its label as one stack (`lensStack`): the label under the track, or over it on the last row,
  * so the label never sits on the track it names. Its one radius holds every track's stack (`stackRadius`), a long
@@ -871,6 +871,29 @@ export function mapWords(args: {
     return { headline };
   }
   return { headline: `${briefing.title}.` };
+}
+
+// Short lowercase words a headline's first line never ends on ("the", "in", "for")
+const WEAK_END = /^[a-z]{1,3}$/;
+const MARK_END = /[,:;]$/;
+
+/**
+ * A headline's two lines as set from 1100px, where it sits as wide as its longer line beside the ask box (the craft
+ * pass, round 5): split where the longer line is shortest, never after a short lowercase word, a tie going to a break
+ * after a comma or colon. "The 2026 season," over "track by track.", "Verstappen wins" over "in Abu Dhabi.",
+ * "Abu Dhabi: the result" over "is coming in." (after the colon its second line wouldn't fit). One word stays one line.
+ */
+export function headlineLines(text: string): string[] {
+  const words = text.trim().split(/\s+/);
+  let best: { at: number; long: number; mark: boolean } | null = null;
+  for (let at = 1; at < words.length; at++) {
+    const end = words[at - 1];
+    if (WEAK_END.test(end)) continue;
+    const long = Math.max(words.slice(0, at).join(" ").length, words.slice(at).join(" ").length);
+    const mark = MARK_END.test(end);
+    if (!best || long < best.long || (long === best.long && mark && !best.mark)) best = { at, long, mark };
+  }
+  return best ? [words.slice(0, best.at).join(" "), words.slice(best.at).join(" ")] : [words.join(" ")];
 }
 
 /** The briefing's first line that doesn't repeat the headline (race week's RACE WEEK line does), or null. */

@@ -10,6 +10,7 @@ import {
   askOffer,
   askPlaceholder,
   fitScale,
+  headlineLines,
   laptopLayout,
   mapState,
   mapTracks,
@@ -802,6 +803,29 @@ describe("the words", () => {
     // A race name in the answer points at another track: its question
     expect(askOffer(qatar, trackQuestion(aus), idle)).toEqual({ text: trackQuestion(qatar), askable: true });
     expect(askOffer(null, null, idle)).toBe(idle);
+  });
+});
+
+describe("headlineLines", () => {
+  it("splits every headline the page can show where its longer line is shortest (the craft pass, round 5)", () => {
+    expect(headlineLines("The 2026 season, track by track.")).toEqual(["The 2026 season,", "track by track."]);
+    expect(headlineLines("Abu Dhabi, this Sunday.")).toEqual(["Abu Dhabi,", "this Sunday."]);
+    expect(headlineLines("The Netherlands, this Saturday.")).toEqual(["The Netherlands,", "this Saturday."]);
+    expect(headlineLines("Abu Dhabi: the race is on.")).toEqual(["Abu Dhabi:", "the race is on."]);
+    expect(headlineLines("Verstappen wins in Abu Dhabi.")).toEqual(["Verstappen wins", "in Abu Dhabi."]);
+    expect(headlineLines("Antonelli wins in Lusail.")).toEqual(["Antonelli wins", "in Lusail."]);
+  });
+
+  it("never ends the first line on a short lowercase word, so a long second half still balances", () => {
+    // After the colon the second line would be 24 characters, wider than the headline's 8em
+    expect(headlineLines("Abu Dhabi: the result is coming in.")).toEqual(["Abu Dhabi: the result", "is coming in."]);
+    expect(headlineLines("Abu Dhabi: checking for the latest.")).toEqual(["Abu Dhabi: checking", "for the latest."]);
+  });
+
+  it("gives a tie to the break after a comma, and keeps one word on one line", () => {
+    expect(headlineLines("Monaco, this Sunday.")).toEqual(["Monaco,", "this Sunday."]);
+    expect(headlineLines("Checking.")).toEqual(["Checking."]);
+    expect(headlineLines("  Abu Dhabi,   this week. ")).toEqual(["Abu Dhabi,", "this week."]);
   });
 });
 

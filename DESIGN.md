@@ -247,15 +247,16 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   from under the top bar down to the words, each track at most 74% of its column's width and 60% of the row pitch.
   The columns are the fewest that hold the tracks in their rows, so the last row is short by less than one a row (8,
   8 and 7 at every laptop size from 1280 to 1910; 10, 10 and 3 left a hole over the ask box at 1910x950). Every row
-  starts on one left edge, the headline's (40px in, more when a lens slid in from the window's side needs it to keep
+  starts on one left edge, the band's under it (40px in, more when a lens slid in from the window's side needs it to keep
   its whole track); full rows spread to the same margin on the right, and the short last row keeps their average
   gap, so it reads as a row that ran out, not a centred caption (the craft pass, round 2). The rows sit as far
   apart as the room allows once every lens holds its track. His Dec 13 look kept a lens off the rows above and below
   (more room between rows, not a smaller lens); a lens that holds its label too can't keep that in three rows (the
   next row clear would need rows about 240px apart at 1440x900, where three rows get 170), so since round 2 an open
   lens reaches into the next row, whose tracks sit back at 30% in its night. Under 1100px the last row comes down
-  to the headline's capitals, a one-line headline's spare line included; from 1100px to the headline column's top,
-  the room an open answer fills. An answer never moves the map (his Dec 14 ask): on a laptop it takes the headline's
+  to the headline's capitals, a one-line headline's spare line included; from 1100px to the top of the band the
+  headline and the ask box sit in (the room an open answer fills), across its whole width, so where they sit never
+  moves the map. An answer never moves the map (his Dec 14 ask): on a laptop it takes the headline's
   place (below), and on a tablet the page grows below the ask box. Under 760px: one zigzag column you scroll through.
 - **The lens** (rebuilt in the craft pass, Dec 14; round 2 made it hold its track and label as one). One size for
   the window and the point of the year. On a laptop the track and its label are one stack centred in the lens, 8px
@@ -289,7 +290,9 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   the lit races, in its material) is the homepage's one gradient beyond the three DESIGN.md allows elsewhere.
 - **While the season loads** (the craft pass, Dec 14: it was a blank grey page), the page keeps its frame from the
   first paint: the words' room (the headline and line come up, 220ms, as the map starts to draw) and the ask box, which
-  needs no season data ("Ask anything about Formula 1", which an empty Ask doesn't send), with LOADING THE SEASON and
+  needs no season data ("Ask anything about Formula 1", which an empty Ask doesn't send; from 1100px the headline's
+  room holds the off-season headline's width, so in the off-season the box doesn't move when the words come, and in
+  race week it moves about 76px right at 1440), with LOADING THE SEASON and
   its red scan line in the map's place. A load that fails shows its notice there, the ask box still up.
 - **The year's three states** (the briefing's `picture.kind`): the off-season tours the map; race week parks the lens
   on the next race, its line white in the lens (red is the page's action colour, and a red track reads as a Ferrari
@@ -328,7 +331,9 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
 - **Words.** The headline in Barlow Condensed 800 (`clamp(52px, 7vw, 108px)`, 50px on a phone; from 1100px a size
   down, `clamp(56px, 5.6vw, 88px)`: 80.6px at 1440, so the engineer's line is the second thing read: the craft pass,
   round 3, S1), line height 0.94 in plain ink; its room is two lines plus 0.13em for the last line's descenders, and
-  from 1100px it's at most 8em wide, so on a wide window it fills both lines instead of leaving one empty over it. One
+  from 1100px it's set in two lines, split where the longer is shortest (never after a short lowercase word, a tie
+  going to a break after a comma or colon: "The 2026 season," over "track by track."), as wide as its longer line (at
+  most 8em), its capitals level with the ask box's top and its words ending 48px left of the box (round 5). One
   line, the engineer's (the craft pass, round 2, his yes Dec 15), wrapped pretty: on a phone and a tablet in Barlow
   17px 500 `map-soft` (15px on a phone) 10px under the headline (16 to 20px from its descenders to the line's
   capitals); from 1100px inside the ask box, under its header, at speech size (Barlow 500 `clamp(21px, 1.75vw, 30px)`,
@@ -359,7 +364,9 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   the wins step back to plain ink (300ms), so only the answer's races glow, and they come back when it's put away,
   without the entrance (the craft pass, round 3, S3). The lens is open before it starts (round 4, B1), and goes at
   once where the reader points. Under reduced motion it's all there at once.
-- **The ask box,** bottom right from 1100px, growing with the window (`clamp(540px, 40vw, 780px)`: 576px at 1440, 764px
+- **The ask box,** from 1100px beside the headline as one unit, centred in the band under the map so the blank paper
+  splits evenly on both sides (round 5, his pick "B centred": at 1440, 117px each side in the off-season and 193px in
+  race week), growing with the window (`clamp(540px, 40vw, 780px)`: 576px at 1440, 764px
   at 1910; it stayed 540px at every laptop size until round 3, S1), the headline's cell stretched to its height so the
   map runs down to one even band; under the words on tablets, sticky at the foot on a phone: YOUR AI RACE ENGINEER
   (Barlow Condensed 700 italic, 18px, white, after the red radio chip), "Open the chat" (to `/chat`), from 1100px the
@@ -382,10 +389,10 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   Ask reads Retry. The top bar's ASK on `/` puts the cursor in the field. The chat is called only when someone asks.
 - **The answer opens on the ask box's dark material** (the craft pass, Dec 14; round 3, S2: one answer surface at
   every size, attached to the box). On a laptop it takes the headline's place: the headline keeps its room unseen, so
-  the map never moves, and a `map-ink` surface fills the band beside the box, reaching across the 48px gap to butt
+  the map never moves, and a `map-ink` surface covers the band from its left edge (40px in) to the box, butting
   it, so the box reads as widening left to answer where you asked. Its header is the question, in a 36px row in line
   with the box's, in Barlow Condensed 800 (`clamp(22px, 1.65vw, 26px)`, line height 1.05, white, one line where it
-  fits and two at most), over the answer in Barlow 18px at line height 1.5 (about 6 lines at 1440) in one 68ch column
+  fits and two at most), over the answer in Barlow 18px at line height 1.5 (about 6 lines at 1440) in one column at most 68ch wide
   with Hide (x) at its top right; no chip of its own (the box's names the speaker). It covers no track. The answer
   scrolls under its pinned question from its first line (it never follows the stream down); only while there's more
   below, a 40px fade at the foot and a chevron say so; a waveform and "Transmitting…" while it starts; Hide (x) or

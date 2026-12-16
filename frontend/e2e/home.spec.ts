@@ -1223,55 +1223,67 @@ test("in the ask box the engineer's line is two lines at most at every laptop si
   }
 });
 
-test("on a laptop the answer opens on the box's dark material beside it: its question on one line, Hide at its top right, 18px", async ({
+test("on a laptop the answer opens on the box's dark material beside it: its question on one line where it fits, Hide at its top right, 18px", async ({
   page,
 }) => {
   if ((page.viewportSize()?.width ?? 0) < 1100) return;
   await longAnswers(page);
-  // Race week's question is the longest the fixtures offer
-  await open(page, "race-week-abu-dhabi", "2026-12-03T12:00:00Z");
-  await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
-  const answers = page.getByRole("log", { name: "Answers" });
-  await expect(answers).toContainText("the last stint");
-  // The headline's room is kept unseen under the answer, and the engineer's line with it (reduced motion included)
-  await expect(page.locator("h1")).toBeHidden();
-  await expect(page.locator("[data-line-sizer]:visible, [data-line-over]:visible")).toHaveCount(0);
-  const m = await answers.evaluate((log) => {
-    const h2 = log.querySelector("h2");
-    const hide = log.querySelector('[aria-label="Hide the answer"]');
-    const scroller = log.querySelector<HTMLElement>("[data-more]");
-    const p = scroller?.querySelector("p");
-    const surface = log.closest("[data-answer-surface]");
-    const box = document.getElementById("ask");
-    if (!h2 || !hide || !scroller || !p || !surface || !box) return null;
-    const [q, x, a] = [h2.getBoundingClientRect(), hide.getBoundingClientRect(), p.getBoundingClientRect()];
-    const [s, b] = [surface.getBoundingClientRect(), box.getBoundingClientRect()];
-    const ps = getComputedStyle(p);
-    return {
-      hideRight: x.right - a.right,
-      hideTop: x.top - q.top,
-      questionLines: q.height / parseFloat(getComputedStyle(h2).fontSize),
-      size: ps.fontSize,
-      leading: parseFloat(ps.lineHeight) / parseFloat(ps.fontSize),
-      lines: scroller.clientHeight / parseFloat(ps.lineHeight),
-      // The surface butts the box, as tall as it, in its colour: one dark band
-      seam: [b.left - s.right, b.top - s.top, b.bottom - s.bottom],
-      colours: [getComputedStyle(surface).backgroundColor, getComputedStyle(box).backgroundColor],
-      text: [getComputedStyle(h2).color, ps.color],
-    };
-  });
-  // Hide overhangs the column by 10px and the scroller keeps 8px on its right
-  expect(m?.hideRight).toBeGreaterThanOrEqual(0);
-  expect(m?.hideRight).toBeLessThanOrEqual(30);
-  expect(m?.hideTop).toBeLessThanOrEqual(0);
-  expect(m?.questionLines).toBeLessThan(1.5);
-  expect(m?.size).toBe("18px");
-  expect(m?.leading).toBeCloseTo(1.5, 2);
-  expect(m?.lines).toBeGreaterThanOrEqual(5.5);
-  for (const gap of m?.seam ?? [1]) expect(Math.abs(gap)).toBeLessThanOrEqual(0.5);
-  expect(m?.colours[0]).toBe(m?.colours[1]);
-  // White question, light answer on the dark
-  expect(m?.text).toEqual(["rgb(255, 255, 255)", "rgb(244, 245, 247)"]);
+  // Race week's question is the longest the fixtures offer. Since round 5 the surface ends at the box centred with the
+  // headline (his pick (a): 591px wide in race week at 1440), so it takes two lines, the most DESIGN.md allows, and
+  // the answer still shows over 5; after a race the question fits one line
+  for (const [example, at, most, least] of [
+    ["race-week-abu-dhabi", "2026-12-03T12:00:00Z", 2.5, 5.25],
+    ["after-race-abu-dhabi", "2026-12-07T12:00:00Z", 1.5, 5.5],
+  ] as const) {
+    await open(page, example, at);
+    await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
+    const answers = page.getByRole("log", { name: "Answers" });
+    await expect(answers).toContainText("the last stint");
+    // The headline's room is kept unseen under the answer, and the engineer's line with it (reduced motion included)
+    await expect(page.locator("h1")).toBeHidden();
+    await expect(page.locator("[data-line-sizer]:visible, [data-line-over]:visible")).toHaveCount(0);
+    const m = await answers.evaluate((log) => {
+      const h2 = log.querySelector("h2");
+      const hide = log.querySelector('[aria-label="Hide the answer"]');
+      const scroller = log.querySelector<HTMLElement>("[data-more]");
+      const p = scroller?.querySelector("p");
+      const surface = log.closest("[data-answer-surface]");
+      const box = document.getElementById("ask");
+      const band = document.querySelector("[data-words]");
+      if (!h2 || !hide || !scroller || !p || !surface || !box || !band) return null;
+      const [q, x, a] = [h2.getBoundingClientRect(), hide.getBoundingClientRect(), p.getBoundingClientRect()];
+      const [s, b] = [surface.getBoundingClientRect(), box.getBoundingClientRect()];
+      const ps = getComputedStyle(p);
+      const bandLeft = band.getBoundingClientRect().left + parseFloat(getComputedStyle(band).paddingLeft);
+      return {
+        hideRight: x.right - a.right,
+        hideTop: x.top - q.top,
+        questionLines: q.height / parseFloat(getComputedStyle(h2).fontSize),
+        size: ps.fontSize,
+        leading: parseFloat(ps.lineHeight) / parseFloat(ps.fontSize),
+        lines: scroller.clientHeight / parseFloat(ps.lineHeight),
+        // The surface butts the box, as tall as it, in its colour: one dark band from the band's left edge (his pick,
+        // round 5: the box stays where it is, centred with the headline, and the answer takes the band left of it)
+        seam: [b.left - s.right, b.top - s.top, b.bottom - s.bottom, s.left - bandLeft],
+        colours: [getComputedStyle(surface).backgroundColor, getComputedStyle(box).backgroundColor],
+        text: [getComputedStyle(h2).color, ps.color],
+      };
+    });
+    // Hide overhangs the column by 10px and the scroller keeps 8px on its right
+    expect(m?.hideRight).toBeGreaterThanOrEqual(0);
+    expect(m?.hideRight).toBeLessThanOrEqual(30);
+    expect(m?.hideTop).toBeLessThanOrEqual(0);
+    expect(m?.questionLines, example).toBeLessThan(most);
+    expect(m?.size).toBe("18px");
+    expect(m?.leading).toBeCloseTo(1.5, 2);
+    expect(m?.lines, example).toBeGreaterThanOrEqual(least);
+    for (const gap of m?.seam ?? [1]) expect(Math.abs(gap), example).toBeLessThanOrEqual(0.5);
+    expect(m?.colours[0]).toBe(m?.colours[1]);
+    // White question, light answer on the dark
+    expect(m?.text).toEqual(["rgb(255, 255, 255)", "rgb(244, 245, 247)"]);
+    // The next state's page starts without this thread (the homepage keeps it for the tab)
+    await page.evaluate(() => sessionStorage.clear());
+  }
 });
 
 // B8: a phone's tap holds its track, and a laptop's mouse may rest on the track it clicked, so the field offered the
@@ -1300,7 +1312,103 @@ test("after an answer the field invites a follow-up, even with the asked race's 
   await expect(box(page)).toHaveAttribute("placeholder", "Ask a follow-up");
 });
 
-// On a wide window a one-line headline left its room's other line empty over it; at most 8em wide, each takes two
+// The craft pass, round 5 (his pick, Dec 16, "B centred"): from 1100px the headline sits beside the ask box as one unit,
+// its words ending 48px from the box and its capitals level with the box's top, and the unit is centred in the band
+// under the map, so the blank paper splits evenly on both sides. Under 1100px the headline is over the box, as before
+test("from 1100px the headline and the ask box are one unit, centred under the map; under it, the headline over the box", async ({
+  page,
+}) => {
+  if ((page.viewportSize()?.width ?? 0) < 1100) return;
+  test.setTimeout(90_000);
+  const unit = () =>
+    page.evaluate(() => {
+      const h1 = document.querySelector("h1");
+      const box = document.getElementById("ask");
+      const band = document.querySelector<HTMLElement>("[data-words]");
+      const ctx = document.createElement("canvas").getContext("2d");
+      if (!h1 || !box || !band || !ctx) return null;
+      const r = document.createRange();
+      r.selectNodeContents(h1);
+      const words = r.getBoundingClientRect();
+      // Where the capitals start, as the lens measures it (season-map.tsx, capInset)
+      const hs = getComputedStyle(h1);
+      ctx.font = `${hs.fontStyle} ${hs.fontWeight} ${hs.fontSize} ${hs.fontFamily}`;
+      const m = ctx.measureText("H");
+      const caps = words.top + Math.max(0, m.fontBoundingBoxAscent - m.actualBoundingBoxAscent);
+      const [b, g, bs] = [box.getBoundingClientRect(), band.getBoundingClientRect(), getComputedStyle(band)];
+      return {
+        gap: b.left - words.right,
+        caps: caps - b.top,
+        blank: [words.left - (g.left + parseFloat(bs.paddingLeft)), g.right - parseFloat(bs.paddingRight) - b.right],
+        // The h1's own box past its longer line (a wrapped h1 kept its whole 8em)
+        spare: h1.getBoundingClientRect().width - words.width,
+        lines: new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size,
+      };
+    });
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 1280, height: 720 },
+  ]) {
+    await page.setViewportSize(size);
+    for (const [example, at] of STATES) {
+      await open(page, example, at);
+      const where = `${size.width}x${size.height} ${example}`;
+      const m = await unit();
+      expect(m, where).not.toBeNull();
+      expect(Math.abs((m?.gap ?? 0) - 48), `${where}: ${m?.gap}px to the box`).toBeLessThanOrEqual(1);
+      expect(Math.abs(m?.caps ?? 99), `${where}: capitals ${m?.caps}px off the box's top`).toBeLessThanOrEqual(2);
+      const [left, right] = m?.blank ?? [0, 99];
+      expect(Math.abs(left - right), `${where}: ${left}px blank left, ${right}px right`).toBeLessThanOrEqual(1);
+      expect(m?.spare, where).toBeLessThanOrEqual(1);
+      expect(m?.lines, where).toBe(2);
+    }
+  }
+  // Under 1100px, as before: the headline and the box on the band's left edge, the box under it, the band's width
+  for (const width of [1099, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+    const m = await page.evaluate(() => {
+      const h1 = document.querySelector("h1")?.getBoundingClientRect();
+      const box = document.getElementById("ask")?.getBoundingClientRect();
+      if (!h1 || !box) return null;
+      return { h1: h1.left, left: box.left, right: document.documentElement.clientWidth - box.right, under: box.top >= h1.bottom };
+    });
+    expect(m, `${width}`).toEqual({ h1: 40, left: 40, right: 40, under: true });
+  }
+});
+
+// Round 5: the box's place depends on the headline's width, which comes with the season; its room while the season
+// loads holds the off-season headline's, so in the off-season the box doesn't move when the words come
+test("from 1100px, while the season loads, the ask box already sits where the off-season keeps it", async ({ page }) => {
+  if ((page.viewportSize()?.width ?? 0) < 1100) return;
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 1280, height: 720 },
+  ]) {
+    await page.setViewportSize(size);
+    let release = () => {};
+    const held = new Promise<void>((done) => {
+      release = done;
+    });
+    await page.route("**/api/v1/briefing**", async (route) => {
+      await held;
+      await route.fulfill({ path: path.join(API(), "briefing", "off-season-2026.json") });
+    });
+    await page.clock.setFixedTime(new Date("2026-12-13T18:00:00Z"));
+    await page.goto("/");
+    await expect(page.getByText("LOADING THE SEASON")).toBeVisible();
+    const left = () => page.locator("#ask").evaluate((el) => el.getBoundingClientRect().left);
+    const loading = await left();
+    release();
+    await expect(page.locator("[data-map-field] svg").first()).toBeVisible();
+    await expect(page.locator("h1")).toBeVisible();
+    const loaded = await left();
+    expect(Math.abs(loaded - loading), `${size.width}: ${loading}px while loading, ${loaded}px after`).toBeLessThanOrEqual(1);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  }
+});
+
+// On a wide window a one-line headline left its room's other line empty over it; from 1100px each is split in two
 test("on a wide laptop every fixture headline fills its room's two lines", async ({ page }) => {
   if ((page.viewportSize()?.width ?? 0) < 1100) return;
   await page.setViewportSize({ width: 1910, height: 950 });
