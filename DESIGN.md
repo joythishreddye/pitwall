@@ -190,7 +190,8 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   field (300ms, then fades), and the lens's ring and the ask box's edge flash red once together (520ms). While the
   engineer thinks, from the ask till the answer's first words, the lens's rim pulses red in time with the equalizer
   (1s each way), so the map waits with it (round 4, critic 3's B5); the keyboard's focus on a track holds the click's
-  red rim on the lens, 2px, while it stays (its button is unseen; the lens is its focus ring: round 4, B6). Under reduced
+  red rim on the lens, 2px, while it stays and the lens is still on that track (its button is unseen; the lens is its
+  focus ring: round 4, B6; a mouse or a race name that moves the lens elsewhere takes the rim with it). Under reduced
   motion nothing draws in, ripples, glides or tours: the rings and the lens are there from the first frame, the lens
   jumps where it's sent, the named races fade in together, nothing types in, sweeps, flashes or keys up, and the
   thinking rim holds steady.

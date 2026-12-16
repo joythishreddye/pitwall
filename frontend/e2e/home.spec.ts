@@ -193,6 +193,13 @@ test("the keyboard's focus on a track shows on the lens: a red rim held while it
   await expect(lensRound(page)).toHaveText(roundIs(6));
   await expect(rim).toBeVisible();
   expect(await rim.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe("rgb(217, 0, 27)");
+  if (!phone(page)) {
+    // The mouse taking the lens to another track takes the rim with it, though the focus stays: the rim marks the
+    // focused track only while the lens is on it
+    await page.mouse.move(...(await trackMiddle(page, 20)), { steps: 4 });
+    await expect(rim).toBeHidden();
+    await expect(page.getByRole("button", { name: /^Round 6, / })).toBeFocused();
+  }
   // Tabbing on out of the map takes it away
   await page.getByRole("button", { name: /^Round 23, / }).focus();
   await page.keyboard.press("Tab");

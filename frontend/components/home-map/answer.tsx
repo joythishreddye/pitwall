@@ -151,13 +151,14 @@ export function Answer({
         ref={scroller}
         // A drag at the answers' end doesn't carry on into the page. Tab reaches it, so the keyboard can scroll a long
         // answer; focused, its ring is drawn inside (globals.css, focus ring 5), 4px of padding keeping it off the first
-        // letters (the box moved out by as much, so the words stay put), and the fade lifts, since the fade's mask would
+        // letters (the box moved out by as much, so the words stay put; in the ask box on both sides, since its lines reach
+        // the right edge too), and the fade lifts, since the fade's mask would
         // hide the ring (and so it does while a race name inside has the keyboard's focus, which the fade would dim)
         data-ring-inside=""
         tabIndex={0}
         className={cn(
           "-ml-1 min-h-0 flex-1 overflow-y-auto overscroll-contain pl-1 data-[more=true]:[mask-image:linear-gradient(to_bottom,black_calc(100%-40px),transparent)] focus-visible:data-[more=true]:[mask-image:none] has-[:focus-visible]:data-[more=true]:[mask-image:none]",
-          page ? "mt-1 pr-2" : "mt-1.5",
+          page ? "mt-1 pr-2" : "-mr-1 mt-1.5 pr-1",
         )}
       >
         {/* No chip of its own: the box's chip, in the header beside it, names the speaker for the whole band. The

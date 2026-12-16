@@ -1060,6 +1060,8 @@ export function SeasonMap({
     // label with it, the lens open: nothing trails the keys
     const holdOn = (k: number, snap = false) => {
       comeOn();
+      // Whatever holds it now, the keyboard's mark goes (the focus's handler sets it again after its own hold)
+      delete el.dataset.keyed;
       st.locked = k;
       goTo(k);
       st.jump = false;
@@ -1086,6 +1088,7 @@ export function SeasonMap({
     // Let go of a held track: the tour (off-season) or the parked race comes back
     const letGo = () => {
       st.locked = null;
+      delete el.dataset.keyed;
       st.idleAt = performance.now() - (state.kind === "off" ? 0 : IDLE_MS - 1000);
       report(null);
     };
@@ -1141,6 +1144,7 @@ export function SeasonMap({
         const d = Math.hypot(x - c.x, y - c.y);
         if (d < Math.max(st.R + 8, R0 * 1.6) && nearestIndex(cells, x, y) === st.locked) return;
         st.locked = null;
+        delete el.dataset.keyed;
       }
       // The mouse takes over from the tour's jump: the lens comes back where it is and follows
       st.jump = false;
@@ -1180,6 +1184,9 @@ export function SeasonMap({
       const k = cellOf.get(t);
       if (k == null) return;
       holdOn(k, true);
+      // The lens holds the keyboard's track: its red rim shows while this mark and the focus both stay (the guidelines
+      // review, round 4: after a mouse move or a scroll took the lens away, the rim marked a track without the focus)
+      el.dataset.keyed = "";
       report(t);
       // After the browser's own scroll to the focused button
       requestAnimationFrame(() => bringIntoView(k));
@@ -1505,10 +1512,11 @@ export function SeasonMap({
               />
             )}
             {/* The keyboard's focus on a track (its button is unseen, the lens is its ring): the click's red rim held,
-                2px, while the focus stays (the craft pass, round 4, critic 3's B6: focus looked like hover and the tour) */}
+                2px, while the focus stays and the lens is on its track (`data-keyed`; the craft pass, round 4, critic
+                3's B6: focus looked like hover and the tour) */}
             <span
               data-ring-focus=""
-              className="absolute inset-[2px] hidden rounded-full border-2 border-pw-red group-has-[[data-track-list]_button:focus-visible]/map:block"
+              className="absolute inset-[2px] hidden rounded-full border-2 border-pw-red group-data-[keyed]/map:group-has-[[data-track-list]_button:focus-visible]/map:block"
             />
             {waiting && (
               // While the engineer thinks, the rim pulses red with its equalizer till the first words come (critic 3's
