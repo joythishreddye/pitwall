@@ -700,28 +700,30 @@ export function springStep(x: number, v: number, to: number, w: number, dt: numb
 }
 
 /*
- * The homepage's entrance (DESIGN.md, Motion), in ms after the map appears; none of it under reduced motion:
- *      0  the lines draw (`draw` each), one track every `stagger`, in the map's order
- *   +700  `ringLead` after a track's line starts, its rings ripple out from it, innermost first, `ringGap` apart
+ * The homepage's entrance (DESIGN.md, Motion), in ms after the map appears; none of it under reduced motion. The
+ * night comes first (the craft pass, round 4, B1: the lens opened at 3.4s at the edge of the eye):
+ *    150  the lens opens on its race (`open`; the parked race, else the last race run, a phone's first track): it grows
+ *         from its middle, rim and all, and the label comes up as it lands; then the ask box's radio chip keys up once
+ *      0  the lines draw (`draw` each), outward from the lens's track (`outward`), one every `stagger`: a 23-race
+ *         season is drawn by 1350, as the line starts (critic 3: "draw outward around it in under a second")
+ *   +450  `ringLead` after a track's line starts, its rings ripple out from it, innermost first, `ringGap` apart
  *         (`ring` each), and as the widest comes in a ping runs past it and fades (`ping`): a radio call, the brand's
  *         mark (the craft pass, Dec 14: the first frame was 23 grey ring blobs with no lines, read as a skeleton)
- *   1400  the engineer's line types in under the headline, `cps` characters a second, and as it goes the races its
- *         driver won light one by one in round order (none before its own line has drawn)
- *   3345  (the off-season's 74 characters) `settle` after the line ends, the lens's ring settles in and the night
- *         irises open on the headline's race (`openAt`; never before the last track's rings start on a laptop, or the
- *         first track's are out on a phone). The label comes up as it lands, then the ask box's radio chip keys up once.
- *         Pointing opens it at once
+ *   1400  the engineer's line types in, `cps` characters a second, and as it goes the races its driver won light one
+ *         by one in round order (none before its own line has drawn)
+ *   +rest after the line ends the off-season's tour takes its first step (`tourAt`). Pointing moves the lens at once
  */
 export const ENTRANCE = {
-  stagger: 45,
-  draw: 1300,
-  ringLead: 700,
+  stagger: 25,
+  draw: 800,
+  ringLead: 450,
   ringGap: 50,
   ring: 260,
   ping: 640,
   typeAt: 1400,
   cps: 45,
-  settle: 300,
+  open: 150,
+  rest: 1500,
 } as const;
 
 /** When the k-th track (in the map's order) starts to draw. */
@@ -739,14 +741,6 @@ export function pingAt(k: number, rings: number): number {
   return ringAt(k, Math.max(0, rings - 1));
 }
 
-/**
- * When the lens opens: on a laptop as the last of `count` tracks' rings start (the drawing ends where the eye is),
- * on a phone once the first track's `rings` are out.
- */
-export function lensAt(count: number, phone: boolean, rings: number): number {
-  return phone ? pingAt(0, rings) + ENTRANCE.ring : ringAt(Math.max(0, count - 1), 0);
-}
-
 /** How many of the engineer's line's `chars` have typed in `since` ms after the map appeared. */
 export function typedAt(since: number, chars: number): number {
   return Math.min(chars, Math.max(0, Math.floor(((since - ENTRANCE.typeAt) * ENTRANCE.cps) / 1000)));
@@ -757,14 +751,43 @@ export function lineEndAt(chars: number): number {
   return ENTRANCE.typeAt + Math.ceil((chars * 1000) / ENTRANCE.cps);
 }
 
-/** When the lens opens with nobody pointing: `settle` after the engineer's line ends, never before `lensAt`. */
-export function openAt(count: number, phone: boolean, rings: number, chars: number): number {
-  return Math.max(lensAt(count, phone, rings), lineEndAt(chars) + ENTRANCE.settle);
+/** When the off-season's tour takes its first step: `rest` after the engineer's line of `chars` characters ends. */
+export function tourAt(chars: number): number {
+  return lineEndAt(chars) + ENTRANCE.rest;
 }
 
 /**
- * When each of the line's driver's wins lights, `ks` being their places in the map's order, in round order: spread
- * over the line's typing, each no sooner than its own line has drawn, and never before the one before it.
+ * The cell (in the map's order) the lens opens on at the entrance: the parked race's (race week, after a race), else
+ * on a phone the first, where the scroll starts, else the last race run, where the season ended.
+ */
+export function startCell(order: number[], tracks: Pick<MapTrack, "winner">[], parked: number | null, phone: boolean): number {
+  const at = (track: number) => order.indexOf(track);
+  if (parked != null) return Math.max(0, at(parked));
+  if (phone) return 0;
+  let last = tracks.length - 1;
+  while (last > 0 && !tracks[last].winner) last--;
+  const k = at(last);
+  return k < 0 ? Math.max(0, order.length - 1) : k;
+}
+
+/**
+ * Each cell's place in the entrance's drawing (what `lineAt` and `ringAt` count): outward from the lens's cell, the
+ * nearest first, ties in the map's order.
+ */
+export function outward(cells: { x: number; y: number }[], from: number): number[] {
+  const o = cells[from];
+  if (!o) return cells.map((_, k) => k);
+  const near = cells.map((c, k) => ({ k, d: Math.hypot(c.x - o.x, c.y - o.y) })).sort((a, b) => a.d - b.d || a.k - b.k);
+  const rank = new Array<number>(cells.length);
+  near.forEach(({ k }, i) => {
+    rank[k] = i;
+  });
+  return rank;
+}
+
+/**
+ * When each of the line's driver's wins lights, `ks` being their places in the drawing (`outward`), in round order:
+ * spread over the line's typing, each no sooner than its own line has drawn, and never before the one before it.
  */
 export function winTimes(ks: number[], chars: number): number[] {
   const span = lineEndAt(chars) - ENTRANCE.typeAt;

@@ -1129,6 +1129,8 @@ interface Frame {
   on: number[];
   /** The lens's ring's opacity: 0 while the lens is shut. */
   ring: number;
+  /** The label's round ("Round 23, 6 Dec"): the track the lens is on. */
+  round: string;
 }
 
 function read(page: Page): Promise<Frame> {
@@ -1147,6 +1149,7 @@ function read(page: Page): Promise<Frame> {
       full: sum((p) => p.dataset.text?.length ?? 0),
       on: [...document.querySelectorAll("[data-win][data-win-on]")].map((g) => Number(g.getAttribute("data-win"))),
       ring: Number(getComputedStyle(ring).opacity),
+      round: document.querySelector("[data-lens-label] [data-round]")?.textContent ?? "",
     };
   });
 }
@@ -1154,10 +1157,18 @@ function read(page: Page): Promise<Frame> {
 test.describe("with motion", () => {
   test.use({ reducedMotion: "no-preference" });
 
-  test("the engineer's line types in from 1.4s as its driver's wins light in round order, then the lens opens", async ({
+  test("the lens opens first and the map draws out from it, then the engineer's line types in from 1.4s as its driver's wins light in round order", async ({
     page,
   }) => {
     await load(page);
+    // The map draws out from the lens's race (the craft pass, round 4, B1): its track's line is the one that starts at
+    // once, in the off-season the last race run on a laptop and the first track on a phone, where the scroll starts
+    const delays = await page
+      .locator('[data-map-field] path[pathLength="1"]')
+      .evaluateAll((ps) => ps.map((p) => parseFloat((p as SVGPathElement).style.animationDelay)));
+    expect(delays.filter((d) => d === 0)).toHaveLength(1);
+    const from = delays.indexOf(0);
+    expect(from).toBe(phone(page) ? 0 : delays.length - 1);
     const rounds = json<SavedRace[]>("seasons-2026-races-final.json")
       .filter((r) => r.winner?.surname === "Antonelli")
       .map((r) => r.round);
@@ -1187,15 +1198,19 @@ test.describe("with motion", () => {
     }
     const typed = seen.map((s) => s.typed);
     expect(typed).toEqual([...typed].sort((a, b) => a - b)); // never backwards
-    expect(seen.slice(0, done).every((s) => s.ring === 0)).toBe(true); // the lens shut while it types
-    expect(seen.slice(done, done + 20).some((s) => s.ring > 0.5)).toBe(true); // open within 1s of its end
+    // The night comes first: the lens is open within 600ms, long before the line types, and stays open on its race
+    // while it types and after (the tour's first step waits till the line has rested, tourAt)
+    const lit = seen.findIndex((s) => s.ring > 0.5);
+    expect([lit >= 0, lit < 12]).toEqual([true, true]);
+    expect(seen.slice(lit, done + 10).every((s) => s.ring > 0.5)).toBe(true);
+    expect(seen.slice(lit + 12, done + 10).every((s) => roundIs(from + 1).test(s.round))).toBe(true);
     const first = rounds.map((r) => seen.findIndex((s) => s.on.includes(r)));
     expect([...seen[done].on].sort((a, b) => a - b)).toEqual(rounds); // all lit by the line's end
     expect(first).toEqual([...first].sort((a, b) => a - b)); // in round order
     expect(new Set(first).size).toBeGreaterThan(5); // one by one
   });
 
-  test("pointing at a track opens the lens at once, while the line is still typing", async ({ page }) => {
+  test("pointing at a track moves the lens to it at once, while the line is still typing", async ({ page }) => {
     // A phone has no mouse: its scroll opens the lens
     if (phone(page)) return;
     await load(page);
@@ -1203,7 +1218,10 @@ test.describe("with motion", () => {
     await page.mouse.move(...(await trackMiddle(page, 5)));
     for (let i = 0; i < 40; i++) await page.clock.runFor(16);
     const s = await read(page);
-    expect([s.ring > 0.5, s.typed > 0, s.typed < s.full]).toEqual([true, true, true]); // open at once, mid-line
+    expect([s.ring > 0.5, s.typed > 0, s.typed < s.full]).toEqual([true, true, true]); // open, mid-line
+    // and it lands on the track pointed at (the label swaps once the glide slows)
+    for (let i = 0; i < 60; i++) await page.clock.runFor(16);
+    expect((await read(page)).round).toMatch(roundIs(6));
   });
 });
 

@@ -166,17 +166,18 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
 - Durations: entrance 300ms, hover and focus 100ms (CSS), data update 150ms, a circuit outline drawing in 1.8 to
   3.5s (a line, not text). Stagger at most 50ms per item.
 - Hovers: a line's background to `hover`, a chip's to `chip-hover` with white text, a nav item's text to white.
-- The boards are still pictures. The homepage map moves. Its entrance (the craft pass, Dec 14; `ENTRANCE` in
-  `lib/season-map.ts`; the lens opens 300ms after the engineer's line ends, about 3.4s): each outline draws in once
-  (1.3s, 45ms apart in the map's order); 700ms after
-  a line starts, its five rings ripple out from it, innermost first, 50ms apart (260ms each), and a ping runs out past
-  the widest and fades (640ms), a radio call like the brand's mark; from 1.4s the engineer's line types in under the
-  headline while its driver's wins light, and 300ms after it ends (never before the last track's rings start, or on a
-  phone the first track's are out) the lens's ring settles in from 94% and the night irises open inside it on the headline's
-  race (the parked race, or the off-season's last race run); its label comes up as it lands, the ask box's red radio
-  chip keys up once (a red flash running out from it, 720ms), and the off-season's tour waits 3.5s from there. A
-  mouse over the tracks, a click, a key, a race name in an answer or a phone's scroll opens the lens at once where it
-  points. Then the lens glides after the mouse (or the scroll on a phone) and settles on a track, and in the
+- The boards are still pictures. The homepage map moves. Its entrance (the craft pass, Dec 14, and round 4's "the
+  night first", B1: the lens used to open at about 3.4s, at the edge of the eye, after everything else; `ENTRANCE` in
+  `lib/season-map.ts`): at 150ms the lens opens on its race (the parked race, or the off-season's last race run; on a
+  phone the first track, where the scroll starts), one dark disc growing from its middle with its rim riding the edge,
+  so no plate shows round it; its label comes up as it lands and the ask box's red radio chip keys up once (a red flash
+  running out from it, 720ms). Each outline draws in once (0.8s), outward from the lens's track, the nearest first,
+  25ms apart, so a 23-race season is drawn by about 1.35s (it took 2.3s, in round order, till round 4); 450ms after a
+  line starts, its five rings ripple out from it, innermost first, 50ms apart (260ms each),
+  and a ping runs out past the widest and fades (640ms), a radio call like the brand's mark; from 1.4s the engineer's
+  line types in while its driver's wins light, and the off-season's tour takes its first step 1.5s after the line ends
+  (about 4.7s). A mouse over the tracks, a click, a key, a race name in an answer or a phone's scroll moves the lens at
+  once where it points. Then the lens glides after the mouse (or the scroll on a phone) and settles on a track, and in the
   off-season it tours the map every 3.5s while the mouse is away. The lens moves on a critically damped spring (stiffness 12 a
   second, 30 on a phone, where it follows the scroll): it starts gently and lands without overshoot. Its label fades
   out while it travels faster than 420px a second and back once it slows (out ~90ms, in ~180ms), and swaps only while
@@ -344,8 +345,8 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   in round order: a glow in the team's colour settling into a heavier line in its darker shade (the calendar's
   winner its line names; none when it names no winner, or two it can't tell apart). While an answer lights its races
   the wins step back to plain ink (300ms), so only the answer's races glow, and they come back when it's put away,
-  without the entrance (the craft pass, round 3, S3). The lens opens 300ms after it
-  ends, or at once where the reader points. Under reduced motion it's all there at once.
+  without the entrance (the craft pass, round 3, S3). The lens is open before it starts (round 4, B1), and goes at
+  once where the reader points. Under reduced motion it's all there at once.
 - **The ask box,** bottom right from 1100px, growing with the window (`clamp(540px, 40vw, 780px)`: 576px at 1440, 764px
   at 1910; it stayed 540px at every laptop size until round 3, S1), the headline's cell stretched to its height so the
   map runs down to one even band; under the words on tablets, sticky at the foot on a phone: YOUR AI RACE ENGINEER

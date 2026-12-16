@@ -40,8 +40,9 @@
   /* The lens's floodlit middle: the night lifted toward blue */
   --color-map-dusk: #1C2638;
 
-  /* Each outline draws itself once on arrival (reduced motion: drawn at once) */
-  --animate-map-draw: map-draw 1.3s cubic-bezier(0.3, 0, 0.2, 1) forwards;
+  /* Each outline draws itself once on arrival (reduced motion: drawn at once); the homepage map sets its own duration
+     and delay from ENTRANCE (lib/season-map.ts) */
+  --animate-map-draw: map-draw 0.8s cubic-bezier(0.3, 0, 0.2, 1) forwards;
   @keyframes map-draw {
     to {
       stroke-dashoffset: 0;

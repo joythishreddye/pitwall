@@ -37,8 +37,10 @@ import {
   shortDate,
   springStep,
   ENTRANCE,
-  lensAt,
   lineAt,
+  outward,
+  startCell,
+  tourAt,
   pingAt,
   ringAt,
   LENS,
@@ -48,7 +50,6 @@ import {
   lineKey,
   lineParts,
   lineEndAt,
-  openAt,
   openingLine,
   typedAt,
   winTimes,
@@ -566,24 +567,50 @@ describe("the label in the lens", () => {
 });
 
 describe("the entrance", () => {
-  it("draws the tracks in the map's order, then ripples each one's rings out from its line, innermost first", () => {
-    expect([lineAt(0), lineAt(1), lineAt(22)]).toEqual([0, 45, 990]);
+  it("draws the tracks in their places' order, then ripples each one's rings out from its line, innermost first", () => {
+    expect([lineAt(0), lineAt(1), lineAt(22)]).toEqual([0, 25, 550]);
+    // A 23-race season is drawn as the engineer's line starts
+    expect(lineAt(22) + ENTRANCE.draw).toBeLessThanOrEqual(ENTRANCE.typeAt);
     // A track's rings come once its line is well on its way, one after another outward, and the ping with the widest
-    expect([0, 1, 2, 3, 4].map((j) => ringAt(0, j))).toEqual([700, 750, 800, 850, 900]);
+    expect([0, 1, 2, 3, 4].map((j) => ringAt(0, j))).toEqual([450, 500, 550, 600, 650]);
     expect(ringAt(2, 0) - lineAt(2)).toBe(ENTRANCE.ringLead);
     expect(pingAt(0, 5)).toBe(ringAt(0, 4));
     expect(pingAt(3, 1)).toBe(ringAt(3, 0));
   });
 
-  it("opens the lens where the drawing ends on a laptop, and after the first track's rings on a phone", () => {
-    // 23 tracks: as the last one's rings start, while its line finishes
-    expect(lensAt(23, false, 5)).toBe(ringAt(22, 0));
-    expect(lensAt(23, false, 5)).toBeLessThan(lineAt(22) + ENTRANCE.draw);
-    // On a phone the rest of the column is out of view: once the first track's rings are all in
-    expect(lensAt(23, true, 5)).toBe(ringAt(0, 4) + ENTRANCE.ring);
-    // A season of one track still opens it
-    expect(lensAt(1, false, 5)).toBe(ringAt(0, 0));
-    expect(lensAt(0, false, 5)).toBe(ringAt(0, 0));
+  it("opens the lens first, on the parked race, else the last race run, and on a phone where the column starts", () => {
+    // Off-season on a laptop: the last race with a winner, wherever the map's order put it
+    const won = { surname: "Antonelli", team: "Mercedes", teamRef: "mercedes" };
+    const ran: Pick<MapTrack, "winner">[] = [{ winner: won }, { winner: won }, { winner: won }, { winner: null }];
+    expect(startCell([0, 1, 2, 3], ran, null, false)).toBe(2);
+    expect(startCell([3, 2, 0, 1], ran, null, false)).toBe(1);
+    // Race week or after a race: the parked race, on a laptop and a phone alike
+    expect(startCell([3, 2, 0, 1], ran, 0, false)).toBe(2);
+    expect(startCell([3, 2, 0, 1], ran, 0, true)).toBe(2);
+    // On a phone with nothing parked: the column's first, where the scroll starts
+    expect(startCell([3, 2, 0, 1], ran, null, true)).toBe(0);
+    // A season with no race run yet still opens somewhere
+    expect(startCell([0, 1], [{ winner: null }, { winner: null }], null, false)).toBe(0);
+    expect(startCell([], [], null, false)).toBe(0);
+  });
+
+  it("draws outward from the lens's track: the nearest first, ties in the map's order", () => {
+    const cells = [
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+      { x: 200, y: 0 },
+      { x: 300, y: 0 },
+    ];
+    expect(outward(cells, 0)).toEqual([0, 1, 2, 3]);
+    expect(outward(cells, 3)).toEqual([3, 2, 1, 0]);
+    // From the second: itself, then its two neighbours (the earlier one first), then the far one
+    expect(outward(cells, 1)).toEqual([1, 0, 2, 3]);
+    // Every cell gets a place, once
+    const ranks = outward(cells, 2);
+    expect([...ranks].sort((a, b) => a - b)).toEqual([0, 1, 2, 3]);
+    expect(ranks[2]).toBe(0);
+    // A cell out of range keeps the map's order
+    expect(outward(cells, 9)).toEqual([0, 1, 2, 3]);
   });
 });
 
@@ -1039,8 +1066,10 @@ describe("lineParts", () => {
 });
 
 describe("the line's clock", () => {
-  it("adds the typing's start, speed and settle to the entrance", () => {
-    expect([ENTRANCE.typeAt, ENTRANCE.cps, ENTRANCE.settle]).toEqual([1400, 45, 300]);
+  it("opens the lens first, then types the line from 1.4s, and rests after it before the tour moves", () => {
+    expect([ENTRANCE.open, ENTRANCE.typeAt, ENTRANCE.cps, ENTRANCE.rest]).toEqual([150, 1400, 45, 1500]);
+    // The lens is open before the first ring comes, and long before the line starts
+    expect(ENTRANCE.open).toBeLessThan(ringAt(0, 0));
   });
 
   it("types nothing before it starts, then one character every 1/45 s, and all of it at the end", () => {
@@ -1057,17 +1086,15 @@ describe("the line's clock", () => {
     expect(lineEndAt(0)).toBe(1400);
   });
 
-  it("opens the lens a settle after the line ends, on a laptop and a phone alike", () => {
-    expect(openAt(23, false, 5, 74)).toBe(3345);
-    expect(openAt(23, true, 5, 74)).toBe(3345);
-    // A short line never opens it earlier than the drawing does
-    expect(openAt(23, false, 5, 0)).toBe(Math.max(lensAt(23, false, 5), 1400 + 300));
+  it("takes the tour's first step a rest after the line ends", () => {
+    expect(tourAt(81)).toBe(4700);
+    expect(tourAt(0)).toBe(2900);
   });
 
   it("lights each win as the typing reaches its place, never before its line is drawn", () => {
     expect(winTimes([1, 2, 3], 74)).toEqual([1400, 1948, 2497]);
-    // No line to type: the track's own drawing (990 + 1300) is what it waits for
-    expect(winTimes([22], 0)).toEqual([2290]);
+    // No line to type: a far track's own drawing (30 x 25 + 800) is what it waits for
+    expect(winTimes([30], 0)).toEqual([1550]);
     expect(winTimes([], 74)).toEqual([]);
   });
 });

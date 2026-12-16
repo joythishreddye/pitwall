@@ -19,13 +19,15 @@ import {
   ringAt,
   medianScale,
   nearestIndex,
-  openAt,
+  outward,
   phoneLayout,
   phoneOrder,
   scrollLens,
   shortDate,
   shortRace,
   springStep,
+  startCell,
+  tourAt,
   trackArea,
   trackAt,
   typedAt,
@@ -88,6 +90,8 @@ interface Drawing {
   ws: number[];
   lw: number;
   placed: Placed[];
+  /** Each cell's place in the entrance's drawing: outward from the lens's track (`outward`). */
+  rank: number[];
 }
 
 // The rings around each outline, in screen px at the median scale (the mockup's contour lines), and the line itself
@@ -328,12 +332,12 @@ const DayMap = memo(function DayMap({
   /** The engineer's line's length: its wins light over its typing. */
   chars: number;
 }) {
-  const { width, height, ws, lw, placed } = drawing;
+  const { width, height, ws, lw, placed, rank: drawn } = drawing;
   const rank = new Map(lit.map((t, i) => [t, i]));
-  // Each track's place in the map's order, and when each win lights
+  // Each track's place in the map's order, and when each win lights (no sooner than its own line has drawn)
   const kOf = new Map(placed.map((p, k) => [p.track, k]));
   const at = winTimes(
-    wins.map((t) => kOf.get(t) ?? 0),
+    wins.map((t) => drawn[kOf.get(t) ?? 0] ?? 0),
     chars,
   );
   // A lit race's paint: the lens's dusk night
@@ -360,7 +364,7 @@ const DayMap = memo(function DayMap({
       {/* The entrance's pings, under every ring, so each shows only once it has run out past its track's rings: a
           ring the width of the widest growing out as it fades (its line under a chalk stroke, faded as one) */}
       {placed.map(({ c, t, box }, k) => {
-        const time = { animationDelay: `${pingAt(k, ws.length)}ms`, animationDuration: `${ENTRANCE.ping}ms` };
+        const time = { animationDelay: `${pingAt(drawn[k] ?? k, ws.length)}ms`, animationDuration: `${ENTRANCE.ping}ms` };
         const grow = (w: number) =>
           ({ ...time, "--ping-from": `${px(c, w)}px`, "--ping-to": `${px(c, w + ws[0] * (PING_REACH - 1))}px` }) as React.CSSProperties;
         return (
@@ -386,7 +390,7 @@ const DayMap = memo(function DayMap({
             strokeLinejoin="round"
             className="animate-map-ring motion-reduce:animate-none"
             // The widest ring is first in `ws`: it comes in last
-            style={{ animationDelay: `${ringAt(k, ws.length - 1 - i)}ms`, animationDuration: `${ENTRANCE.ring}ms` }}
+            style={{ animationDelay: `${ringAt(drawn[k] ?? k, ws.length - 1 - i)}ms`, animationDuration: `${ENTRANCE.ring}ms` }}
           >
             <use href={`#${uid}-t${t.round}`} style={{ stroke: "var(--color-map-line)" }} strokeWidth={px(c, w + 0.9)} />
             <use href={`#${uid}-t${t.round}`} style={{ stroke: "var(--color-map-chalk)" }} strokeWidth={px(c, w)} />
@@ -401,7 +405,7 @@ const DayMap = memo(function DayMap({
             className="animate-map-draw [stroke-dasharray:1] [stroke-dashoffset:1] motion-reduce:animate-none motion-reduce:[stroke-dashoffset:0]"
             style={{
               stroke: dayInk(kind, track === parked, t),
-              animationDelay: `${lineAt(k)}ms`,
+              animationDelay: `${lineAt(drawn[k] ?? k)}ms`,
               animationDuration: `${ENTRANCE.draw}ms`,
             }}
             strokeWidth={px(c, lw)}
@@ -671,9 +675,10 @@ const LabelCopies = memo(function LabelCopies({
  * Every track is also a button for the keyboard and screen readers.
  *
  * The lens is one size for the window and the point of the year, keeps 24px of air round it, magnifies the night a
- * little and lights only the track it's on; its label fades while it travels and swaps only while unseen. It opens as
- * an iris once the engineer's line has typed in (`openAt`), or at once where the reader points first, and says so
- * through `onOpen` (once), so the ask box's radio chip can key up as it lands. The line types in on the entrance's
+ * little and lights only the track it's on; its label fades while it travels and swaps only while unseen. It opens
+ * first, as the map starts to draw (ENTRANCE.open, the craft pass, round 4, B1), growing from its middle with its rim,
+ * or at once where the reader points first, and says so through `onOpen` (once), so the ask box's radio chip can key
+ * up as it lands; the off-season's tour waits till the engineer's line is in (`tourAt`). The line types in on the entrance's
  * clock (`line`, into the words' `[data-line-typed]` spans), and the races its driver won light as it goes (`wins`).
  *
  * The engineer points back: the races its open answer names are lit on the day map (`lit`), and a race name in the
@@ -848,8 +853,9 @@ export function SeasonMap({
       ws: RINGS.map((w) => (w * scale) / 0.3),
       lw: (LINE * scale) / 0.3,
       placed: layout.cells.map((c, k) => ({ c, t: tracks[order[k]], track: order[k], box: geo.boxes[order[k]] })),
+      rank: outward(layout.cells, startCell(order, tracks, parked, geo.phone)),
     };
-  }, [layout, geo, order, tracks]);
+  }, [layout, geo, order, tracks, parked]);
 
   // The lens: positions are written straight to the DOM each frame, and only a change of track reaches React
   const lensState = useRef<{
@@ -902,11 +908,11 @@ export function SeasonMap({
     // order[k] is the track at cell k; cellOf[track] is its cell
     const cellOf = new Map(order.map((t, k) => [t, k]));
     const home = parked != null ? (cellOf.get(parked) ?? 0) : null;
-    // The off-season's lens starts on the last race run, where the entrance's drawing ends at the season's end (on a
-    // phone, the first track, where the scroll starts)
+    // The lens starts on its race, the parked race, else the last race run (on a phone the first track, where the
+    // scroll starts), and the entrance's drawing spreads out from it (startCell, outward)
     let lastRun = tracks.length - 1;
     while (lastRun > 0 && !tracks[lastRun].winner) lastRun--;
-    const start = aim[home ?? (phone ? 0 : (cellOf.get(lastRun) ?? cells.length - 1))];
+    const start = aim[startCell(order, tracks, parked, phone)];
     const prev = lensState.current;
     const now = performance.now();
     const st: NonNullable<typeof lensState.current> = {
@@ -1038,11 +1044,14 @@ export function SeasonMap({
     // The lens comes on: the entrance reached it, or the reader got there first (the mouse over the tracks, a click, a
     // key, a race name in the answer, a phone's scroll). Not seen yet, it opens where it's sent rather than flying
     // there; the tour waits its whole idle from here
+    // When the map first appeared: the entrance's clock
+    const bornAt = (born.current ??= now);
     const comeOn = () => {
       if (st.on) return;
       st.on = true;
       st.snap = st.lens.ap <= 0.01;
-      st.idleAt = performance.now();
+      // The off-season's tour waits its idle from here, and never steps before the engineer's line is in (tourAt)
+      st.idleAt = Math.max(performance.now(), bornAt + tourAt(charsRef.current) - IDLE_MS);
     };
     // Hold the lens on a track (a click, keyboard focus, a race name in the answer). The keyboard's lands at once, its
     // label with it, the lens open: nothing trails the keys
@@ -1174,12 +1183,8 @@ export function SeasonMap({
     };
     el.addEventListener("map-focus", onFocusTrack);
 
-    // The entrance opens the lens once the engineer's line has typed in (openAt), counted from when the map first
-    // appeared
-    const bornAt = (born.current ??= now);
-    const lensOn = st.on
-      ? null
-      : window.setTimeout(comeOn, Math.max(0, bornAt + openAt(cells.length, phone, RINGS.length, charsRef.current) - now));
+    // The entrance opens the lens first, as the map starts to draw (ENTRANCE.open)
+    const lensOn = st.on ? null : window.setTimeout(comeOn, Math.max(0, bornAt + ENTRANCE.open - now));
     let raf = 0;
     const frame = (t: number) => {
       const dtMs = Math.min(64, Math.max(0, t - st.last));
@@ -1243,10 +1248,12 @@ export function SeasonMap({
           }
         }
       }
-      // Closed for the jump: it lands at once and opens there
-      if (st.jump && lens.ap <= 0.01 && lens.ring <= 0.01) {
+      // Closed for the jump: it lands at once and opens there. The rim rides the iris, so the iris shut is the lens
+      // gone; the ring's lead starts again for the opening
+      if (st.jump && lens.ap <= 0.01) {
         st.jump = false;
         st.snap = true;
+        lens.ring = 0;
       }
       if (!st.jump) {
         if (reduce || st.snap) {
@@ -1355,10 +1362,11 @@ export function SeasonMap({
         gs.opacity = lens.ap > 0 ? "1" : "0";
       }
       if (ring.current) {
-        // The ring settles in from a little smaller, as the rings round each track ripple out
+        // The rim rides the night's edge as it opens and closes, so the iris is one dark disc growing from its middle:
+        // no rim round the light page while the night catches up (the craft pass, round 4, B1: it read as a plate)
         const rs = ring.current.style;
-        rs.transform = `translate(${(lx - R - RIM).toFixed(1)}px, ${(ly - R - RIM).toFixed(1)}px) scale(${(0.94 + 0.06 * lens.ring).toFixed(4)})`;
-        rs.opacity = (0.9 * lens.ring).toFixed(3);
+        rs.transform = `translate(${(lx - R - RIM).toFixed(1)}px, ${(ly - R - RIM).toFixed(1)}px) scale(${((open + RIM) / (R + RIM)).toFixed(4)})`;
+        rs.opacity = (0.9 * Math.min(1, 4 * lens.ap)).toFixed(3);
       }
       if (lab) {
         // A laptop's label sits at its stack's end, under its track or over it, its race's name scaled to fit; a
