@@ -646,6 +646,47 @@ test("the lens's label is always inside the lens, every line whole, at every wid
   for (const [example, at] of STATES) {
     await open(page, example, at);
     await expect.poll(() => labelInLens(page)).toBe("inside");
+    // Under the words a soft plate at every width: masked to fade out across the label's side padding and 6px past its
+    // top and foot, no hard pad and no shadow (critic 4's L1 and L2); the night with the glass's light over it, that
+    // light the glass's size and in the glass's place, so the plate shows no box of its own
+    const plate = await label(page)
+      .locator("[data-label-plate]")
+      .evaluate((el) => {
+        const p = el.getBoundingClientRect();
+        const l = el.parentElement?.getBoundingClientRect() ?? p;
+        const g = document.querySelector("[data-lens-glass]")?.getBoundingClientRect();
+        const s = getComputedStyle(el);
+        const edges = [l.top - p.top, p.bottom - l.bottom, l.left - p.left, p.right - l.right].map((d) => Math.round(d));
+        // The first layer's (each is listed once a background layer, and both are set alike)
+        const first = (v: string) => v.split(",")[0].trim();
+        const [w, h] = first(s.backgroundSize).split(" ").map(parseFloat);
+        const light = {
+          size: Math.abs(w - (g?.width ?? 0)) < 1 && Math.abs(h - (g?.height ?? 0)) < 1,
+          top: Math.abs(p.top + parseFloat(first(s.backgroundPositionY)) - (g?.top ?? 0)) < 1,
+          middle:
+            first(s.backgroundPositionX) === "50%" &&
+            Math.abs(p.left + p.width / 2 - ((g?.left ?? 0) + (g?.width ?? 0) / 2)) < 1,
+        };
+        return {
+          edges,
+          shadow: s.boxShadow,
+          mask: s.maskImage,
+          composite: s.maskComposite,
+          ground: s.backgroundColor,
+          paint: s.backgroundImage.match(/radial-gradient/g)?.length ?? 0,
+          light,
+        };
+      });
+    expect(plate, example).toEqual({
+      edges: [6, 6, 0, 0],
+      shadow: "none",
+      mask: expect.stringMatching(/^linear-gradient\(.+\), linear-gradient\(.+\)$/),
+      // Listed once a mask layer
+      composite: "intersect, intersect",
+      ground: "rgb(13, 15, 19)",
+      paint: 2,
+      light: { size: true, top: true, middle: true },
+    });
     // The race the page opens on too (race week's countdown, the podium after a race): beside its track, never on it
     if (!phone(page)) await expect.poll(() => labelOffTrack(page), { message: example }).toBe("clear");
   }
@@ -871,9 +912,13 @@ test("the season's own offer takes the plain words' place at once; a track the r
   release();
   await expect(offer).toHaveText("How did Antonelli win the 2026 title?");
   expect(await offer.evaluate((el) => [el.hasAttribute("data-seen"), getComputedStyle(el).opacity])).toEqual([true, "1"]);
-  // A track the keyboard points at: its question is a new line, which fades in
+  // A track the keyboard points at: its question is a new line, which fades in (on a phone in short: the field holds
+  // both copies, one hidden, so the words read are the ones shown)
   await page.getByRole("button", { name: /^Round 5, / }).focus();
-  await expect(offer).toHaveText("How did Antonelli win the 2026 Canadian Grand Prix?");
+  await expect(offer).toHaveText(
+    phone(page) ? "How did Antonelli win the Canadian GP?" : "How did Antonelli win the 2026 Canadian Grand Prix?",
+    { useInnerText: true },
+  );
   expect(await offer.evaluate((el) => [el.hasAttribute("data-seen"), getComputedStyle(el).animationName])).toEqual([
     false,
     "ask-offer",
@@ -951,19 +996,27 @@ test("the engineer points back: an answer's races light their tracks, and a race
   await expect(page.locator("[data-lit]")).toHaveCount(2);
   // ...and the champion's wins step back, so only the answer's races glow (the craft pass, round 3, S3)
   await expect(page.locator("[data-wins]")).toHaveCSS("opacity", "0");
-  // Each in the lens's material: its silhouette feathered and painted the glass's dusk night, from the map's own
-  // filter and gradient (the ids carry the map's id, so two maps never share one)
-  const filter = await page.locator("[data-lit] g[filter]").first().getAttribute("filter");
-  const feather = /^url\(#(.+-feather)\)$/.exec(filter ?? "")?.[1] ?? "";
-  expect(feather, filter ?? "no filter").not.toBe("");
-  const dusk = feather.replace(/-feather$/, "-dusk");
-  await expect(page.locator(`[id="${feather}"]`)).toHaveCount(1);
-  await expect(page.locator(`[id="${dusk}"]`)).toHaveCount(1);
-  const paint = await page
-    .locator("[data-lit] g[filter] use")
-    .first()
-    .evaluate((use) => [getComputedStyle(use).fill, getComputedStyle(use).stroke]);
-  for (const p of paint) expect(p).toContain(dusk);
+  // Each in the page's own strokes: a thin glow in its race's colour under a heavier solid line, with no night
+  // silhouette, blur or gradient under it (critic 4's L3: the old ones read as dark smudges)
+  const looks = await page.locator("[data-lit]").evaluateAll((groups) =>
+    groups.map((g) => ({
+      filtered: g.matches("[filter]") || !!g.querySelector("[filter]"),
+      uses: [...g.querySelectorAll("use")].map((u) => {
+        const s = getComputedStyle(u);
+        return { opacity: Number(s.strokeOpacity), width: parseFloat(s.strokeWidth), fill: s.fill, stroke: s.stroke };
+      }),
+    })),
+  );
+  for (const look of looks) {
+    expect(look.filtered).toBe(false);
+    expect(look.uses).toHaveLength(2);
+    const [glow, line] = look.uses;
+    expect(glow.opacity).toBeLessThan(0.5);
+    expect(line.opacity).toBe(1);
+    expect(glow.width).toBeGreaterThan(2 * line.width);
+    for (const use of look.uses) expect([use.fill, use.stroke.includes("url(")]).toEqual(["none", false]);
+  }
+  await expect(page.locator("[data-map-field] filter, [data-map-field] radialGradient")).toHaveCount(0);
   // Pointing at a race name sends the lens to its track (on a phone, scrolled into view) and offers its question
   if (phone(page)) await vegas.click();
   else await vegas.hover();
@@ -1108,29 +1161,41 @@ test("the ask box's field is two lines tall whatever it offers, and Ask is as ta
   if ((page.viewportSize()?.width ?? 0) >= 1100) expect((await level())?.lines).toBe(2);
 });
 
-// Critic 4 (L5): on a 360px phone race week's question needs a third line; the field shows two, the clamp's ellipsis
-// ending the second, and nothing of the third shows half under the field's edge
-test("on a 360px phone a question too long for the field ends at its second line, with nothing showing under it", async ({
+// Critic 4 (L5): at 360px race week's question took three lines, the third cut by the clamp's ellipsis. On a phone the
+// field offers a race's question in short; its placeholder (what a screen reader hears) and an empty Ask keep it whole
+test("on a phone the field offers a race's question in short, in two lines at 360px, and an empty Ask sends it whole", async ({
   page,
 }) => {
   if (!phone(page)) return;
-  await page.setViewportSize({ width: 360, height: 780 });
-  await open(page, "race-week-abu-dhabi", "2026-12-03T12:00:00Z");
-  await expect(box(page)).toHaveAttribute("placeholder", /Abu Dhabi Grand Prix\?$/);
-  const cut = () =>
-    page.locator("#ask [data-field-text]").evaluate((el) => {
-      const mirror = el.parentElement;
-      if (!mirror) return null;
-      const rects = [...el.getClientRects()].filter((r) => r.width > 1).sort((a, b) => a.top - b.top);
-      const lines = [...new Set(rects.map((r) => Math.round(r.top)))];
-      const second = rects.find((r) => Math.round(r.top) === lines[1]);
-      if (!second) return { lines: lines.length, below: 99 };
-      // A line's foot: its text's box plus half the leading
-      const foot = second.bottom + (parseFloat(getComputedStyle(mirror).lineHeight) - second.height) / 2;
-      return { lines: lines.length, below: Math.round(mirror.getBoundingClientRect().bottom - foot) };
+  const asked: { message?: string }[] = [];
+  await page.route("**/api/v1/chat", (route) => {
+    asked.push(route.request().postDataJSON() as { message?: string });
+    const events = [{ type: "token", data: "Verstappen needs only to finish." }, { type: "done" }];
+    return route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""),
     });
-  await expect.poll(async () => (await cut())?.lines).toBe(3);
-  expect((await cut())?.below).toBeLessThan(2);
+  });
+  await page.setViewportSize({ width: 360, height: 780 });
+  const offer = page.locator("#ask [data-field-text]");
+  // Every line the offer takes, a third the clamp hides included
+  const lines = () =>
+    offer.evaluate((el) => new Set([...el.getClientRects()].filter((r) => r.width > 1).map((r) => Math.round(r.top))).size);
+  const states = [
+    ["after-race-abu-dhabi", "2026-12-07T12:00:00Z", "How did Verstappen win the 2026 Abu Dhabi Grand Prix?", "How did Verstappen win the Abu Dhabi GP?"],
+    ["race-week-abu-dhabi", "2026-12-03T12:00:00Z", "What should I know before the 2026 Abu Dhabi Grand Prix?", "What should I know before the Abu Dhabi GP?"],
+  ] as const;
+  for (const [example, at, whole, short] of states) {
+    await open(page, example, at);
+    await expect(box(page)).toHaveAttribute("placeholder", whole);
+    await expect(offer).toHaveText(short, { useInnerText: true });
+    await expect.poll(lines, { message: example }).toBeLessThanOrEqual(2);
+  }
+  // Race week's empty Ask sends the question whole: its year says which Abu Dhabi GP
+  await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0]?.message).toBe("What should I know before the 2026 Abu Dhabi Grand Prix?");
 });
 
 // The craft pass, round 3 (L5): while an answer came, Ask went dark on the dark box and read as gone

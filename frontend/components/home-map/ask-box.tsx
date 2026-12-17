@@ -6,6 +6,7 @@ import { Radio, X } from "lucide-react";
 import { WaveformIndicator } from "@/components/chat/WaveformIndicator";
 import { SlantFace } from "@/components/ui/slant-face";
 import { ASK_BOX_ID } from "@/lib/home";
+import { shortQuestion } from "@/lib/season-map";
 import { cn } from "@/lib/utils";
 
 /** How much the answers add to the ask box now: its height less this is its height with nothing asked. */
@@ -91,6 +92,7 @@ export function AskBox({
   // The failed question stands in the field until the reader changes it
   const value = draft || failed || "";
   const retry = !!failed && value === failed;
+  const short = shortQuestion(placeholder);
 
   // One line of text sits on the field's middle line, level with Ask; two fill the field (the craft pass, round 3, L5:
   // a one-line offer sat 13px above Ask's word). Counted from the mirror, which always holds what the field shows: after
@@ -204,9 +206,10 @@ export function AskBox({
         {/* The field is two lines tall whatever it offers (a race's question wraps), so the box never changes height
             under a moving lens; the mirror behind it shows what's offered while the field is empty, fading in when the
             offer changes to something new (not the page's own offer coming in: `own` keeps its line). One line is
-            moved down half a line, onto the field's middle (`data-lines`). The mirror has no
-            bottom padding, so a question needing a third line (race week on a 360px phone) is cut at its second line's
-            foot, where the clamp's ellipsis ends it, not seen half under the field's edge */}
+            moved down half a line, onto the field's middle (`data-lines`). On a phone a race's question is offered in
+            short, two lines at 360px for every race on the calendar; as a last resort the mirror has no bottom padding,
+            so an offer needing a third line is cut at its second line's foot, where the clamp's ellipsis ends it, not
+            seen half under the field's edge */}
         <div ref={field} className="group/field relative grid min-w-0 flex-1 [&>*]:col-start-1 [&>*]:row-start-1">
           <span
             key={value ? "" : own ? "own" : placeholder}
@@ -217,7 +220,19 @@ export function AskBox({
             )}
           >
             <span ref={shown} data-field-text="">
-              {value || placeholder}
+              {value ? (
+                value
+              ) : short === placeholder ? (
+                placeholder
+              ) : (
+                // On a phone a race's question in short (critic 4, L5: race week's took three lines at 360px); the field's
+                // placeholder, an empty Ask and a tap's fill keep it whole. Switched by display, so markLines counts only
+                // the copy that shows
+                <>
+                  <span className="max-[760px]:hidden">{placeholder}</span>
+                  <span className="hidden max-[760px]:inline">{short}</span>
+                </>
+              )}
             </span>{" "}
           </span>
           {filled > 0 &&

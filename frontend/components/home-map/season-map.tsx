@@ -254,9 +254,9 @@ function dayInk(kind: MapState["kind"], isParked: boolean, t: MapTrack): string 
 }
 
 /**
- * A track at night: its rings faint in its colour, the line in its colour with a soft bloom and a white core. In the
- * lens (`track` given) only the track under it is bright: its neighbours sit back at 30% with no bloom, 150ms either
- * way. Lit on the day map (no `track`) it's whole, its rings on the lit silhouette's own paint (`ground`).
+ * A track in the lens's night: its rings faint in its colour, the line in its colour with a soft bloom and a white
+ * core. Only the track under the lens is bright (`data-bright`, from the lens's loop): its neighbours sit back at 30%
+ * with no bloom, 150ms either way.
  */
 function NightTrack({
   c,
@@ -266,7 +266,6 @@ function NightTrack({
   rings,
   lw,
   track,
-  ground = "var(--color-map-night)",
 }: {
   c: Cell;
   box: Box;
@@ -274,27 +273,24 @@ function NightTrack({
   color: string;
   rings: Ring[];
   lw: number;
-  track?: number;
-  /** What fills between the rings' lines: the night, or on the day map the lens's dusk night under them. */
-  ground?: string;
+  track: number;
 }) {
-  const dim = track != null;
   return (
     <g
-      data-night={dim ? track : undefined}
+      data-night={track}
       transform={place(c, box)}
       fill="none"
       strokeLinejoin="round"
       strokeLinecap="round"
-      className={dim ? "group opacity-30 transition-opacity duration-150 ease-out data-bright:opacity-100" : undefined}
+      className="group opacity-30 transition-opacity duration-150 ease-out data-bright:opacity-100"
     >
       {rings.map(({ w, ink }, i) => (
         <Fragment key={i}>
           <use href={href} stroke={color} strokeOpacity={0.22 * ink} strokeWidth={px(c, w + 0.9)} />
-          <use href={href} style={{ stroke: ground }} strokeWidth={px(c, w)} />
+          <use href={href} style={{ stroke: "var(--color-map-night)" }} strokeWidth={px(c, w)} />
         </Fragment>
       ))}
-      <g className={dim ? "opacity-0 transition-opacity duration-150 ease-out group-data-bright:opacity-100" : undefined}>
+      <g className="opacity-0 transition-opacity duration-150 ease-out group-data-bright:opacity-100">
         <use href={href} style={{ stroke: color }} strokeOpacity={0.06} strokeWidth={px(c, lw * 13)} />
         <use href={href} style={{ stroke: color }} strokeOpacity={0.1} strokeWidth={px(c, lw * 7.5)} />
         <use href={href} style={{ stroke: color }} strokeOpacity={0.35} strokeWidth={px(c, lw * 4.2)} />
@@ -306,14 +302,15 @@ function NightTrack({
 }
 
 /**
- * The day map: every track's contour rings and ink line, and the races the open answer names lit as at night, in the
- * lens's material (fading in 300ms in the order it names them, 80ms apart once the answer is whole; each as it comes
- * while it streams; out in 200ms). On arrival each line draws in and then its rings ripple out from it, with a ping
- * running past the widest (ENTRANCE); keyed by ring and round, so a new layout moves them without playing it again.
- * The races the engineer's line's driver won light as the line types (`wins`, `data-win`: the line's clock sets
- * `data-win-on` at each one's `data-at`): a glow in the team's colour settling into a heavier line in its darker
- * shade, under the lit races, so an answer's silhouette covers a win it names; while an answer lights any races, the
- * wins step back (`data-quiet`). Drawn again only when the layout, the wins or the lit races change.
+ * The day map: every track's contour rings and ink line, and the races the open answer names lit: a thin glow in the
+ * race's colour under a heavier line in its team's darker shade (fading in 300ms in the order it names them, 80ms
+ * apart once the answer is whole; each as it comes while it streams; out in 200ms). On arrival each line draws in and
+ * then its rings ripple out from it, with a ping running past the widest (ENTRANCE); keyed by ring and round, so a new
+ * layout moves them without playing it again. The races the engineer's line's driver won light as the line types
+ * (`wins`, `data-win`: the line's clock sets `data-win-on` at each one's `data-at`): a glow in the team's colour
+ * settling into a heavier line in its darker shade, under the lit races, so an answer's lit race covers a win it
+ * names; while an answer lights any races, the wins step back (`data-quiet`). Drawn again only when the layout, the
+ * wins or the lit races change.
  */
 const DayMap = memo(function DayMap({
   drawing,
@@ -337,8 +334,8 @@ const DayMap = memo(function DayMap({
   chars: number;
 }) {
   const { width, height, rings, lw, placed, rank: drawn } = drawing;
-  // The widest ring, which the pings run out from and a lit race's silhouette reaches to, and the rings inside it
-  const [outer, ...inner] = rings;
+  // The widest ring, which the pings run out from
+  const [outer] = rings;
   const rank = new Map(lit.map((t, i) => [t, i]));
   // Each track's place in the map's order, and when each win lights (no sooner than its own line has drawn)
   const kOf = new Map(placed.map((p, k) => [p.track, k]));
@@ -346,26 +343,12 @@ const DayMap = memo(function DayMap({
     wins.map((t) => drawn[kOf.get(t) ?? 0] ?? 0),
     chars,
   );
-  // A lit race's paint: the lens's dusk night
-  const dusk = `url(#${uid}-dusk)`;
   return (
     <svg aria-hidden="true" className="absolute inset-0 block h-full w-full" viewBox={`0 0 ${width} ${height}`}>
       <defs>
         {placed.map(({ t }) => (
           <path key={t.round} id={`${uid}-t${t.round}`} d={t.d} />
         ))}
-        {/* The lit races' material (the craft pass, round 2): the lens's glass (map-lens-glass: dusk at 60%, centred at
-            50% 34%, gone by 62%) made opaque over the night, in each track's own box, so a lit race reads as a piece of
-            the lens; and a feathered edge. The blur is in the map's px (it sits on an untransformed group), so it's the
-            same on every track. Its region is the whole map: one from each group's box leaves out the silhouette's wide
-            stroke (a box counts the fill alone), and every track's would be cut flat on a side */}
-        <radialGradient id={`${uid}-dusk`} cx="50%" cy="34%" r="62%">
-          <stop offset="0" style={{ stopColor: "color-mix(in srgb, var(--color-map-dusk) 60%, var(--color-map-night))" }} />
-          <stop offset="1" style={{ stopColor: "var(--color-map-night)" }} />
-        </radialGradient>
-        <filter id={`${uid}-feather`} filterUnits="userSpaceOnUse" x="0" y="0" width={width} height={height}>
-          <feGaussianBlur stdDeviation={(outer.w * 0.1).toFixed(2)} />
-        </filter>
       </defs>
       {/* The entrance's pings, under every ring, so each shows only once it has run out past its track's rings: a
           ring the width of the widest growing out as it fades (its line under a chalk stroke, faded as one), as faint
@@ -467,27 +450,27 @@ const DayMap = memo(function DayMap({
       {placed.map(({ c, t, track, box }) => {
         const n = rank.get(track);
         const href = `#${uid}-t${t.round}`;
-        const color = (track === parked && parkedColor(kind, t)) || t.color;
         return (
           <g
             key={`lit-${t.round}`}
             data-lit={n != null ? "" : undefined}
+            transform={place(c, box)}
+            fill="none"
+            strokeLinejoin="round"
+            strokeLinecap="round"
             className="opacity-0 transition-opacity duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] data-lit:opacity-100 data-lit:duration-300 motion-safe:data-lit:delay-(--lit-delay)"
             style={{ "--lit-delay": `${litNow ? 0 : (n ?? 0) * 80}ms` } as React.CSSProperties}
           >
-            {/* The track's own silhouette out to its widest ring, turned to the lens's night (picked by capture over a
-                small lens round each: six circles on the page, and the lens stops being the one round thing), its
-                edge feathered; its rings sit on the same paint, so the dusk shows through them as it does in the lens */}
-            <g filter={`url(#${uid}-feather)`}>
-              <use
-                href={href}
-                transform={place(c, box)}
-                style={{ fill: dusk, stroke: dusk }}
-                strokeWidth={px(c, outer.w + 0.9)}
-                strokeLinejoin="round"
-              />
-            </g>
-            <NightTrack c={c} box={box} href={href} color={color} rings={inner} lw={lw} ground={dusk} />
+            {/* Drawn in the page's own strokes, as a win settles: a thin glow in the race's colour (its winner's team,
+                grey for a race not yet run) under a heavier line in the team's darker shade, ink for a race to come
+                (critic 4's L3: round 2's night silhouette with its feathered edge read as a dark smudge on a page drawn
+                in hairlines) */}
+            <use href={href} style={{ stroke: t.color }} strokeOpacity={0.25} strokeWidth={px(c, lw * 4.5)} />
+            <use
+              href={href}
+              style={{ stroke: t.winner ? getTeamDarkHexColor(t.winner.teamRef) : "var(--color-map-ink)" }}
+              strokeWidth={px(c, lw * 1.7)}
+            />
           </g>
         );
       })}
@@ -1434,8 +1417,11 @@ export function SeasonMap({
         const ls = lab.style;
         ls.setProperty("--fit", String(stack?.fit ?? 1));
         ls.transform = `translate(${lx.toFixed(1)}px, ${top.toFixed(1)}px) translate(-50%, 0)`;
-        // Clipped to the open night, in the label's own coordinates, so its pad never smudges the light page
+        // Clipped to the open night, in the label's own coordinates, so its plate never smudges the light page; the
+        // plate's light lines up with the glass's from the lens's radius and centre
         ls.clipPath = `circle(${open.toFixed(1)}px at 50% ${(ly - top).toFixed(1)}px)`;
+        ls.setProperty("--lens-r", `${R.toFixed(1)}px`);
+        ls.setProperty("--lens-cy", `${(ly - top).toFixed(1)}px`);
         ls.opacity = st.labelA.toFixed(3);
       }
       raf = requestAnimationFrame(frame);
@@ -1586,12 +1572,16 @@ export function SeasonMap({
           >
             {shownTrack && (
               <>
-                {/* On a phone a soft night pad under the words, so no line of the map runs through them; a laptop's
-                    label sits clear of its track, with only the words' own night halo (round 2: the pad read as a
-                    tooltip and cut the track) */}
+                {/* A soft plate under the words at every size, so no line of the map runs behind them (critic 4's L1 and
+                    L2: on a laptop the neighbours' faded lines showed through the letters, and a phone's hard pad cut its
+                    track like a sticker; round 2's laptop pad read as a tooltip). The night with the glass's own light
+                    lined up over it (map-lens-plate), so only the lines go, not the light. Solid under the text, it fades
+                    out across the label's side padding and 6px past its top and foot, so on a laptop it ends inside the
+                    8px between the label and its track; clipped to the lens with the label */}
                 <div
                   aria-hidden="true"
-                  className="absolute inset-x-1 inset-y-0 -z-10 rounded-[12px] bg-map-night shadow-[0_0_14px_7px_var(--color-map-night)] min-[760px]:hidden"
+                  data-label-plate=""
+                  className="map-lens-plate absolute inset-x-0 -inset-y-1.5 -z-10 [mask-composite:intersect] [mask-image:linear-gradient(to_right,transparent,black_8px,black_calc(100%-8px),transparent),linear-gradient(to_bottom,transparent,black_6px,black_calc(100%-6px),transparent)]"
                 />
                 <LabelLines
                   track={shownTrack}

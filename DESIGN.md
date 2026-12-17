@@ -281,8 +281,8 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   at 1440x900; 1.3x: 92 and 83px), 1.12x on a phone, where more would push its track past the lens's edge. Only the
   track it's on is bright (its line in the winner's team colour with a bloom and a white core, the rings faint in that
   colour); its neighbours sit at 30% with no bloom. The lit track's outer rings and bloom reach past the 8px gap
-  under the label's nearest line, and a tall track in the next row may reach its last; the words' night halo (a
-  2 to 14px night text shadow) keeps both off the letters. The glass (`map-lens-glass`): a floodlit middle in `map-dusk`
+  under the label's nearest line, and a tall track in the next row may reach its last; the label's plate (below)
+  hides both under the words, and the words' night halo (a 2 to 14px night text shadow) softens its edges. The glass (`map-lens-glass`): a floodlit middle in `map-dusk`
   #1C2638, a darker rim, a shadow inside its top edge and a faint light at its foot; its edge is a 1.5px white rim with
   the map running right up to it, and nothing casts a shadow on the page, so it reads as a window cut into the map, not
   a disc laid on it (the craft pass, round 3: the ink ring and its drop shadow made a puck; hard steps in the rim's
@@ -294,10 +294,15 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   The label is always inside the lens, never a caption (his Dec 13 look, the mockup's rule): Round n (13px 500,
   `map-night-text`), the race shortened to "GP" (24px 800 Barlow Condensed, white) and the winner: a 3px tick in the
   team's colour (F1's own graphics), the surname in white, ", Team" in `map-night-text` (15px), with a soft night
-  halo round the words. On a phone a `map-night` pad sits under them too, clipped to the lens, its top
+  halo round the words, over a plate at every size (round 5, critic 4: on a laptop the neighbours' faded lines ran
+  behind the letters, and a phone's hard `map-night` pad cut its track like a sticker): the night with the glass's
+  own light lined up over it (`map-lens-plate`), so it hides the map's lines under the words without showing as a
+  box, solid under the text and fading out across the label's 8px side padding and 6px past its top and foot (on a
+  laptop it ends inside the 8px gap to the track), clipped to the lens. On a phone the label's top is
   `min(0.36r, 0.84r - height)` under the centre (his option A); when it would reach the sticky ask box (raised by an
   answer), it turns over the centre. A race not yet run is grey with "Coming up, 6 Dec" (no leading zero on the homepage). No winner's grid place (his Dec 13 answer 6). The lens's glass (and
-  the lit races, in its material) is the homepage's one gradient beyond the three DESIGN.md allows elsewhere.
+  the label's plate, which repeats its light) is the homepage's one gradient beyond the three DESIGN.md allows
+  elsewhere.
 - **While the season loads** (the craft pass, Dec 14: it was a blank grey page), the page keeps its frame from the
   first paint: the words' room (the headline and line come up, 220ms, as the map starts to draw) and the ask box, which
   needs no season data ("Ask anything about Formula 1", which an empty Ask doesn't send; from 1100px the headline's
@@ -329,13 +334,12 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   unseen button sits on its own track (hidden by opacity, never a clip), and on a phone a focused track is scrolled
   into the middle of the room above the ask box.
 - **The engineer points back** (the craft pass, Dec 14). While an answer is open, the races it names are lit on the
-  map: each track's silhouette out to its widest ring turns to night in the lens's material (round 2: the glass's
-  dusk night, `map-dusk` at 60% over `map-night` from a third of the way down its box and gone by 62%, under its
-  rings too, with a feathered edge: a blur a tenth of its widest ring's width) with the track lit as in the lens,
-  fading in
-  over 300ms in the order it names them (80ms apart once the answer is whole, each as it comes while it streams) and
-  out over 200ms when the answer is put away. A silhouette, not a small lens round each: six circles made the lens
-  just one of many. The race names in the answer (the race, "X GP", its place, city, country and circuit, and the
+  map, in the page's own strokes, as a win settles: a thin glow in the race's colour (its winner's team, grey for a
+  race not yet run; 25%, 4.5 line widths) under a heavier line in the team's darker shade (ink for a race to come; 1.7
+  line widths), fading in over 300ms in the order it names them (80ms apart once the answer is whole, each as it comes
+  while it streams) and out over 200ms when the answer is put away. Round 2 turned each track's silhouette to the
+  lens's night with a feathered edge; critic 4 read those as dark smudges on a page drawn in hairlines (round 5). No
+  small lens round each either: six circles made the lens just one of many. The race names in the answer (the race, "X GP", its place, city, country and circuit, and the
   names fans use, such as Interlagos or COTA; never a nationality on its own, which also describes drivers, nor a name
   two of the season's races share, such as Spain) are underlined 2px in the winner's team colour (grey for a race not
   run; the answer sits on the box's dark material at every size). A mouse over one, keyboard focus or a tap sends the lens to
@@ -387,8 +391,10 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   (Barlow Condensed 700 italic, 18px, white, after the red radio chip), "Open the chat" (to `/chat`), from 1100px the
   engineer's line (above; unseen while an answer is open, its room kept, so the box never changes height) and a
   question field two lines tall whatever it offers (19px, 17px on a phone), so the box never changes height under a
-  moving lens, one line of it on the field's middle, level with Ask's word, two filling it (round 3, L5; a question
-  needing a third, race week's on a 360px phone, ends at the second with an ellipsis, nothing under it: round 4), with a red
+  moving lens, one line of it on the field's middle, level with Ask's word, two filling it (round 3, L5; on a phone a
+  race's question is offered in short, "What should I know before the Abu Dhabi GP?", two lines at 360px for every
+  race on the calendar, while its placeholder, an empty Ask and a tap's fill keep the year and "Grand Prix": round 5;
+  as a last resort an offer needing a third line ends at the second with an ellipsis, nothing under it), with a red
   slanted Ask as tall as the field (its slant 17px, 16px on a phone: the same angle at that
   height, past the 6 to 10px of the shell's smaller controls). It offers a question an empty
   Ask sends: the briefing's first in the off-season, the parked race's own in race week and after a race ("How did

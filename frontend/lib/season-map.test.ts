@@ -27,6 +27,7 @@ import {
   placeOf,
   raceNamer,
   scrollLens,
+  shortQuestion,
   shortRace,
   trackArea,
   trackAt,
@@ -725,6 +726,26 @@ describe("the words", () => {
   it("asks how the winner won, or about the race ahead", () => {
     expect(trackQuestion(aus)).toBe("How did Russell win the 2026 Australian Grand Prix?");
     expect(trackQuestion(qatar)).toBe("What should I know before the 2026 Qatar Grand Prix?");
+  });
+
+  it("shortens a track's question for a phone's field, and leaves every other offer as it is", () => {
+    expect(shortQuestion(trackQuestion(aus))).toBe("How did Russell win the Australian GP?");
+    expect(shortQuestion(trackQuestion(qatar))).toBe("What should I know before the Qatar GP?");
+    expect(shortQuestion("How did Verstappen win the 2026 Abu Dhabi Grand Prix?")).toBe("How did Verstappen win the Abu Dhabi GP?");
+    expect(shortQuestion("What should I know before the 2026 Bahrain Grand Prix in Malaysia?")).toBe(
+      "What should I know before the Bahrain GP in Malaysia?",
+    );
+    // The off-season's title question, the follow-up, the plain words and a question the page didn't write
+    for (const text of [
+      "How did Antonelli win the 2026 title?",
+      FOLLOW_UP,
+      "Ask anything about Formula 1",
+      "Who won the 2026 Abu Dhabi Grand Prix?",
+    ]) {
+      expect(shortQuestion(text)).toBe(text);
+    }
+    // Every race on the saved calendar, run or to come
+    for (const t of mapTracks(RACES)) expect(shortQuestion(trackQuestion(t))).not.toMatch(/\d{4}|Grand Prix/);
   });
 
   it("names the winner and team, or the day before the race", () => {
