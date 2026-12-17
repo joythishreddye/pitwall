@@ -243,7 +243,7 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
 - **The tracks.** Every race of the season, outlines from `lib/constants/circuits.ts` (licences in
   DATA_LICENSE.md), each centred by its own outline and turned a few degrees so it reads as a map. Each sits in
   four thin contour rings (`map-line`), each fainter the further out (40%, 60%, 80%, full), so the field reads as one
-  surface; three (40%, 70%, full) where four would sit under 3px apart, tracks under about 84px tall (1280x800 and
+  surface; three (40%, 70%, full) where four would sit under 2.8px apart, tracks under about 78px tall (1280x800 and
   smaller), where a fourth turned small tracks into fuzz. The cut sits about 10% from every laptop window's tracks, so
   no state or late data flips the count (the craft pass, round 5, after critic 4: five full-strength rings made each
   track a badge; `contourRings` in lib/season-map.ts). The line itself is `map-ink`, 2.2px at the median scale, so
@@ -275,8 +275,11 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   shrinks to 82% at most first, so one name doesn't make every lens bigger. On a phone it's the grid's circle or,
   when a label needs more, the smallest that fits every label. Never more than 190px, or than the room between the
   top bar and the words allows; where either cap binds before the lens holds the biggest stack (190px on a 2560x1440
-  screen), the tracks shrink until it does. It shows the same map at night, magnified 1.12x about its centre so it reads as glass: only the track
-  it's on is bright (its line in the winner's team colour with a bloom and a white core, the rings faint in that
+  screen), the tracks shrink until it does. It shows the same map at night, magnified about its centre so it reads as
+  glass: 1.3x on a laptop or tablet (his pick, Dec 16, from real shots of 1.12x, 1.3x and 1.6x: 1.12x barely read as
+  a lens, and critic 4's 1.6x took the map's tracks from 97 to 85px and the paper under the last row from 72 to 98px
+  at 1440x900; 1.3x: 92 and 83px), 1.12x on a phone, where more would push its track past the lens's edge. Only the
+  track it's on is bright (its line in the winner's team colour with a bloom and a white core, the rings faint in that
   colour); its neighbours sit at 30% with no bloom. The lit track's outer rings and bloom reach past the 8px gap
   under the label's nearest line, and a tall track in the next row may reach its last; the words' night halo (a
   2 to 14px night text shadow) keeps both off the letters. The glass (`map-lens-glass`): a floodlit middle in `map-dusk`

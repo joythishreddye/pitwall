@@ -92,6 +92,8 @@ interface Drawing {
   rings: Ring[];
   /** The line's width, in screen px at the median scale. */
   lw: number;
+  /** How many times the night under the lens is magnified (`magnifyOf`). */
+  magnify: number;
   placed: Placed[];
   /** Each cell's place in the entrance's drawing: outward from the lens's track (`outward`). */
   rank: number[];
@@ -119,8 +121,8 @@ const HOLD_SCROLL_MS = 1600;
 // it keeps less from the window's sides (LENS.side), so a track in the first or last column stays whole in it
 const RIM = LENS.rim;
 const AIR = LENS.clear;
-// The night under the lens is magnified a little about its centre, as through a window's glass
-const MAGNIFY = LENS.magnify;
+// The night under the lens is magnified about its centre, as through a window's glass: less on a phone (LENS)
+const magnifyOf = (phone: boolean) => (phone ? LENS.magnifyPhone : LENS.magnify);
 // The lens moves on a critically damped spring (stiffness per second): it starts gently and lands without overshoot,
 // like something with weight; a phone's keeps up with the scroll
 const SPRING = 12;
@@ -510,14 +512,14 @@ const NightMap = memo(function NightMap({
   kind: MapState["kind"];
   svgRef: React.RefObject<SVGSVGElement | null>;
 }) {
-  const { width, height, rings, lw, placed } = drawing;
+  const { width, height, rings, lw, magnify, placed } = drawing;
   return (
     <svg
       ref={svgRef}
       aria-hidden="true"
       // No CSS transitions: the lens's loop writes its clip and opacity each frame (see the glass below)
       className="absolute inset-0 block h-full w-full transition-none"
-      style={{ clipPath: "circle(0px at 50% 50%)", transform: `scale(${MAGNIFY})` }}
+      style={{ clipPath: "circle(0px at 50% 50%)", transform: `scale(${magnify})` }}
       viewBox={`0 0 ${width} ${height}`}
     >
       <rect width={width} height={height} style={{ fill: "var(--color-map-night)" }} />
@@ -876,6 +878,7 @@ export function SeasonMap({
       height: layout.height,
       rings: contourRings(scale),
       lw: (LINE * scale) / 0.3,
+      magnify: magnifyOf(geo.phone),
       placed: layout.cells.map((c, k) => ({ c, t: tracks[order[k]], track: order[k], box: geo.boxes[order[k]] })),
       rank: outward(layout.cells, startCell(order, tracks, parked, geo.phone)),
     };
@@ -923,6 +926,7 @@ export function SeasonMap({
     const cells = layout.cells;
     const reduce = prefersReducedMotion();
     const phone = geo?.phone ?? false;
+    const magnify = magnifyOf(phone);
     const fieldWidth = geo?.width ?? 0;
     const R0 = layout.r;
     // On a laptop the lens holds each track and its label as one stack (the craft pass, round 2): it aims at the
@@ -1404,7 +1408,7 @@ export function SeasonMap({
         const ns = night.current.style;
         // Magnified about the lens's centre: the clip, drawn before the magnifier, is the lens's radius over it
         ns.transformOrigin = `${lx.toFixed(1)}px ${ly.toFixed(1)}px`;
-        ns.clipPath = `circle(${(open / MAGNIFY).toFixed(1)}px at ${lx.toFixed(1)}px ${ly.toFixed(1)}px)`;
+        ns.clipPath = `circle(${(open / magnify).toFixed(1)}px at ${lx.toFixed(1)}px ${ly.toFixed(1)}px)`;
         ns.opacity = lens.ap > 0 ? "1" : "0";
       }
       if (glass.current) {

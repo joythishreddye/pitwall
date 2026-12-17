@@ -385,20 +385,20 @@ describe("laptopLayout", () => {
     const three = contourRings(0.15);
     three.forEach((r, i) => expect(r.w).toBeCloseTo([14.5, 9.5, 5][i], 9));
     expect(three.map((r) => r.ink)).toEqual([0.4, 0.7, 1]);
-    // The cut: at the median scale 0.18, four rings' lines sit 3px apart on average
-    expect(contourRings(0.181)).toHaveLength(4);
-    expect(contourRings(0.179)).toHaveLength(3);
+    // The cut: at the median scale 0.168, four rings' lines sit 2.8px apart on average
+    expect(contourRings(0.169)).toHaveLength(4);
+    expect(contourRings(0.167)).toHaveLength(3);
     for (const [w, h] of windows) {
       const s = medianScale(at(w, h, [calendar, calendarLabels]).layout.cells);
       expect(contourRings(s), `${w}x${h}`).toHaveLength(w >= 1440 ? 4 : 3);
       // Every window sits clear of the cut, so a state's words or their arriving can't flip it mid-visit (the median
       // scale moves under 5% between the three states at one window); 72px tall tracks at 1280x800 sat on the old one
-      expect(Math.abs(s / 0.18 - 1), `${w}x${h}`).toBeGreaterThan(0.05);
+      expect(Math.abs(s / 0.168 - 1), `${w}x${h}`).toBeGreaterThan(0.05);
     }
   });
 
   it("stacks each track and its label in the lens: centred, 8px apart, the label under it or over it on the last row", () => {
-    // A track 100px tall (hh 50) and a label 67px tall: the pair is 1.12 x 100 + 8 + 67 tall, centred
+    // A track 100px tall (hh 50) and a label 67px tall: the pair is M x 100 + 8 + 67 tall (M the zoom), centred
     const under = lensStack(50, 67, true);
     expect(under.dy).toBeCloseTo(75 / (2 * M), 9);
     const trackBottom = M * (50 - under.dy);

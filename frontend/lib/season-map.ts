@@ -280,13 +280,14 @@ function turned(box: Box, rot: number): { w: number; h: number } {
 
 /**
  * How the lens holds its track on a laptop (the craft pass, round 2: the label's plate cut the lit track, and a clamped
- * lens lost its track at the rim). The night under it is magnified `magnify` times about its centre; the track and its
- * label are one stack centred in it, `gap` apart, the track's box kept `pad` and each line of the label `air` inside its
+ * lens lost its track at the rim). The night under it is magnified `magnify` times about its centre (his pick, Dec 16:
+ * 1.3, over critic 4's 1.6 and the old 1.12, which barely read as a lens; a phone keeps `magnifyPhone`, since more would
+ * push its track past the lens's edge); the track and its label are one stack centred in it, `gap` apart, the track's box kept `pad` and each line of the label `air` inside its
  * edge. Its rim is `rim` wide; it keeps `clear` px from the map's top and the words under the map, and `side` px from
  * the window's sides. The grid's columns start at least `gutter` px in, the words' band's padding (4% of the width
  * under 1000px). A race's name may shrink to `minFit` of its size so one long name doesn't make every lens bigger.
  */
-export const LENS = { magnify: 1.12, gap: 8, pad: 6, air: 5, rim: 5, clear: 24, side: 12, gutter: 40, minFit: 0.82 } as const;
+export const LENS = { magnify: 1.3, magnifyPhone: 1.12, gap: 8, pad: 6, air: 5, rim: 5, clear: 24, side: 12, gutter: 40, minFit: 0.82 } as const;
 
 /** Which of a label's lines is the race's name (after the round): the line that may shrink to fit. */
 export const RACE_LINE = 1;
@@ -412,6 +413,9 @@ export function laptopLayout(
     // until it does, so a capped lens never loses its track at the rim (round 2's review)
     let shrink = 1;
     let out: MapLayout | null = null;
+    // The lens's radius so far: once the steps are damped it only grows, so a radius on the edge of a whole px can't
+    // swing the rows a px back and forth until the steps run out (the stand-in tracks at 1910x950, at 1.3x)
+    let held = 0;
     for (let step = 0; step < 24; step++) {
       const span = Math.max(1, width - 2 * g);
       const cw = span / cols;
@@ -444,7 +448,8 @@ export function laptopLayout(
       cells.forEach((c, k) => {
         need = Math.max(need, stackRadius(c.hw, c.hh, labelOf(k), under[k], LENS.minFit));
       });
-      const r = Math.min(Math.ceil(need), most);
+      const r = Math.min(Math.max(step >= 4 ? held : 0, Math.ceil(need)), most);
+      held = r;
       const stacks = stacked.map(({ dy, top: t }, k) => {
         const line = labelOf(k).lines[RACE_LINE];
         if (!line || line.half <= 3) return { dy, top: t, fit: 1 };
@@ -572,15 +577,15 @@ export interface Ring {
  * The contour rings' widths at the median scale 0.3, widest first (the mockup's contour lines); the least space
  * between two rings' lines, on average, that keeps all four (screen px); and the outermost ring's strength.
  */
-export const RINGS = { widths: [40, 29, 19, 10], gap: 3, faintest: 0.4 } as const;
+export const RINGS = { widths: [40, 29, 19, 10], gap: 2.8, faintest: 0.4 } as const;
 
 /**
  * The contour rings round every track at the median scale `scale`, widest first, fading evenly from RINGS.faintest at
  * the outside to full strength by the line, so the field reads as one surface (the craft pass, round 5, after critic
  * 4: five full-strength rings made each track a badge and turned small tracks into fuzz). Four, or three, the widest
- * left out, where four would sit under RINGS.gap px apart: at the median scale 0.18, about 84px tall tracks. On the
- * real page 1440x900's rings sit 3.3px apart or more and 1280x800's and 1100x800's 2.7px or less, so neither a state
- * nor its words arriving flips the count (the old cut, 72px tall tracks, sat on 1280x800's).
+ * left out, where four would sit under RINGS.gap px apart: at the median scale 0.168, about 78px tall tracks. On the
+ * real page, at the lens's 1.3x, 1440x900's rings sit 3.1px apart or more and 1280x800's and 1100x800's 2.6px or less,
+ * so neither a state nor its words arriving flips the count (the first cut, 72px tall tracks, sat on 1280x800's).
  */
 export function contourRings(scale: number): Ring[] {
   const { widths, gap, faintest } = RINGS;
