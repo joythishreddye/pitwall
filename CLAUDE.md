@@ -7,7 +7,7 @@ An AI-powered F1 platform that makes Formula 1 accessible to newcomers while giv
 
 ## Critical Rules
 - Check GitHub issues (`gh issue view <N>`) before starting work
-- **Claude decides when to push and merge to main,** after the gates pass. Joythish reviews the UI and features.
+- **`git push` asks Joythish every time; Claude decides when to merge to main,** through a pull request once the gates pass (while away mode is on, a merge waits for him too). Joythish reviews the UI and features.
   - Main takes pull requests only: a GitHub ruleset requires both CI checks and has no bypass, Joythish included. Merge with `gh pr merge`.
   - Cloud sessions (claude.ai/code) push only their own `claude/` branch and never merge. Merges happen in the local session, after the gates.
   - A merge to main deploys Vercel, and Render only when it changes `backend/`.
