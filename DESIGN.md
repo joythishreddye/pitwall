@@ -173,7 +173,7 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   so no plate shows round it; its label comes up as it lands and the ask box's red radio chip keys up once (a red flash
   running out from it, 720ms). Each outline draws in once (0.8s), outward from the lens's track, the nearest first,
   25ms apart, so a 23-race season is drawn by about 1.35s (it took 2.3s, in round order, till round 4); 450ms after a
-  line starts, its five rings ripple out from it, innermost first, 50ms apart (260ms each),
+  line starts, its rings ripple out from it, innermost first, 50ms apart (260ms each),
   and a ping runs out past the widest and fades (640ms), a radio call like the brand's mark; from 1.4s the engineer's
   line types in while its driver's wins light, and the off-season's tour takes its first step 1.5s after the line ends
   (about 4.7s). A mouse over the tracks, a click, a key, a race name in an answer or a phone's scroll moves the lens at
@@ -241,15 +241,20 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   every link a 44px target, with the active one's 3px `red` underline under its words (the craft pass, round 2);
   every other page keeps The shell's nav until its own redesign.
 - **The tracks.** Every race of the season, outlines from `lib/constants/circuits.ts` (licences in
-  DATA_LICENSE.md), each sized and centred by its own outline and turned a few degrees so it reads as a map. On a
-  laptop each row is spaced evenly, the same gap between every pair of neighbours (none touching, none far apart). Each sits in five thin contour rings (`map-line`); the line itself
-  is `map-ink`, 2.2px at the median scale, so every track's rings look the same. Laptop: a grid fitted to the window
-  from under the top bar down to the words, each track at most 74% of its column's width and 60% of the row pitch.
+  DATA_LICENSE.md), each centred by its own outline and turned a few degrees so it reads as a map. Each sits in
+  four thin contour rings (`map-line`), each fainter the further out (40%, 60%, 80%, full), so the field reads as one
+  surface; three where the median track is under 72px tall, where a fourth turned small tracks into fuzz (the craft
+  pass, round 5, after critic 4: five full-strength rings made each track a badge). The line itself is `map-ink`, 2.2px
+  at the median scale, so every track's rings look the same. Laptop: a grid fitted to the window from under the top
+  bar down to the words, on fixed columns in round order, each track centred in its column, so the columns line up
+  from row to row (round 5: justified rows zigzagged). Every track has one visual size, the same diagonal, as big as
+  the median track's room allows; a track whose room can't hold that (74% of its column's width, 60% of the row
+  pitch) is as big as its room (round 5: fitted to its cell, a flat track came out twice a tall thin one's size).
   The columns are the fewest that hold the tracks in their rows, so the last row is short by less than one a row (8,
-  8 and 7 at every laptop size from 1280 to 1910; 10, 10 and 3 left a hole over the ask box at 1910x950). Every row
-  starts on one left edge, the band's under it (40px in, more when a lens slid in from the window's side needs it to keep
-  its whole track); full rows spread to the same margin on the right, and the short last row keeps their average
-  gap, so it reads as a row that ran out, not a centred caption (the craft pass, round 2). The rows sit as far
+  8 and 7 at every laptop size from 1280 to 1910; 10, 10 and 3 left a hole over the ask box at 1910x950). The columns
+  start at the band's 40px padding, or further in when a lens slid in from the window's side needs it to keep a row's
+  first or last track whole, and the short last row sits centred under the full ones, as the band under it is (round
+  2 lined it up with the headline's left edge, which round 5's centred band took away). The rows sit as far
   apart as the room allows once every lens holds its track. His Dec 13 look kept a lens off the rows above and below
   (more room between rows, not a smaller lens); a lens that holds its label too can't keep that in three rows (the
   next row clear would need rows about 240px apart at 1440x900, where three rows get 170), so since round 2 an open
@@ -267,8 +272,7 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   shrinks to 82% at most first, so one name doesn't make every lens bigger. On a phone it's the grid's circle or,
   when a label needs more, the smallest that fits every label. Never more than 190px, or than the room between the
   top bar and the words allows; where either cap binds before the lens holds the biggest stack (190px on a 2560x1440
-  screen), the tracks shrink until it does. A short last row is placed like a full one when its tracks run out to the
-  right margin, so a lens slid in from that side still holds its last track. It shows the same map at night, magnified 1.12x about its centre so it reads as glass: only the track
+  screen), the tracks shrink until it does. It shows the same map at night, magnified 1.12x about its centre so it reads as glass: only the track
   it's on is bright (its line in the winner's team colour with a bloom and a white core, the rings faint in that
   colour); its neighbours sit at 30% with no bloom. The lit track's outer rings and bloom reach past the 8px gap
   under the label's nearest line, and a tall track in the next row may reach its last; the words' night halo (a

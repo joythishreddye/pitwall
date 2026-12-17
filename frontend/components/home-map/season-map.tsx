@@ -86,16 +86,23 @@ interface Placed {
 interface Drawing {
   width: number;
   height: number;
-  /** The contour rings' stroke widths and the line's, in screen px at the median scale. */
+  /** The contour rings' stroke widths (widest first) and the line's, in screen px at the median scale. */
   ws: number[];
+  /** How strong each ring's line is (0 to 1), in the same order: fainter the further out. */
+  ink: number[];
   lw: number;
   placed: Placed[];
   /** Each cell's place in the entrance's drawing: outward from the lens's track (`outward`). */
   rank: number[];
 }
 
-// The rings around each outline, in screen px at the median scale (the mockup's contour lines), and the line itself
-const RINGS = [44, 35, 26, 18, 10];
+// The rings around each outline, widest first, in screen px at the median scale (the mockup's contour lines), each
+// fainter the further out it is, so the field reads as one surface: four, or three where the median track is under
+// SMALL_TRACK px tall (the craft pass, round 5, after critic 4: five full-strength rings made each track a badge and
+// turned small tracks into fuzz). And the line itself
+const RINGS = [40, 29, 19, 10];
+const RING_INK = [0.4, 0.6, 0.8, 1];
+const SMALL_TRACK = 72;
 const LINE = 2.2;
 // The mouse lens tours the map after this long idle in the off-season; in race week and after a race it goes home
 const IDLE_MS = 3500;
@@ -260,6 +267,7 @@ function NightTrack({
   href,
   color,
   ws,
+  ink,
   lw,
   track,
   ground = "var(--color-map-night)",
@@ -269,6 +277,8 @@ function NightTrack({
   href: string;
   color: string;
   ws: number[];
+  /** Each ring's strength, as `Drawing.ink`. */
+  ink: number[];
   lw: number;
   track?: number;
   /** What fills between the rings' lines: the night, or on the day map the lens's dusk night under them. */
@@ -284,9 +294,9 @@ function NightTrack({
       strokeLinecap="round"
       className={dim ? "group opacity-30 transition-opacity duration-150 ease-out data-bright:opacity-100" : undefined}
     >
-      {ws.map((w) => (
+      {ws.map((w, i) => (
         <Fragment key={w}>
-          <use href={href} stroke={color} strokeOpacity={0.22} strokeWidth={px(c, w + 0.9)} />
+          <use href={href} stroke={color} strokeOpacity={0.22 * (ink[i] ?? 1)} strokeWidth={px(c, w + 0.9)} />
           <use href={href} style={{ stroke: ground }} strokeWidth={px(c, w)} />
         </Fragment>
       ))}
@@ -332,7 +342,7 @@ const DayMap = memo(function DayMap({
   /** The engineer's line's length: its wins light over its typing. */
   chars: number;
 }) {
-  const { width, height, ws, lw, placed, rank: drawn } = drawing;
+  const { width, height, ws, ink, lw, placed, rank: drawn } = drawing;
   const rank = new Map(lit.map((t, i) => [t, i]));
   // Each track's place in the map's order, and when each win lights (no sooner than its own line has drawn)
   const kOf = new Map(placed.map((p, k) => [p.track, k]));
@@ -392,7 +402,12 @@ const DayMap = memo(function DayMap({
             // The widest ring is first in `ws`: it comes in last
             style={{ animationDelay: `${ringAt(drawn[k] ?? k, ws.length - 1 - i)}ms`, animationDuration: `${ENTRANCE.ring}ms` }}
           >
-            <use href={`#${uid}-t${t.round}`} style={{ stroke: "var(--color-map-line)" }} strokeWidth={px(c, w + 0.9)} />
+            <use
+              href={`#${uid}-t${t.round}`}
+              style={{ stroke: "var(--color-map-line)" }}
+              strokeOpacity={ink[i] ?? 1}
+              strokeWidth={px(c, w + 0.9)}
+            />
             <use href={`#${uid}-t${t.round}`} style={{ stroke: "var(--color-map-chalk)" }} strokeWidth={px(c, w)} />
           </g>
         )),
@@ -470,7 +485,7 @@ const DayMap = memo(function DayMap({
                 strokeLinejoin="round"
               />
             </g>
-            <NightTrack c={c} box={box} href={href} color={color} ws={ws.slice(1)} lw={lw} ground={dusk} />
+            <NightTrack c={c} box={box} href={href} color={color} ws={ws.slice(1)} ink={ink.slice(1)} lw={lw} ground={dusk} />
           </g>
         );
       })}
@@ -495,7 +510,7 @@ const NightMap = memo(function NightMap({
   kind: MapState["kind"];
   svgRef: React.RefObject<SVGSVGElement | null>;
 }) {
-  const { width, height, ws, lw, placed } = drawing;
+  const { width, height, ws, ink, lw, placed } = drawing;
   return (
     <svg
       ref={svgRef}
@@ -514,6 +529,7 @@ const NightMap = memo(function NightMap({
           href={`#${uid}-t${t.round}`}
           color={(track === parked && parkedColor(kind, t)) || t.color}
           ws={ws}
+          ink={ink}
           lw={lw}
           track={track}
         />
@@ -856,10 +872,14 @@ export function SeasonMap({
   const drawing: Drawing | null = useMemo(() => {
     if (!layout || !geo) return null;
     const scale = medianScale(layout.cells);
+    // Small tracks leave out the widest ring
+    const heights = layout.cells.map((c) => 2 * c.hh).sort((a, b) => a - b);
+    const skip = (heights[heights.length >> 1] ?? 0) < SMALL_TRACK ? 1 : 0;
     return {
       width: geo.width,
       height: layout.height,
-      ws: RINGS.map((w) => (w * scale) / 0.3),
+      ws: RINGS.slice(skip).map((w) => (w * scale) / 0.3),
+      ink: RING_INK.slice(skip),
       lw: (LINE * scale) / 0.3,
       placed: layout.cells.map((c, k) => ({ c, t: tracks[order[k]], track: order[k], box: geo.boxes[order[k]] })),
       rank: outward(layout.cells, startCell(order, tracks, parked, geo.phone)),

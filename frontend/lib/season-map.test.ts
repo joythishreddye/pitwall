@@ -46,6 +46,7 @@ import {
   ringAt,
   LENS,
   RACE_LINE,
+  TRACK_ROOM,
   lensStack,
   engineerLine,
   lineKey,
@@ -304,8 +305,8 @@ describe("laptopLayout", () => {
     const rows = rowsOf(layout.cells);
     expect(rows).toHaveLength(3);
     expect(layout.cells.filter((c) => Math.round(c.y) === rows[2])).toHaveLength(7);
-    const edge = layout.cells[0].x - layout.cells[0].hw;
-    const cw = (1440 - 2 * edge) / 8;
+    // The columns' width: the step between two neighbours in a full row
+    const cw = layout.cells[1].x - layout.cells[0].x;
     const [a, b, c] = [layout.cells[0].y, layout.cells[8].y, layout.cells[16].y];
     const pitch = b - a;
     expect(c - b).toBeCloseTo(pitch, 6);
@@ -314,34 +315,61 @@ describe("laptopLayout", () => {
       const a = Math.abs((c.rot * Math.PI) / 180);
       const w = (b.w * Math.cos(a) + b.h * Math.sin(a)) * c.s;
       const h = (b.w * Math.sin(a) + b.h * Math.cos(a)) * c.s;
-      expect(w).toBeLessThanOrEqual(cw * 0.74 + 0.01);
-      expect(h).toBeLessThanOrEqual(pitch * 0.6 + 1);
+      expect(w).toBeLessThanOrEqual(cw * TRACK_ROOM.w + 0.01);
+      expect(h).toBeLessThanOrEqual(pitch * TRACK_ROOM.h + 0.01);
       expect(c.hw).toBeCloseTo(w / 2, 5);
       expect(c.hh).toBeCloseTo(h / 2, 5);
       expect(Math.abs(c.rot)).toBeLessThanOrEqual(8);
     }
   });
 
-  it("starts every row on one left edge, full rows spread evenly to the same margin on the right (round 2)", () => {
-    const { layout } = at(1440, 900);
-    const cells = layout.cells;
-    const span = (i: number) => [cells[i].x - cells[i].hw, cells[i].x + cells[i].hw];
-    const gaps = (from: number, to: number) =>
-      Array.from({ length: to - from - 1 }, (_, k) => span(from + k + 1)[0] - span(from + k)[1]);
-    const rows = [gaps(0, 8), gaps(8, 16), gaps(16, 23)];
-    for (const row of rows) {
-      expect(Math.max(...row) - Math.min(...row)).toBeLessThan(0.5);
-      expect(Math.min(...row)).toBeGreaterThan(20);
+  it("lays the season on fixed columns in round order, each track centred in its column, the short last row centred (round 5)", () => {
+    // Critic 4 (S4): justified rows made the columns zigzag, 138 to 202px apart centre to centre
+    for (const [name, set] of Object.entries(sets)) {
+      for (const [w, h] of [
+        [1440, 900],
+        [1910, 950],
+        [1280, 720],
+      ] as const) {
+        const cells = at(w, h, set).layout.cells;
+        const ys = [...new Set(cells.map((c) => c.y))].sort((p, q) => p - q);
+        const rows = ys.map((y) => cells.filter((c) => c.y === y));
+        // Round order runs along each row, then down
+        expect(rows.flat(), `${name} at ${w}x${h}`).toEqual(cells);
+        const cols = rows[0].length;
+        const cw = rows[0][1].x - rows[0][0].x;
+        rows.forEach((row, r) => {
+          // A short row sits half a column in for each track it's short of a full one
+          const off = ((cols - row.length) * cw) / 2;
+          row.forEach((c, j) => expect(c.x, `${name} at ${w}x${h}, row ${r}`).toBeCloseTo(rows[0][0].x + off + j * cw, 6));
+        });
+        // The columns span the window evenly, at least the band's 40px in from each side
+        const g = rows[0][0].x - cw / 2;
+        expect(w - (rows[0][cols - 1].x + cw / 2)).toBeCloseTo(g, 6);
+        expect(g).toBeGreaterThanOrEqual(40);
+      }
     }
-    // The short last row takes the full rows' average gap
-    expect(rows[2][0]).toBeCloseTo((rows[0][0] + rows[1][0]) / 2, 1);
-    // One left edge for every row, at least the headline's (40px in), and the full rows end the same margin from the
-    // right; it grows past 40 only so a lens slid in from the window's side still holds its whole track
-    const edge = span(0)[0];
-    expect(edge).toBeGreaterThanOrEqual(40);
-    expect(edge).toBeLessThan(90);
-    for (const first of [8, 16]) expect(span(first)[0]).toBeCloseTo(edge, 5);
-    for (const lastOfRow of [7, 15]) expect(1440 - span(lastOfRow)[1]).toBeCloseTo(edge, 5);
+  });
+
+  it("sizes every track to one visual size: the same diagonal, or as big as its room lets it be (round 5)", () => {
+    // Critic 4 (S4): fitted to its cell, a flat track came out about twice a tall thin one's size
+    for (const [w, h] of windows) {
+      const cells = at(w, h, [calendar, calendarLabels]).layout.cells;
+      const ys = [...new Set(cells.map((c) => c.y))].sort((p, q) => p - q);
+      const pitch = ys[1] - ys[0];
+      const cw = cells[1].x - cells[0].x;
+      const diagonal = cells.map((c) => Math.hypot(2 * c.hw, 2 * c.hh));
+      const size = Math.max(...diagonal);
+      // Half the tracks or more take the one size, and the rest fill their room's height or width
+      expect(diagonal.filter((d) => d > size - 0.01).length, `${w}x${h}`).toBeGreaterThanOrEqual(Math.ceil(cells.length / 2));
+      cells.forEach((c, k) => {
+        if (diagonal[k] > size - 0.01) return;
+        const filled = Math.max((2 * c.hh) / (pitch * TRACK_ROOM.h), (2 * c.hw) / (cw * TRACK_ROOM.w));
+        expect(filled, `${w}x${h}, round ${k + 1}`).toBeGreaterThan(0.99);
+      });
+      // So no track is half again another's size
+      expect(size / Math.min(...diagonal), `${w}x${h}`).toBeLessThan(1.5);
+    }
   });
 
   it("stacks each track and its label in the lens: centred, 8px apart, the label under it or over it on the last row", () => {

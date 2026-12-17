@@ -283,8 +283,8 @@ function turned(box: Box, rot: number): { w: number; h: number } {
  * lens lost its track at the rim). The night under it is magnified `magnify` times about its centre; the track and its
  * label are one stack centred in it, `gap` apart, the track's box kept `pad` and each line of the label `air` inside its
  * edge. Its rim is `rim` wide; it keeps `clear` px from the map's top and the words under the map, and `side` px from
- * the window's sides. The grid starts at least `gutter` px in, on the words' band's left edge. A race's name may shrink to
- * `minFit` of its size so one long name doesn't make every lens bigger.
+ * the window's sides. The grid's columns start at least `gutter` px in, the words' band's padding. A race's name may
+ * shrink to `minFit` of its size so one long name doesn't make every lens bigger.
  */
 export const LENS = { magnify: 1.12, gap: 8, pad: 6, air: 5, rim: 5, clear: 24, side: 12, gutter: 40, minFit: 0.82 } as const;
 
@@ -354,18 +354,27 @@ export interface LensFit {
 const MIN_PITCH = 48;
 
 /**
- * The laptop grid. Each track is fitted to 74% of its column's width and 60% of the row pitch by its own outline and
- * turned a little. Every row starts on one left edge, at least the band's 40px (`LENS.gutter`); full rows spread evenly
- * to the same margin on the right, and the short last row keeps their average gap (the craft pass, round 2). The lens
- * holds each track and its label as one stack (`lensStack`): the label under the track, or over it on the last row,
- * so the label never sits on the track it names. Its one radius holds every track's stack (`stackRadius`), a long
- * race name shrinking a little first (`fit`, never under `LENS.minFit`). The rows are placed so no lens on its track is
- * pushed off it: the first row's lens keeps its air from the top, the last row's from the words under the map
- * (`fit.below`, and a floor `bottom` px from the field's foot); and the margins grow until a lens slid in from the
- * window's side still holds its whole track. The radius depends on the tracks' size and the room on the radius, so
- * they're settled together. Of 6 to 10 columns, each cut to the fewest that hold the tracks in as many rows (so the
- * last row is never short), the one with the biggest tracks wins. No room is kept for an answer: it opens in the
- * headline's place (the craft pass, Dec 14).
+ * The most of its cell a laptop track may take: its column's width (so neighbours keep a quarter of a column between
+ * them, and the mouse a plain pointer there), and the row pitch (which keeps the rows their air: his Dec 13 look asked
+ * for more room between rows, not a smaller lens).
+ */
+export const TRACK_ROOM = { w: 0.74, h: 0.6 } as const;
+
+/**
+ * The laptop grid (the craft pass, round 5, after critic 4's S4: a justified sheet whose columns zigzagged, each track
+ * fitted to its cell so a flat one came out twice a tall thin one's size). The tracks sit on fixed columns in round
+ * order, each centred in its column, and the short last row sits centred under the full ones. Each is turned a little
+ * and sized to one visual size: the same diagonal for every track, as big as the median track's room allows (half the
+ * tracks reach it), and a track whose room can't hold that (`TRACK_ROOM`) as big as its room is. The columns start at
+ * least the band's 40px in (`LENS.gutter`). The lens holds each track and its label as one stack (`lensStack`): the
+ * label under the track, or over it on the last row, so the label never sits on the track it names. Its one radius
+ * holds every track's stack (`stackRadius`), a long race name shrinking a little first (`fit`, never under
+ * `LENS.minFit`). The rows are placed so no lens on its track is pushed off it: the first row's lens keeps its air from
+ * the top, the last row's from the words under the map (`fit.below`, and a floor `bottom` px from the field's foot); and
+ * the margins grow until a lens slid in from the window's side still holds its whole track. The radius depends on the
+ * tracks' size and the room on the radius, so they're settled together. Of 6 to 10 columns, each cut to the fewest that
+ * hold the tracks in as many rows (so the last row is never short), the one with the biggest tracks wins. No room is
+ * kept for an answer: it opens in the headline's place (the craft pass, Dec 14).
  */
 export function laptopLayout(
   boxes: Box[],
@@ -387,6 +396,12 @@ export function laptopLayout(
   // row (23 tracks: 8, 8 and 7, or 6, 6, 6 and 5; 10, 10 and 3 left a hole over the ask box at his 1910x950)
   const columns = new Set<number>();
   for (let c = 6; c <= 10; c++) columns.add(Math.max(1, Math.ceil(n / Math.max(1, Math.ceil(n / c)))));
+  // Each track's small turn, its turned box (at its outline's own size) and that box's diagonal
+  const outlines = boxes.map((box, i) => {
+    const rot = Math.round((seeded(i + 3) - 0.5) * 16);
+    const t = turned(box, rot);
+    return { box, rot, t, diagonal: Math.hypot(t.w, t.h) };
+  });
   let best: { layout: MapLayout; score: number } | null = null;
   for (const cols of columns) {
     const rows = Math.ceil(n / cols);
@@ -400,28 +415,25 @@ export function laptopLayout(
     for (let step = 0; step < 24; step++) {
       const span = Math.max(1, width - 2 * g);
       const cw = span / cols;
-      // Each track fitted and turned a little; then each full row spread evenly between the margins
-      const sized = boxes.map((box, i) => {
-        const rot = Math.round((seeded(i + 3) - 0.5) * 16);
-        const s = fitScale(box, rot, cw * 0.74 * shrink, pitch * 0.6 * shrink);
-        const t = turned(box, rot);
+      // The most each track may be in its cell, and the one diagonal every track takes: the median track's most, so
+      // half the tracks reach it and the rest are as big as their room lets them be
+      const fits = outlines.map(({ box, rot }) => fitScale(box, rot, cw * TRACK_ROOM.w * shrink, pitch * TRACK_ROOM.h * shrink));
+      const reachable = outlines.map((o, i) => fits[i] * o.diagonal).sort((a, b) => a - b);
+      const size = reachable[(n - 1) >> 1] ?? 0;
+      const sized = outlines.map(({ rot, t, diagonal }, i) => {
+        const s = Math.min(fits[i], diagonal > 0 ? size / diagonal : 0);
         return { rot, s, w: t.w * s, h: t.h * s };
       });
       const rowsOf = Array.from({ length: rows }, (_, r) => sized.slice(r * cols, (r + 1) * cols));
-      const sum = (row: typeof sized) => row.reduce((t, f) => t + f.w, 0);
-      const spread = (row: typeof sized) => (row.length > 1 ? (span - sum(row)) / (row.length - 1) : 0);
-      const fullGaps = rowsOf.slice(0, -1).map(spread);
-      const avgGap = fullGaps.length ? fullGaps.reduce((t, x) => t + x, 0) / fullGaps.length : 0;
       const cells: Cell[] = [];
       const rowOf: number[] = [];
       rowsOf.forEach((row, r) => {
-        const last = r === rows - 1 && rows > 1;
-        const gap = last ? Math.min(spread(row) || avgGap, avgGap) : spread(row);
-        let x = g;
-        row.forEach((f) => {
-          cells.push({ x: x + f.w / 2, y: y0 + r * pitch, rot: f.rot, s: f.s, hw: f.w / 2, hh: f.h / 2 });
+        // Each track centred in its column; a short row centred under the full ones (round 2 lined it up with the
+        // headline's left edge, which left the page with round 5's centred band)
+        const off = ((cols - row.length) * cw) / 2;
+        row.forEach((f, j) => {
+          cells.push({ x: g + off + cw * (j + 0.5), y: y0 + r * pitch, rot: f.rot, s: f.s, hw: f.w / 2, hh: f.h / 2 });
           rowOf.push(r);
-          x += f.w + gap;
         });
       });
       // The label under its track, but over it on the last row (it sits nearest the words under the map)
@@ -447,8 +459,9 @@ export function laptopLayout(
       const side = r + LENS.rim + LENS.side;
       let first = top;
       let last = Infinity;
-      // And how far in a row's first and last tracks must start so a lens slid in from the side still holds them:
-      // the most a track's far edge may sit off the lens's centre, at its height in the stack
+      // And how far in the columns must start so a lens slid in from the side still holds a row's first and last
+      // tracks: the most a track's far edge may sit off the lens's centre, at its height in the stack, less how far the
+      // track already sits in from the margin (centred in its column, or in a short row's)
       let margin = base;
       const reach = (k: number) =>
         Math.sqrt(Math.max(0, (r - LENS.pad) ** 2 - (m * (cells[k].hh + Math.abs(stacks[k].dy))) ** 2)) / m;
@@ -458,10 +471,9 @@ export function laptopLayout(
           const x = Math.min(Math.max(c.x, side), Math.max(side, width - side));
           last = Math.min(last, floorAt(x, clear, below) - stacks[k].dy);
         }
-        // A row's first track starts on the left margin; its last ends on the right one (a full row) or short of it (a
-        // short last row, which may still run out to it: wide tracks at its end), and is judged by where it ends (after
-        // a race the last track, the parked one, has the podium's tall label, so the least reach)
-        if (k === 0 || rowOf[k - 1] !== rowOf[k]) margin = Math.max(margin, side - reach(k));
+        // Each judged by where it ends (after a race the last track, the parked one, has the podium's tall label, so
+        // the least reach)
+        if (k === 0 || rowOf[k - 1] !== rowOf[k]) margin = Math.max(margin, side - reach(k) - Math.max(0, c.x - c.hw - g));
         if (k === n - 1 || rowOf[k + 1] !== rowOf[k])
           margin = Math.max(margin, side - reach(k) - Math.max(0, width - g - (c.x + c.hw)));
       });
