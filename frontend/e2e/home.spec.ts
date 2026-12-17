@@ -1360,6 +1360,14 @@ test("on a laptop the answer opens on the box's dark material beside it: its que
     // The headline's room is kept unseen under the answer, and the engineer's line with it (reduced motion included)
     await expect(page.locator("h1")).toBeHidden();
     await expect(page.locator("[data-line-sizer]:visible, [data-line-over]:visible")).toHaveCount(0);
+    // Measured once the long answer's surface has reached the band's foot: reduced motion's 0.01ms transition still
+    // shows the old bottom in the frame the surface is marked tall (the UI gate, Dec 17: 5.3 lines read a frame early)
+    await expect
+      .poll(async () => {
+        const f = await answerFoot(page);
+        return !!f && f.tall && Math.abs(f.bandBottom - (f.surface[3] ?? 0)) <= 0.5;
+      }, { message: example })
+      .toBe(true);
     const m = await answers.evaluate((log) => {
       const h2 = log.querySelector("h2");
       const hide = log.querySelector('[aria-label="Hide the answer"]');
