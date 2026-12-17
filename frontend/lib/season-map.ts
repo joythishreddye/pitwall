@@ -283,8 +283,8 @@ function turned(box: Box, rot: number): { w: number; h: number } {
  * lens lost its track at the rim). The night under it is magnified `magnify` times about its centre; the track and its
  * label are one stack centred in it, `gap` apart, the track's box kept `pad` and each line of the label `air` inside its
  * edge. Its rim is `rim` wide; it keeps `clear` px from the map's top and the words under the map, and `side` px from
- * the window's sides. The grid's columns start at least `gutter` px in, the words' band's padding. A race's name may
- * shrink to `minFit` of its size so one long name doesn't make every lens bigger.
+ * the window's sides. The grid's columns start at least `gutter` px in, the words' band's padding (4% of the width
+ * under 1000px). A race's name may shrink to `minFit` of its size so one long name doesn't make every lens bigger.
  */
 export const LENS = { magnify: 1.12, gap: 8, pad: 6, air: 5, rim: 5, clear: 24, side: 12, gutter: 40, minFit: 0.82 } as const;
 
@@ -366,10 +366,10 @@ export const TRACK_ROOM = { w: 0.74, h: 0.6 } as const;
  * order, each centred in its column, and the short last row sits centred under the full ones. Each is turned a little
  * and sized to one visual size: the same diagonal for every track, as big as the median track's room allows (half the
  * tracks reach it), and a track whose room can't hold that (`TRACK_ROOM`) as big as its room is. The columns start at
- * least the band's 40px in (`LENS.gutter`). The lens holds each track and its label as one stack (`lensStack`): the
- * label under the track, or over it on the last row, so the label never sits on the track it names. Its one radius
- * holds every track's stack (`stackRadius`), a long race name shrinking a little first (`fit`, never under
- * `LENS.minFit`). The rows are placed so no lens on its track is pushed off it: the first row's lens keeps its air from
+ * least the band's 40px in (`LENS.gutter`; 4% of the width under 1000px). The lens holds each track and its label as
+ * one stack (`lensStack`): the label under the track, or over it on the last row, so the label never sits on the
+ * track it names. Its one radius holds every track's stack (`stackRadius`), a long race name shrinking a little first
+ * (`fit`, never under `LENS.minFit`). The rows are placed so no lens on its track is pushed off it: the first row's lens keeps its air from
  * the top, the last row's from the words under the map (`fit.below`, and a floor `bottom` px from the field's foot); and
  * the margins grow until a lens slid in from the window's side still holds its whole track. The radius depends on the
  * tracks' size and the room on the radius, so they're settled together. Of 6 to 10 columns, each cut to the fewest that
@@ -560,6 +560,38 @@ export function medianScale(cells: Pick<Cell, "s">[]): number {
   if (!cells.length) return 0.3;
   const s = cells.map((c) => c.s).sort((a, b) => a - b);
   return s[s.length >> 1];
+}
+
+/** A contour ring round a track: its stroke's width in screen px, and how strong its line is (0 to 1). */
+export interface Ring {
+  w: number;
+  ink: number;
+}
+
+/**
+ * The contour rings' widths at the median scale 0.3, widest first (the mockup's contour lines); the least space
+ * between two rings' lines, on average, that keeps all four (screen px); and the outermost ring's strength.
+ */
+export const RINGS = { widths: [40, 29, 19, 10], gap: 3, faintest: 0.4 } as const;
+
+/**
+ * The contour rings round every track at the median scale `scale`, widest first, fading evenly from RINGS.faintest at
+ * the outside to full strength by the line, so the field reads as one surface (the craft pass, round 5, after critic
+ * 4: five full-strength rings made each track a badge and turned small tracks into fuzz). Four, or three, the widest
+ * left out, where four would sit under RINGS.gap px apart: at the median scale 0.18, about 84px tall tracks. On the
+ * real page 1440x900's rings sit 3.3px apart or more and 1280x800's and 1100x800's 2.7px or less, so neither a state
+ * nor its words arriving flips the count (the old cut, 72px tall tracks, sat on 1280x800's).
+ */
+export function contourRings(scale: number): Ring[] {
+  const { widths, gap, faintest } = RINGS;
+  const width = (w: number) => (w * scale) / 0.3;
+  // Each ring's line sits half its width out from the track's line
+  const apart = (width(widths[0]) - width(widths[widths.length - 1])) / 2 / (widths.length - 1);
+  const kept: readonly number[] = apart >= gap ? widths : widths.slice(1);
+  return kept.map((w, i) => ({
+    w: width(w),
+    ink: Math.round((faintest + ((1 - faintest) * i) / (kept.length - 1)) * 100) / 100,
+  }));
 }
 
 /**

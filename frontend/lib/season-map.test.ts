@@ -46,7 +46,9 @@ import {
   ringAt,
   LENS,
   RACE_LINE,
+  RINGS,
   TRACK_ROOM,
+  contourRings,
   lensStack,
   engineerLine,
   lineKey,
@@ -343,10 +345,12 @@ describe("laptopLayout", () => {
           const off = ((cols - row.length) * cw) / 2;
           row.forEach((c, j) => expect(c.x, `${name} at ${w}x${h}, row ${r}`).toBeCloseTo(rows[0][0].x + off + j * cw, 6));
         });
-        // The columns span the window evenly, at least the band's 40px in from each side
+        // The columns span the window evenly, at least the band's 40px in from each side, and not much more (under
+        // 43px at these windows)
         const g = rows[0][0].x - cw / 2;
         expect(w - (rows[0][cols - 1].x + cw / 2)).toBeCloseTo(g, 6);
         expect(g).toBeGreaterThanOrEqual(40);
+        expect(g).toBeLessThan(60);
       }
     }
   });
@@ -369,6 +373,27 @@ describe("laptopLayout", () => {
       });
       // So no track is half again another's size
       expect(size / Math.min(...diagonal), `${w}x${h}`).toBeLessThan(1.5);
+    }
+  });
+
+  it("rings every track with four contour rings fading outward, three where four would crowd (round 5)", () => {
+    // Critic 4 (L8): six or seven full-strength rings round 47 to 54px tracks turned them into fuzz at 1280x720
+    const four = contourRings(0.3);
+    four.forEach((r, i) => expect(r.w).toBeCloseTo(RINGS.widths[i], 9));
+    expect(four.map((r) => r.ink)).toEqual([0.4, 0.6, 0.8, 1]);
+    // Three leave out the widest and fade the same way, from 40% outside to full by the line
+    const three = contourRings(0.15);
+    three.forEach((r, i) => expect(r.w).toBeCloseTo([14.5, 9.5, 5][i], 9));
+    expect(three.map((r) => r.ink)).toEqual([0.4, 0.7, 1]);
+    // The cut: at the median scale 0.18, four rings' lines sit 3px apart on average
+    expect(contourRings(0.181)).toHaveLength(4);
+    expect(contourRings(0.179)).toHaveLength(3);
+    for (const [w, h] of windows) {
+      const s = medianScale(at(w, h, [calendar, calendarLabels]).layout.cells);
+      expect(contourRings(s), `${w}x${h}`).toHaveLength(w >= 1440 ? 4 : 3);
+      // Every window sits clear of the cut, so a state's words or their arriving can't flip it mid-visit (the median
+      // scale moves under 5% between the three states at one window); 72px tall tracks at 1280x800 sat on the old one
+      expect(Math.abs(s / 0.18 - 1), `${w}x${h}`).toBeGreaterThan(0.05);
     }
   });
 
