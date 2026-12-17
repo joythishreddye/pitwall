@@ -291,8 +291,10 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
 - **While the season loads** (the craft pass, Dec 14: it was a blank grey page), the page keeps its frame from the
   first paint: the words' room (the headline and line come up, 220ms, as the map starts to draw) and the ask box, which
   needs no season data ("Ask anything about Formula 1", which an empty Ask doesn't send; from 1100px the headline's
-  room holds the off-season headline's width, so in the off-season the box doesn't move when the words come, and in
-  race week it moves about 76px right at 1440), with LOADING THE SEASON and
+  room holds the off-season headline's width, so in the off-season the box doesn't move when the words come; else it
+  moves once, by half the width the words differ by: at 1440 about 77px left in race week ("this Sunday."), after a
+  race 12px left ("Verstappen wins") to 49px ("Antonelli wins") on the saved briefings, more for a shorter name, and
+  about 52px right while a result is due ("Las Vegas: the result")), with LOADING THE SEASON and
   its red scan line in the map's place. A load that fails shows its notice there, the ask box still up.
 - **The year's three states** (the briefing's `picture.kind`): the off-season tours the map; race week parks the lens
   on the next race, its line white in the lens (red is the page's action colour, and a red track reads as a Ferrari
@@ -331,9 +333,12 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
 - **Words.** The headline in Barlow Condensed 800 (`clamp(52px, 7vw, 108px)`, 50px on a phone; from 1100px a size
   down, `clamp(56px, 5.6vw, 88px)`: 80.6px at 1440, so the engineer's line is the second thing read: the craft pass,
   round 3, S1), line height 0.94 in plain ink; its room is two lines plus 0.13em for the last line's descenders, and
-  from 1100px it's set in two lines, split where the longer is shortest (never after a short lowercase word, a tie
-  going to a break after a comma or colon: "The 2026 season," over "track by track."), as wide as its longer line (at
-  most 8em), its capitals level with the ask box's top and its words ending 48px left of the box (round 5). One
+  from 1100px it's set in two lines, split where the longer is shortest (never after a word that leads into the next,
+  such as "the" or "this", a tie going to a break after a comma or colon: "The 2026 season," over "track by track."),
+  as wide as its longer line (at most 8.75em), its capitals level with the ask box's top and its words ending 48px left
+  of the box (round 5). Race week's two longest wordings, "checking for the latest." and "the result is coming in.",
+  reach 8.48em for a long place ("United States: checking"), so they keep two lines from 1280px; under it they can take
+  three, never taller than the ask box, so the band under the map keeps its height (round 5's guidelines review). One
   line, the engineer's (the craft pass, round 2, his yes Dec 15), wrapped pretty: on a phone and a tablet in Barlow
   17px 500 `map-soft` (15px on a phone) 10px under the headline (16 to 20px from its descenders to the line's
   capitals); from 1100px inside the ask box, under its header, at speech size (Barlow 500 `clamp(21px, 1.75vw, 30px)`,

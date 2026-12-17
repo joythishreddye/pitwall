@@ -39,10 +39,13 @@ const ASK_ANYTHING = "Ask anything about Formula 1";
 // The headline and its line (their room is kept while the season loads, so nothing moves when they come). The room is
 // two lines plus 0.13em under the last for its descenders (a y hangs 0.129em below its line box at 0.94), so the line
 // under it sits 16 to 20px below them. From 1100px a size down (the engineer's line, in the ask box, is the second
-// thing read: the craft pass, round 3, S1), at most 8em wide, a block at the top of its room (its lines split in the
-// markup) and raised 0.166em, so its capitals are level with the ask box's top beside it (round 5)
+// thing read: the craft pass, round 3, S1), a block at the top of its room (its lines split in the markup) and raised
+// 0.166em, so its capitals are level with the ask box's top beside it (round 5). At most 8.75em wide: race week's
+// longest lines ("United States: checking", "the result is coming in.") measure up to 8.48em, so they keep two lines
+// from 1280px, where the room is 8.54em; under it they can take three, still no taller than the box (round 5's
+// guidelines review)
 const HEADLINE =
-  "flex min-h-[2.01em] items-end pb-[0.13em] font-display text-[50px] leading-[0.94] font-extrabold tracking-[-0.015em] text-balance text-map-ink min-[760px]:text-[clamp(52px,7vw,108px)] min-[1100px]:-mt-[0.166em] min-[1100px]:block min-[1100px]:max-w-[8em] min-[1100px]:text-[clamp(56px,5.6vw,88px)]";
+  "flex min-h-[2.01em] items-end pb-[0.13em] font-display text-[50px] leading-[0.94] font-extrabold tracking-[-0.015em] text-balance text-map-ink min-[760px]:text-[clamp(52px,7vw,108px)] min-[1100px]:-mt-[0.166em] min-[1100px]:block min-[1100px]:max-w-[8.75em] min-[1100px]:text-[clamp(56px,5.6vw,88px)]";
 // From 1100px the headline is as wide as its longer line (its two lines split in the markup, `headlineLines`), so the
 // ask box sits 48px from its words. While the season loads, its room holds the off-season headline's longer line ("The
 // 2026 season,", 6.23em), so in the off-season the box is where it will stay when the words come (round 5)

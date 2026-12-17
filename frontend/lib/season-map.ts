@@ -873,18 +873,20 @@ export function mapWords(args: {
   return { headline: `${briefing.title}.` };
 }
 
-// Short lowercase words a headline's first line never ends on ("the", "in", "for")
-const WEAK_END = /^[a-z]{1,3}$/;
+// Words a headline's first line never ends on, since they lead into the next: short lowercase ones ("the", "in", "for")
+// and a few longer ones ("Qatar, this" over "Sunday." read as two thoughts)
+const WEAK_END = /^(?:[a-z]{1,3}|this|that|from|with|into)$/;
 const MARK_END = /[,:;]$/;
 
 /**
  * A headline's two lines as set from 1100px, where it sits as wide as its longer line beside the ask box (the craft
- * pass, round 5): split where the longer line is shortest, never after a short lowercase word, a tie going to a break
- * after a comma or colon. "The 2026 season," over "track by track.", "Verstappen wins" over "in Abu Dhabi.",
- * "Abu Dhabi: the result" over "is coming in." (after the colon its second line wouldn't fit). One word stays one line.
+ * pass, round 5): split where the longer line is shortest, never after a word that leads into the next, a tie going
+ * to a break after a comma or colon. "The 2026 season," over "track by track.", "Verstappen wins" over "in Abu
+ * Dhabi.", "Abu Dhabi: the result" over "is coming in." (after the colon its second line would be 24 characters, not
+ * 21). One word stays one line, and a no-break space holds its words together.
  */
 export function headlineLines(text: string): string[] {
-  const words = text.trim().split(/\s+/);
+  const words = text.trim().split(/ +/);
   let best: { at: number; long: number; mark: boolean } | null = null;
   for (let at = 1; at < words.length; at++) {
     const end = words[at - 1];

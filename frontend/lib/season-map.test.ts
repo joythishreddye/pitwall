@@ -817,9 +817,20 @@ describe("headlineLines", () => {
   });
 
   it("never ends the first line on a short lowercase word, so a long second half still balances", () => {
-    // After the colon the second line would be 24 characters, wider than the headline's 8em
+    // After the colon the second line would be 24 characters, against 21 here
     expect(headlineLines("Abu Dhabi: the result is coming in.")).toEqual(["Abu Dhabi: the result", "is coming in."]);
     expect(headlineLines("Abu Dhabi: checking for the latest.")).toEqual(["Abu Dhabi: checking", "for the latest."]);
+    // "Qatar, this" over "Sunday." would be a character shorter, and read as two thoughts
+    expect(headlineLines("Qatar, this Sunday.")).toEqual(["Qatar,", "this Sunday."]);
+    expect(headlineLines("Miami, this Saturday.")).toEqual(["Miami,", "this Saturday."]);
+  });
+
+  it("never breaks where a no-break space ties two words together", () => {
+    // With plain spaces this one splits inside the name: "Verstappen wins at the Abu" over "Dhabi Grand Prix."
+    expect(headlineLines("Verstappen wins at the Abu\u00a0Dhabi Grand\u00a0Prix.")).toEqual([
+      "Verstappen wins",
+      "at the Abu\u00a0Dhabi Grand\u00a0Prix.",
+    ]);
   });
 
   it("gives a tie to the break after a comma, and keeps one word on one line", () => {

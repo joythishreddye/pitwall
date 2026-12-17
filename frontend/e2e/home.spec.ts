@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { headlineLines, mapWords } from "../lib/season-map";
 
 // The homepage: the season, mapped (DESIGN.md, The homepage). The briefing picks the point of the year, so each test
 // serves one saved example from e2e/fixtures/api/briefing/ and fixes the clock to its moment; the season's calendar
@@ -1420,6 +1421,92 @@ test("on a wide laptop every fixture headline fills its room's two lines", async
       return new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size;
     });
     expect(lines, example).toBe(2);
+  }
+});
+
+// Round 5's guidelines review: the fixtures' headlines are everyday ones, and race week's two longest wordings ("checking
+// for the latest.", "the result is coming in.") wrapped at the headline's old 8em for a long place. At most 8.75em wide,
+// every race-week headline the calendar can make is set in two lines from 1280px; under it those two can take three.
+// At no laptop size is one taller than the ask box, so the band under the map keeps its height when the briefing turns
+// (a taller band re-fit the map mid-visit and sent the lens home)
+test("every race-week headline the calendar can make keeps the band's height, in two lines from 1280px", async ({
+  page,
+}) => {
+  if ((page.viewportSize()?.width ?? 0) < 1100) return;
+  test.setTimeout(90_000);
+  const races: { name: string }[] = JSON.parse(readFileSync(path.join(API(), "seasons-2026-races.json"), "utf8"));
+  // Saudi Arabia's race isn't on the saved calendar, and its place is one of the longest
+  const titles = [...races.map((r) => r.name), "Saudi Arabian Grand Prix"];
+  const picture = (raceStartText: string) => ({
+    kind: "sessions" as const,
+    title: "",
+    circuit: "",
+    raceStart: "",
+    raceStartText,
+    sessions: [],
+  });
+  // The countdown on a Saturday, a Sunday or with no day, the race under way, its result due, a briefing past its time
+  const wordings = [
+    { phase: "countdown", stale: false, day: "Sat 5 Dec", long: false },
+    { phase: "countdown", stale: false, day: "Sun 6 Dec", long: false },
+    { phase: "countdown", stale: false, day: "", long: false },
+    { phase: "under_way", stale: false, day: "", long: false },
+    { phase: "results_soon", stale: false, day: "", long: true },
+    { phase: "countdown", stale: true, day: "", long: true },
+  ] as const;
+  const heads = titles.flatMap((title) =>
+    wordings.map((w) => {
+      const { headline } = mapWords({
+        state: { kind: "week", season: 2026, circuit: "", raceStart: "", phase: w.phase, stale: w.stale },
+        briefing: { title, eyebrow: "", picture: picture(w.day) },
+        season: 2026,
+        parked: null,
+      });
+      return { lines: headlineLines(headline), long: w.long };
+    }),
+  );
+  for (const size of [
+    { width: 1100, height: 800 },
+    { width: 1200, height: 800 },
+    { width: 1280, height: 720 },
+    { width: 1440, height: 900 },
+    { width: 1570, height: 900 },
+    { width: 1910, height: 950 },
+  ]) {
+    await page.setViewportSize(size);
+    await open(page, ...STATES[1]);
+    // Each headline set in the page's own h1 as the page sets it, then the page's own words put back
+    const set = await page.locator("h1").evaluate(
+      (h1, all) => {
+        const span = h1.firstElementChild;
+        const band = document.querySelector("[data-words]");
+        if (!span || !band) return [];
+        const height = () => band.getBoundingClientRect().height;
+        const before = height();
+        const kept = [...span.childNodes];
+        const out = all.map(([a, b]) => {
+          const br = document.createElement("br");
+          br.className = "hidden min-[1100px]:inline";
+          span.replaceChildren(...(b ? [`${a} `, br, b] : [a]));
+          const r = document.createRange();
+          r.selectNodeContents(h1);
+          return {
+            text: b ? `${a} / ${b}` : a,
+            lines: new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size,
+            grew: height() - before,
+          };
+        });
+        span.replaceChildren(...kept);
+        return out;
+      },
+      heads.map((h) => h.lines),
+    );
+    const where = `${size.width}x${size.height}`;
+    expect(set.length, where).toBe(heads.length);
+    set.forEach((m, i) => {
+      expect(m.grew, `${where} "${m.text}": the band grew ${m.grew}px`).toBeLessThanOrEqual(0.5);
+      if (size.width >= 1280 || !heads[i].long) expect(m.lines, `${where} "${m.text}"`).toBe(2);
+    });
   }
 });
 
