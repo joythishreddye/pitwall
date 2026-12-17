@@ -211,13 +211,14 @@ export function AskBox({
             moved down half a line, onto the field's middle (`data-lines`). On a phone a race's question is offered in
             short, two lines at 360px for every race on the calendar; as a last resort the mirror has no bottom padding,
             so an offer needing a third line is cut at its second line's foot, where the clamp's ellipsis ends it, not
-            seen half under the field's edge */}
+            seen half under the field's edge. Both wrap pretty, so a question that needs a second line never leaves its
+            last word alone there (critic 5's #16) */}
         <div ref={field} className="group/field relative grid min-w-0 flex-1 [&>*]:col-start-1 [&>*]:row-start-1">
           <span
             key={value ? "" : own ? "own" : placeholder}
             aria-hidden="true"
             className={cn(
-              "pointer-events-none line-clamp-2 h-[calc(2lh+15px)] px-4 pt-[calc(15px+0.5lh)] text-[17px] leading-[1.4] break-words whitespace-pre-wrap group-data-[lines=2]/field:pt-[15px] md:text-[19px]",
+              "pointer-events-none line-clamp-2 h-[calc(2lh+15px)] px-4 pt-[calc(15px+0.5lh)] text-[17px] leading-[1.4] text-pretty break-words whitespace-pre-wrap group-data-[lines=2]/field:pt-[15px] md:text-[19px]",
               value ? "invisible" : "animate-ask-offer text-pw-placeholder",
             )}
           >
@@ -284,7 +285,7 @@ export function AskBox({
             // Enter asks, so a phone's keyboard labels its key Send
             enterKeyHint="send"
             placeholder={placeholder}
-            className="h-[calc(2lh+30px)] resize-none overflow-y-auto bg-transparent px-4 pt-[calc(15px+0.5lh)] pb-[15px] text-[17px] leading-[1.4] text-pw-strong group-data-[lines=2]/field:pt-[15px] placeholder:text-transparent md:text-[19px]"
+            className="h-[calc(2lh+30px)] resize-none overflow-y-auto bg-transparent px-4 pt-[calc(15px+0.5lh)] pb-[15px] text-[17px] leading-[1.4] text-pretty text-pw-strong group-data-[lines=2]/field:pt-[15px] placeholder:text-transparent md:text-[19px]"
           />
         </div>
         <button

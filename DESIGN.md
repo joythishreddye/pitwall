@@ -175,17 +175,23 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   25ms apart, so a 23-race season is drawn by about 1.35s (it took 2.3s, in round order, till round 4); 450ms after a
   line starts, its rings ripple out from it, innermost first, 50ms apart (260ms each),
   and a ping as faint as the widest runs out past it and fades (640ms), a radio call like the brand's mark; from 1.4s the engineer's
-  line types in while its driver's wins light, and the off-season's tour takes its first step 1.5s after the line ends
-  (about 4.7s). A mouse over the tracks, a click, a key, a race name in an answer or a phone's scroll moves the lens at
+  line types in while its driver's wins light, and the lens holds its race, label and all, till 1.5s after the line
+  ends and six seconds more (about 10.7s: round 5's last fixes, critic 5's #5: the tour's first step, the wrap to round
+  1, came as the entrance settled, so the lens shut as soon as it had formed) before the off-season's tour moves on. A
+  mouse over the tracks, a click, a key, a race name in an answer or a phone's scroll moves the lens at
   once where it points. Then the lens glides after the mouse (or the scroll on a phone) and settles on a track, and in the
   off-season it tours the map every 3.5s while the mouse is away. The lens moves on a critically damped spring (stiffness 12 a
   second, 30 on a phone, where it follows the scroll): it starts gently and lands without overshoot. Its label fades
   out while it travels faster than 420px a second and back once it slows (out ~90ms, in ~180ms), and swaps only while
-  unseen, so names never flicker past. The keyboard's focus lands at once, label and all (nothing trails the keys); the
-  tour's wrap from the last round to the first closes the iris, moves the lens and opens it again (no grey ghost of a
-  fading lens). Under the lens the track
-  it's on brightens and its neighbours dim (150ms). The races an answer names light up (300ms, 80ms apart) and the ask
-  box's offer fades in (180ms; the page's own offer, coming in with the season, shows at once). A click pays off in
+  unseen, so names never flicker past. It comes in only once the iris is whole, so no line is cut at the rim as the
+  lens opens (critic 5's #6). The keyboard's focus lands at once, label and all (nothing trails the keys); the tour's
+  wrap from the last round to the first fades the label out, then closes the iris, moves the lens and opens it again (no
+  grey ghost of a fading lens, no label sliced by a shrinking rim). Under the lens the track
+  it's on brightens and its neighbours dim (150ms). The races an answer names light up (300ms, 80ms apart) while every
+  other track's rings and line fade back to 30% (300ms), and on a laptop the lens glides to the first race it names and
+  stays there till the answer is put away (round 5's last fixes, critic 5's #3: the lens labelled the race the tour had
+  stopped on, beside an answer about another; the reader's mouse, a race name pointed at and a click's question still
+  come first, and it offers no question in the field); the ask box's offer fades in (180ms; the page's own offer, coming in with the season, shows at once). A click pays off in
   three beats: its question types into the field line by line
   (200ms in 10 steps, then the second line in 160ms, 8 steps: the craft pass, round 3), a red line sweeps under the
   field (300ms, then fades), and the lens's ring and the ask box's edge flash red once together (520ms). While the
@@ -298,7 +304,9 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   behind the letters, and a phone's hard `map-night` pad cut its track like a sticker): the night with the glass's
   own light lined up over it (`map-lens-plate`), so it hides the map's lines under the words without showing as a
   box, solid under the text and fading out across the label's 8px side padding and 6px past its top and foot (on a
-  laptop it ends inside the 8px gap to the track), clipped to the lens. On a phone the label's top is
+  laptop it ends inside the 8px gap to the track; on a phone, where the label sits on its own lit track, it reaches
+  16px past the label all round and fades over that, so the neon fades out towards the words instead of stopping on a
+  straight edge: critic 5's #9), clipped to the lens. On a phone the label's top is
   `min(0.36r, 0.84r - height)` under the centre (his option A); when it would reach the sticky ask box (raised by an
   answer), it turns over the centre. A race not yet run is grey with "Coming up, 6 Dec" (no leading zero on the homepage). No winner's grid place (his Dec 13 answer 6). The lens's glass (and
   the label's plate, which repeats its light) is the homepage's one gradient beyond the three DESIGN.md allows
@@ -394,12 +402,14 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   question field two lines tall whatever it offers (19px, 17px on a phone), so the box never changes height under a
   moving lens, one line of it on the field's middle, level with Ask's word, two filling it (round 3, L5; on a phone a
   race's question is offered in short, "What should I know before the Abu Dhabi GP?", two lines at 360px for every
-  race on the calendar, while its placeholder, an empty Ask and a tap's fill keep the year and "Grand Prix": round 5;
+  race on the calendar, while its placeholder, an empty Ask and a tap's fill keep the year: round 5;
   as a last resort an offer needing a third line ends at the second with an ellipsis, nothing under it), with a red
   slanted Ask as tall as the field (its slant 17px, 16px on a phone: the same angle at that
   height, past the 6 to 10px of the shell's smaller controls). It offers a question an empty
   Ask sends: the briefing's first in the off-season, the parked race's own in race week and after a race ("How did
-  Verstappen win the 2026 Abu Dhabi Grand Prix?", one step past what the headline says). With an answer open it offers
+  Verstappen win the 2026 Abu Dhabi GP?", one step past what the headline says; a track's question names its race as
+  the lens does, so it fits the field's line on a laptop, and the field wraps pretty, so a longer one never leaves its
+  last word alone on the second line: critic 5's #16, "…Grand / Prix?"). With an answer open it offers
   "Ask a follow-up", which an empty Ask doesn't send. Over both, it offers the question of the track the reader points
   at (the mouse resting on it, keyboard focus, a race name in the answer; not the tour), fading in over 180ms, until
   the lens is let go, unless that's the question the open answer answers (a phone's tap holds its track, and a

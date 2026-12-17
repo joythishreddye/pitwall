@@ -643,20 +643,24 @@ export function nearestIndex(cells: Pick<Cell, "x" | "y">[], x: number, y: numbe
   return best;
 }
 
-/** The question a click (or a tap, or Enter in the keyboard's list) on a track puts in the ask box. */
+/**
+ * The question a click (or a tap, or Enter in the keyboard's list) on a track puts in the ask box, its race named as
+ * the lens names it ("the 2026 Abu Dhabi GP"), so it fits the field's line on a laptop (critic 5's #16: "Grand / Prix?"
+ * wrapped with the last word alone). The year stays: it tells the engineer which running it means.
+ */
 export function trackQuestion(track: Pick<MapTrack, "season" | "race" | "winner">): string {
-  const race = `the ${track.season} ${track.race}`;
+  const race = `the ${track.season} ${shortRace(track.race)}`;
   return track.winner ? `How did ${track.winner.surname} win ${race}?` : `What should I know before ${race}?`;
 }
 
-// A track's question as trackQuestion writes it, up to the race's "Grand Prix"
-const TRACK_QUESTION = /^(How did .+ win|What should I know before) the \d{4} (.+?) Grand Prix\b/;
+// A track's question as trackQuestion writes it, up to the race's "GP"
+const TRACK_QUESTION = /^(How did .+ win|What should I know before) the \d{4} (.+?) GP\b/;
 
 /**
- * A track's question in short, for a phone's field: "the 2026 Abu Dhabi Grand Prix" as "the Abu Dhabi GP" (critic 4,
- * L5: race week's took three lines at 360px, the third cut by the clamp's ellipsis). Anything else as it is. Only
- * shown: an empty Ask sends the whole question, whose year tells the engineer which running it means (a race named
- * without one is its latest).
+ * A track's question in short, for a phone's field: "the 2026 Abu Dhabi GP" as "the Abu Dhabi GP" (critic 4, L5:
+ * race week's took three lines at 360px, the third cut by the clamp's ellipsis). Anything else as it is. Only shown:
+ * an empty Ask sends the whole question, whose year tells the engineer which running it means (a race named without
+ * one is its latest).
  */
 export function shortQuestion(text: string): string {
   return text.replace(TRACK_QUESTION, "$1 the $2 GP");

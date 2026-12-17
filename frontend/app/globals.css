@@ -390,8 +390,8 @@ html:has([data-home-map]) [data-home-map] [data-dark] {
 
 /* The plate under the lens's label (DESIGN.md, The homepage: the lens): the night with the glass's own light over it,
    that light sized and placed as the glass's (the lens's loop sets --lens-r, the lens's radius, and --lens-cy, its
-   centre's height from the label's top, 6px under the plate's), so it hides the map's lines under the words without
-   showing as a darker box. Its two gradients are map-lens-glass's: keep them in step */
+   centre's height from the label's top, --plate-y under the plate's: 6px, 16px on a phone), so it hides the map's
+   lines under the words without showing as a darker box. Its two gradients are map-lens-glass's: keep them in step */
 @utility map-lens-plate {
   background-color: var(--color-map-night);
   background-image:
@@ -399,7 +399,7 @@ html:has([data-home-map]) [data-home-map] [data-dark] {
     radial-gradient(circle, transparent 56%, color-mix(in srgb, var(--color-black) 42%, transparent));
   background-repeat: no-repeat;
   background-size: calc(2 * var(--lens-r, 0px)) calc(2 * var(--lens-r, 0px));
-  background-position: 50% calc(var(--lens-cy, 0px) + 6px - var(--lens-r, 0px));
+  background-position: 50% calc(var(--lens-cy, 0px) + var(--plate-y, 6px) - var(--lens-r, 0px));
 }
 
 /* The hero's fade into the ground at its foot */

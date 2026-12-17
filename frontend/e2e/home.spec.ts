@@ -136,7 +136,7 @@ test("race week: the lens parks on the next race with a countdown, and a click o
   await expect(label(page)).toContainText("Abu Dhabi GP");
   await expect(page).toHaveScreenshot("home-race-week.png", { fullPage: true });
   await clickTrack(page, phone(page) ? 0 : 22);
-  await expect(box(page)).toHaveValue("What should I know before the 2026 Abu Dhabi Grand Prix?");
+  await expect(box(page)).toHaveValue("What should I know before the 2026 Abu Dhabi GP?");
   await expect(box(page)).toBeFocused();
   // Filled, not sent
   expect(seen.chat).toEqual([]);
@@ -150,7 +150,7 @@ test("after a race: the race's track lit, its podium in the lens, its winner's q
   await expect(page.locator("[data-map-field] ol").first()).toContainText(["Verstappen"]);
   await expect(page).toHaveScreenshot("home-after-race.png", { fullPage: true });
   await clickTrack(page, phone(page) ? 0 : 22);
-  await expect(box(page)).toHaveValue("How did Verstappen win the 2026 Abu Dhabi Grand Prix?");
+  await expect(box(page)).toHaveValue("How did Verstappen win the 2026 Abu Dhabi GP?");
   await expect(box(page)).toBeFocused();
   expect(seen.chat).toEqual([]);
   expect(seen.errors).toEqual([]);
@@ -162,7 +162,7 @@ test("the keyboard: Enter on a track puts that race's question in the box and fo
   await track.focus();
   await expect(lensRound(page)).toHaveText(roundIs(5));
   await page.keyboard.press("Enter");
-  await expect(box(page)).toHaveValue("How did Antonelli win the 2026 Canadian Grand Prix?");
+  await expect(box(page)).toHaveValue("How did Antonelli win the 2026 Canadian GP?");
   await expect(box(page)).toBeFocused();
 });
 
@@ -484,7 +484,7 @@ test("a click on a track puts its question in the box (a tap on a phone)", async
   }
   await clickTrack(page, 0);
   await expect(lensRound(page)).toHaveText(roundIs(1));
-  await expect(box(page)).toHaveValue("How did Russell win the 2026 Australian Grand Prix?");
+  await expect(box(page)).toHaveValue("How did Russell win the 2026 Australian GP?");
   await expect(box(page)).toBeFocused();
 });
 
@@ -524,7 +524,7 @@ test("after a click the label says Enter to ask, until the reader types or point
     await expect(lensRound(page)).toHaveText(roundIs(6), { timeout: 1000 });
   }).toPass();
   await expect(lensCue(page)).toHaveCSS("visibility", "hidden");
-  await expect(box(page)).toHaveValue("How did Russell win the 2026 Australian Grand Prix?");
+  await expect(box(page)).toHaveValue("How did Russell win the 2026 Australian GP?");
   // Race week: the mouse leaving for the ask box doesn't send the lens back to the race while the question waits
   await open(page, "race-week-abu-dhabi", "2026-12-03T12:00:00Z");
   await clickTrack(page, 0);
@@ -562,7 +562,7 @@ test.describe("with motion, a click", () => {
     await expect(covers).toHaveCount(2);
     expect(await covers.evaluateAll((els) => els.map((el) => getComputedStyle(el).animationDelay))).toEqual(["0s", "0.2s"]);
     // What types in is a cover drawn off the words: the value is whole at once, so Enter mid-way asks all of it
-    expect(await box(page).inputValue()).toBe("How did Russell win the 2026 Australian Grand Prix?");
+    expect(await box(page).inputValue()).toBe("How did Russell win the 2026 Australian GP?");
   });
 });
 
@@ -624,7 +624,7 @@ test("race week: the keyboard leaving the map lets go of its track, so the lens 
   const offer = await box(page).getAttribute("placeholder");
   await page.getByRole("button", { name: /^Round 1, / }).focus();
   await expect(lensRound(page)).toHaveText(roundIs(1));
-  await expect(box(page)).toHaveAttribute("placeholder", "How did Russell win the 2026 Australian Grand Prix?");
+  await expect(box(page)).toHaveAttribute("placeholder", "How did Russell win the 2026 Australian GP?");
   // Out of the map backwards, past round 1
   await page.keyboard.press("Shift+Tab");
   expect(await page.evaluate(() => !!document.activeElement?.closest("[data-map-field]"))).toBe(false);
@@ -658,8 +658,10 @@ test("the lens's label is always inside the lens, every line whole, at every wid
     await open(page, example, at);
     await expect.poll(() => labelInLens(page)).toBe("inside");
     // Under the words a soft plate at every width: masked to fade out across the label's side padding and 6px past its
-    // top and foot, no hard pad and no shadow (critic 4's L1 and L2); the night with the glass's light over it, that
-    // light the glass's size and in the glass's place, so the plate shows no box of its own
+    // top and foot, no hard pad and no shadow (critic 4's L1 and L2), and on a phone, where the label sits on its own
+    // lit track, 16px past the label all round (critic 5's #9: the neon stopped on its straight edges); the night with
+    // the glass's light over it, that light the glass's size and in the glass's place, so the plate shows no box of its
+    // own
     const plate = await label(page)
       .locator("[data-label-plate]")
       .evaluate((el) => {
@@ -689,7 +691,7 @@ test("the lens's label is always inside the lens, every line whole, at every wid
         };
       });
     expect(plate, example).toEqual({
-      edges: [6, 6, 0, 0],
+      edges: phone(page) ? [16, 16, 16, 16] : [6, 6, 0, 0],
       shadow: "none",
       mask: expect.stringMatching(/^linear-gradient\(.+\), linear-gradient\(.+\)$/),
       // Listed once a mask layer
@@ -927,7 +929,7 @@ test("the season's own offer takes the plain words' place at once; a track the r
   // both copies, one hidden, so the words read are the ones shown)
   await page.getByRole("button", { name: /^Round 5, / }).focus();
   await expect(offer).toHaveText(
-    phone(page) ? "How did Antonelli win the Canadian GP?" : "How did Antonelli win the 2026 Canadian Grand Prix?",
+    phone(page) ? "How did Antonelli win the Canadian GP?" : "How did Antonelli win the 2026 Canadian GP?",
     { useInnerText: true },
   );
   expect(await offer.evaluate((el) => [el.hasAttribute("data-seen"), getComputedStyle(el).animationName])).toEqual([
@@ -986,7 +988,7 @@ test("the ask box answers live through the engineer, only when asked", async ({ 
   await expect(page.locator("#ask").getByRole("link", { name: "Open the chat" })).toHaveAttribute("href", "/chat");
 });
 
-test("the engineer points back: an answer's races light their tracks, and a race name sends the lens there", async ({
+test("the engineer points back: an answer's races light their tracks as the rest fade, the lens goes to the first it names, and a race name sends it there", async ({
   page,
 }) => {
   await page.route("**/api/v1/chat", (route) => {
@@ -1005,8 +1007,10 @@ test("the engineer points back: an answer's races light their tracks, and a race
   await expect(vegas).toBeVisible();
   // Both races it names are lit on the map; "Norris" and "Verstappen" name none
   await expect(page.locator("[data-lit]")).toHaveCount(2);
-  // ...and the champion's wins step back, so only the answer's races glow (the craft pass, round 3, S3)
+  // ...and the champion's wins step back, so only the answer's races glow (the craft pass, round 3, S3), and every
+  // track's rings and line fade back under them (critic 5's #3)
   await expect(page.locator("[data-wins]")).toHaveCSS("opacity", "0");
+  await expect(page.locator("[data-day-tracks]")).toHaveCSS("opacity", "0.3");
   // Each in the page's own strokes: a thin glow in its race's colour under a heavier solid line, with no night
   // silhouette, blur or gradient under it (critic 4's L3: the old ones read as dark smudges)
   const looks = await page.locator("[data-lit]").evaluateAll((groups) =>
@@ -1028,12 +1032,11 @@ test("the engineer points back: an answer's races light their tracks, and a race
     for (const use of look.uses) expect([use.fill, use.stroke.includes("url(")]).toEqual(["none", false]);
   }
   await expect(page.locator("[data-map-field] filter, [data-map-field] radialGradient")).toHaveCount(0);
-  // Pointing at a race name sends the lens to its track (on a phone, scrolled into view) and offers its question
-  if (phone(page)) await vegas.click();
-  else await vegas.hover();
-  await expect(lensRound(page)).toHaveText(roundIs(21));
-  await expect(box(page)).toHaveAttribute("placeholder", "How did Verstappen win the 2026 Las Vegas Grand Prix?");
   if (phone(page)) {
+    // Pointing at a race name sends the lens to its track, scrolled into view, and offers its question
+    await vegas.click();
+    await expect(lensRound(page)).toHaveText(roundIs(21));
+    await expect(box(page)).toHaveAttribute("placeholder", "How did Verstappen win the 2026 Las Vegas GP?");
     await expect
       .poll(async () => {
         const [, y] = await trackMiddle(page, 20);
@@ -1042,14 +1045,25 @@ test("the engineer points back: an answer's races light their tracks, and a race
       })
       .toBe(true);
   } else {
-    // Leaving it lets the lens go: the field invites a follow-up again
+    // On a laptop the lens leaves the season's last race for the first race the answer names, Las Vegas, by itself
+    // (critic 5's #3: it labelled another race beside the answer), and the field's offer stays a follow-up: the lens
+    // moving on its own points at nothing
+    await expect(lensRound(page)).toHaveText(roundIs(21));
+    await expect(box(page)).toHaveAttribute("placeholder", "Ask a follow-up");
+    // Pointing at another race name sends it there and offers that race's question
+    await page.getByRole("log", { name: "Answers" }).getByRole("button", { name: "Brazilian GP" }).hover();
+    await expect(lensRound(page)).toHaveText(roundIs(20));
+    await expect(box(page)).toHaveAttribute("placeholder", "How did Norris win the 2026 Brazilian GP?");
+    // Leaving it lets the lens go back to the answer's first race: the field invites a follow-up again
     await page.mouse.move(5, 5);
     await expect(box(page)).toHaveAttribute("placeholder", "Ask a follow-up");
+    await expect(lensRound(page)).toHaveText(roundIs(21));
   }
-  // Put away, the answer takes its lit races with it, and the champion's wins come back
+  // Put away, the answer takes its lit races with it: the tracks and the champion's wins come back
   await page.getByRole("button", { name: "Hide the answer" }).click();
   await expect(page.locator("[data-lit]")).toHaveCount(0);
   await expect(page.locator("[data-wins]")).toHaveCSS("opacity", "1");
+  await expect(page.locator("[data-day-tracks]")).toHaveCSS("opacity", "1");
 });
 
 test("the ask box offers the question of the track the mouse rests on, and its own once the mouse leaves", async ({
@@ -1061,7 +1075,7 @@ test("the ask box offers the question of the track the mouse rests on, and its o
   await expect(box(page)).toHaveAttribute("placeholder", own);
   const [x, y] = await trackMiddle(page, 0);
   await page.mouse.move(x, y, { steps: 4 });
-  await expect(box(page)).toHaveAttribute("placeholder", "How did Russell win the 2026 Australian Grand Prix?");
+  await expect(box(page)).toHaveAttribute("placeholder", "How did Russell win the 2026 Australian GP?");
   // Up off the map (the first row's track): the lens goes back and so does the offer
   await page.mouse.move(x, 2, { steps: 4 });
   await expect(box(page)).toHaveAttribute("placeholder", own);
@@ -1163,13 +1177,28 @@ test("the ask box's field is two lines tall whatever it offers, and Ask is as ta
   };
   await check();
   if (phone(page)) return;
-  // Round 1's question (two lines in the box at 1440); the box keeps its height
+  // Round 1's question, its race named as the lens names it: one line in the box from 1100px (critic 5's #16: "…Grand /
+  // Prix?" left its last word alone on a second line); the box keeps its height
   const [x, y] = await trackMiddle(page, 0);
   await page.mouse.move(x, y, { steps: 4 });
-  await expect(box(page)).toHaveAttribute("placeholder", /Australian Grand Prix/);
+  await expect(box(page)).toHaveAttribute("placeholder", "How did Russell win the 2026 Australian GP?");
   expect((await sizes())?.box).toBeCloseTo(rest?.box ?? 0, 0);
   await check();
-  if ((page.viewportSize()?.width ?? 0) >= 1100) expect((await level())?.lines).toBe(2);
+  if ((page.viewportSize()?.width ?? 0) >= 1100) expect((await level())?.lines).toBe(1);
+  // The longest, round 16's, may take two lines: the box keeps its height, and the field and its mirror wrap pretty,
+  // so a second line never holds one word alone
+  const [x16, y16] = await trackMiddle(page, 15);
+  await page.mouse.move(x16, y16, { steps: 4 });
+  await expect(box(page)).toHaveAttribute("placeholder", "How did Verstappen win the 2026 Bahrain GP in Malaysia?");
+  expect((await sizes())?.box).toBeCloseTo(rest?.box ?? 0, 0);
+  await check();
+  const wraps = await page.locator("#ask").evaluate((el) =>
+    [el.querySelector("textarea"), el.querySelector("[data-field-text]")].map((e) => {
+      const s = e ? getComputedStyle(e) : null;
+      return s ? s.getPropertyValue("text-wrap-style") || s.getPropertyValue("text-wrap") : "";
+    }),
+  );
+  expect(wraps).toEqual(["pretty", "pretty"]);
 });
 
 // Critic 4 (L5): at 360px race week's question took three lines, the third cut by the clamp's ellipsis. On a phone the
@@ -1194,8 +1223,8 @@ test("on a phone the field offers a race's question in short, in two lines at 36
   const lines = () =>
     offer.evaluate((el) => new Set([...el.getClientRects()].filter((r) => r.width > 1).map((r) => Math.round(r.top))).size);
   const states = [
-    ["after-race-abu-dhabi", "2026-12-07T12:00:00Z", "How did Verstappen win the 2026 Abu Dhabi Grand Prix?", "How did Verstappen win the Abu Dhabi GP?"],
-    ["race-week-abu-dhabi", "2026-12-03T12:00:00Z", "What should I know before the 2026 Abu Dhabi Grand Prix?", "What should I know before the Abu Dhabi GP?"],
+    ["after-race-abu-dhabi", "2026-12-07T12:00:00Z", "How did Verstappen win the 2026 Abu Dhabi GP?", "How did Verstappen win the Abu Dhabi GP?"],
+    ["race-week-abu-dhabi", "2026-12-03T12:00:00Z", "What should I know before the 2026 Abu Dhabi GP?", "What should I know before the Abu Dhabi GP?"],
   ] as const;
   for (const [example, at, whole, short] of states) {
     await open(page, example, at);
@@ -1206,7 +1235,7 @@ test("on a phone the field offers a race's question in short, in two lines at 36
   // Race week's empty Ask sends the question whole: its year says which Abu Dhabi GP
   await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
   await expect.poll(() => asked.length).toBe(1);
-  expect(asked[0]?.message).toBe("What should I know before the 2026 Abu Dhabi Grand Prix?");
+  expect(asked[0]?.message).toBe("What should I know before the 2026 Abu Dhabi GP?");
 });
 
 // The craft pass, round 3 (L5): while an answer came, Ask went dark on the dark box and read as gone
@@ -1794,6 +1823,46 @@ test.describe("with motion", () => {
     // and it lands on the track pointed at (the label swaps once the glide slows)
     for (let i = 0; i < 60; i++) await page.clock.runFor(16);
     expect((await read(page)).round).toMatch(roundIs(6));
+  });
+
+  test("the lens holds the season's last race six seconds past the entrance, then the tour jumps to round 1, and its label is never cut by the rim", async ({
+    page,
+  }) => {
+    // A phone's lens follows the scroll: no tour
+    if (phone(page)) return;
+    test.setTimeout(90_000);
+    await load(page);
+    // 13.5 seconds of the page's clock, a frame every 50ms: how far the iris is open (the label's clip against the
+    // lens's radius), the label's opacity and the round it names
+    const frames: { open: number; label: number; round: string }[] = [];
+    for (let i = 0; i < 270; i++) {
+      await page.clock.runFor(50);
+      frames.push(
+        await page.evaluate(() => {
+          const label = document.querySelector<HTMLElement>("[data-lens-label]");
+          const r = (document.querySelector<HTMLElement>("[data-lens-glass]")?.offsetWidth ?? 0) / 2;
+          const clip = /circle\(([\d.]+)px/.exec(label?.style.clipPath ?? "")?.[1];
+          return {
+            open: r > 0 && clip ? Number(clip) / r : 0,
+            label: Number(label?.style.opacity || 0),
+            round: label?.querySelector("[data-round]")?.textContent ?? "",
+          };
+        }),
+      );
+    }
+    // The label comes in only once the lens is whole and goes before it shuts, so no frame shows it cut by the rim
+    // (critic 5's #6)
+    const cut = frames.findIndex((f) => f.label > 0.02 && f.open < 0.985);
+    expect(cut, `frame ${cut}: ${JSON.stringify(frames[cut])}`).toBe(-1);
+    // It first shows on the season's last race and stays, whole, through 10 seconds: the line's typing and rest
+    // (tourAt, about 4.7s here) and six seconds more (critic 5's #5: the tour's jump came as the entrance settled)
+    const first = frames.findIndex((f) => f.label > 0.98);
+    expect([first >= 0, first < 40]).toEqual([true, true]);
+    const held = frames.slice(first, 200);
+    expect(held.every((f) => roundIs(23).test(f.round) && f.label > 0.98 && f.open > 0.99)).toBe(true);
+    // Then it jumps to round 1 and shows there, whole
+    const landed = frames.findIndex((f, i) => i >= 200 && roundIs(1).test(f.round) && f.label > 0.98);
+    expect(landed, JSON.stringify(frames.slice(200).map((f) => [f.round.slice(0, 8), f.label, f.open.toFixed(2)]))).toBeGreaterThan(0);
   });
 });
 

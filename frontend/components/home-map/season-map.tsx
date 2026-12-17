@@ -103,6 +103,10 @@ interface Drawing {
 const LINE = 2.2;
 // The mouse lens tours the map after this long idle in the off-season; in race week and after a race it goes home
 const IDLE_MS = 3500;
+// After the entrance the lens holds its race this much longer before the off-season's tour moves on, so the page's
+// first picture stays still to be read (critic 5's #5: the tour's first step, the jump from the last round to the
+// first, came as the entrance settled, so the lens shut as soon as it had formed)
+const HERO_HOLD_MS = 6000;
 // A resting mouse or scroll settles the lens on a track after this long
 const REST_MS = 300;
 // The map's top margin on a laptop
@@ -132,6 +136,9 @@ const SPRING_PHONE = 30;
 const LABEL_SLOW = 420;
 const LABEL_OUT = 30;
 const LABEL_IN = 60;
+// The label comes in only once the iris is this far open, and the iris shuts for the tour's jump only once the label
+// is out, so no line is ever cut at the rim as the lens opens or shuts (critic 5's #6)
+const LABEL_OPEN = 0.99;
 // The lens comes on as an iris (the entrance, ENTRANCE in lib/season-map.ts): its ring settles in from 94%, and once
 // it's mostly there the night opens from the centre; for the tour's jump from the last round to the first it closes
 // the other way round, faster (time constants, ms), so it never fades through as a grey ghost
@@ -350,68 +357,77 @@ const DayMap = memo(function DayMap({
           <path key={t.round} id={`${uid}-t${t.round}`} d={t.d} />
         ))}
       </defs>
-      {/* The entrance's pings, under every ring, so each shows only once it has run out past its track's rings: a
-          ring the width of the widest growing out as it fades (its line under a chalk stroke, faded as one), as faint
-          as the widest, so it never runs out darker than the ring it leaves */}
-      {placed.map(({ c, t, box }, k) => {
-        const time = { animationDelay: `${pingAt(drawn[k] ?? k, rings.length)}ms`, animationDuration: `${ENTRANCE.ping}ms` };
-        const grow = (w: number) =>
-          ({ ...time, "--ping-from": `${px(c, w)}px`, "--ping-to": `${px(c, w + outer.w * (PING_REACH - 1))}px` }) as React.CSSProperties;
-        return (
-          <g
-            key={`ping-${t.round}`}
-            transform={place(c, box)}
-            fill="none"
-            strokeLinejoin="round"
-            className="animate-map-ping-fade motion-reduce:hidden"
-            style={time}
-          >
-            <use
-              href={`#${uid}-t${t.round}`}
-              className="animate-map-ping"
-              style={{ ...grow(outer.w + 0.9), stroke: "var(--color-map-line)" }}
-              strokeOpacity={outer.ink}
+      {/* Every track's rings and line, faded back while the open answer lights the races it names, so the map points
+          at what the engineer says and only those stand out (critic 5's #3: beside full-strength black lines, Red
+          Bull's lit navy read as unlit); they come back when it's put away */}
+      <g
+        data-day-tracks=""
+        data-dim={lit.length ? "" : undefined}
+        className="transition-opacity duration-300 ease-out data-dim:opacity-30 motion-reduce:transition-none"
+      >
+        {/* The entrance's pings, under every ring, so each shows only once it has run out past its track's rings: a
+            ring the width of the widest growing out as it fades (its line under a chalk stroke, faded as one), as faint
+            as the widest, so it never runs out darker than the ring it leaves */}
+        {placed.map(({ c, t, box }, k) => {
+          const time = { animationDelay: `${pingAt(drawn[k] ?? k, rings.length)}ms`, animationDuration: `${ENTRANCE.ping}ms` };
+          const grow = (w: number) =>
+            ({ ...time, "--ping-from": `${px(c, w)}px`, "--ping-to": `${px(c, w + outer.w * (PING_REACH - 1))}px` }) as React.CSSProperties;
+          return (
+            <g
+              key={`ping-${t.round}`}
+              transform={place(c, box)}
+              fill="none"
+              strokeLinejoin="round"
+              className="animate-map-ping-fade motion-reduce:hidden"
+              style={time}
+            >
+              <use
+                href={`#${uid}-t${t.round}`}
+                className="animate-map-ping"
+                style={{ ...grow(outer.w + 0.9), stroke: "var(--color-map-line)" }}
+                strokeOpacity={outer.ink}
+              />
+              <use href={`#${uid}-t${t.round}`} className="animate-map-ping" style={{ ...grow(outer.w), stroke: "var(--color-map-chalk)" }} />
+            </g>
+          );
+        })}
+        {rings.map(({ w, ink }, i) =>
+          placed.map(({ c, t, box }, k) => (
+            <g
+              key={`${i}-${t.round}`}
+              transform={place(c, box)}
+              fill="none"
+              strokeLinejoin="round"
+              className="animate-map-ring motion-reduce:animate-none"
+              // The widest ring is first in `rings`: it comes in last
+              style={{ animationDelay: `${ringAt(drawn[k] ?? k, rings.length - 1 - i)}ms`, animationDuration: `${ENTRANCE.ring}ms` }}
+            >
+              <use
+                href={`#${uid}-t${t.round}`}
+                style={{ stroke: "var(--color-map-line)" }}
+                strokeOpacity={ink}
+                strokeWidth={px(c, w + 0.9)}
+              />
+              <use href={`#${uid}-t${t.round}`} style={{ stroke: "var(--color-map-chalk)" }} strokeWidth={px(c, w)} />
+            </g>
+          )),
+        )}
+        {placed.map(({ c, t, track, box }, k) => (
+          <g key={t.round} transform={place(c, box)} fill="none" strokeLinejoin="round" strokeLinecap="round">
+            <path
+              d={t.d}
+              pathLength={1}
+              className="animate-map-draw [stroke-dasharray:1] [stroke-dashoffset:1] motion-reduce:animate-none motion-reduce:[stroke-dashoffset:0]"
+              style={{
+                stroke: dayInk(kind, track === parked, t),
+                animationDelay: `${lineAt(drawn[k] ?? k)}ms`,
+                animationDuration: `${ENTRANCE.draw}ms`,
+              }}
+              strokeWidth={px(c, lw)}
             />
-            <use href={`#${uid}-t${t.round}`} className="animate-map-ping" style={{ ...grow(outer.w), stroke: "var(--color-map-chalk)" }} />
           </g>
-        );
-      })}
-      {rings.map(({ w, ink }, i) =>
-        placed.map(({ c, t, box }, k) => (
-          <g
-            key={`${i}-${t.round}`}
-            transform={place(c, box)}
-            fill="none"
-            strokeLinejoin="round"
-            className="animate-map-ring motion-reduce:animate-none"
-            // The widest ring is first in `rings`: it comes in last
-            style={{ animationDelay: `${ringAt(drawn[k] ?? k, rings.length - 1 - i)}ms`, animationDuration: `${ENTRANCE.ring}ms` }}
-          >
-            <use
-              href={`#${uid}-t${t.round}`}
-              style={{ stroke: "var(--color-map-line)" }}
-              strokeOpacity={ink}
-              strokeWidth={px(c, w + 0.9)}
-            />
-            <use href={`#${uid}-t${t.round}`} style={{ stroke: "var(--color-map-chalk)" }} strokeWidth={px(c, w)} />
-          </g>
-        )),
-      )}
-      {placed.map(({ c, t, track, box }, k) => (
-        <g key={t.round} transform={place(c, box)} fill="none" strokeLinejoin="round" strokeLinecap="round">
-          <path
-            d={t.d}
-            pathLength={1}
-            className="animate-map-draw [stroke-dasharray:1] [stroke-dashoffset:1] motion-reduce:animate-none motion-reduce:[stroke-dashoffset:0]"
-            style={{
-              stroke: dayInk(kind, track === parked, t),
-              animationDelay: `${lineAt(drawn[k] ?? k)}ms`,
-              animationDuration: `${ENTRANCE.draw}ms`,
-            }}
-            strokeWidth={px(c, lw)}
-          />
-        </g>
-      ))}
+        ))}
+      </g>
       {/* The champion's wins step back while an answer lights its races, so only the answer's glow; they come back,
           without the entrance, when it's put away (the craft pass, round 3, S3) */}
       <g
@@ -749,6 +765,9 @@ export function SeasonMap({
   // The engineer's line's length, for the lens's first opening: a new line alone doesn't set the lens up again
   const charsRef = useRef(line.length);
   const cueRef = useRef(cue);
+  // The first race the open answer names: on a laptop the lens goes there and stays (null: none)
+  const named = lit[0] ?? null;
+  const namedRef = useRef(named);
   useEffect(() => {
     askRef.current = onAsk;
     pointRef.current = onPoint;
@@ -756,7 +775,8 @@ export function SeasonMap({
     openRef.current = onOpen;
     charsRef.current = line.length;
     cueRef.current = cue;
-  }, [onAsk, onPoint, hold, onOpen, line, cue]);
+    namedRef.current = named;
+  }, [onAsk, onPoint, hold, onOpen, line, cue, named]);
   // When the map first appeared: the entrance counts from here, so a new layout (a resize) doesn't start it again
   const born = useRef<number | null>(null);
 
@@ -1066,8 +1086,9 @@ export function SeasonMap({
       if (st.on) return;
       st.on = true;
       st.snap = st.lens.ap <= 0.01;
-      // The off-season's tour waits its idle from here, and never steps before the engineer's line is in (tourAt)
-      st.idleAt = Math.max(performance.now(), bornAt + tourAt(charsRef.current) - IDLE_MS);
+      // The off-season's tour waits its idle from here, and never steps before the engineer's line is in (tourAt) and
+      // the page's first picture has held (HERO_HOLD_MS)
+      st.idleAt = Math.max(performance.now(), bornAt + tourAt(charsRef.current) + HERO_HOLD_MS - IDLE_MS);
     };
     // Hold the lens on a track (a click, keyboard focus, a race name in the answer). The keyboard's lands at once, its
     // label with it, the lens open: nothing trails the keys
@@ -1258,6 +1279,7 @@ export function SeasonMap({
         lens.tx = at.x;
         lens.ty = at.y;
       } else if (st.locked == null) {
+        const answered = namedRef.current == null ? undefined : cellOf.get(namedRef.current);
         // A mouse resting over the tracks settles the lens on the nearest one
         if (st.pointer && t - st.pointer.at > REST_MS) {
           const k = nearestIndex(cells, st.pointer.x, st.pointer.y);
@@ -1271,6 +1293,13 @@ export function SeasonMap({
           st.idleAt = t;
           const k = cellOf.get(cueRef.current);
           if (k != null) goTo(k);
+        } else if (!st.pointer && answered != null) {
+          // An open answer that names races holds the lens on the first it names, so the lens, the words and the lit
+          // tracks tell one story (critic 5's #3: the lens labelled the race the tour had stopped on, beside an answer
+          // about another). The reader's mouse, a race name pointed at and a click's question still come first, and
+          // the field's offer stays the reader's (no report). The idle wait starts again once the answer goes
+          st.idleAt = t;
+          goTo(answered);
         } else if (!st.pointer && t - st.idleAt > IDLE_MS) {
           st.idleAt = t;
           if (state.kind === "off") {
@@ -1314,7 +1343,8 @@ export function SeasonMap({
       } else if (st.on && !st.jump) {
         lens.ring = approach(lens.ring, 1, dtMs, RING_IN);
         if (lens.ring > IRIS_AFTER) lens.ap = approach(lens.ap, 1, dtMs, IRIS_IN);
-      } else {
+      } else if (!st.jump || st.labelA <= 0.02) {
+        // For the jump the label goes first, and the iris shuts once it's out (LABEL_OPEN)
         lens.ap = approach(lens.ap, 0, dtMs, IRIS_OUT);
         if (lens.ap < RING_AFTER) lens.ring = approach(lens.ring, 0, dtMs, RING_OUT);
       }
@@ -1383,7 +1413,7 @@ export function SeasonMap({
         st.labelA = 1;
         st.snapLabel = false;
       } else {
-        const target = ready && lens.ap > 0.85 && (reduce || speed < LABEL_SLOW) ? 1 : 0;
+        const target = ready && !st.jump && lens.ap > LABEL_OPEN && (reduce || speed < LABEL_SLOW) ? 1 : 0;
         st.labelA = approach(st.labelA, target, dtMs, target > st.labelA ? LABEL_IN : LABEL_OUT);
       }
 
@@ -1577,11 +1607,13 @@ export function SeasonMap({
                     track like a sticker; round 2's laptop pad read as a tooltip). The night with the glass's own light
                     lined up over it (map-lens-plate), so only the lines go, not the light. Solid under the text, it fades
                     out across the label's side padding and 6px past its top and foot, so on a laptop it ends inside the
-                    8px between the label and its track; clipped to the lens with the label */}
+                    8px between the label and its track. On a phone, where the label sits on its own lit track, it
+                    reaches 16px past the label all round and fades over that, so the neon fades out towards the words
+                    instead of stopping on a straight edge (critic 5's #9); clipped to the lens with the label */}
                 <div
                   aria-hidden="true"
                   data-label-plate=""
-                  className="map-lens-plate absolute inset-x-0 -inset-y-1.5 -z-10 [mask-composite:intersect] [mask-image:linear-gradient(to_right,transparent,black_8px,black_calc(100%-8px),transparent),linear-gradient(to_bottom,transparent,black_6px,black_calc(100%-6px),transparent)]"
+                  className="map-lens-plate absolute inset-x-0 top-[calc(-1*var(--plate-y))] bottom-[calc(-1*var(--plate-y))] -z-10 [--plate-y:6px] [mask-composite:intersect] [mask-image:linear-gradient(to_right,transparent,black_8px,black_calc(100%-8px),transparent),linear-gradient(to_bottom,transparent,black_6px,black_calc(100%-6px),transparent)] max-[760px]:-inset-x-4 max-[760px]:[--plate-y:16px] max-[760px]:[mask-image:linear-gradient(to_right,transparent,black_20px,black_calc(100%-20px),transparent),linear-gradient(to_bottom,transparent,black_16px,black_calc(100%-16px),transparent)]"
                 />
                 <LabelLines
                   track={shownTrack}

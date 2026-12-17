@@ -724,15 +724,17 @@ describe("the words", () => {
   const [aus, , qatar] = mapTracks(RACES);
 
   it("asks how the winner won, or about the race ahead", () => {
-    expect(trackQuestion(aus)).toBe("How did Russell win the 2026 Australian Grand Prix?");
-    expect(trackQuestion(qatar)).toBe("What should I know before the 2026 Qatar Grand Prix?");
+    expect(trackQuestion(aus)).toBe("How did Russell win the 2026 Australian GP?");
+    expect(trackQuestion(qatar)).toBe("What should I know before the 2026 Qatar GP?");
+    // The race as the lens names it, so the question fits the field's line on a laptop (critic 5's #16)
+    for (const t of mapTracks(RACES)) expect(trackQuestion(t)).toMatch(/^(How did \S+ win|What should I know before) the \d{4} .+ GP( in .+)?\?$/);
   });
 
   it("shortens a track's question for a phone's field, and leaves every other offer as it is", () => {
     expect(shortQuestion(trackQuestion(aus))).toBe("How did Russell win the Australian GP?");
     expect(shortQuestion(trackQuestion(qatar))).toBe("What should I know before the Qatar GP?");
-    expect(shortQuestion("How did Verstappen win the 2026 Abu Dhabi Grand Prix?")).toBe("How did Verstappen win the Abu Dhabi GP?");
-    expect(shortQuestion("What should I know before the 2026 Bahrain Grand Prix in Malaysia?")).toBe(
+    expect(shortQuestion("How did Verstappen win the 2026 Abu Dhabi GP?")).toBe("How did Verstappen win the Abu Dhabi GP?");
+    expect(shortQuestion("What should I know before the 2026 Bahrain GP in Malaysia?")).toBe(
       "What should I know before the Bahrain GP in Malaysia?",
     );
     // The off-season's title question, the follow-up, the plain words and a question the page didn't write
@@ -855,11 +857,11 @@ describe("the words", () => {
     const chips = ["Who won the 2026 Abu Dhabi Grand Prix?", "Who scored points?"];
     const won = { ...abuDhabi, winner: { surname: "Verstappen", team: "Red Bull", teamRef: "red_bull" } };
     expect(askPlaceholder({ kind: "after", raceId: 1388 }, won, chips)).toBe(
-      "How did Verstappen win the 2026 Abu Dhabi Grand Prix?",
+      "How did Verstappen win the 2026 Abu Dhabi GP?",
     );
     const week = { kind: "week" as const, season: 2026, circuit: "Yas Marina Circuit", raceStart: "2026-12-06T13:00:00Z", phase: "countdown" as const, stale: false };
     expect(askPlaceholder(week, abuDhabi, ["When does the race start?"])).toBe(
-      "What should I know before the 2026 Abu Dhabi Grand Prix?",
+      "What should I know before the 2026 Abu Dhabi GP?",
     );
     expect(askPlaceholder({ kind: "off", season: 2026 }, null, ["How did Antonelli win the 2026 title?"])).toBe(
       "How did Antonelli win the 2026 title?",
@@ -1106,10 +1108,10 @@ describe("engineerLine", () => {
     const ahead = engineerLine([title], unrun, unrun[1]);
     expect(ahead.text).toBe("Antonelli is champion: 111 points clear. Click the\u00a0Chinese\u00a0GP to ask me what to expect.");
     expect(ahead.phoneText).toBe("Antonelli is champion: 111 points clear. Tap the\u00a0Chinese\u00a0GP to ask me what to expect.");
-    expect(trackQuestion(unrun[1])).toBe("What should I know before the 2026 Chinese Grand Prix?");
+    expect(trackQuestion(unrun[1])).toBe("What should I know before the 2026 Chinese GP?");
     const after = engineerLine([title], run, run[1]);
     expect(after.text).toBe("Antonelli is champion: 111 points clear. Click the\u00a0Chinese\u00a0GP to ask me how it was won.");
-    expect(trackQuestion(run[1])).toBe("How did Russell win the 2026 Chinese Grand Prix?");
+    expect(trackQuestion(run[1])).toBe("How did Russell win the 2026 Chinese GP?");
   });
 
   it("is the invitation alone with no line, and the line alone with no tracks", () => {
