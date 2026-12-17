@@ -46,11 +46,13 @@ function RaceName({
 /**
  * The latest question and the engineer's answer, on the ask box's dark material at every size: on a laptop in the
  * headline's place, on a surface that butts the box (`page`: the question in display type as its header, in line with
- * the box's, the answer at 18px in one column), so the box reads as widening to answer where you asked and covers no
- * track (the craft pass, round 3, S2); under 1100px inside the box itself (`box`). The question stays pinned while the
- * answer scrolls under it, from its first line (it never follows the stream down); only while there's more below does
- * a fade at the foot and a chevron say so. The races it names point at their tracks on the map (`segments`, from the
- * page's `raceNamer`).
+ * the box's, the answer at speech size in one column 60ch wide, Hide at the surface's top right), so the box reads as
+ * widening to answer where you asked and covers no track (the craft pass, round 3, S2); under 1100px inside the box
+ * itself (`box`). An answer longer than the box's height marks the surface tall (`data-tall`), which takes it down to
+ * the page's foot (his pick, round 5: (b2)) until the next question. The question stays pinned while the answer
+ * scrolls under it, from its first line (it never follows the stream down); only while there's more below does a fade
+ * at the foot and a chevron say so. The races it names point at their tracks on the map (`segments`, from the page's
+ * `raceNamer`).
  */
 export function Answer({
   messages,
@@ -75,18 +77,27 @@ export function Answer({
   const { question, answer } = lastExchange(messages);
   const scroller = useRef<HTMLDivElement>(null);
 
-  // A new question shows from its top
+  // A new question shows from its top, at the box's height: the mark below takes it down again if it needs the room
   const asked = question?.id;
-  useEffect(() => {
-    if (scroller.current) scroller.current.scrollTop = 0;
-  }, [asked]);
-
-  // The fade at the foot shows only while there's more below; written straight to the element (no render)
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
+    el.scrollTop = 0;
+    el.closest("[data-answer-surface]")?.removeAttribute("data-tall");
+  }, [asked]);
+
+  // The fade at the foot shows only while there's more below; written straight to the elements (no render). On a
+  // laptop an answer longer than the box's height marks its surface tall the first time it overflows, and the mark
+  // stays till the next question: cleared here, the grown room holding the rest would read as fitting, shrink and
+  // overflow again
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const surface = el.closest<HTMLElement>("[data-answer-surface]");
     const mark = () => {
-      el.dataset.more = String(el.scrollHeight - el.scrollTop - el.clientHeight > 2);
+      const over = el.scrollHeight - el.clientHeight;
+      el.dataset.more = String(over - el.scrollTop > 2);
+      if (surface && over > 2 && !surface.hasAttribute("data-tall")) surface.dataset.tall = "";
     };
     mark();
     el.addEventListener("scroll", mark, { passive: true });
@@ -116,8 +127,9 @@ export function Answer({
       className={cn(
         "group/answer relative flex min-h-0 flex-col",
         page
-          ? // One reading column, its Hide at the column's top right
-            "h-full max-w-[68ch]"
+          ? // The surface's whole width, so Hide sits at its top right and the scroller spans it (its ring, its fade and
+            // the chevron with it); only the text keeps to one column
+            "h-full"
           : // On a short phone the answers get shorter, so the lens and its label keep their room above the box (32px
             // less than before the field's second line and the headline's room for its descenders: the podium's label
             // clears the box by about 8px at 740 and 844 tall, 28px at 900)
@@ -167,9 +179,11 @@ export function Answer({
             waiting line and the answer are two nodes (their keys): one node for both carried the waiting line's grey
             into the answer under reduced motion, whose 0.01ms transitions on every property (globals.css) hold a
             changed colour at its old value until the next frame, and a still page may draw none */}
-        <div className="min-w-0">
+        {/* On a laptop the answer is at speech size by window (18px up to 1295px wide, 20 at 1440, 22 from 1583: critic
+            4's change 2), one column 60ch wide in its own size (about 70 characters a line); the alert keeps its 16px */}
+        <div className={cn("min-w-0", page && "max-w-[60ch] text-[clamp(18px,1.39vw,22px)]")}>
           {waiting ? (
-            <p key="waiting" className={cn("flex items-center gap-2.5 text-pw-muted", page ? "text-[18px]" : "text-[16px]")}>
+            <p key="waiting" className={cn("flex items-center gap-2.5 text-pw-muted", !page && "text-[16px]")}>
               <WaveformIndicator isAnimating className="h-4 w-[31px] text-pw-red-text" />
               Transmitting…
             </p>
@@ -178,7 +192,7 @@ export function Answer({
               key="said"
               className={cn(
                 "whitespace-pre-line break-words",
-                page ? "text-[18px] leading-[1.5] text-pw-text" : "text-[16px] leading-relaxed text-pw-text",
+                page ? "leading-[1.5] text-pw-text" : "text-[16px] leading-relaxed text-pw-text",
               )}
             >
               {lost
@@ -199,7 +213,7 @@ export function Answer({
           )}
         </div>
       </div>
-      {/* More below: with the fade, a chevron at the column's foot, only while there's more to scroll */}
+      {/* More below: with the fade, a chevron at the foot's right (on a laptop the surface's), only while there's more to scroll */}
       <ChevronDown
         aria-hidden="true"
         strokeWidth={2.4}

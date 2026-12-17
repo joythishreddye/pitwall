@@ -366,10 +366,11 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   "Click the Abu Dhabi GP to ask me what to expect." before it, "…to ask me how it was won." after. Else any track:
   "Click any track to ask me how that race was won." once every track has a winner, "…to ask me about that race."
   before ("Tap" on a phone or a tablet without a fine pointer). Two lines in the box at every laptop size. From
-  1100px, while an answer is open beside the box, the line keeps its room unseen and a quieter line in `pw-muted` at
-  the same size says what's next in its place ("Ask me more, or click another track."), so the box keeps its height
-  and its room isn't a dead band (round 3, U5). It waits till the answer is in: beside a waiting or failed answer it
-  said two things at once (round 4, critic 4). Screen readers hear the line whole, as "Your AI race engineer: …".
+  1100px, while an answer is open beside the box, the line keeps its room unseen and a smaller line (Barlow 500, 17px,
+  `pw-muted`) at the foot of that room, just over the field, says what's next ("Ask me more, or click another
+  track."), so the box keeps its height and its room isn't a dead band (round 3, U5; round 5: at the line's size and
+  top it sat level with the answer's first line and read as a second answer). It waits till the answer is in: beside
+  a waiting or failed answer it said two things at once (round 4, critic 4). Screen readers hear the line whole, as "Your AI race engineer: …".
   Off-season "The 2026 season, track by track." over "Antonelli is the 2026 champion. Click any track to ask me how
   that race was won."; race week "Abu Dhabi, this Sunday." over its TITLE line ("Antonelli is champion: 111 points
   clear. Click the Abu Dhabi GP to ask me what to expect."); after a race the briefing's title ("Verstappen wins in
@@ -413,11 +414,17 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   the map never moves, and a `map-ink` surface covers the band from its left edge (40px in) to the box, butting
   it, so the box reads as widening left to answer where you asked. Its header is the question, in a 36px row in line
   with the box's, in Barlow Condensed 800 (`clamp(22px, 1.65vw, 26px)`, line height 1.05, white, one line where it
-  fits and two at most), over the answer in Barlow 18px at line height 1.5 (about 6 lines at 1440) in one column at most 68ch wide
-  with Hide (x) at its top right; no chip of its own (the box's names the speaker). It covers no track. The answer
-  scrolls under its pinned question from its first line (it never follows the stream down); only while there's more
-  below, a 40px fade at the foot and a chevron say so; a waveform and "Transmitting…" while it starts; Hide (x) or
-  Escape brings the headline back. Under 1100px the answer opens inside the ask box (at most 300px on a tablet,
+  fits and two at most), over the answer at speech size, Barlow `clamp(18px, 1.39vw, 22px)` (18px up to 1295px wide,
+  20 at 1440, 22 from 1583) at line height 1.5, in one column at most 60ch wide in its own size (about 70 characters a
+  line), with Hide (x) at the surface's top right; no chip of its own (the box's names the speaker). Its alert stays
+  16px. It covers no track. While the answer fits, the surface is as tall as the box (waiting, a failure, "No answer
+  came back", a short answer). An answer longer than that takes the band's foot too (round 5, his pick (b2)): the
+  surface reaches down to the band's bottom edge, the page's foot on a laptop (6.2 lines at 1440 in race week, 6.7
+  under a one-line question), and the box's dark is painted down with it (painted only: the box keeps its height), so
+  the bottom reads as one slab with no strip of paper under the box. Its top, the box, the map and the lens don't
+  move; it stays down till the next question. The answer scrolls under its pinned question from its first line (it
+  never follows the stream down); only while there's more below, a 40px fade at the foot and a chevron at its right
+  say so; a waveform and "Transmitting…" while it starts; Hide (x) or Escape brings the headline back. Under 1100px the answer opens inside the ask box (at most 300px on a tablet,
   shorter on a short phone).
 
 ## Checks

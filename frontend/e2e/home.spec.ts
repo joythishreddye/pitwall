@@ -258,6 +258,8 @@ test("while the engineer thinks, the lens's rim pulses red, and it stops when th
   // waiting answer said two things at once); on a laptop it does once the answer is in
   const next = page.locator("#ask [data-follow-up]");
   await expect(next).toHaveCount(0);
+  // From 1100px the waiting answer keeps to the box's height
+  if ((page.viewportSize()?.width ?? 0) >= 1100) await expectBoxHeight(page, "waiting");
   // Under reduced motion (these tests' default) it holds steady; with motion it pulses
   expect(await wait.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -265,7 +267,10 @@ test("while the engineer thinks, the lens's rim pulses red, and it stops when th
   release();
   await expect(page.getByRole("log", { name: "Answers" })).toContainText("the last stint");
   await expect(wait).toHaveCount(0);
-  if ((page.viewportSize()?.width ?? 0) >= 1100) await expect(next).toBeVisible();
+  if ((page.viewportSize()?.width ?? 0) >= 1100) {
+    await expect(next).toBeVisible();
+    await expectBoxHeight(page, "a short answer");
+  }
 });
 
 test("an answer put away while the engineer thinks takes the rim's pulse with it", async ({ page }) => {
@@ -299,7 +304,10 @@ test("after a failed ask the question waits in the field with Retry, and an empt
   const answers = page.getByRole("log", { name: "Answers" });
   await expect(answers.getByRole("alert")).toContainText("Can't reach PitWall's race engineer");
   await expect(answers).not.toContainText("No answer came back");
-  if (wide) await expect(next).toHaveCount(0);
+  if (wide) {
+    await expect(next).toHaveCount(0);
+    await expectBoxHeight(page, "a failure");
+  }
   await box(page).fill("");
   await expect(box(page)).toHaveValue("");
   await expect(send).toHaveText("Ask");
@@ -320,8 +328,11 @@ test("a reload while the engineer answers keeps the question and says no answer 
   await expect(page.locator("[data-map-field] svg").first()).toBeVisible();
   await expect(answers).toContainText("Who won in Monaco?");
   await expect(answers).toContainText("No answer came back. Try asking again.");
-  // One message: from 1100px the box doesn't invite the next question beside it
-  if ((page.viewportSize()?.width ?? 0) >= 1100) await expect(page.locator("#ask [data-follow-up]")).toHaveCount(0);
+  // One message: from 1100px the box doesn't invite the next question beside it, and the surface keeps its height
+  if ((page.viewportSize()?.width ?? 0) >= 1100) {
+    await expect(page.locator("#ask [data-follow-up]")).toHaveCount(0);
+    await expectBoxHeight(page, "no answer came back");
+  }
 });
 
 test("on a phone a long question keeps to two lines over its answer, so the answer still has room", async ({ page }) => {
@@ -1217,7 +1228,7 @@ test("while an answer comes, Ask stays red and carries the engineer's equalizer,
 // of answer at 1440 (S3). Round 3 (S2): the answer landed on the light page, away from the box it was asked in, so it
 // opens on the box's dark material, butting the box, at 18px (about six lines at 1440)
 // The craft pass, round 3 (U5): with an answer open beside it, the box's line room read as a dead band
-test("on a laptop, while an answer is open, a quieter line in the box says what's next, in the line's room", async ({
+test("on a laptop, while an answer is open, a quieter line in the box says what's next, at the foot of the line's room", async ({
   page,
 }) => {
   if ((page.viewportSize()?.width ?? 0) < 1100) return;
@@ -1236,21 +1247,32 @@ test("on a laptop, while an answer is open, a quieter line in the box says what'
     // The line's room (kept unseen) and the follow-up's shown words, as laid out
     const room = [...b.querySelectorAll("[data-line-sizer]")].find((s) => s.getClientRects().length > 0);
     const shown = [...b.querySelectorAll("[data-follow-up] > span")].find((s) => s.getClientRects().length > 0);
-    if (!room || !shown) return null;
-    const top = (n: Node) => {
+    const next = b.querySelector("[data-follow-up]");
+    if (!room || !shown || !next) return null;
+    const lines = (n: Node) => {
       const r = document.createRange();
       r.selectNodeContents(n);
-      return r.getClientRects()[0]?.top ?? 0;
+      return [...r.getClientRects()].filter((x) => x.width > 1);
     };
+    const [said, held] = [lines(shown), lines(room)];
+    const roomBox = next.parentElement?.getBoundingClientRect();
     return {
-      offset: top(shown) - top(room),
-      sizes: [getComputedStyle(shown).fontSize, getComputedStyle(room).fontSize],
+      lines: new Set(said.map((x) => Math.round(x.top))).size,
+      // The words' foot against the room's last line's foot, and the line's box against the room's
+      foot: Math.max(...said.map((x) => x.bottom)) - Math.max(...held.map((x) => x.bottom)),
+      boxFoot: next.getBoundingClientRect().bottom - (roomBox?.bottom ?? 0),
+      sizes: [parseFloat(getComputedStyle(shown).fontSize), parseFloat(getComputedStyle(room).fontSize)],
       room: getComputedStyle(room).visibility,
       height: b.getBoundingClientRect().height,
     };
   });
-  expect(Math.abs(m?.offset ?? 99)).toBeLessThanOrEqual(1);
-  expect(m?.sizes[0]).toBe(m?.sizes[1]);
+  // Round 5: one smaller line at the foot of the room, just over the field it invites (level with the answer's first
+  // line, it read as a second answer)
+  expect(m?.lines).toBe(1);
+  expect(Math.abs(m?.boxFoot ?? 99)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(m?.foot ?? 99)).toBeLessThanOrEqual(1);
+  expect(m?.sizes[0]).toBe(17);
+  expect(m?.sizes[0]).toBeLessThan(m?.sizes[1] ?? 0);
   expect(m?.room).toBe("hidden");
   expect(Math.abs((m?.height ?? 0) - before)).toBeLessThanOrEqual(0.5);
   // Hide brings the engineer's line back
@@ -1289,17 +1311,18 @@ test("in the ask box the engineer's line is two lines at most at every laptop si
   }
 });
 
-test("on a laptop the answer opens on the box's dark material beside it: its question on one line where it fits, Hide at its top right, 18px", async ({
+test("on a laptop the answer opens on the box's dark material beside it: its question on one line where it fits, Hide at its zone's top right, at speech size", async ({
   page,
 }) => {
   if ((page.viewportSize()?.width ?? 0) < 1100) return;
   await longAnswers(page);
   // Race week's question is the longest the fixtures offer. Since round 5 the surface ends at the box centred with the
-  // headline (his pick (a): 591px wide in race week at 1440), so it takes two lines, the most DESIGN.md allows, and
-  // the answer still shows over 5; after a race the question fits one line
+  // headline (his pick (a): 591px wide in race week at 1440), so it takes two lines, the most DESIGN.md allows; after a
+  // race the question fits one line. The answer is long, so the surface reaches the page's foot (his pick, round 5:
+  // (b2)) and shows at least 6 lines at speech size under a two-line question, 6.5 under one
   for (const [example, at, most, least] of [
-    ["race-week-abu-dhabi", "2026-12-03T12:00:00Z", 2.5, 5.25],
-    ["after-race-abu-dhabi", "2026-12-07T12:00:00Z", 1.5, 5.5],
+    ["race-week-abu-dhabi", "2026-12-03T12:00:00Z", 2.5, 6],
+    ["after-race-abu-dhabi", "2026-12-07T12:00:00Z", 1.5, 6.5],
   ] as const) {
     await open(page, example, at);
     await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
@@ -1317,30 +1340,49 @@ test("on a laptop the answer opens on the box's dark material beside it: its que
       const box = document.getElementById("ask");
       const band = document.querySelector("[data-words]");
       if (!h2 || !hide || !scroller || !p || !surface || !box || !band) return null;
-      const [q, x, a] = [h2.getBoundingClientRect(), hide.getBoundingClientRect(), p.getBoundingClientRect()];
-      const [s, b] = [surface.getBoundingClientRect(), box.getBoundingClientRect()];
+      const [q, x] = [h2.getBoundingClientRect(), hide.getBoundingClientRect()];
+      const [s, b, w] = [surface.getBoundingClientRect(), box.getBoundingClientRect(), band.getBoundingClientRect()];
       const ps = getComputedStyle(p);
-      const bandLeft = band.getBoundingClientRect().left + parseFloat(getComputedStyle(band).paddingLeft);
+      const bandLeft = w.left + parseFloat(getComputedStyle(band).paddingLeft);
       return {
-        hideRight: x.right - a.right,
+        // Hide in the surface's top right corner, the question's row level with it
+        hide: [s.right - x.right, x.top - s.top],
         hideTop: x.top - q.top,
         questionLines: q.height / parseFloat(getComputedStyle(h2).fontSize),
-        size: ps.fontSize,
+        size: parseFloat(ps.fontSize),
+        speech: Math.min(22, Math.max(18, innerWidth * 0.0139)),
+        // The text's column: 60 of its own zeros wide at most (60ch in the answer's size, not the page's 16px)
+        measure: (() => {
+          const col = p.parentElement;
+          if (!col) return 0;
+          const zero = document.createElement("span");
+          zero.textContent = "0";
+          col.append(zero);
+          const w = zero.getBoundingClientRect().width;
+          zero.remove();
+          return parseFloat(getComputedStyle(col).maxWidth) / w;
+        })(),
         leading: parseFloat(ps.lineHeight) / parseFloat(ps.fontSize),
         lines: scroller.clientHeight / parseFloat(ps.lineHeight),
-        // The surface butts the box, as tall as it, in its colour: one dark band from the band's left edge (his pick,
-        // round 5: the box stays where it is, centred with the headline, and the answer takes the band left of it)
-        seam: [b.left - s.right, b.top - s.top, b.bottom - s.bottom, s.left - bandLeft],
+        // The surface butts the box, in its colour: one dark band from the band's left edge (his pick, round 5: the
+        // box stays where it is, centred with the headline, and the answer takes the band left of it), reaching the
+        // band's bottom edge while the answer is long
+        seam: [b.left - s.right, b.top - s.top, w.bottom - s.bottom, s.left - bandLeft],
         colours: [getComputedStyle(surface).backgroundColor, getComputedStyle(box).backgroundColor],
         text: [getComputedStyle(h2).color, ps.color],
       };
     });
-    // Hide overhangs the column by 10px and the scroller keeps 8px on its right
-    expect(m?.hideRight).toBeGreaterThanOrEqual(0);
-    expect(m?.hideRight).toBeLessThanOrEqual(30);
+    // Hide's 44px target reaches 10px into the surface's padding on its right and sits 8px from its top
+    expect(m?.hide[0]).toBeGreaterThanOrEqual(0);
+    expect(m?.hide[0]).toBeLessThanOrEqual(12);
+    expect(m?.hide[1]).toBeGreaterThanOrEqual(0);
+    expect(m?.hide[1]).toBeLessThanOrEqual(12);
     expect(m?.hideTop).toBeLessThanOrEqual(0);
     expect(m?.questionLines, example).toBeLessThan(most);
-    expect(m?.size).toBe("18px");
+    // 20px at 1440 (the clamp: 18px up to 1295px wide, 22 from 1583)
+    expect(Math.abs((m?.size ?? 0) - (m?.speech ?? 99))).toBeLessThanOrEqual(0.05);
+    expect(m?.size ?? 0).toBeGreaterThan(19.9);
+    expect(m?.measure ?? 0).toBeCloseTo(60, 0);
     expect(m?.leading).toBeCloseTo(1.5, 2);
     expect(m?.lines, example).toBeGreaterThanOrEqual(least);
     for (const gap of m?.seam ?? [1]) expect(Math.abs(gap), example).toBeLessThanOrEqual(0.5);
@@ -1781,6 +1823,147 @@ async function longAnswers(page: Page) {
     });
   });
 }
+
+/**
+ * On a laptop, the open answer's surface and the box's dark painted under the box (his pick, round 5: (b2)), against
+ * the box and the band's bottom edge, in the window's px. `foot` is null while the box's dark isn't painted down.
+ */
+function answerFoot(page: Page) {
+  return page.evaluate(() => {
+    const surface = document.querySelector("[data-answer-surface]");
+    const box = document.getElementById("ask");
+    const band = document.querySelector("[data-words]");
+    const foot = box?.querySelector(":scope > [data-box-foot]");
+    if (!surface || !box || !band || !foot) return null;
+    const [s, b, f] = [surface.getBoundingClientRect(), box.getBoundingClientRect(), foot.getBoundingClientRect()];
+    return {
+      surface: [s.left, s.top, s.right, s.bottom],
+      box: [b.left, b.top, b.right, b.bottom],
+      bandBottom: band.getBoundingClientRect().bottom,
+      foot: f.height > 0 ? [f.left, f.top, f.right, f.bottom] : null,
+      footColour: getComputedStyle(foot).backgroundColor,
+      boxColour: getComputedStyle(box).backgroundColor,
+      tall: surface.hasAttribute("data-tall"),
+    };
+  });
+}
+
+/**
+ * The surface keeps to the box's height (waiting, a failure, no answer, a short one): not marked tall, its bottom on
+ * the box's, no dark painted under the box. Polled: under reduced motion every property takes a 0.01ms transition
+ * (globals.css), so in the frame a surface goes back to the box's height it still has its old bottom.
+ */
+async function expectBoxHeight(page: Page, what: string) {
+  await expect
+    .poll(
+      async () => {
+        const m = await answerFoot(page);
+        return m && [m.tall, Math.abs((m.surface[3] ?? 0) - (m.box[3] ?? 99)) <= 0.5, m.foot === null];
+      },
+      { message: what },
+    )
+    .toEqual([false, true, true]);
+}
+
+test("on a laptop an answer that fits keeps to the box's height, and a longer one reaches the page's foot while the box and the map stay put", async ({
+  page,
+}) => {
+  // Critic 4's change 2, with his pick (round 5: (b2), 20px): the room the bigger type needs comes from the band's
+  // foot, the box's dark going down with the answer, so the bottom reads as one slab; the box, the map and the lens
+  // never move
+  if ((page.viewportSize()?.width ?? 0) < 1100) return;
+  await page.route("**/api/v1/chat", (route) => {
+    const asked = String((route.request().postDataJSON() as { message?: string }).message ?? "");
+    const said = asked.includes("whole story")
+      ? "The race came down to the last stint and the tyres. ".repeat(24)
+      : "Antonelli won it by 40 points.";
+    const events = [{ type: "token", data: said }, { type: "done" }];
+    return route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""),
+    });
+  });
+  const answers = page.getByRole("log", { name: "Answers" });
+  const send = page.locator("#ask button[type='submit']");
+  const paths = page.locator('[data-map-field] path[pathLength="1"]');
+  const places = () =>
+    paths.evaluateAll((ps) =>
+      ps.map((p) => {
+        const b = p.getBoundingClientRect();
+        return [b.x, b.y, b.width, b.height].map(Math.round);
+      }),
+    );
+  // The long answer has taken the room: the surface at the band's bottom edge, the box's dark painted down too
+  const reached = async () => {
+    const m = await answerFoot(page);
+    return !!m?.foot && Math.abs((m.surface[3] ?? 0) - m.bandBottom) <= 0.5;
+  };
+  for (const [width, height] of [[1440, 900], [1280, 720]] as const) {
+    await page.setViewportSize({ width, height });
+    await open(page, "off-season-2026", "2026-12-13T18:00:00Z");
+    const where = `${width}x${height}`;
+    // A short answer: the surface as tall as the box
+    await send.click();
+    await expect(answers).toContainText("Antonelli won it by 40 points.");
+    await expectBoxHeight(page, `${where}, short`);
+    const short = await answerFoot(page);
+    // The map's re-measure waits for its size to rest (200ms), and the lens glides
+    await page.waitForTimeout(1000);
+    const tracks = await places();
+    // A long one reaches the band's bottom edge, and so does the box's dark under the box, in the box's colour and
+    // width; the surface's top, the box and every track stay put
+    await box(page).fill("Tell me the whole story");
+    await send.click();
+    await expect(answers).toContainText("the last stint");
+    // Polled: under reduced motion every property takes a 0.01ms transition (globals.css), so the first frame after the
+    // mark still has the surface's old bottom
+    await expect.poll(() => reached(), { message: where }).toBe(true);
+    const long = await answerFoot(page);
+    const [s0, s1, b0, b1] = [short?.surface ?? [], long?.surface ?? [], short?.box ?? [], long?.box ?? []];
+    expect(Math.abs((s1[3] ?? 0) - (long?.bandBottom ?? 99)), where).toBeLessThanOrEqual(0.5);
+    for (const i of [0, 1, 2]) expect(Math.abs((s1[i] ?? 0) - (s0[i] ?? 99)), where).toBeLessThanOrEqual(0.5);
+    for (const i of [0, 1, 2, 3]) expect(Math.abs((b1[i] ?? 0) - (b0[i] ?? 99)), where).toBeLessThanOrEqual(0.5);
+    const f = long?.foot ?? [];
+    expect(
+      [f[0] - b1[0], f[1] - b1[3], f[2] - b1[2], f[3] - (long?.bandBottom ?? 0)].map((d) => Math.abs(d) <= 0.5),
+      where,
+    ).toEqual([true, true, true, true]);
+    expect(long?.footColour, where).toBe(long?.boxColour);
+    // The surface reached down by the band's foot (40px from 1334px wide, 38 at 1280)
+    expect((s1[3] ?? 0) - (s0[3] ?? 0), where).toBeGreaterThanOrEqual(37);
+    await page.waitForTimeout(1000);
+    expect(await places(), where).toEqual(tracks);
+    // A click on a track flashes the box's edge (with motion): round the box and its dark painted down, so no red edge
+    // crosses the slab
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await clickTrack(page, 2);
+    const flash = await page.locator("#ask > [data-ask-flash]").evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return [r.top, r.bottom];
+    });
+    expect(Math.abs((flash[0] ?? 0) - (b1[1] ?? 99)), where).toBeLessThanOrEqual(0.5);
+    expect(Math.abs((flash[1] ?? 0) - (long?.bandBottom ?? 99)), where).toBeLessThanOrEqual(0.5);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    // The next question starts at the box's height again, and so does one after Hide
+    await box(page).fill("And in short?");
+    await send.click();
+    await expect(answers).toContainText("Antonelli won it by 40 points.");
+    await expectBoxHeight(page, `${where}, a short follow-up`);
+    await box(page).fill("Tell me the whole story");
+    await send.click();
+    await expect(answers).toContainText("the last stint");
+    await expect.poll(() => reached(), { message: where }).toBe(true);
+    await page.getByRole("button", { name: "Hide the answer" }).click();
+    await expect(answers).toHaveCount(0);
+    await box(page).fill("And in short?");
+    await send.click();
+    await expect(answers).toContainText("Antonelli won it by 40 points.");
+    await expectBoxHeight(page, `${where}, after Hide`);
+    // The next window's page starts without this thread (the homepage keeps it for the tab)
+    await page.evaluate(() => sessionStorage.clear());
+  }
+});
 
 test("a long answer never moves the map: every track stays put and the lens stays on its track", async ({ page }) => {
   // His Dec 14 ask: on a laptop the answer takes the headline's place, and on a tablet the page grows below the ask

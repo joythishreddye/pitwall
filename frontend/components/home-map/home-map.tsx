@@ -308,8 +308,9 @@ export function HomeMap({
         // From 1100px the headline and the ask box are one unit, 48px apart (the middle column), centred between the
         // band's paddings, so the blank paper splits evenly on both sides (the craft pass, round 5: his pick, B
         // centred). The box grows with the window (540px to 780px: round 3, S1), and the headline's cell stretches to
-        // its height, so the map runs down to one even band
-        className="contents min-[760px]:pointer-events-none min-[760px]:absolute min-[760px]:inset-x-0 min-[760px]:bottom-0 min-[760px]:z-[3] min-[760px]:grid min-[760px]:grid-cols-1 min-[1100px]:grid-cols-[minmax(0,1fr)_auto_48px_clamp(540px,40vw,780px)_minmax(0,1fr)] min-[760px]:items-end min-[760px]:gap-y-6 min-[760px]:px-10 min-[760px]:pb-[clamp(20px,3vw,40px)] min-[760px]:[&>*]:pointer-events-auto"
+        // its height, so the map runs down to one even band. Its foot (`--band-foot`) is also how far a long answer
+        // reaches down past the box, so the two can't drift apart
+        className="group/band contents min-[760px]:pointer-events-none min-[760px]:absolute min-[760px]:inset-x-0 min-[760px]:bottom-0 min-[760px]:z-[3] min-[760px]:grid min-[760px]:grid-cols-1 min-[1100px]:grid-cols-[minmax(0,1fr)_auto_48px_clamp(540px,40vw,780px)_minmax(0,1fr)] min-[760px]:items-end min-[760px]:gap-y-6 min-[760px]:px-10 min-[760px]:[--band-foot:clamp(20px,3vw,40px)] min-[760px]:pb-(--band-foot) min-[760px]:[&>*]:pointer-events-auto"
       >
         <div className="relative z-[3] order-1 px-4 pt-5 pb-1 min-[760px]:p-0 min-[1100px]:col-start-2 min-[1100px]:row-start-1 min-[1100px]:flex min-[1100px]:flex-col min-[1100px]:self-stretch">
           {/* On a laptop an open answer takes the headline's place: the headline keeps its room (unseen), so the map
@@ -355,12 +356,16 @@ export function HomeMap({
           // blank paper, the headline kept unseen and the 48px between them, so the box reads as widening left to
           // answer where you asked (round 3, S2). The surface is laid over this cell, so the answer's words never size
           // the band; the map's lens keeps clear of it (season-map.tsx, `obstacles`). Over the headline's cell (z-3, and
-          // order-1 paints it after a cell with no order), which stays in the grid under it and would take the mouse
+          // order-1 paints it after a cell with no order), which stays in the grid under it and would take the mouse.
+          // As tall as the box; an answer longer than that marks it tall (answer.tsx), and it reaches down through the
+          // band's foot to the page's foot, the box's dark going down with it (ask-box.tsx), so the bottom reads as
+          // one slab (his pick, round 5: (b2)). Its top stays put (the lens keeps clear of it), and it's laid over the
+          // cell, so the band's box never changes (a re-fit would send the lens home)
           <div className="relative z-[4] hidden min-[1100px]:col-start-1 min-[1100px]:col-end-4 min-[1100px]:row-start-1 min-[1100px]:block min-[1100px]:self-stretch">
             <div
               data-dark=""
               data-answer-surface=""
-              className="absolute inset-0 bg-map-ink px-5 pt-3 pb-5 font-body text-pw-text"
+              className="absolute inset-0 bg-map-ink px-5 pt-3 pb-5 font-body text-pw-text data-[tall]:bottom-[calc(-1*var(--band-foot))]"
               onKeyDown={(e) => {
                 if (e.key === "Escape") hideFromPage();
               }}

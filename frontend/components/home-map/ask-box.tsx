@@ -177,13 +177,15 @@ export function AskBox({
         // From 1100px the engineer's line. While an answer is open beside the box, the line holds its room unseen and a
         // quieter one says what's next in its place (the craft pass, round 3, U5: the room read as a dead band), so the
         // box keeps its height; it waits till the answer is in (critic 4: beside a waiting or failed answer it said two
-        // things at once). The line's top margin collapses through this box, so top-0 is its first line's top
+        // things at once). Smaller than the answer, at the foot of the room, just over the field it invites (round 5:
+        // level with the answer's first line, it read as a second answer). The line's top margin collapses through this
+        // box and it has none below, so bottom-0 is its last line's foot
         <div className="relative hidden min-[1100px]:block">
           <div className={cn(thread && "invisible")}>{line}</div>
           {thread && !busy && answered && (
             <p
               data-follow-up=""
-              className="absolute inset-x-0 top-0 text-[clamp(21px,1.75vw,30px)] leading-[1.25] font-medium text-pw-muted"
+              className="absolute inset-x-0 bottom-0 text-[17px] leading-[1.35] font-medium text-pw-muted"
             >
               <span className="pointer-fine:hidden">Ask me more, or tap another track.</span>
               <span className="hidden pointer-fine:inline">Ask me more, or click another track.</span>
@@ -309,15 +311,25 @@ export function AskBox({
         </button>
       </form>
 
+      {/* On a laptop, while a long answer beside the box reaches down to the page's foot, the box's dark goes down with
+          it, so the bottom reads as one slab, with no strip of paper under the box (his pick, round 5: (b2)). Painted
+          under the box, not part of it: the box keeps its height, so the map and the lens never move */}
+      <span
+        aria-hidden="true"
+        data-box-foot=""
+        className="absolute inset-x-0 top-full hidden h-(--band-foot) bg-map-ink min-[1100px]:group-has-[[data-answer-surface][data-tall]]/band:block"
+      />
+
       {filled > 0 && (
         // ...and the box's edge flashes red at the instant the lens's ring does, the same flash, so the click reads as
         // handing its question over (the craft pass, round 3, B2). Last, so it's drawn over the field (keyed: each
-        // click plays it again; none under reduced motion)
+        // click plays it again; none under reduced motion). While the box's dark is painted down to the page's foot, the
+        // flash takes that in too: stopping at the box, its red edge would cross the slab
         <span
           key={`edge-${filled}`}
           aria-hidden="true"
           data-ask-flash=""
-          className="pointer-events-none absolute inset-0 animate-ring-flash border-2 border-pw-red motion-reduce:hidden"
+          className="pointer-events-none absolute inset-0 animate-ring-flash border-2 border-pw-red motion-reduce:hidden min-[1100px]:group-has-[[data-answer-surface][data-tall]]/band:bottom-[calc(-1*var(--band-foot))]"
         />
       )}
     </div>
