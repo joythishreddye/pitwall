@@ -1,0 +1,70 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import type { Page, TestInfo } from "@playwright/test";
+
+/** Where the shots go: LOOK_OUT when not empty, else look-shots/ in the OS temp folder. Never inside the repo. */
+export const OUT = path.resolve(process.env.LOOK_OUT || path.join(os.tmpdir(), "look-shots"));
+
+/** The default moments: the entrance, its middle and the page once it has settled. */
+export const DEFAULT_MOMENTS: readonly number[] = [0.5, 2, 6];
+
+/**
+ * Seconds after the page starts loading to take a shot, from a comma list like LOOK_AT's ("0.5,2,6"). An unset or
+ * empty list, or one with no valid number in it, gives the default moments, so the settled page is always shot.
+ */
+export function momentsFrom(list: string | undefined): number[] {
+  const asked = (list ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s !== "")
+    .map(Number)
+    .filter((s) => Number.isFinite(s) && s >= 0)
+    .sort((a, b) => a - b);
+  return asked.length > 0 ? asked : [...DEFAULT_MOMENTS];
+}
+
+/**
+ * When the shots are taken, from LOOK_AT. The UI gate's motion-on shots catch only the entrance, and its baselines
+ * run with reduced motion, so neither shows the settled page with motion on, the way he sees it.
+ */
+export const MOMENTS = momentsFrom(process.env.LOOK_AT);
+
+/** Collects what a visitor would notice that a picture can't show: console errors, failed loads, error answers. */
+export function watch(page: Page): string[] {
+  const problems: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error") problems.push(`console: ${m.text()}`);
+  });
+  page.on("pageerror", (e) => problems.push(`page error: ${e.message}`));
+  page.on("requestfailed", (r) => problems.push(`load failed: ${r.url()} (${r.failure()?.errorText ?? "?"})`));
+  page.on("response", (r) => {
+    if (r.status() >= 400) problems.push(`HTTP ${r.status()}: ${r.url()}`);
+  });
+  return problems;
+}
+
+/**
+ * Shoots the page at each moment after `start` (Date.now() just before the page was opened), then once at full
+ * length, and writes the shots' paths, the problems and any sideways scroll to <name>.json beside them.
+ */
+export async function shoot(page: Page, info: TestInfo, name: string, start: number, problems: string[]) {
+  const dir = path.join(OUT, info.project.name);
+  mkdirSync(dir, { recursive: true });
+  const shots: string[] = [];
+  for (const s of MOMENTS) {
+    const wait = start + s * 1000 - Date.now();
+    if (wait > 0) await page.waitForTimeout(wait);
+    const file = path.join(dir, `${name}-${s}s.png`);
+    await page.screenshot({ path: file });
+    shots.push(file);
+  }
+  const full = path.join(dir, `${name}-full.png`);
+  await page.screenshot({ path: full, fullPage: true });
+  shots.push(full);
+  const sideways = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  if (sideways > 0) problems.push(`scrolls sideways by ${sideways}px`);
+  writeFileSync(path.join(dir, `${name}.json`), JSON.stringify({ shots, problems }, null, 2));
+}
