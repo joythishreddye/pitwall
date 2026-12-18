@@ -894,6 +894,9 @@ export function SeasonMap({
     on: boolean;
     opened: boolean;
     locked: number | null;
+    // The lock is the page's own (race week's or a finished race's track, set by the layout and by the idle wait), not
+    // the reader's: on a laptop an open answer that names a race takes the lens from it, as it does from the tour
+    parked: boolean;
     idleAt: number;
     tour: number;
     scrollAt: number;
@@ -960,6 +963,7 @@ export function SeasonMap({
       on: prev?.on ?? reduce,
       opened: prev?.opened ?? false,
       locked: home,
+      parked: home != null,
       idleAt: now,
       tour: home ?? cellOf.get(lastRun) ?? cells.length - 1,
       scrollAt: 0,
@@ -1097,6 +1101,7 @@ export function SeasonMap({
       // Whatever holds it now, the keyboard's mark goes (the focus's handler sets it again after its own hold)
       delete el.dataset.keyed;
       st.locked = k;
+      st.parked = false;
       goTo(k);
       st.jump = false;
       if (snap) {
@@ -1122,6 +1127,7 @@ export function SeasonMap({
     // Let go of a held track: the tour (off-season) or the parked race comes back
     const letGo = () => {
       st.locked = null;
+      st.parked = false;
       delete el.dataset.keyed;
       st.idleAt = performance.now() - (state.kind === "off" ? 0 : IDLE_MS - 1000);
       report(null);
@@ -1178,6 +1184,7 @@ export function SeasonMap({
         const d = Math.hypot(x - c.x, y - c.y);
         if (d < Math.max(st.R + 8, R0 * 1.6) && nearestIndex(cells, x, y) === st.locked) return;
         st.locked = null;
+        st.parked = false;
         delete el.dataset.keyed;
       }
       // The mouse takes over from the tour's jump: the lens comes back where it is and follows
@@ -1265,6 +1272,14 @@ export function SeasonMap({
           letGo();
         }
       }
+      // On a laptop the page's own lock on the parked race gives way to an open answer that names a race, so the lens
+      // goes to the first race it names in race week and after a race too (Claude review, Dec 17: the lock kept it on
+      // the parked race beside an answer about another). The reader's mouse still comes first, and the idle wait parks
+      // it again once the answer goes
+      if (!phone && st.parked && st.locked != null && !st.pointer && namedRef.current != null && cellOf.has(namedRef.current)) {
+        st.locked = null;
+        st.parked = false;
+      }
       if (phone && st.locked != null) {
         // Held by the keyboard, a tap or the answer: the lens stays on that track until the reader scrolls
       } else if (phone) {
@@ -1284,6 +1299,7 @@ export function SeasonMap({
         if (st.pointer && t - st.pointer.at > REST_MS) {
           const k = nearestIndex(cells, st.pointer.x, st.pointer.y);
           st.locked = k;
+          st.parked = false;
           goTo(k);
           report(order[k]);
         } else if (!st.pointer && cueRef.current != null) {
@@ -1313,6 +1329,7 @@ export function SeasonMap({
             }
           } else if (home != null) {
             st.locked = home;
+            st.parked = true;
             goTo(home);
           }
         }

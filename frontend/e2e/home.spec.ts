@@ -992,7 +992,7 @@ test("the engineer points back: an answer's races light their tracks as the rest
   page,
 }) => {
   await page.route("**/api/v1/chat", (route) => {
-    const said = "Verstappen won in Las Vegas, and Norris took the Brazilian GP.";
+    const said = "Norris took the Brazilian GP, and Verstappen won in Las Vegas.";
     const events = [{ type: "token", data: said }, { type: "done" }];
     return route.fulfill({
       status: 200,
@@ -1045,25 +1045,50 @@ test("the engineer points back: an answer's races light their tracks as the rest
       })
       .toBe(true);
   } else {
-    // On a laptop the lens leaves the season's last race for the first race the answer names, Las Vegas, by itself
-    // (critic 5's #3: it labelled another race beside the answer), and the field's offer stays a follow-up: the lens
-    // moving on its own points at nothing
-    await expect(lensRound(page)).toHaveText(roundIs(21));
+    // On a laptop the lens leaves the season's last race run (round 21, Las Vegas, where it rests in the test copy) for
+    // the first race the answer names, the Brazilian GP, by itself (critic 5's #3: it labelled another race beside
+    // the answer), and the field's offer stays a follow-up: the lens moving on its own points at nothing
+    await expect(lensRound(page)).toHaveText(roundIs(20));
     await expect(box(page)).toHaveAttribute("placeholder", "Ask a follow-up");
     // Pointing at another race name sends it there and offers that race's question
-    await page.getByRole("log", { name: "Answers" }).getByRole("button", { name: "Brazilian GP" }).hover();
-    await expect(lensRound(page)).toHaveText(roundIs(20));
-    await expect(box(page)).toHaveAttribute("placeholder", "How did Norris win the 2026 Brazilian GP?");
+    await vegas.hover();
+    await expect(lensRound(page)).toHaveText(roundIs(21));
+    await expect(box(page)).toHaveAttribute("placeholder", "How did Verstappen win the 2026 Las Vegas GP?");
     // Leaving it lets the lens go back to the answer's first race: the field invites a follow-up again
     await page.mouse.move(5, 5);
     await expect(box(page)).toHaveAttribute("placeholder", "Ask a follow-up");
-    await expect(lensRound(page)).toHaveText(roundIs(21));
+    await expect(lensRound(page)).toHaveText(roundIs(20));
   }
   // Put away, the answer takes its lit races with it: the tracks and the champion's wins come back
   await page.getByRole("button", { name: "Hide the answer" }).click();
   await expect(page.locator("[data-lit]")).toHaveCount(0);
   await expect(page.locator("[data-wins]")).toHaveCSS("opacity", "1");
   await expect(page.locator("[data-day-tracks]")).toHaveCSS("opacity", "1");
+});
+
+test("race week: an open answer's first race takes the lens from the parked race, which comes back once the answer goes", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/chat", (route) => {
+    const said = "Norris took the Brazilian GP, and Verstappen won in Las Vegas.";
+    const events = [{ type: "token", data: said }, { type: "done" }];
+    return route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""),
+    });
+  });
+  await open(page, "race-week-abu-dhabi", "2026-12-03T12:00:00Z");
+  await expect(lensRound(page)).toHaveText(roundIs(23));
+  // A phone's lens follows the scroll and the reader's taps, never an answer by itself (the tests above)
+  if (phone(page)) return;
+  await page.locator("#ask").getByRole("button", { name: "Ask" }).click();
+  await expect(page.getByRole("log", { name: "Answers" }).getByRole("button", { name: "Brazilian GP" })).toBeVisible();
+  // The page's own lock on the race gives way to the answer, as the tour does in the off-season (Claude review, Dec 17)
+  await expect(lensRound(page)).toHaveText(roundIs(20));
+  // Put away, the answer lets the lens go back to the race
+  await page.getByRole("button", { name: "Hide the answer" }).click();
+  await expect(lensRound(page)).toHaveText(roundIs(23), { timeout: 6000 });
 });
 
 test("the ask box offers the question of the track the mouse rests on, and its own once the mouse leaves", async ({
