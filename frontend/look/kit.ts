@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { Page, TestInfo } from "@playwright/test";
+import type { BrowserContext, Page, TestInfo } from "@playwright/test";
 
 /** Where the shots go: LOOK_OUT when not empty, else look-shots/ in the OS temp folder. Never inside the repo. */
 export const OUT = path.resolve(process.env.LOOK_OUT || path.join(os.tmpdir(), "look-shots"));
@@ -29,6 +29,21 @@ export function momentsFrom(list: string | undefined): number[] {
  * run with reduced motion, so neither shows the settled page with motion on, the way he sees it.
  */
 export const MOMENTS = momentsFrom(process.env.LOOK_AT);
+
+/** Whether a request or WebSocket leaves this machine: http, https, ws or wss to any host but the look's own. */
+export function isOutside(url: URL, host: string): boolean {
+  return /^(?:https?|wss?):$/.test(url.protocol) && url.hostname !== host;
+}
+
+/**
+ * Nothing reaches the network beyond this machine (as in the e2e suite): requests to another host are aborted and
+ * WebSockets to one are closed before they connect. Service workers, which these routes can't see, are blocked in
+ * look.config.ts.
+ */
+export async function blockOutside(context: BrowserContext, host: string) {
+  await context.route((url) => isOutside(url, host), (route) => route.abort("blockedbyclient"));
+  await context.routeWebSocket((url) => isOutside(url, host), (ws) => ws.close());
+}
 
 /** Collects what a visitor would notice that a picture can't show: console errors, failed loads, error answers. */
 export function watch(page: Page): string[] {

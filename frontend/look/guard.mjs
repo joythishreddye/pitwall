@@ -41,11 +41,24 @@ export function browsersIn(psOutput, self = process.pid) {
 }
 
 /**
- * Whether something already listens on the port.
+ * Whether something already listens on the port, on either loopback address: a server bound to ::1 alone never
+ * answers on 127.0.0.1 (gates.py's port_busy checks 127.0.0.1 only).
  * @param {number} port
+ * @param {string[]} [hosts]
  * @returns {Promise<boolean>}
  */
-export function portBusy(port, host = "127.0.0.1") {
+export async function portBusy(port, hosts = ["127.0.0.1", "::1"]) {
+  const answers = await Promise.all(hosts.map((host) => answersOn(port, host)));
+  return answers.some(Boolean);
+}
+
+/**
+ * Whether a connection to the port on this address succeeds within a second.
+ * @param {number} port
+ * @param {string} host
+ * @returns {Promise<boolean>}
+ */
+function answersOn(port, host) {
   return new Promise((resolve) => {
     const socket = net.connect({ port, host });
     /** @param {boolean} busy */

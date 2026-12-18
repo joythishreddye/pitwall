@@ -25,6 +25,8 @@ export default defineConfig({
     headless: true,
     reducedMotion: "no-preference",
     timezoneId: "America/Los_Angeles",
+    // A service worker's requests skip the routes that keep the look off the network (look/kit.ts blockOutside)
+    serviceWorkers: "block",
   },
   projects: [
     // His window first (~1910x950, his Dec 14 screenshot), then a common laptop and a phone

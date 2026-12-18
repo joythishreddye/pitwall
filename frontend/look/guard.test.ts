@@ -51,15 +51,23 @@ describe("portBusy and blockers", () => {
     server = undefined;
   });
 
-  async function listen(): Promise<number> {
+  async function listen(host = "127.0.0.1"): Promise<number> {
     const s = net.createServer();
     server = s;
-    await new Promise<void>((resolve) => s.listen(0, "127.0.0.1", resolve));
+    await new Promise<void>((resolve) => s.listen({ port: 0, host, ipv6Only: host.includes(":") }, resolve));
     return (s.address() as net.AddressInfo).port;
   }
 
   it("sees a port something listens on, and a free one", async () => {
     const port = await listen();
+    expect(await portBusy(port)).toBe(true);
+    await new Promise<void>((resolve) => server!.close(() => resolve()));
+    server = undefined;
+    expect(await portBusy(port)).toBe(false);
+  });
+
+  it("sees a server that listens on the IPv6 loopback only", async () => {
+    const port = await listen("::1");
     expect(await portBusy(port)).toBe(true);
     await new Promise<void>((resolve) => server!.close(() => resolve()));
     server = undefined;

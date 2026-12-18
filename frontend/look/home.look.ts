@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { test } from "@playwright/test";
-import { shoot, watch } from "./kit";
+import { blockOutside, shoot, watch } from "./kit";
 
 // The homepage in its three states, served as e2e/home.spec.ts serves them: one saved briefing example from
 // e2e/fixtures/api/briefing/, its standings when saved, and the clock started at the example's moment (time runs, so the motion plays). A change to the
@@ -14,11 +14,7 @@ const STATES = [
 
 // Nothing reaches the network beyond this machine (as in the e2e suite)
 test.beforeEach(async ({ context, baseURL }) => {
-  const host = new URL(baseURL ?? "http://127.0.0.1").hostname;
-  await context.route(
-    (url) => /^https?:$/.test(url.protocol) && url.hostname !== host,
-    (route) => route.abort("blockedbyclient"),
-  );
+  await blockOutside(context, new URL(baseURL ?? "http://127.0.0.1").hostname);
 });
 
 for (const { name, example, at } of STATES) {
