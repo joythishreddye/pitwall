@@ -7,7 +7,7 @@ An AI-powered F1 platform that makes Formula 1 accessible to newcomers while giv
 
 ## Critical Rules
 - Check GitHub issues (`gh issue view <N>`) before starting work
-- **Claude decides when to push and merge to main,** after the gates pass. Joythish reviews the UI and features.
+- **In a local session, `git push` asks Joythish every time; Claude decides when to merge to main,** through a pull request once the gates pass (while away mode is on, a merge waits for him too). Joythish reviews the UI and features.
   - Main takes pull requests only: a GitHub ruleset requires both CI checks and has no bypass, Joythish included. Merge with `gh pr merge`.
   - Cloud sessions (claude.ai/code) push only their own `claude/` branch and never merge. Merges happen in the local session, after the gates.
   - A merge to main deploys Vercel, and Render only when it changes `backend/`.
@@ -36,7 +36,7 @@ The project gates, run from the repo root, in the foreground and unpiped:
 (cd backend && source venv/bin/activate && ruff check . && ruff format --check .)
 (cd backend && source venv/bin/activate && pytest -q)   # all external services mocked
 (cd frontend && pnpm lint)                              # ESLint (must be 0 errors)
-(cd frontend && pnpm test)                              # unit tests (vitest) for plain functions under lib/
+(cd frontend && pnpm test)                              # unit tests (vitest) for plain functions under lib/ and the look's code in look/
 (cd frontend && node_modules/.bin/tsc --noEmit)         # type-check
 (cd frontend && pnpm build)                             # production build
 ```
@@ -46,6 +46,7 @@ The UI gate (`python3 ~/.claude/gates/bin/gates.py verify-outcome`, from the rep
 - **Pages talk only to the fixture API** (`frontend/e2e/fixture-api.mjs`, saved JSON in `e2e/fixtures/`). A page that calls a path with no fixture gets a 404, a console error and a FAIL: add the fixture, never point the build at production.
 - **Baselines** (`e2e/*-snapshots/`, darwin only, so e2e stays out of CI): regenerating needs Joythish's OK, then `(cd frontend && pnpm build:e2e)` and `(cd frontend && npm run e2e -- --update-snapshots=all --workers=1)`, not `pnpm build`. Approving needs a second OK (the verify-outcome skill).
 - **After a gate run `.next` holds the fixture build;** `serve.mjs` refuses any other build, and `pnpm build` restores the real one.
+- **Claude looks before Joythish does:** `(cd frontend && npm run look)`, without asking. Before a UI change goes to him, it shoots the pages the change touches the way he sees them: motion on, at his window size (about 1910x950), 1440x900 and 390, at 0.5s, 2s and 6s after load and at full length. Look at every shot, read each `.json` beside them (console errors, failed loads, sideways scroll) and fix what a visitor would notice. A change that adds a state or an action to a page adds it to that page's file in `frontend/look/`. The look works like the UI gate: it builds the fixture build (so `.next` holds it afterwards), refuses when another Playwright browser or a server on 3100 or 8100 is up, and stops its server and browser when it ends. Give the Bash call a 15-minute timeout. If a look is cut off and leaves its own `serve.mjs` or `next start` running, stop those by process id before the next look. A server is the look's own only if `ps -o lstart=,tty= -p <pid>` shows it started while that look ran and from no terminal (`??`, as Claude's commands run); any other server on 3100 or 8100 is his (he runs `e2e/serve.mjs` himself to look, from a terminal), so leave it and say the look was refused. A dev server with a browser still needs his OK. Outside photos never show (the fixtures have none and outside hosts are blocked), so when a change touches photos, say in the report that they went unchecked. A screenshot judgment that says it couldn't judge something the change is about isn't a pass for that part: check it in the look's shots and say what you saw in the report. Each look writes to a folder no other look gets, `look-shots/<when its shots began, UTC>/<window size>/` in the OS temp folder ("-2" after the time when another look began in the same second; a relative `LOOK_OUT` replaces `look-shots/`, an absolute one the whole path), and prints it before the first shot; a state with no `.json` there didn't finish. That time comes after the look's build and its server's start, so don't use it to date a leftover server. Why: the UI gate's motion-on shots catch only the entrance and its baselines run with reduced motion, so unless he OKed a capture run, nobody but him saw the settled page as he does, and he found the problems himself (photos not loading Dec 2, the lens over its neighbours Dec 13, the answer moving the map Dec 14).
 
 ## Other commands (not gates)
 ```bash
