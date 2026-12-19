@@ -5,11 +5,18 @@ import type { BrowserContext, Page, TestInfo } from "@playwright/test";
 
 /**
  * Where the looks go, from LOOK_OUT: look-shots/ in the OS temp folder `tmp` when it's unset or blank, the folder it
- * names inside `tmp` when it's relative, and the folder itself only when it's absolute. So a relative LOOK_OUT can't
- * put shots inside the repo.
+ * names inside `tmp` when it's relative, and the folder itself only when it's absolute. A relative LOOK_OUT that
+ * climbs out of `tmp` ("../shots") stops the look, so only an absolute one can put shots anywhere else.
  */
 export function outFrom(lookOut: string | undefined, tmp: string): string {
-  return path.resolve(tmp, lookOut?.trim() || "look-shots");
+  const asked = lookOut?.trim() || "look-shots";
+  if (path.isAbsolute(asked)) return path.resolve(asked);
+  const out = path.resolve(tmp, asked);
+  const fromTmp = path.relative(path.resolve(tmp), out);
+  if (fromTmp === ".." || fromTmp.startsWith(`..${path.sep}`) || path.isAbsolute(fromTmp)) {
+    throw new Error(`look: LOOK_OUT "${asked}" climbs out of the temp folder ${tmp}; name a folder inside it, or an absolute path`);
+  }
+  return out;
 }
 
 /** Where this look's shots go (outFrom). */

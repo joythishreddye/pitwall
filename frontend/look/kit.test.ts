@@ -27,6 +27,17 @@ describe("outFrom", () => {
   it("takes an absolute LOOK_OUT as it is", () => {
     expect(outFrom("/Users/x/shots", tmp)).toBe(path.join("/Users", "x", "shots"));
   });
+
+  it("stops on a relative LOOK_OUT that climbs out of the temp folder, the repo included", () => {
+    for (const v of ["..", "../shots", "a/../../shots", "../../Users/x/Formula 1/frontend/shots"]) {
+      expect(() => outFrom(v, tmp)).toThrow("climbs out of the temp folder");
+    }
+  });
+
+  it("keeps a relative LOOK_OUT that only looks like it climbs, or climbs back in", () => {
+    expect(outFrom("..shots", tmp)).toBe(path.join(tmp, "..shots"));
+    expect(outFrom("a/../b", tmp)).toBe(path.join(tmp, "b"));
+  });
 });
 
 describe("runName", () => {
