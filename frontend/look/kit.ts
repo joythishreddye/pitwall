@@ -3,15 +3,46 @@ import os from "node:os";
 import path from "node:path";
 import type { BrowserContext, Page, TestInfo } from "@playwright/test";
 
-/** Where the looks go: LOOK_OUT when not empty, else look-shots/ in the OS temp folder. Never inside the repo. */
-export const OUT = path.resolve(process.env.LOOK_OUT || path.join(os.tmpdir(), "look-shots"));
+/**
+ * Where the looks go, from LOOK_OUT: look-shots/ in the OS temp folder `tmp` when it's unset or blank, the folder it
+ * names inside `tmp` when it's relative, and the folder itself only when it's absolute. So a relative LOOK_OUT can't
+ * put shots inside the repo.
+ */
+export function outFrom(lookOut: string | undefined, tmp: string): string {
+  return path.resolve(tmp, lookOut?.trim() || "look-shots");
+}
+
+/** Where this look's shots go (outFrom). */
+export const OUT = outFrom(process.env.LOOK_OUT, os.tmpdir());
 
 /**
- * A run's name: when it started, in UTC to the second, as a folder name ("2026-12-19T22-05-03Z"). Names sort by
- * start, so the newest folder is the latest look.
+ * A run's name: when its shots began (look/setup.ts, after the look's build and its server's start), in UTC to the
+ * second, as a folder name ("2026-12-19T22-05-03Z"). Names sort by start, so the newest folder is the latest look.
  */
 export function runName(start: Date): string {
   return `${start.toISOString().slice(0, 19).replace(/:/g, "-")}Z`;
+}
+
+/** Makes one folder and fails if it's already there, as mkdirSync without `recursive` does (EEXIST). */
+export type MakeFolder = (dir: string) => void;
+
+/**
+ * Makes this run's folder inside `out`, which must exist, and returns its name: runName(start), or that name with
+ * "-2", "-3" and so on after it when a folder of the name is already there, such as another look's that began in the
+ * same second. Making a folder that's already there fails, so no two runs ever get the same one. `make` is for tests.
+ */
+export function reserveRun(out: string, start: Date, make: MakeFolder = (dir) => mkdirSync(dir)): string {
+  const base = runName(start);
+  for (let n = 1; n <= 1000; n++) {
+    const name = n === 1 ? base : `${base}-${n}`;
+    try {
+      make(path.join(out, name));
+      return name;
+    } catch (e) {
+      if (!(e instanceof Error && "code" in e && e.code === "EEXIST")) throw e;
+    }
+  }
+  throw new Error(`look: ${out} already holds 1000 folders named ${base}`);
 }
 
 /**
@@ -23,16 +54,14 @@ export function shotsDir(out: string, run: string, project: string): string {
 }
 
 /**
- * This run's name: LOOK_RUN, which look/setup.ts sets once before any shot, else `fallback` (only when the shots run
- * without look.config.ts).
+ * This run's name: LOOK_RUN, which look/setup.ts sets once before any shot, after making the run's folder. Without it
+ * the shots aren't running under look.config.ts and no folder was made for them, so stop and say how to run the look.
  */
-export function runOf(named: string | undefined, fallback: string): string {
+export function runOf(named: string | undefined): string {
   const name = named?.trim();
-  return name ? name : fallback;
+  if (!name) throw new Error("look: LOOK_RUN isn't set, so this run has no folder; run the look with `npm run look`");
+  return name;
 }
-
-/** The name a shot falls back to without LOOK_RUN: when this process loaded, so its shots still share one folder. */
-const LOADED = runName(new Date());
 
 /** The default moments: the entrance, its middle and the page once it has settled. */
 export const DEFAULT_MOMENTS: readonly number[] = [0.5, 2, 6];
@@ -90,11 +119,10 @@ export function watch(page: Page): string[] {
 /**
  * Shoots the page at each moment after `start` (Date.now() just before the page was opened), then once at full
  * length, and writes the shots' paths, the problems and any sideways scroll to <name>.json beside them, in this run's
- * own folder. LOOK_RUN is read here, inside the test: Playwright passes what global setup puts in process.env to the
- * tests, not to the code that loads them.
+ * own folder. LOOK_RUN is read when the shot is taken, so it's always the name look/setup.ts gave this run.
  */
 export async function shoot(page: Page, info: TestInfo, name: string, start: number, problems: string[]) {
-  const dir = shotsDir(OUT, runOf(process.env.LOOK_RUN, LOADED), info.project.name);
+  const dir = shotsDir(OUT, runOf(process.env.LOOK_RUN), info.project.name);
   mkdirSync(dir, { recursive: true });
   const shots: string[] = [];
   for (const s of MOMENTS) {

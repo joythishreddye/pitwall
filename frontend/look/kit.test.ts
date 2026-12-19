@@ -1,6 +1,33 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_MOMENTS, isOutside, momentsFrom, runName, runOf, shotsDir } from "./kit";
+import {
+  DEFAULT_MOMENTS,
+  isOutside,
+  type MakeFolder,
+  momentsFrom,
+  outFrom,
+  reserveRun,
+  runName,
+  runOf,
+  shotsDir,
+} from "./kit";
+
+describe("outFrom", () => {
+  const tmp = path.join("/tmp", "os-temp");
+
+  it("uses look-shots/ in the temp folder when LOOK_OUT is unset or blank", () => {
+    for (const v of [undefined, "", "  "]) expect(outFrom(v, tmp)).toBe(path.join(tmp, "look-shots"));
+  });
+
+  it("keeps a relative LOOK_OUT inside the temp folder, never in the folder the look runs from", () => {
+    expect(outFrom("look-mine", tmp)).toBe(path.join(tmp, "look-mine"));
+    expect(outFrom("mine/today", tmp)).toBe(path.join(tmp, "mine", "today"));
+  });
+
+  it("takes an absolute LOOK_OUT as it is", () => {
+    expect(outFrom("/Users/x/shots", tmp)).toBe(path.join("/Users", "x", "shots"));
+  });
+});
 
 describe("runName", () => {
   it("names a run for its start in UTC, to the second, with no character a folder name can't hold", () => {
@@ -31,16 +58,55 @@ describe("shotsDir", () => {
   });
 });
 
-describe("runOf", () => {
-  it("takes the run's name from LOOK_RUN, which global setup sets once for the whole run", () => {
-    expect(runOf("2026-12-19T22-05-03Z", "fallback")).toBe("2026-12-19T22-05-03Z");
-    expect(runOf(" 2026-12-19T22-05-03Z ", "fallback")).toBe("2026-12-19T22-05-03Z");
+describe("reserveRun", () => {
+  const out = path.join("/tmp", "look-shots");
+
+  /** Stands in for mkdirSync without `recursive`: making a folder it has already made fails with EEXIST. */
+  function folders() {
+    const made: string[] = [];
+    const make: MakeFolder = (dir) => {
+      if (made.includes(dir)) {
+        throw Object.assign(new Error(`EEXIST: file already exists, mkdir '${dir}'`), { code: "EEXIST" });
+      }
+      made.push(dir);
+    };
+    return { made, make };
+  }
+
+  it("gives runs that begin in the same second folders of their own", () => {
+    const { made, make } = folders();
+    const names = ["2026-12-19T22:05:03.120Z", "2026-12-19T22:05:03.120Z", "2026-12-19T22:05:03.900Z"].map((t) =>
+      reserveRun(out, new Date(t), make),
+    );
+    expect(names).toEqual(["2026-12-19T22-05-03Z", "2026-12-19T22-05-03Z-2", "2026-12-19T22-05-03Z-3"]);
+    expect(made).toEqual(names.map((n) => path.join(out, n)));
   });
 
-  it("falls back when LOOK_RUN is unset or blank", () => {
-    expect(runOf(undefined, "fallback")).toBe("fallback");
-    expect(runOf("", "fallback")).toBe("fallback");
-    expect(runOf("  ", "fallback")).toBe("fallback");
+  it("names a run that begins in another second for its own start", () => {
+    const { make } = folders();
+    reserveRun(out, new Date("2026-12-19T22:05:03Z"), make);
+    expect(reserveRun(out, new Date("2026-12-19T22:05:04Z"), make)).toBe("2026-12-19T22-05-04Z");
+  });
+
+  it("stops on any other failure to make the folder instead of trying another name", () => {
+    let tries = 0;
+    const denied: MakeFolder = () => {
+      tries++;
+      throw Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" });
+    };
+    expect(() => reserveRun(out, new Date("2026-12-19T22:05:03Z"), denied)).toThrow("EACCES");
+    expect(tries).toBe(1);
+  });
+});
+
+describe("runOf", () => {
+  it("takes the run's name from LOOK_RUN, which global setup sets once for the whole run", () => {
+    expect(runOf("2026-12-19T22-05-03Z")).toBe("2026-12-19T22-05-03Z");
+    expect(runOf(" 2026-12-19T22-05-03Z-2 ")).toBe("2026-12-19T22-05-03Z-2");
+  });
+
+  it("stops when LOOK_RUN is unset or blank, since no folder was made for the run", () => {
+    for (const v of [undefined, "", "  "]) expect(() => runOf(v)).toThrow("npm run look");
   });
 });
 
