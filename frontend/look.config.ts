@@ -6,11 +6,13 @@ import { defineConfig } from "@playwright/test";
 // shots, not tests: each look/*.look.ts opens a page in its states and saves what it shows at set moments after load,
 // with motion on, at his window size first. It serves the fixture build with e2e/serve.mjs, as the UI gate does, and
 // Playwright starts and stops that server. look/guard.mjs runs first and refuses when another Playwright browser or
-// a server on these ports is up, so one server and one headless browser run at a time.
+// a server on these ports is up, so one server and one headless browser run at a time. look/setup.ts names each run,
+// so its shots land in a folder of their own.
 const PORT = 3100;
 const baseURL = `http://127.0.0.1:${PORT}`;
 
 export default defineConfig({
+  globalSetup: "./look/setup.ts",
   testDir: "./look",
   testMatch: "*.look.ts",
   workers: 1,

@@ -29,9 +29,9 @@ These run without being asked. Name each one, with what it found, in the change'
 - **A choice between looks** (layouts, screens, colours, spacing, motion) goes to Joythish only before he has picked
   the page's look, or when it would change that look, undo one of his picks or break one of his rules. For those,
   build a Playground page in the session's scratchpad so he can compare them, instead of describing them. `open` it
-  for him: viewing a file in his own browser is fine, since the rule above bans dev servers and browser automation.
-  While he's away, put its full path in the report instead. When Playground doesn't fit the choice, use an artifact
-  page or images.
+  for him: viewing a file in his own browser is fine, since the rule above is about the servers and browsers Claude
+  runs (only the look's runs without asking), not his own browser. While he's away, put its full path in the report
+  instead. When Playground doesn't fit the choice, use an artifact page or images.
 - **Every other choice inside a look he picked is Claude's** (his Dec 14 "I want you to figure that out"): a size, a
   zoom, a gap, a timing, where an answer opens. Decide from shots taken only as the "Rendered evidence" bullet allows:
   at his window (about 1910x950) when such a shot exists, else at 1440x900 and 390, and a size nobody could shoot goes

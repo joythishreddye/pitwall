@@ -3,8 +3,36 @@ import os from "node:os";
 import path from "node:path";
 import type { BrowserContext, Page, TestInfo } from "@playwright/test";
 
-/** Where the shots go: LOOK_OUT when not empty, else look-shots/ in the OS temp folder. Never inside the repo. */
+/** Where the looks go: LOOK_OUT when not empty, else look-shots/ in the OS temp folder. Never inside the repo. */
 export const OUT = path.resolve(process.env.LOOK_OUT || path.join(os.tmpdir(), "look-shots"));
+
+/**
+ * A run's name: when it started, in UTC to the second, as a folder name ("2026-12-19T22-05-03Z"). Names sort by
+ * start, so the newest folder is the latest look.
+ */
+export function runName(start: Date): string {
+  return `${start.toISOString().slice(0, 19).replace(/:/g, "-")}Z`;
+}
+
+/**
+ * Where one run's shots and .json files go at one window size. Each run has a folder of its own, so nothing from an
+ * older or stalled run, a run with another LOOK_AT or a look in another worktree sits beside this run's.
+ */
+export function shotsDir(out: string, run: string, project: string): string {
+  return path.join(out, run, project);
+}
+
+/**
+ * This run's name: LOOK_RUN, which look/setup.ts sets once before any shot, else `fallback` (only when the shots run
+ * without look.config.ts).
+ */
+export function runOf(named: string | undefined, fallback: string): string {
+  const name = named?.trim();
+  return name ? name : fallback;
+}
+
+/** The name a shot falls back to without LOOK_RUN: when this process loaded, so its shots still share one folder. */
+const LOADED = runName(new Date());
 
 /** The default moments: the entrance, its middle and the page once it has settled. */
 export const DEFAULT_MOMENTS: readonly number[] = [0.5, 2, 6];
@@ -61,10 +89,12 @@ export function watch(page: Page): string[] {
 
 /**
  * Shoots the page at each moment after `start` (Date.now() just before the page was opened), then once at full
- * length, and writes the shots' paths, the problems and any sideways scroll to <name>.json beside them.
+ * length, and writes the shots' paths, the problems and any sideways scroll to <name>.json beside them, in this run's
+ * own folder. LOOK_RUN is read here, inside the test: Playwright passes what global setup puts in process.env to the
+ * tests, not to the code that loads them.
  */
 export async function shoot(page: Page, info: TestInfo, name: string, start: number, problems: string[]) {
-  const dir = path.join(OUT, info.project.name);
+  const dir = shotsDir(OUT, runOf(process.env.LOOK_RUN, LOADED), info.project.name);
   mkdirSync(dir, { recursive: true });
   const shots: string[] = [];
   for (const s of MOMENTS) {
