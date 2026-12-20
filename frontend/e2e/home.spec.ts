@@ -762,7 +762,7 @@ function labelInLens(page: Page) {
 
 /**
  * "clear" when the track the lens is on is whole inside its circle and no line of its label overlaps the track's box
- * (as drawn in the lens, magnified), with 4px to spare.
+ * (as drawn in the lens), with 4px to spare.
  */
 function labelOffTrack(page: Page) {
   return page.evaluate(() => {

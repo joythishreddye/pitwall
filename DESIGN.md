@@ -186,8 +186,8 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   unseen, so names never flicker past. It comes in only once the iris is whole, so no line is cut at the rim as the
   lens opens (critic 5's #6). The keyboard's focus lands at once, label and all (nothing trails the keys); the tour's
   wrap from the last round to the first fades the label out, then closes the iris, moves the lens and opens it again (no
-  grey ghost of a fading lens, no label sliced by a shrinking rim). Under the lens the track
-  it's on brightens and its neighbours dim (150ms). The races an answer names light up (300ms, 80ms apart) while every
+  grey ghost of a fading lens, no label sliced by a shrinking rim). Under the lens every track
+  is lit, and the one it's on adds a wider bloom (150ms). The races an answer names light up (300ms, 80ms apart) while every
   other track's rings and line fade back to 30% (300ms), and on a laptop the lens glides to the first race it names and
   stays there till the answer is put away (round 5's last fixes, critic 5's #3: the lens labelled the race the tour had
   stopped on, beside an answer about another; the reader's mouse, a race name pointed at and a click's question still
@@ -267,7 +267,7 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   apart as the room allows once every lens holds its track. His Dec 13 look kept a lens off the rows above and below
   (more room between rows, not a smaller lens); a lens that holds its label too can't keep that in three rows (the
   next row clear would need rows about 240px apart at 1440x900, where three rows get 170), so since round 2 an open
-  lens reaches into the next row, whose tracks sit back at 30% in its night. Under 1100px the last row comes down
+  lens reaches into the next row, whose tracks are lit in its night like the rest. Under 1100px the last row comes down
   to the headline's capitals, a one-line headline's spare line included; from 1100px to the top of the band the
   headline and the ask box sit in (the room an open answer fills), across its whole width, so where they sit never
   moves the map. An answer never moves the map (his Dec 14 ask): on a laptop it takes the headline's
@@ -276,17 +276,16 @@ next-race panel here; they live on their own pages). Source: `components/home-ma
   the window and the point of the year. On a laptop the track and its label are one stack centred in the lens, 8px
   apart: the label under its track, or over it on the last row, so it never sits on the track it names (round 2: a
   pad under the words cut the lit track, and a lens clamped at the window's edge lost its track at the rim). The
-  radius is the smallest that holds every stack it may show in that state, the track's magnified box 6px inside the
+  radius is the smallest that holds every stack it may show in that state, the track's box 6px inside the
   glass and each line of the label 5px (measured once from unseen copies, after the fonts arrive); a long race name
   shrinks to 82% at most first, so one name doesn't make every lens bigger. On a phone it's the grid's circle or,
   when a label needs more, the smallest that fits every label. Never more than 190px, or than the room between the
   top bar and the words allows; where either cap binds before the lens holds the biggest stack (190px on a 2560x1440
-  screen), the tracks shrink until it does. It shows the same map at night, magnified about its centre so it reads as
-  glass: 1.3x on a laptop or tablet (his pick, Dec 16, from real shots of 1.12x, 1.3x and 1.6x: 1.12x barely read as
-  a lens, and critic 4's 1.6x took the map's tracks from 97 to 85px and the paper under the last row from 72 to 98px
-  at 1440x900; 1.3x: 92 and 83px), 1.12x on a phone, where more would push its track past the lens's edge. Only the
-  track it's on is bright (its line in the winner's team colour with a bloom and a white core, the rings faint in that
-  colour); its neighbours sit at 30% with no bloom. The lit track's outer rings and bloom reach past the 8px gap
+  screen), the tracks shrink until it does. It shows the same map at night at the map's own size, a clear window on
+  every screen (his pick, Dec 18, over his Dec 16 pick of 1.3x, after his look at it: "the black circle covering up the
+  other circuits"), so the tracks round the one it's on stay where they are on the map. Every track in it is lit (its line
+  in its winner's team colour, grey for a race not yet run, with a bloom and a white core, the rings faint in that
+  colour), and the one it's on adds a wider bloom. That track's outer rings and bloom reach past the 8px gap
   under the label's nearest line, and a tall track in the next row may reach its last; the label's plate (below)
   hides both under the words, and the words' night halo (a 2 to 14px night text shadow) softens its edges. The glass (`map-lens-glass`): a floodlit middle in `map-dusk`
   #1C2638, a darker rim, a shadow inside its top edge and a faint light at its foot; its edge is a 1.5px white rim with
