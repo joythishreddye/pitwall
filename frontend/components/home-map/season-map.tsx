@@ -125,7 +125,7 @@ const HOLD_SCROLL_MS = 1600;
 // it keeps less from the window's sides (LENS.side), so a track in the first or last column stays whole in it
 const RIM = LENS.rim;
 const AIR = LENS.clear;
-// The night under the lens is magnified about its centre, as through a window's glass: less on a phone (LENS)
+// How many times the night under the lens is magnified about its centre (LENS: 1, a clear window, since Dec 18)
 const magnifyOf = (phone: boolean) => (phone ? LENS.magnifyPhone : LENS.magnify);
 // The lens moves on a critically damped spring (stiffness per second): it starts gently and lands without overshoot,
 // like something with weight; a phone's keeps up with the scroll
@@ -262,8 +262,8 @@ function dayInk(kind: MapState["kind"], isParked: boolean, t: MapTrack): string 
 
 /**
  * A track in the lens's night: its rings faint in its colour, the line in its colour with a soft bloom and a white
- * core. Only the track under the lens is bright (`data-bright`, from the lens's loop): its neighbours sit back at 30%
- * with no bloom, 150ms either way.
+ * core. Every track in the lens is lit, as in his Dec 13 page, so the lens shows the map at night rather than covering
+ * it; the track under it (`data-bright`, from the lens's loop) adds the wider bloom, 150ms either way.
  */
 function NightTrack({
   c,
@@ -289,7 +289,7 @@ function NightTrack({
       fill="none"
       strokeLinejoin="round"
       strokeLinecap="round"
-      className="group opacity-30 transition-opacity duration-150 ease-out data-bright:opacity-100"
+      className="group"
     >
       {rings.map(({ w, ink }, i) => (
         <Fragment key={i}>
@@ -300,8 +300,8 @@ function NightTrack({
       <g className="opacity-0 transition-opacity duration-150 ease-out group-data-bright:opacity-100">
         <use href={href} style={{ stroke: color }} strokeOpacity={0.06} strokeWidth={px(c, lw * 13)} />
         <use href={href} style={{ stroke: color }} strokeOpacity={0.1} strokeWidth={px(c, lw * 7.5)} />
-        <use href={href} style={{ stroke: color }} strokeOpacity={0.35} strokeWidth={px(c, lw * 4.2)} />
       </g>
+      <use href={href} style={{ stroke: color }} strokeOpacity={0.35} strokeWidth={px(c, lw * 4.2)} />
       <use href={href} style={{ stroke: color }} strokeWidth={px(c, lw * 1.7)} />
       <use href={href} stroke="white" strokeOpacity={0.8} strokeWidth={px(c, lw * 0.45)} />
     </g>
@@ -495,8 +495,8 @@ const DayMap = memo(function DayMap({
 });
 
 /**
- * The same map at night, shown only inside the lens and magnified a little about its centre (the lens's loop writes
- * its clip, the magnifier's centre, its opacity and which track is bright).
+ * The same map at night, shown only inside the lens, at LENS.magnify about its centre (1: clear glass) (the lens's loop
+ * writes its clip, the scale's centre, its opacity and which track is bright).
  */
 const NightMap = memo(function NightMap({
   drawing,
@@ -690,9 +690,10 @@ const LabelCopies = memo(function LabelCopies({
  * question waits there unasked (`cue`) the label's round line says Enter asks it and the lens waits on its track.
  * Every track is also a button for the keyboard and screen readers.
  *
- * The lens is one size for the window and the point of the year, keeps 24px of air round it, magnifies the night a
- * little and lights only the track it's on; its label fades while it travels and swaps only while unseen. It opens
- * first, as the map starts to draw (ENTRANCE.open, the craft pass, round 4, B1), growing from its middle with its rim,
+ * The lens is one size for the window and the point of the year, keeps 24px of air round it, shows the map at night
+ * through clear glass with every track in it lit, the one it's on brightest; its label fades while it travels and swaps
+ * only while unseen. It opens first, as the map starts to draw (ENTRANCE.open, the craft pass, round 4, B1), growing
+ * from its middle with its rim,
  * or at once where the reader points first, and says so through `onOpen` (once), so the ask box's radio chip can key
  * up as it lands; the off-season's tour waits till the engineer's line is in (`tourAt`). The line types in on the entrance's
  * clock (`line`, into the words' `[data-line-typed]` spans), and the races its driver won light as it goes (`wins`).
