@@ -34,7 +34,6 @@ Copy this checklist into your plan or todo list and tick it off as you go. The w
 ```
 - [ ] Explore: 3+ directions rendered side by side; one picked, with reasons
 - [ ] System: found, inferred, or invented, and written down as tokens
-- [ ] Assets: generated with today's best models, art-directed, optimized
 - [ ] Polish: every value on purpose, copy in the user's voice, every screen size
 - [ ] Verify: captured, measured, and read frame by frame
 - [ ] Critique: one round by a fresh critic (more only if the user asked), fixes verified
@@ -61,13 +60,7 @@ Before committing to anything, run a breadth-first search over the possible desi
 
 Spend a real amount of time here brainstorming and planning how to knock this out of the park, before you polish anything. Then pick the direction(s) and state why each one beats the alternatives. When the user wants to choose, show them the comparison page with your recommendation. On a new project, turn the chosen direction into the system (see Design from a system) before designing any screens.
 
-## 2. Generate assets that bring the vision to life
-
-Don't settle for stock, placeholder, or CSS-only stand-ins when a generated asset would make the vision land. That includes imagery, textures, illustrations, video, 3D, sound design, voice, and music.
-
-Find the keys yourself (fal, Google / Gemini's Nano Banana, ElevenLabs, OpenAI, Replicate, and similar), and use the latest and best models as of today's date, never a model from memory. Read `references/assets.md` for how to find keys without exposing them, pick models, art-direct the results, and ship them light.
-
-## 3. Depth: polish to an extreme
+## 2. Depth: polish to an extreme
 
 Once the direction is set, go extremely deep on polish. This covers **everything**: animations, transitions, alignment (optical as well as mathematical), spacing, colors, typography, icons, borders, shadows, radii, states, edge cases, responsive behavior, and reduced motion. Literally everything.
 
@@ -82,7 +75,7 @@ Once the direction is set, go extremely deep on polish. This covers **everything
 
 **Every screen size.** It has to be award-level at every size, not just the one you designed at. Check phone, tablet, laptop, and wide desktop, plus the awkward widths in between (e.g. 360, 390, 768, 1024, 1280, 1440, 1920+). For native apps, check the smallest and largest devices and Dynamic Type. Recompose layouts for each size class rather than just shrinking them. Type scale, spacing, motion distances, and touch targets should all adapt. Hover-only interactions need a touch equivalent.
 
-## 4. Verify every frame: measure, don't eyeball
+## 3. Verify every frame: measure, don't eyeball
 
 When the design pass is done, verify **every page, every animation, every detail, frame by frame**, against this bar. Don't assume anything works, and don't trust your eye: it misses the 1–2 pt errors that make a design feel off. Read `references/verification.md`, then:
 
@@ -91,13 +84,13 @@ When the design pass is done, verify **every page, every animation, every detail
 - Measure spacing and alignment from the captures with `scripts/edges.mjs`, against the checks in the reference.
 - For each screen, ask honestly: *would this win an Apple Design Award? Would it get Site of the Day on Awwwards?* If the honest answer is "not yet", write down exactly what's holding it back.
 
-## 5. Critique: one round unless the user asks for more
+## 4. Critique: one round unless the user asks for more
 
 Read `references/critique.md`. Have a fresh critic, with no stake in the work, score it harshly against the real juries' criteria (Awwwards for sites, the Apple Design Award categories for apps). Fix what it finds, biggest first, and verify the fixes. That's one round. Do one round unless the user asks for more, as a number of rounds or a bar ("keep going until it's a 9"), and then do what they asked. Naming the award as the goal ("so it could win Site of the Day") isn't a request for more rounds; every job aims there.
 
 When you stop, report the score, what you fixed, the moments that make someone say "wow" (or that there aren't any yet), and what still stands between the work and the bar. "Clean" and "fine" don't meet it, so say so plainly and let the user decide whether to go another round.
 
-## 6. Final pass: zero mistakes
+## 5. Final pass: zero mistakes
 
 Sweat the details. Before calling it done, do one last slow, complete pass over everything. Assume a mistake is hiding somewhere and hunt for it until there are no mistakes left:
 

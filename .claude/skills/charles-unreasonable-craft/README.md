@@ -14,7 +14,7 @@ Add `-g` to install it for every project, or copy this folder into `~/.claude/sk
 ## What it does
 
 - Renders three or more directions side by side before picking one
-- Designs from one system and generates its own assets
+- Designs from one system
 - Checks every page and animation frame by frame at every screen size, then has a fresh critic score the result
 
 ## Example
@@ -37,8 +37,7 @@ skill, then the skill's page at 12:40, with the Moon two-thirds across the Sun.
 ## Needs
 
 Node 18+, ffmpeg and Google Chrome for its capture scripts (`npm install --prefix scripts` from this folder), and
-Xcode for iOS apps. Generated assets use whichever API keys you have (fal, OpenAI, Gemini, ElevenLabs, Replicate). No
-other skills: the critique method and the motion rules it works by are inside it.
+Xcode for iOS apps. No other skills: the critique method and the motion rules it works by are inside it.
 
 ## Pairs with
 
