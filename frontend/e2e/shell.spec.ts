@@ -46,6 +46,24 @@ const ring = (el: Locator) =>
     const style = getComputedStyle(node);
     return { width: style.outlineWidth, style: style.outlineStyle, colour: style.outlineColor };
   });
+/** The brightest pixel in a shot (0 to 255, by its darkest channel), read back by the page. */
+const brightest = (page: Page, png: Buffer) =>
+  page.evaluate(async (src) => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("no canvas");
+    ctx.drawImage(image, 0, 0);
+    const { data } = ctx.getImageData(0, 0, image.width, image.height);
+    let most = 0;
+    for (let i = 0; i < data.length; i += 4) most = Math.max(most, Math.min(data[i], data[i + 1], data[i + 2]));
+    return most;
+  }, `data:image/png;base64,${png.toString("base64")}`);
+
 /** Reach a control by the keyboard: a focus set by a script alone needn't show the ring. */
 async function tabTo(page: Page, el: Locator) {
   await el.focus();
@@ -381,8 +399,9 @@ test.describe("the homepage's own top bar, ask box and credit", () => {
     await expect.poll(() => ring(next)).toEqual(INK_RING);
   });
 
-  // The mockup's ask box: typing in it rings the whole form, field and button together, however it was reached
-  test("the ask form shows the focus ring while its field has the focus, by Tab or a click; Ask shows its own by Tab", async ({
+  // The mockup's ask box: the ring goes round the whole form, field and button together, while either has the focus,
+  // however it was reached. For the keyboard Ask's own ring adds a line down its left side, so the two can be told apart
+  test("the ask form shows the focus ring while its field or Ask has the focus; Ask adds its own by Tab", async ({
     page,
   }) => {
     await page.route("**/api/v1/chat", (route) => route.fulfill({ status: 500, json: { detail: "down" } }));
@@ -399,7 +418,14 @@ test.describe("the homepage's own top bar, ask box and credit", () => {
 
     await tabTo(page, ask);
     await expect.poll(() => ring(ask)).toEqual(RING);
-    await expect.poll(() => ring(form)).toMatchObject({ style: "none" });
+    await expect.poll(() => ring(form)).toEqual(RING);
+    // Ask's own can be seen: white down its left side, 2 to 4px off it, over the field
+    const b = await ask.boundingBox();
+    if (!b) throw new Error("no Ask button");
+    const side = await page.screenshot({
+      clip: { x: Math.floor(b.x) - 5, y: Math.round(b.y + b.height / 2), width: 5, height: 1 },
+    });
+    expect(await brightest(page, side), "the brightest pixel left of Ask").toBeGreaterThan(200);
 
     // Clicks: the page's top-left corner first, so the field's focus comes from the click alone
     await page.mouse.click(1, 1);
@@ -410,6 +436,9 @@ test.describe("the homepage's own top bar, ask box and credit", () => {
     await ask.click();
     await expect(ask).toBeFocused();
     await expect.poll(() => ring(ask)).toMatchObject({ style: "none" });
+    await expect.poll(() => ring(form)).toEqual(RING);
+    // Off the box, no ring
+    await page.mouse.click(1, 1);
     await expect.poll(() => ring(form)).toMatchObject({ style: "none" });
   });
 

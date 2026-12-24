@@ -9,12 +9,16 @@ import {
   ASK_ANYTHING,
   NEUTRAL_TRACK,
   askPlaceholder,
+  besideWindow,
   dayLabel,
   drawDelay,
   fitScale,
+  hasTails,
+  labelTop,
   laptopLayout,
   lastExchange,
   lensColor,
+  lensMargin,
   lineWeights,
   mapState,
   mapTracks,
@@ -36,6 +40,7 @@ import {
   wonColor,
   type Box,
   type Cell,
+  type LabelBox,
   type MapState,
   type MapTrack,
 } from "./season-map";
@@ -287,7 +292,7 @@ describe.each([
   });
 
   it("sizes the lens at 74% of the cell's smaller side, and keeps the field's height", () => {
-    expect(layout.r).toBe(Math.round(Math.min(170, Math.min(cw, ch) * 0.74)));
+    expect(layout.r).toBe(Math.round(Math.max(84, Math.min(170, Math.min(cw, ch) * 0.74))));
     expect(layout.r).toBe(radius);
     expect(layout.height).toBe(height);
   });
@@ -316,6 +321,12 @@ describe("an outline the map stands upright", () => {
       expect(layout.cells[0].rot).toBe(plain[i].cells[0].rot - 90);
       expect(layout.cells[0].s).toBeCloseTo(plain[i].cells[0].s, 9);
     });
+  });
+});
+
+describe("laptopLayout in a very short window", () => {
+  it("keeps the lens big enough for its longest label", () => {
+    expect(laptopLayout(SQUARISH, 1280, 640, TOP, BOTTOM).r).toBe(84);
   });
 });
 
@@ -398,6 +409,15 @@ describe("scrollLens and scrollFor on a phone's column", () => {
     });
   });
 
+  it("brings a track to 42% of the screen, or nearer the foot only at the column's end", () => {
+    cells.forEach((cell, i) => {
+      const down = (room.fieldTop + cell.y - scrollFor(cells, i, room)) / room.viewport;
+      // The first can't come down to it, and the page runs out under the last third, which stop a little lower
+      if (i > 0 && i < 15) expect(down, `track ${i}`).toBeCloseTo(0.42, 1);
+      expect(down, `track ${i}`).toBeLessThan(0.65);
+    });
+  });
+
   it("reaches the last track at the end of the scroll", () => {
     expect(lens(room.maxScroll, false).index).toBe(22);
     expect(lens(room.maxScroll, false).y).toBeCloseTo(cells[22].y);
@@ -408,6 +428,78 @@ describe("scrollLens and scrollFor on a phone's column", () => {
     const step = scrollFor(cells, 6, room) - from;
     expect(lens(from + step * 0.3, true)).toEqual({ x: cells[5].x, y: cells[5].y, index: 5 });
     expect(lens(from + step * 0.7, true)).toEqual({ x: cells[6].x, y: cells[6].y, index: 6 });
+  });
+});
+
+describe("labelTop and lensMargin", () => {
+  // "Round 21", "Las Vegas GP" and "Verstappen, from pole" as a browser measures them, the longest of the season's
+  const label: LabelBox = {
+    tall: 67,
+    lines: [
+      { half: 27, top: 2, bottom: 18 },
+      { half: 61, top: 18, bottom: 46 },
+      { half: 73, top: 47, bottom: 65 },
+    ],
+  };
+  const EDGE = 8;
+  /** How far the label's furthest corner is past the lens's edge; under 0 when it's inside. */
+  const past = (r: number, off = 0) => {
+    const top = labelTop(label, r, off);
+    return Math.max(
+      ...label.lines.flatMap((l) => [l.top, l.bottom].map((y) => Math.hypot(l.half + off, top + y) - r)),
+    );
+  };
+
+  it("sits where the mockup puts it when the lens has the room", () => {
+    // His window's lens, and the race it parks on there
+    for (const r of [138, 168]) expect(labelTop(label, r)).toBeCloseTo(Math.min(r * 0.36, r * 0.84 - 67), 5);
+  });
+
+  it("moves up in a small lens until every line is inside", () => {
+    for (const r of [80, 88, 95, 102, 110, 120, 128]) {
+      expect(past(r), `radius ${r}`).toBeLessThan(0.01);
+      expect(labelTop(label, r)).toBeLessThanOrEqual(r * 0.84 - 67);
+    }
+  });
+
+  it("keeps every line inside right up to the nearest the lens may come to the window's side", () => {
+    for (const r of [88, 128, 138]) {
+      const margin = lensMargin(label, r, EDGE);
+      for (const x of [margin, margin + 10, margin + 30, margin + 80]) {
+        // The label's middle stops where its longest line is EDGE from the side
+        const off = Math.max(0, 73 + EDGE - x);
+        expect(past(r, off), `radius ${r}, ${x}px from the side`).toBeLessThan(0.01);
+      }
+    }
+  });
+
+  it("lets a laptop's lens closer to the side than its outer tracks, so it's still centred on each", () => {
+    for (const [width, height] of [[1440, 900], [1910, 950]]) {
+      const { cells, r } = laptopLayout(Array.from({ length: 23 }, () => box(400, 300)), width, height, 84, 262);
+      const outer = Math.min(...cells.map((c) => Math.min(c.x, width - c.x)));
+      expect(lensMargin(label, r, EDGE)).toBeLessThan(outer);
+    }
+  });
+
+  it("stops the lens by the window's side where the nearest track's label fits, and nowhere else", () => {
+    // Two tracks a row apart, the second further in with a longer label
+    const cells = [{ x: 90, y: 100 }, { x: 60, y: 300 }, { x: 400, y: 100 }, { x: 400, y: 300 }];
+    const margins = [30, 70, 30, 70];
+    const at = (x: number, y: number) => besideWindow(cells, margins, { x, y }, 500);
+    expect(at(1, 100)).toBe(30);
+    expect(at(1, 300)).toBe(70);
+    expect(at(499, 300)).toBe(430);
+    expect(at(250, 200)).toBe(250);
+    // Between the rows: whichever track is nearest once it has stopped, its label has the room
+    for (let y = 100; y <= 300; y += 5) {
+      const x = at(1, y);
+      expect(x, `at ${y}`).toBeGreaterThanOrEqual(margins[nearestIndex(cells, x, y)]);
+    }
+  });
+
+  it("gives an answer even for a lens too small for the label", () => {
+    expect(Number.isFinite(labelTop(label, 40))).toBe(true);
+    expect(lensMargin(label, 40, EDGE)).toBeCloseTo(81);
   });
 });
 
@@ -717,6 +809,16 @@ const TEAMS = [
   "red_bull", "mercedes", "ferrari", "mclaren", "aston_martin", "alpine",
   "williams", "rb", "sauber", "haas", "audi", "cadillac",
 ];
+
+describe("hasTails", () => {
+  it("is for a hanging letter that can sit over another line, not a comma or the last word", () => {
+    expect(hasTails("Verstappen wins in Abu Dhabi.")).toBe(true);
+    expect(hasTails("Hadjar wins in Monaco.")).toBe(true);
+    expect(hasTails("Norris wins in Hungary.")).toBe(false);
+    expect(hasTails("Abu Dhabi, this Sunday.")).toBe(false);
+    expect(hasTails("Singapore, this Sunday.")).toBe(true);
+  });
+});
 
 describe("lensColor", () => {
   const night = "#0D0F13";

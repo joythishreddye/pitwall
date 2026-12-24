@@ -79,8 +79,9 @@ export function AskBox({
           e.preventDefault();
           onAsk();
         }}
-        // The field's ring goes round the whole form, on a click too
-        className="mt-3 flex items-stretch bg-map-field has-[input:focus]:outline-2 has-[input:focus]:outline-offset-2 has-[input:focus]:outline-white"
+        // As in the mockup, the ring goes round the field and Ask together while either has the focus, on a click too.
+        // For the keyboard Ask's own ring lies on it and adds a line down Ask's left side, so the two can be told apart
+        className="mt-3 flex items-stretch bg-map-field focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-white"
       >
         <label htmlFor="ask-input" className="sr-only">
           Ask the race engineer
@@ -105,7 +106,7 @@ export function AskBox({
             if (justFocused.current && given && el.selectionStart === el.selectionEnd) el.select();
             justFocused.current = false;
           }}
-          className="min-h-[52px] min-w-0 flex-1 bg-transparent px-3.5 text-[16px] text-pw-strong placeholder:text-map-field-hint"
+          className="min-h-[52px] min-w-0 flex-1 text-ellipsis bg-transparent px-3.5 text-[16px] text-pw-strong placeholder:text-map-field-hint"
         />
         <button
           type="submit"

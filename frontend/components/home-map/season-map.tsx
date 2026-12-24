@@ -8,14 +8,18 @@ import { getTeamHexColor } from "@/lib/constants/teams";
 import {
   type Box,
   type Cell,
+  type LabelBox,
   type MapState,
   type MapTrack,
   type ScrollRoom,
   LAPTOP_MIN,
+  besideWindow,
   dayLabel,
   drawDelay,
+  labelTop,
   laptopLayout,
   lensColor,
+  lensMargin,
   lineWeights,
   medianScale,
   nearestIndex,
@@ -56,6 +60,8 @@ const PARKED = 1.22;
 const PARKED_PHONE = 1.06;
 /** The label's room to the window's edge: it stops there, so a long name over an outer track isn't cut off. */
 const LABEL_EDGE = 8;
+/** A race's name wider than this many of the lens's radii takes two lines ("Bahrain GP in Malaysia" in a small one). */
+const NAME_ROOM = 1.75;
 
 /** What the map is laid out against: the field, and what the top bar and the headline leave of it on a laptop. */
 interface Geometry {
@@ -121,6 +127,18 @@ function measureBoxes(tracks: MapTrack[]): Box[] {
     svg.remove();
   }
   return tracks.map((t) => ({ ...measured.get(t.d)!, turn: t.turn }));
+}
+
+/** A track's label as it's drawn: its height, and each line's letters. */
+function labelBox(label: Element): LabelBox {
+  const box = label.getBoundingClientRect();
+  const letters = document.createRange();
+  const lines = Array.from(label.querySelectorAll("span, b, em, li"), (line) => {
+    letters.selectNodeContents(line);
+    const { width, top, bottom } = letters.getBoundingClientRect();
+    return { half: width / 2, top: top - box.top, bottom: bottom - box.top };
+  });
+  return { tall: box.height, lines };
 }
 
 const prefersStill = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -279,13 +297,16 @@ const TrackLabel = memo(function TrackLabel({
   return (
     <div hidden>
       <span className="block text-[13px] font-medium text-map-night-text">{roundLine(track, isParked)}</span>
-      <b className="block font-display text-[24px] leading-[1.05] font-extrabold">{shortRace(track.race)}</b>
+      <b className="mx-auto block w-fit max-w-(--name-room) font-display text-[24px] leading-[1.05] font-extrabold text-balance whitespace-normal">
+        {shortRace(track.race)}
+      </b>
       {isParked && state.kind === "week" && !track.winner ? (
         <em className={LABEL_LINE}>
           <CountdownLine raceStart={state.raceStart} phase={state.phase} stale={state.stale} />
         </em>
       ) : isParked && state.kind === "after" && podium.length ? (
-        <ol className="mt-1 text-[15px] leading-[1.3] font-semibold">
+        // A stronger shadow than the label's: the winner's name can lie on his own track, in the same colour
+        <ol className="mt-1 text-[15px] leading-[1.3] font-semibold [text-shadow:0_0_2px_var(--color-map-night),0_0_4px_var(--color-map-night),0_0_6px_var(--color-map-night),0_0_10px_var(--color-map-night)]">
           {podium.map((slot) => (
             <li key={slot.position} style={{ color: lensColor(getTeamHexColor(slot.teamId)) }}>
               <i className="mr-1.5 text-map-night-text not-italic">{slot.position}</i>
@@ -436,17 +457,30 @@ export const SeasonMap = memo(function SeasonMap({
       st.kind = kind;
     }
 
+    const radius = (track: number) => (track === parked ? R * (phone ? PARKED_PHONE : PARKED) : R);
+    // Every label is measured once, all of them shown for it, so moving the lens measures nothing
+    const labels = Array.from(label.children);
+    label.style.setProperty("--name-room", `${Math.round(R * NAME_ROOM)}px`);
+    labels.forEach((row) => row.removeAttribute("hidden"));
+    const boxes = labels.map(labelBox);
+    labels.forEach((row) => row.setAttribute("hidden", ""));
+    // By cell, as the lens looks its nearest track up
+    const margins = order.map((track) => lensMargin(boxes[track], radius(track), LABEL_EDGE));
+
     let named: number | null = null;
-    let tall = 0;
-    let aside = 0;
     const name = (track: number) => {
       named = track;
       st.track = track;
-      Array.from(label.children).forEach((row, i) => row.toggleAttribute("hidden", i !== track));
+      labels.forEach((row, i) => row.toggleAttribute("hidden", i !== track));
       label.dataset.track = String(tracks[track].round);
-      tall = label.offsetHeight;
-      aside = label.offsetWidth / 2 + LABEL_EDGE;
     };
+    // The one it shows can change its words (the countdown's end) or its font
+    const watch = new ResizeObserver(() => {
+      if (named == null) return;
+      boxes[named] = labelBox(labels[named]);
+      margins[order.indexOf(named)] = lensMargin(boxes[named], radius(named), LABEL_EDGE);
+    });
+    watch.observe(label);
 
     const onScroll = () => {
       st.scrolledAt = performance.now();
@@ -470,11 +504,11 @@ export const SeasonMap = memo(function SeasonMap({
         st.ty = to.y;
       }
       const follow = still ? 1 : phone ? FOLLOW_PHONE : FOLLOW;
-      st.x += (st.tx - st.x) * follow;
+      // By the window's side it stops where the label of the track it's going to still fits inside it
+      st.x += (besideWindow(cells, margins, { x: st.tx, y: st.ty }, width) - st.x) * follow;
       st.y += (st.ty - st.y) * follow;
       const near = order[nearestIndex(cells, st.x, st.y)];
-      const size = near === parked ? R * (phone ? PARKED_PHONE : PARKED) : R;
-      st.r += ((t >= st.openAt ? size : 0) - st.r) * (still ? 1 : GROW);
+      st.r += ((t >= st.openAt ? radius(near) : 0) - st.r) * (still ? 1 : GROW);
 
       const x = st.x.toFixed(1);
       const y = st.y.toFixed(1);
@@ -483,8 +517,10 @@ export const SeasonMap = memo(function SeasonMap({
       ring.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
       ring.style.opacity = st.r > 4 ? "0.9" : "0";
       if (near !== named) name(near);
-      const top = st.y + Math.min(st.r * 0.36, st.r * 0.84 - tall);
+      const box = boxes[near];
+      const aside = Math.max(0, ...box.lines.map((line) => line.half)) + LABEL_EDGE;
       const middle = Math.max(aside, Math.min(st.x, width - aside));
+      const top = st.y + labelTop(box, st.r, Math.abs(middle - st.x));
       label.style.transform = `translate(${middle.toFixed(1)}px, ${top.toFixed(1)}px) translate(-50%, 0)`;
       label.style.opacity = st.r > R * 0.8 ? "1" : "0";
 
@@ -501,13 +537,24 @@ export const SeasonMap = memo(function SeasonMap({
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
+      watch.disconnect();
       removeEventListener("scroll", onScroll);
     };
   }, [drawing, tracks, parked, start, kind, threadRef]);
 
-  /** Puts the lens on a cell and keeps it there until the mouse moves. */
-  const hold = (i: number) => {
-    if (!drawing) return;
+  /**
+   * Takes the lens to a track. On a laptop it stays there until the mouse moves. On a phone the scroll moves the lens,
+   * so the page goes to where the lens is over the track, clear of an open answer.
+   */
+  const goTo = (i: number) => {
+    if (!drawing || !field.current) return;
+    if (drawing.geo.phone) {
+      scrollTo({
+        top: scrollFor(drawing.cells, i, scrollRoom(field.current, threadRef.current)),
+        behavior: prefersStill() ? "auto" : "smooth",
+      });
+      return;
+    }
     const st = lens.current;
     st.tx = drawing.cells[i].x;
     st.ty = drawing.cells[i].y;
@@ -531,17 +578,8 @@ export const SeasonMap = memo(function SeasonMap({
     if (!drawing) return;
     const box = e.currentTarget.getBoundingClientRect();
     const near = nearestIndex(drawing.cells, e.clientX - box.left, e.clientY - box.top);
-    if (!drawing.geo.phone) hold(near);
+    goTo(near);
     onAsk(question(drawing.order[near]), false);
-  };
-  const onFocusTrack = (i: number) => {
-    if (!drawing || !field.current) return;
-    if (!drawing.geo.phone) return hold(i);
-    // On a phone the scroll moves the lens, so the page goes to where the lens is over this track
-    scrollTo({
-      top: scrollFor(drawing.cells, i, scrollRoom(field.current, threadRef.current)),
-      behavior: prefersStill() ? "auto" : "smooth",
-    });
   };
   const onBlurTrack = () => {
     lens.current.held = false;
@@ -597,14 +635,14 @@ export const SeasonMap = memo(function SeasonMap({
                   type="button"
                   className="absolute size-px overflow-hidden whitespace-nowrap opacity-0"
                   style={{ left: drawing.cells[i].x, top: drawing.cells[i].y }}
-                  onFocus={() => onFocusTrack(i)}
+                  onFocus={() => goTo(i)}
                   onBlur={onBlurTrack}
                   onClick={(e) => {
                     // Not the field's click too: a key's has no place on the map
                     e.stopPropagation();
                     onAsk(question(track), true);
                     // The question took the focus off this track; the lens stays on it, as after a click
-                    if (!drawing.geo.phone) hold(i);
+                    goTo(i);
                   }}
                 >
                   {describe(tracks[track])}

@@ -212,6 +212,9 @@ export function fitScale(box: Box, rot: number, aw: number, ah: number): number 
   return Math.max(0, Math.min(aw / rw, ah / rh));
 }
 
+/** The smallest lens that holds the season's longest label ("Verstappen, from pole"); only a very short window needs it. */
+const LENS_MIN = 84;
+
 /**
  * The laptop grid: of 6 to 10 columns, the count whose cells have the biggest side. The tracks sit in round order,
  * each fitted to 74% of its cell by its own outline, turned a little and set a little off its middle, so the grid
@@ -243,7 +246,7 @@ export function laptopLayout(boxes: Box[], width: number, height: number, top: n
       s: fitScale(box, rot, cw * 0.74, ch * 0.74),
     };
   });
-  return { cells, r: Math.round(Math.min(170, Math.min(cw, ch) * 0.74)), height };
+  return { cells, r: Math.round(Math.max(LENS_MIN, Math.min(170, Math.min(cw, ch) * 0.74))), height };
 }
 
 /** The phone column: one track per row, zigzagging 10% either side of the centre, rows 60% of the width tall. */
@@ -318,10 +321,15 @@ export function scrollLens(
   return { x: a.x + (b.x - a.x) * e, y, index: u < 0.5 ? i : Math.min(i + 1, cells.length - 1) };
 }
 
-/** The scroll that puts the lens on a track (the keyboard's way down a phone's column). */
+/**
+ * The scroll that puts the lens on a track (a tap's and the keyboard's way down a phone's column): the one with the
+ * track at 42% of the screen, clear of an open answer, or as near it as still leaves the lens on that track.
+ */
 export function scrollFor(cells: Pick<Cell, "x" | "y">[], index: number, room: ScrollRoom): number {
   const { y0, k } = scrollScale(cells, room);
-  return Math.max(0, Math.min(room.maxScroll, (cells[index].y - y0) / k));
+  const { y } = cells[index];
+  const past = index < cells.length - 1 ? (cells[index + 1].y - y) * 0.45 : 0;
+  return Math.max(0, Math.min(room.maxScroll, y - y0, (y + past - y0) / k));
 }
 
 /** The track nearest a point. */
@@ -336,6 +344,77 @@ export function nearestIndex(cells: Pick<Cell, "x" | "y">[], x: number, y: numbe
     }
   });
   return best;
+}
+
+/** One line of the lens's label, in px: half its width, and where its letters start and end under the label's top. */
+export interface LabelLine {
+  half: number;
+  top: number;
+  bottom: number;
+}
+
+/** A track's label as the lens lays it out: its height and its lines. */
+export interface LabelBox {
+  tall: number;
+  lines: LabelLine[];
+}
+
+/** The highest and lowest a label can start, from the lens's middle, with every line inside it; `off` is how far aside
+    the label's middle is. No room at all gives low > high. */
+function labelRoom({ lines }: LabelBox, r: number, off: number): { low: number; high: number } {
+  let low = -Infinity;
+  let high = Infinity;
+  for (const { half, top, bottom } of lines) {
+    const across = half + off;
+    const reach = across < r ? Math.sqrt(r * r - across * across) : 0;
+    low = Math.max(low, -reach - top);
+    high = Math.min(high, reach - bottom);
+  }
+  return { low, high };
+}
+
+/**
+ * Where the label starts, down from the lens's middle: over the track's lower part, as the mockup has it, and higher
+ * when a line would run past the lens there (a long name in a small window, or a label kept off the window's side).
+ */
+export function labelTop(label: LabelBox, r: number, off = 0): number {
+  const { low, high } = labelRoom(label, r, off);
+  const top = Math.min(r * 0.36, r * 0.84 - label.tall, high);
+  return low > high ? (low + high) / 2 : Math.max(low, top);
+}
+
+/**
+ * How near the window's side the lens's middle can come with its label whole: the label stops `edge` px from the side
+ * and moves up inside the lens as the lens goes on, until it has nowhere left to go.
+ */
+export function lensMargin(label: LabelBox, r: number, edge: number): number {
+  const half = Math.max(0, ...label.lines.map((l) => l.half));
+  let off = 0;
+  for (let step = r / 2; step > 0.25; step /= 2) {
+    const { low, high } = labelRoom(label, r, off + step);
+    if (low <= high) off += step;
+  }
+  return Math.max(0, half + edge - off);
+}
+
+/**
+ * Where the lens stops on its way to a point by the window's side: `margins[i]` is how near the side the label of the
+ * track in cell i lets it come (lensMargin). Moving it in can bring another track nearest, whose label then counts.
+ */
+export function besideWindow(
+  cells: Pick<Cell, "x" | "y">[],
+  margins: number[],
+  to: { x: number; y: number },
+  width: number,
+): number {
+  let margin = 0;
+  let x = to.x;
+  for (;;) {
+    const need = margins[nearestIndex(cells, x, to.y)];
+    if (need <= margin) return x;
+    margin = need;
+    x = Math.max(margin, Math.min(to.x, width - margin));
+  }
 }
 
 /** The race's name in the lens: "United States GP", so it fits. */
@@ -504,6 +583,11 @@ export function mapWords(args: {
   const lead = !where ? "" : from ? `From ${from}, in ${where}. ` : `${sentence(where)} `;
   const hint = `${lead}Tap any track to ask about it.`;
   return { headline: `${briefing.title}.`, hint, phoneHint: hint };
+}
+
+/** A headline with a letter that hangs under its line before its last word, so it can have capitals right under it. */
+export function hasTails(headline: string): boolean {
+  return /[gjpqy]/.test(headline.replace(/\S+$/, ""));
 }
 
 /** The latest question in a thread and its answer, if one has come (an answer that failed before it began has none). */

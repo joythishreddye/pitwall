@@ -267,19 +267,43 @@ function lens(page: Page): Promise<Lens> {
   });
 }
 
-/** Wait until the lens rests on a round's track. */
+/**
+ * Wait until the lens rests on a round's track. In a small window it can stop up to 12px short of an outer track, where
+ * that race's label still fits inside it.
+ */
 const expectLensOn = (page: Page, round: number) =>
   expect.poll(async () => {
     const l = await lens(page);
-    return l.apart < 1 ? l.named : `moving, near ${l.named}`;
+    const side = Math.min(l.x, (page.viewportSize()?.width ?? 0) - l.x);
+    return l.apart < (side < l.r ? 12 : 1) ? l.named : `moving, near ${l.named}`;
   }).toBe(round);
 
-/** What stops the lens's label being read where it is now: "" when it's whole in the window with nothing over it. */
+/** What stops the lens's label being read where it is now: "" when it's whole inside the lens with nothing over it. */
 function labelTrouble(page: Page): Promise<string> {
   return page.evaluate(() => {
     const tag = document.querySelector<HTMLElement>("[data-lens-label]");
     if (!tag || getComputedStyle(tag).opacity !== "1") return "not shown";
-    const l = tag.getBoundingClientRect();
+    const { top, bottom } = tag.getBoundingClientRect();
+    // The letters' own sides: a name on two lines leaves its box wider than they are
+    const l = { left: Infinity, right: -Infinity, top, bottom };
+    // Each line's letters inside the night, not over its band or on the light page
+    const night = document.querySelector<SVGSVGElement>("[data-night-tracks]");
+    const map = document.querySelector("[data-map-field]")?.getBoundingClientRect();
+    const [r, x, y] = (night?.style.clipPath.match(/-?[\d.]+(?=px)/g) ?? []).map(Number);
+    if (!map || y === undefined) return "no lens";
+    for (const line of tag.querySelectorAll(":scope > div:not([hidden]) :is(span, b, em, li)")) {
+      const letters = document.createRange();
+      letters.selectNodeContents(line);
+      const b = letters.getBoundingClientRect();
+      l.left = Math.min(l.left, b.left);
+      l.right = Math.max(l.right, b.right);
+      const far = Math.max(
+        ...[b.left, b.right].flatMap((cx) =>
+          [b.top, b.bottom].map((cy) => Math.hypot(cx - map.left - x, cy - map.top - y)),
+        ),
+      );
+      if (far > r + 0.5) return `"${line.textContent}" ${Math.ceil(far - r)}px out of the lens`;
+    }
     const meets = (o: { left: number; right: number; top: number; bottom: number }) =>
       o.left < l.right && o.right > l.left && o.top < l.bottom && o.bottom > l.top;
     const past = Math.max(-l.left, l.right - innerWidth, -l.top, l.bottom - innerHeight);
@@ -359,6 +383,41 @@ test("after a race: its podium is in the lens, and a click on it asks how its wi
   await expect(box(page)).toHaveValue("How did Verstappen win the Abu Dhabi Grand Prix from pole?");
   expect(seen.chat).toEqual([]);
   expect(seen.errors).toEqual([]);
+});
+
+test("the headline's edge in the page's colour cuts none of its own letters", async ({ page }) => {
+  await open(page, AFTER_RACE);
+  // With the map away the edge is the page's colour on the page, so taking it away too must change nothing
+  await page.addStyleTag({ content: "[data-map-field] { visibility: hidden }" });
+  const words = page.locator("[data-words]");
+  await expect(page.locator("[data-headline-edge]")).toHaveAttribute("data-headline-edge", "Verstappen wins in Abu Dhabi.");
+  const edged = await words.screenshot();
+  await page.addStyleTag({ content: "[data-headline-edge] { visibility: hidden }" });
+  const bare = await words.screenshot();
+  // The furthest any pixel is apart; blending the page's colour over itself can round a level or two off
+  const apart = await page.evaluate(
+    async (shots) => {
+      const [a, b] = await Promise.all(
+        shots.map(async (src) => {
+          const image = new Image();
+          image.src = src;
+          await image.decode();
+          const canvas = document.createElement("canvas");
+          canvas.width = image.width;
+          canvas.height = image.height;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) throw new Error("no canvas");
+          ctx.drawImage(image, 0, 0);
+          return ctx.getImageData(0, 0, image.width, image.height).data;
+        }),
+      );
+      let most = a.length === b.length ? 0 : 255;
+      for (let i = 0; i < Math.min(a.length, b.length); i++) most = Math.max(most, Math.abs(a[i] - b[i]));
+      return most;
+    },
+    [edged, bare].map((png) => `data:image/png;base64,${png.toString("base64")}`),
+  );
+  expect(apart, "the headline is the same with and without its edge").toBeLessThan(8);
 });
 
 test("race week past the briefing's validUntil, with no fresh one, stops saying the race is on", async ({ page }) => {
@@ -951,7 +1010,26 @@ test.describe("on a touch screen", () => {
     // No keyboard over the map: the field waits for its own tap
     await expect(box(page)).not.toBeFocused();
     await expectLensOn(page, 5);
+    // The one under it: the lens goes there too, so the race it shows is the race in the box
+    const below = await spot(page, phone(page) ? 6 : 13);
+    await page.touchscreen.tap(below.x, below.y);
+    await expect(box(page)).toHaveValue(
+      phone(page)
+        ? "How did Antonelli win the Monaco Grand Prix from pole?"
+        : "How did Antonelli win the Italian Grand Prix from 19th?",
+    );
+    await expectLensOn(page, below.round);
+    if (phone(page)) {
+      // And clear of the ask box, near where the scroll keeps it
+      const l = await lens(page);
+      expect(Math.abs(l.y / (page.viewportSize()?.height ?? 1) - 0.42)).toBeLessThan(0.05);
+    }
     expect(seen.chat).toEqual([]);
+  });
+
+  test("the page still zooms with two fingers over the map", async ({ page }) => {
+    await open(page, OFF_SEASON);
+    await expect(page.locator("[data-map-field]")).toHaveCSS("touch-action", "manipulation");
   });
 });
 
@@ -999,7 +1077,7 @@ test("the lens's ring is thicker while the keyboard is on a track, and thin agai
   await expect(rim(page)).not.toHaveCSS("border-top-width", "3px");
 });
 
-test("the keyboard reaches every track, its label whole in the window, clear of the ask box and the headline", async ({
+test("the keyboard reaches every track, its label whole inside the lens, clear of the ask box and the headline", async ({
   page,
 }) => {
   test.setTimeout(60_000);
@@ -1010,6 +1088,42 @@ test("the keyboard reaches every track, its label whole in the window, clear of 
     await expectLensOn(page, round);
     const wrong = await labelTrouble(page);
     if (wrong) trouble.push(`round ${round}: ${wrong}`);
+  }
+  expect(trouble).toEqual([]);
+});
+
+test("the label stays inside the lens in a small window, at the window's side, and with a countdown or a podium in it", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const own = page.viewportSize() ?? { width: 1440, height: 900 };
+  const sizes = own.width === 1440 ? [{ width: 1280, height: 640 }, { width: 1440, height: 760 }, own] : [own];
+  const trouble: string[] = [];
+  for (const state of STATES) {
+    await page.setViewportSize(own);
+    await open(page, state);
+    for (const size of sizes) {
+      if (size !== own || sizes.length > 1) await resize(page, size);
+      const check = async (where: string) => {
+        // A resize lays the label out before the lens's next frame puts it in its place
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        const wrong = await labelTrouble(page);
+        if (wrong) trouble.push(`${size.width}x${size.height} ${state[0]}, ${where}: ${wrong}`);
+      };
+      await check("at rest");
+      if (phone(page)) continue;
+      // The mouse down both sides of the window, as near them as it goes
+      const outer = await spots(page);
+      const [top, foot] = [Math.min(...outer.map((s) => s.y)), Math.max(...outer.map((s) => s.y))];
+      for (const x of [1, size.width - 2]) {
+        for (const part of [0, 0.25, 0.5]) {
+          const y = top + (foot - top) * part;
+          await page.mouse.move(x, y);
+          await expect.poll(async () => Math.abs((await lens(page)).y - y)).toBeLessThan(1);
+          await check(`the mouse at ${x}, ${Math.round(y)}`);
+        }
+      }
+    }
   }
   expect(trouble).toEqual([]);
 });

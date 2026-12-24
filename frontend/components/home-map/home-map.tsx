@@ -9,6 +9,7 @@ import type { Briefing, PodiumPicture } from "@/lib/schemas/briefing";
 import {
   ASK_ANYTHING,
   askPlaceholder,
+  hasTails,
   lastExchange,
   mapState,
   mapTracks,
@@ -25,9 +26,17 @@ const STORAGE_KEY = "pitwall_home_ask";
 // No podium outside after a race: one array, so the lens's labels don't render again with the page
 const NO_PODIUM: PodiumPicture["podium"] = [];
 
-// Both over the map, each with an edge in the page's own colour, so no track line runs through the words
+// Both over the map, each with an edge in the page's own colour, so no track line runs through the words. The
+// headline's lines are set so tight that one line's edge would cut the letters over it, so its edge is a copy drawn
+// behind it (from an attribute, so the page still has one headline)
 const HEADLINE =
-  "flex min-h-[1.68em] items-end font-display text-[50px] leading-[0.84] font-extrabold tracking-[-0.015em] text-balance text-map-ink [-webkit-text-stroke:14px_var(--color-map-chalk)] [paint-order:stroke_fill] min-[760px]:text-[clamp(52px,7vw,108px)]";
+  "flex items-end font-display text-[50px] font-extrabold tracking-[-0.015em] text-balance min-[760px]:text-[clamp(52px,7vw,108px)]";
+const LINES = "min-h-[1.68em] leading-[0.84]";
+// The same room and the same last line, with its lines a little further apart: the tails in "Verstappen" clear the
+// capitals under them
+const LINES_WITH_TAILS = "-mb-[0.055em] min-h-[1.735em] leading-[0.95]";
+const HEADLINE_EDGE =
+  "text-map-chalk [-webkit-text-stroke:14px_var(--color-map-chalk)] before:content-[attr(data-headline-edge)]";
 const HINT =
   "mt-3.5 text-[15px] font-medium text-map-soft [-webkit-text-stroke:6px_var(--color-map-chalk)] [paint-order:stroke_fill] min-[760px]:text-[17px]";
 
@@ -88,6 +97,9 @@ export function HomeMap({
       ? mapWords({ state, briefing, season, rounds: calendar.data?.length ?? 0, tracks, parked: parkedTrack })
       : null;
 
+  // The off-season's own words never put a tail over a capital, however they wrap
+  const lines = words && state?.kind !== "off" && hasTails(words.headline) ? LINES_WITH_TAILS : LINES;
+
   const head = useRef<HTMLDivElement>(null);
   const thread = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -140,7 +152,14 @@ export function HomeMap({
       <div ref={head} data-words="" className="pointer-events-auto relative z-3 px-4 pb-1 min-[760px]:p-0">
         {words ? (
           <>
-            <h1 className={HEADLINE}>{words.headline}</h1>
+            <div className="grid *:[grid-area:1/1]">
+              <div
+                aria-hidden="true"
+                data-headline-edge={words.headline}
+                className={`${HEADLINE} ${lines} ${HEADLINE_EDGE}`}
+              />
+              <h1 className={`${HEADLINE} ${lines} text-map-ink`}>{words.headline}</h1>
+            </div>
             <p data-hint="" className={`${HINT} max-[759.98px]:hidden`}>
               {words.hint}
             </p>
@@ -151,7 +170,7 @@ export function HomeMap({
         ) : (
           // Their room while the season loads, so the box stays where it is when they come
           <div aria-hidden="true">
-            <div className={HEADLINE} />
+            <div className={`${HEADLINE} ${LINES}`} />
             <p className={HINT}>
               &nbsp;
               <br className="min-[760px]:hidden" />
