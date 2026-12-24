@@ -39,12 +39,14 @@ export interface Box {
   turn?: number;
 }
 
-/** Where a track sits in the field: its centre in px, its turn in degrees and its scale. */
+/** Where a track sits in the field: its centre in px, its turn in degrees, its scale, and half its patch of the map. */
 export interface Cell {
   x: number;
   y: number;
   rot: number;
   s: number;
+  halfW: number;
+  halfH: number;
 }
 
 export interface MapLayout {
@@ -53,6 +55,20 @@ export interface MapLayout {
   r: number;
   /** The field's height in px (the phone column sets its own). */
   height: number;
+  /** Where the map leaves the ask box's column free, down from the field's top; null when tracks run over it too. */
+  clear: number | null;
+}
+
+/** What a laptop's map has to fit in, in px in the field. */
+export interface MapRoom {
+  width: number;
+  height: number;
+  /** Where the tracks start, under the top bar. */
+  top: number;
+  /** How much of the field's foot the headline and its line take. */
+  words: number;
+  /** Where the ask box's column starts, with a gap before it. */
+  aside: number;
 }
 
 /** The three points of the year, from the briefing the homepage loads (`picture.kind`). */
@@ -212,41 +228,73 @@ export function fitScale(box: Box, rot: number, aw: number, ah: number): number 
   return Math.max(0, Math.min(aw / rw, ah / rh));
 }
 
-/** The smallest lens that holds the season's longest label ("Verstappen, from pole"); only a very short window needs it. */
+/** The lens's radius: 74% of a cell's smaller side, in px no less than holds the longest label and no more than this. */
+const LENS_SHARE = 0.74;
 const LENS_MIN = 84;
+const LENS_MAX = 170;
+/** How far the lens on a last-row track may reach into the headline's box, its ring aside: the capitals start lower. */
+const LENS_DIP = 5;
+/** How far off its cell's middle a track is set at most, as a share of the cell. */
+const SET_OFF = 0.04;
+/** How far apart the short last row may set its tracks, in cells of the rows over it. */
+const LAST_SPREAD = 1.2;
+/** The map leaves the ask box's column free if its tracks stay at least this big, as a share of their best size. */
+const CLEAR_WORTH = 0.9;
+
+/** The tallest rows that keep the lens off the headline when it's on a track in the last of them. */
+function rowHeight(rows: number, cw: number, free: number): number {
+  const room = free + LENS_DIP;
+  // Down to the last row's tracks, then the lens's radius: a share of the row's height, or of a narrower cell's width
+  const down = rows - 0.5 + SET_OFF;
+  const square = room / (down + LENS_SHARE);
+  if (square <= cw) return square;
+  return Math.max(cw, Math.min((room - LENS_SHARE * cw) / down, free / rows));
+}
 
 /**
  * The laptop grid: of 6 to 10 columns, the count whose cells have the biggest side. The tracks sit in round order,
  * each fitted to 74% of its cell by its own outline, turned a little and set a little off its middle, so the grid
- * reads as a map but no two tracks touch. The short last row is centred. The map starts `top` px down (under the top
- * bar) and ends `bottom` px from the field's foot (over the headline).
+ * reads as a map but no two tracks touch. The rows run from under the top bar to over the headline, as tall as keeps
+ * the lens off the headline. The short last row stops before the ask box's column, so an answer opening there covers
+ * no track; in a window too narrow for that, it's centred over the whole width.
  */
-export function laptopLayout(boxes: Box[], width: number, height: number, top: number, bottom: number): MapLayout {
+export function laptopLayout(boxes: Box[], { width, height, top, words, aside }: MapRoom): MapLayout {
   const n = boxes.length;
-  const room = Math.max(0, height - top - bottom);
-  let best = { cols: 6, rows: Math.ceil(n / 6), side: -1 };
-  for (let cols = 6; cols <= 10; cols++) {
+  const free = Math.max(0, height - top - words);
+  const grids = [6, 7, 8, 9, 10].map((cols) => {
     const rows = Math.ceil(n / cols);
-    const side = Math.min(width / cols, room / rows);
-    if (side > best.side) best = { cols, rows, side };
-  }
-  const { cols, rows } = best;
-  const cw = width / cols;
-  const ch = room / rows;
-  const lastRow = n - (rows - 1) * cols;
+    const cw = width / cols;
+    const ch = rowHeight(rows, cw, free);
+    const last = n - (rows - 1) * cols;
+    // The last row's cells when it has to stop before the ask box's column
+    const short = Math.min(cw * LAST_SPREAD, Math.max(0, aside) / last);
+    return { cols, rows, cw, ch, last, short, side: Math.min(cw, ch), shortSide: Math.min(cw, ch, short) };
+  });
+  const best = grids.reduce((a, b) => (b.side > a.side ? b : a));
+  // The best grid stops its last row short if that costs little, else the one that loses least by it
+  const worth = (g: { shortSide: number }) => g.shortSide >= best.side * CLEAR_WORTH;
+  const stops = worth(best) ? best : grids.reduce((a, b) => (b.shortSide > a.shortSide ? b : a));
+  const clears = worth(stops);
+  const { cols, rows, cw, ch, last, short } = clears ? stops : best;
+  const lastW = clears ? short : cw;
+  const lastX = ((clears ? aside : width) - last * lastW) / 2;
   const cells = boxes.map((box, i) => {
-    const col = i % cols;
     const row = Math.floor(i / cols);
-    const shift = row === rows - 1 ? ((cols - lastRow) * cw) / 2 : 0;
+    const ends = row === rows - 1;
+    const w = ends ? lastW : cw;
     const rot = Math.round((seeded(i + 3) - 0.5) * 16) + (box.turn ?? 0);
     return {
-      x: shift + (col + 0.5) * cw + (seeded(i + 1) - 0.5) * cw * 0.08,
-      y: top + (row + 0.5) * ch + (seeded(i + 7) - 0.5) * ch * 0.08,
+      x: (ends ? lastX : 0) + ((i % cols) + 0.5) * w + (seeded(i + 1) - 0.5) * 2 * SET_OFF * w,
+      y: top + (row + 0.5) * ch + (seeded(i + 7) - 0.5) * 2 * SET_OFF * ch,
       rot,
-      s: fitScale(box, rot, cw * 0.74, ch * 0.74),
+      s: fitScale(box, rot, w * 0.74, ch * 0.74),
+      // The set-off too, so two neighbours' patches always meet
+      halfW: w * (0.5 + SET_OFF),
+      halfH: ch * (0.5 + SET_OFF),
     };
   });
-  return { cells, r: Math.round(Math.max(LENS_MIN, Math.min(170, Math.min(cw, ch) * 0.74))), height };
+  const r = Math.round(Math.max(LENS_MIN, Math.min(LENS_MAX, Math.min(cw, ch) * LENS_SHARE)));
+  return { cells, r, height, clear: clears ? top + (rows - 1) * ch : null };
 }
 
 /** The phone column: one track per row, zigzagging 10% either side of the centre, rows 60% of the width tall. */
@@ -261,9 +309,11 @@ export function phoneLayout(boxes: Box[], width: number): MapLayout {
       y: top + (i + 0.5) * ch,
       rot,
       s: fitScale(box, rot, width * 0.56, ch * 0.74),
+      halfW: width,
+      halfH: ch / 2,
     };
   });
-  return { cells, r: Math.round(Math.min(width * 0.34, 150)), height: top + boxes.length * ch + bottom };
+  return { cells, r: Math.round(Math.min(width * 0.34, 150)), height: top + boxes.length * ch + bottom, clear: null };
 }
 
 /** The phone column's order: the parked race first, so it's on the first screen; the rest in round order. */
@@ -415,6 +465,14 @@ export function besideWindow(
     margin = need;
     x = Math.max(margin, Math.min(to.x, width - margin));
   }
+}
+
+/**
+ * Whether a point is on any track's patch of the map. The patches meet, so between two tracks it always is; past the
+ * tracks it isn't, and there the lens names nothing and a click asks nothing.
+ */
+export function onTracks(cells: Pick<Cell, "x" | "y" | "halfW" | "halfH">[], x: number, y: number): boolean {
+  return cells.some((c) => Math.abs(x - c.x) <= c.halfW && Math.abs(y - c.y) <= c.halfH);
 }
 
 /** The race's name in the lens: "United States GP", so it fits. */

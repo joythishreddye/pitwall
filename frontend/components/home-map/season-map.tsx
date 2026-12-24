@@ -2,13 +2,14 @@
 
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useCountdown } from "@/lib/hooks/use-countdown";
-import { countdownBoxes, gridWords } from "@/lib/home";
+import { ASK_BOX_ID, countdownBoxes, gridWords } from "@/lib/home";
 import type { Briefing, PodiumPicture } from "@/lib/schemas/briefing";
 import { getTeamHexColor } from "@/lib/constants/teams";
 import {
   type Box,
   type Cell,
   type LabelBox,
+  type MapRoom,
   type MapState,
   type MapTrack,
   type ScrollRoom,
@@ -23,6 +24,7 @@ import {
   lineWeights,
   medianScale,
   nearestIndex,
+  onTracks,
   phoneLayout,
   phoneOrder,
   roundLine,
@@ -47,7 +49,7 @@ const OPEN_MS = 1500;
 const IDLE_MS = 3500;
 /** After the mouse has moved over the map with no race to park on, the lens waits this much longer. */
 const MOVED_MS = 6000;
-/** The mouse gone off the map in race week or after a race: the lens starts home this much sooner. */
+/** The mouse gone into the ask box or off the page in race week or after a race: the lens starts home this much sooner. */
 const LEFT_MS = 2500;
 /** A phone's scroll still for this long: the lens settles on the nearest track. */
 const REST_MS = 300;
@@ -55,21 +57,22 @@ const REST_MS = 300;
 const FOLLOW = 0.14;
 const FOLLOW_PHONE = 0.3;
 const GROW = 0.08;
-/** How much bigger the lens is on the race it parks on. */
-const PARKED = 1.22;
-const PARKED_PHONE = 1.06;
 /** The label's room to the window's edge: it stops there, so a long name over an outer track isn't cut off. */
 const LABEL_EDGE = 8;
-/** A race's name wider than this many of the lens's radii takes two lines ("Bahrain GP in Malaysia" in a small one). */
+/** A race's name wider than this many of the lens's radii, or than this many px, takes two lines ("Bahrain GP in Malaysia"). */
 const NAME_ROOM = 1.75;
+const NAME_MAX = 180;
+/** The space between the map's last row and the ask box's column, and between its tracks and an open answer. */
+const ASIDE_GAP = 24;
+const ANSWER_GAP = 8;
+/** An open answer's room on a laptop is never less than this, in px: four lines. */
+const ANSWER_MIN = 96;
 
-/** What the map is laid out against: the field, and what the top bar and the headline leave of it on a laptop. */
-interface Geometry {
+/** What the map is laid out against: the field, and on a laptop what the top bar, the words and the ask box leave of it. */
+interface Geometry extends MapRoom {
   phone: boolean;
-  width: number;
-  height: number;
-  top: number;
-  bottom: number;
+  /** The closed ask box's top, down from the field's. */
+  ask: number;
 }
 
 /** The map as drawn: `order[i]` is the track in cell i (a phone's column puts the parked race first). */
@@ -82,6 +85,7 @@ interface Drawing {
   boxes: Box[];
   contours: number[];
   line: number;
+  clear: number | null;
 }
 
 interface Lens {
@@ -93,8 +97,11 @@ interface Lens {
   r: number;
   /** The track it names. */
   track: number | null;
-  /** A click or the keyboard put it on a track: it stays until the mouse moves. */
-  held: boolean;
+  /**
+   * It stays on a track: "picked" by a click, until the page lets go of it (`picked`), or for the "mouse", until that
+   * next moves over the map (the keyboard's track, and a picked one once its question is asked or its answer closed).
+   */
+  held: "picked" | "mouse" | null;
   /** The tour's place in the season. */
   tour: number | null;
   openAt: number | null;
@@ -139,6 +146,14 @@ function labelBox(label: Element): LabelBox {
     return { half: width / 2, top: top - box.top, bottom: bottom - box.top };
   });
   return { tall: box.height, lines };
+}
+
+/** Sends the lens after the mouse; it waits this much longer than usual before it moves on by itself. */
+function follow(st: Lens, x: number, y: number, wait: number) {
+  st.tx = x;
+  st.ty = y;
+  st.held = null;
+  st.idleAt = performance.now() + wait;
 }
 
 const prefersStill = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -339,10 +354,10 @@ function describe(track: MapTrack): string {
 }
 
 /**
- * The map. The lens follows the mouse and always names the track nearest it; with the mouse still it tours the season,
- * or goes back to the race it parks on (race week and after a race). On a phone the tracks run in one column and the
- * page's scroll moves them under it. A click anywhere puts the nearest track's question in the ask box (`onAsk`; `byKey`
- * when it came from the keyboard's list).
+ * The map. The lens follows the mouse over the whole page and names the track it's on, or nothing past the tracks; with
+ * the mouse still it tours the season, or goes back to the race it parks on (race week and after a race). On a phone the
+ * tracks run in one column and the page's scroll moves them under it. A click on a track asks its question (`onAsk`;
+ * `byKey` when it came from the keyboard's list) and keeps the lens there while the page has it up (`picked`).
  */
 export const SeasonMap = memo(function SeasonMap({
   tracks,
@@ -351,7 +366,9 @@ export const SeasonMap = memo(function SeasonMap({
   podium,
   headRef,
   threadRef,
+  picked,
   onAsk,
+  onLetGo,
 }: {
   tracks: MapTrack[];
   state: MapState;
@@ -361,7 +378,11 @@ export const SeasonMap = memo(function SeasonMap({
   headRef: React.RefObject<HTMLDivElement | null>;
   /** The open answer: on a phone it makes the page taller, which must not move the lens. */
   threadRef: React.RefObject<HTMLDivElement | null>;
+  /** The page still has the clicked track's question or answer up: the lens stays on it, wherever the mouse goes. */
+  picked: boolean;
   onAsk: (question: string, byKey: boolean) => void;
+  /** A click past the tracks: the lens is the mouse's again. */
+  onLetGo: () => void;
 }) {
   const field = useRef<HTMLDivElement>(null);
   const night = useRef<SVGSVGElement>(null);
@@ -374,7 +395,7 @@ export const SeasonMap = memo(function SeasonMap({
     ty: 0,
     r: 0,
     track: null,
-    held: false,
+    held: null,
     tour: null,
     openAt: null,
     idleAt: 0,
@@ -393,15 +414,19 @@ export const SeasonMap = memo(function SeasonMap({
     const measure = () => {
       const box = el.getBoundingClientRect();
       const bar = document.querySelector("header")?.getBoundingClientRect().bottom ?? box.top;
+      const ask = document.getElementById(ASK_BOX_ID)?.getBoundingClientRect();
       const next: Geometry = laptop.matches
         ? {
             phone: false,
             width: box.width,
             height: box.height,
             top: Math.max(84, bar - box.top + 8),
-            bottom: Math.max(150, box.bottom - head.getBoundingClientRect().top + 14),
+            words: box.bottom - head.getBoundingClientRect().top,
+            aside: (ask?.left ?? box.right) - box.left - ASIDE_GAP,
+            // An open answer raises the box by its own height
+            ask: (ask ? ask.top + (threadRef.current?.offsetHeight ?? 0) : box.bottom) - box.top,
           }
-        : { phone: true, width: box.width, height: 0, top: 0, bottom: 0 };
+        : { phone: true, width: box.width, height: 0, top: 0, words: 0, aside: 0, ask: 0 };
       setGeo((g) =>
         g && (Object.keys(next) as (keyof Geometry)[]).every((key) => g[key] === next[key]) ? g : next,
       );
@@ -411,19 +436,32 @@ export const SeasonMap = memo(function SeasonMap({
     watch.observe(el);
     watch.observe(head);
     return () => watch.disconnect();
-  }, [headRef]);
+  }, [headRef, threadRef]);
 
   const drawing = useMemo<Drawing | null>(() => {
     if (!geo || !geo.width || !tracks.length) return null;
     const order = geo.phone ? phoneOrder(tracks.length, parked) : tracks.map((_, i) => i);
     const boxes = measureBoxes(order.map((i) => tracks[i]));
-    const { cells, r, height } = geo.phone
-      ? phoneLayout(boxes, geo.width)
-      : laptopLayout(boxes, geo.width, geo.height, geo.top, geo.bottom);
-    return { geo, height, r, order, cells, boxes, ...lineWeights(medianScale(cells)) };
+    const { cells, r, height, clear } = geo.phone ? phoneLayout(boxes, geo.width) : laptopLayout(boxes, geo);
+    return { geo, height, r, order, cells, boxes, clear, ...lineWeights(medianScale(cells)) };
   }, [geo, tracks, parked]);
 
   const start = startIndex(tracks);
+
+  // An open answer takes the room the map leaves over the ask box, and scrolls past that
+  useEffect(() => {
+    const box = document.getElementById(ASK_BOX_ID);
+    if (!box || drawing?.clear == null) return;
+    const room = Math.max(ANSWER_MIN, Math.floor(drawing.geo.ask - drawing.clear - ANSWER_GAP));
+    box.style.setProperty("--answer-room", `${room}px`);
+    return () => {
+      box.style.removeProperty("--answer-room");
+    };
+  }, [drawing]);
+
+  useEffect(() => {
+    if (!picked && lens.current.held === "picked") lens.current.held = "mouse";
+  }, [picked]);
 
   useEffect(() => {
     const el = field.current;
@@ -451,21 +489,20 @@ export const SeasonMap = memo(function SeasonMap({
     }
     if (st.kind !== kind) {
       aim(home);
-      st.held = false;
+      st.held = null;
       st.idleAt = performance.now();
       st.tour = start;
       st.kind = kind;
     }
 
-    const radius = (track: number) => (track === parked ? R * (phone ? PARKED_PHONE : PARKED) : R);
     // Every label is measured once, all of them shown for it, so moving the lens measures nothing
     const labels = Array.from(label.children);
-    label.style.setProperty("--name-room", `${Math.round(R * NAME_ROOM)}px`);
+    label.style.setProperty("--name-room", `${Math.round(Math.min(NAME_MAX, R * NAME_ROOM))}px`);
     labels.forEach((row) => row.removeAttribute("hidden"));
     const boxes = labels.map(labelBox);
     labels.forEach((row) => row.setAttribute("hidden", ""));
     // By cell, as the lens looks its nearest track up
-    const margins = order.map((track) => lensMargin(boxes[track], radius(track), LABEL_EDGE));
+    const margins = order.map((track) => lensMargin(boxes[track], R, LABEL_EDGE));
 
     let named: number | null = null;
     const name = (track: number) => {
@@ -478,7 +515,7 @@ export const SeasonMap = memo(function SeasonMap({
     const watch = new ResizeObserver(() => {
       if (named == null) return;
       boxes[named] = labelBox(labels[named]);
-      margins[order.indexOf(named)] = lensMargin(boxes[named], radius(named), LABEL_EDGE);
+      margins[order.indexOf(named)] = lensMargin(boxes[named], R, LABEL_EDGE);
     });
     watch.observe(label);
 
@@ -486,6 +523,28 @@ export const SeasonMap = memo(function SeasonMap({
       st.scrolledAt = performance.now();
     };
     addEventListener("scroll", onScroll, { passive: true });
+
+    // The mouse anywhere on the page, so the lens never stops at the edge of the words or the top bar and then has to
+    // catch up. In the ask box or off the page, it stays where it was
+    let away = true;
+    const leave = () => {
+      if (away) return;
+      away = true;
+      st.idleAt = performance.now() - (parked == null ? 0 : LEFT_MS);
+    };
+    const onMove = (e: PointerEvent) => {
+      if (phone || e.pointerType !== "mouse") return;
+      if (e.target instanceof Element && e.target.closest(`#${ASK_BOX_ID}`)) return leave();
+      away = false;
+      const box = el.getBoundingClientRect();
+      const x = e.clientX - box.left;
+      const y = e.clientY - box.top;
+      el.style.cursor = onTracks(cells, x, y) ? "pointer" : "";
+      if (st.held === "picked") return;
+      follow(st, x, y, parked == null ? MOVED_MS : 0);
+    };
+    addEventListener("pointermove", onMove, { passive: true });
+    document.documentElement.addEventListener("pointerleave", leave);
 
     let raf = 0;
     const frame = (t: number) => {
@@ -503,12 +562,12 @@ export const SeasonMap = memo(function SeasonMap({
         st.tx = to.x;
         st.ty = to.y;
       }
-      const follow = still ? 1 : phone ? FOLLOW_PHONE : FOLLOW;
+      const pace = still ? 1 : phone ? FOLLOW_PHONE : FOLLOW;
       // By the window's side it stops where the label of the track it's going to still fits inside it
-      st.x += (besideWindow(cells, margins, { x: st.tx, y: st.ty }, width) - st.x) * follow;
-      st.y += (st.ty - st.y) * follow;
+      st.x += (besideWindow(cells, margins, { x: st.tx, y: st.ty }, width) - st.x) * pace;
+      st.y += (st.ty - st.y) * pace;
       const near = order[nearestIndex(cells, st.x, st.y)];
-      st.r += ((t >= st.openAt ? radius(near) : 0) - st.r) * (still ? 1 : GROW);
+      st.r += ((t >= st.openAt ? R : 0) - st.r) * (still ? 1 : GROW);
 
       const x = st.x.toFixed(1);
       const y = st.y.toFixed(1);
@@ -516,13 +575,15 @@ export const SeasonMap = memo(function SeasonMap({
       ring.style.width = ring.style.height = `${(st.r * 2 + 10).toFixed(1)}px`;
       ring.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
       ring.style.opacity = st.r > 4 ? "0.9" : "0";
+      ring.toggleAttribute("data-held", st.held === "picked");
       if (near !== named) name(near);
       const box = boxes[near];
       const aside = Math.max(0, ...box.lines.map((line) => line.half)) + LABEL_EDGE;
       const middle = Math.max(aside, Math.min(st.x, width - aside));
       const top = st.y + labelTop(box, st.r, Math.abs(middle - st.x));
       label.style.transform = `translate(${middle.toFixed(1)}px, ${top.toFixed(1)}px) translate(-50%, 0)`;
-      label.style.opacity = st.r > R * 0.8 ? "1" : "0";
+      // Past the tracks the lens is empty
+      label.style.opacity = st.r > R * 0.8 && onTracks(cells, st.x, st.y) ? "1" : "0";
 
       if (!phone && !st.held && t - st.idleAt > IDLE_MS) {
         st.idleAt = t;
@@ -539,14 +600,17 @@ export const SeasonMap = memo(function SeasonMap({
       cancelAnimationFrame(raf);
       watch.disconnect();
       removeEventListener("scroll", onScroll);
+      removeEventListener("pointermove", onMove);
+      document.documentElement.removeEventListener("pointerleave", leave);
+      el.style.cursor = "";
     };
   }, [drawing, tracks, parked, start, kind, threadRef]);
 
   /**
-   * Takes the lens to a track. On a laptop it stays there until the mouse moves. On a phone the scroll moves the lens,
-   * so the page goes to where the lens is over the track, clear of an open answer.
+   * Takes the lens to a track and keeps it there. On a phone the scroll moves the lens, so the page goes to where the
+   * lens is over the track, clear of an open answer.
    */
-  const goTo = (i: number) => {
+  const goTo = (i: number, held: "picked" | "mouse") => {
     if (!drawing || !field.current) return;
     if (drawing.geo.phone) {
       scrollTo({
@@ -558,31 +622,29 @@ export const SeasonMap = memo(function SeasonMap({
     const st = lens.current;
     st.tx = drawing.cells[i].x;
     st.ty = drawing.cells[i].y;
-    st.held = true;
+    st.held = held;
   };
   const question = (i: number) => trackQuestion(tracks[i], kind === "week" && i === parked);
 
-  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== "mouse") return;
-    const box = e.currentTarget.getBoundingClientRect();
-    const st = lens.current;
-    st.tx = e.clientX - box.left;
-    st.ty = e.clientY - box.top;
-    st.idleAt = performance.now() + (parked == null ? MOVED_MS : 0);
-    st.held = false;
-  };
-  const onPointerLeave = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === "mouse") lens.current.idleAt = performance.now() - (parked == null ? 0 : LEFT_MS);
-  };
   const onClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!drawing) return;
     const box = e.currentTarget.getBoundingClientRect();
-    const near = nearestIndex(drawing.cells, e.clientX - box.left, e.clientY - box.top);
-    goTo(near);
+    const x = e.clientX - box.left;
+    const y = e.clientY - box.top;
+    const near = nearestIndex(drawing.cells, x, y);
+    if (!onTracks(drawing.cells, x, y)) {
+      // Past the tracks: nothing to ask, and a picked track lets go
+      const st = lens.current;
+      if (st.held !== "picked") return;
+      follow(st, x, y, parked == null ? MOVED_MS : 0);
+      onLetGo();
+      return;
+    }
+    goTo(near, "picked");
     onAsk(question(drawing.order[near]), false);
   };
   const onBlurTrack = () => {
-    lens.current.held = false;
+    if (lens.current.held === "mouse") lens.current.held = null;
     lens.current.idleAt = performance.now();
   };
 
@@ -592,8 +654,6 @@ export const SeasonMap = memo(function SeasonMap({
       data-map-field=""
       className="group/map pointer-events-auto relative z-1 min-h-[46svh] flex-none touch-manipulation overflow-hidden [-webkit-tap-highlight-color:transparent] min-[760px]:absolute min-[760px]:inset-0 min-[760px]:min-h-0"
       style={drawing?.geo.phone ? { height: drawing.height } : undefined}
-      onPointerMove={onPointerMove}
-      onPointerLeave={onPointerLeave}
       onClick={onClick}
     >
       {drawing ? (
@@ -604,8 +664,8 @@ export const SeasonMap = memo(function SeasonMap({
             ref={rim}
             data-lens-ring=""
             aria-hidden="true"
-            // The keyboard's place on the map: a thicker ring while one of its tracks has the focus
-            className="pointer-events-none absolute top-0 left-0 z-2 rounded-full border-[1.5px] border-map-ink opacity-0 transition-none group-has-[[data-track-list]_:focus-visible]/map:border-[3px]"
+            // Thicker while it stays on a clicked track, or on the one that has the keyboard's focus
+            className="pointer-events-none absolute top-0 left-0 z-2 rounded-full border-[1.5px] border-map-ink opacity-0 transition-none data-held:border-[3px] group-has-[[data-track-list]_:focus-visible]/map:border-[3px]"
           />
           <div
             ref={tag}
@@ -635,14 +695,14 @@ export const SeasonMap = memo(function SeasonMap({
                   type="button"
                   className="absolute size-px overflow-hidden whitespace-nowrap opacity-0"
                   style={{ left: drawing.cells[i].x, top: drawing.cells[i].y }}
-                  onFocus={() => goTo(i)}
+                  onFocus={() => goTo(i, "mouse")}
                   onBlur={onBlurTrack}
                   onClick={(e) => {
                     // Not the field's click too: a key's has no place on the map
                     e.stopPropagation();
                     onAsk(question(track), true);
                     // The question took the focus off this track; the lens stays on it, as after a click
-                    goTo(i);
+                    goTo(i, "picked");
                   }}
                 >
                   {describe(tracks[track])}

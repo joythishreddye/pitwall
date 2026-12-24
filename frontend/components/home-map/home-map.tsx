@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DataLinkDown } from "@/components/data-link-down";
 import { ScannerLine } from "@/components/ui/scanner-line";
 import { useChat } from "@/lib/hooks/use-chat";
 import { useRaceCalendar, useRaceDetail } from "@/lib/hooks/use-races";
+import { useSavedAnswer } from "@/lib/hooks/use-saved-answer";
+import { type RaceAnswers, savedAnswer } from "@/lib/race-answers";
 import type { Briefing, PodiumPicture } from "@/lib/schemas/briefing";
 import {
   ASK_ANYTHING,
@@ -31,10 +33,11 @@ const NO_PODIUM: PodiumPicture["podium"] = [];
 // behind it (from an attribute, so the page still has one headline)
 const HEADLINE =
   "flex items-end font-display text-[50px] font-extrabold tracking-[-0.015em] text-balance min-[760px]:text-[clamp(52px,7vw,108px)]";
-const LINES = "min-h-[1.68em] leading-[0.84]";
-// The same room and the same last line, with its lines a little further apart: the tails in "Verstappen" clear the
-// capitals under them
-const LINES_WITH_TAILS = "-mb-[0.055em] min-h-[1.735em] leading-[0.95]";
+// On a phone it keeps two lines' room, so the season under it stays put when the words come; on a laptop it takes what
+// it needs and the map takes the rest
+const LINES = "min-h-[1.68em] leading-[0.84] min-[760px]:min-h-0";
+// The same last line, with its lines a little further apart: the tails in "Verstappen" clear the capitals under them
+const LINES_WITH_TAILS = "-mb-[0.055em] min-h-[1.735em] leading-[0.95] min-[760px]:min-h-0";
 const HEADLINE_EDGE =
   "text-map-chalk [-webkit-text-stroke:14px_var(--color-map-chalk)] before:content-[attr(data-headline-edge)]";
 const HINT =
@@ -51,7 +54,8 @@ export interface MapDown {
  * headline and its line at the bottom left and the engineer's ask box at the bottom right. The briefing picks the point
  * of the year; the season's calendar brings the tracks and their winners. Until both are in, or when one fails (`down`
  * for the briefing), the headline's room and the ask box keep their places and the map's says what's happening. A click
- * on a track puts its question in the box, not sent.
+ * on a track asks its question: the engineer's saved answer opens at once, and a race with none waits in the box to be
+ * sent.
  */
 export function HomeMap({
   briefing,
@@ -104,16 +108,32 @@ export function HomeMap({
   const thread = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const chat = useChat({ storageKey: STORAGE_KEY });
-  const { question, answer } = lastExchange(chat.messages);
+  const { stop } = chat;
+  const { told, said, coming, tell, clear } = useSavedAnswer();
+  const [answers, setAnswers] = useState<RaceAnswers | null>(null);
+  useEffect(() => {
+    // Without them every question goes to the chat
+    import("@/lib/constants/race-answers.json").then(
+      (file) => setAnswers(file.default as RaceAnswers),
+      () => {},
+    );
+  }, []);
+  // The last thing asked and its answer: a saved one, or the chat's
+  const live = lastExchange(chat.messages);
+  const question = told ? { id: told.id, content: told.question } : live.question;
+  const answer = told ? { content: said, isStreaming: coming } : live.answer;
+  const error = told ? null : chat.error;
   // What the reader typed, or a track's question put there for them; null while the field is the page's
   const [draft, setDraft] = useState<{ text: string; typed: boolean } | null>(null);
   // Put away by its X, Escape or a click on a track; the next question brings the answer back
   const [hidden, setHidden] = useState(false);
   const open = !!question && !hidden;
+  // A clicked track's question or answer is up, so the lens stays on it
+  const [picked, setPicked] = useState(false);
 
   const offer = mapped && state && briefing ? askPlaceholder(state, parkedTrack, briefing.chips) : ASK_ANYTHING;
   // The question an answer is for stands in the field under it, and a failed one until the reader changes it
-  const failed = chat.error && question ? question.content : null;
+  const failed = error && question ? question.content : null;
   const standing = question && (open || failed) ? question.content : "";
   const value = draft?.text ?? (standing === offer ? "" : standing);
   const sends = value.trim() || (mapped ? offer : "");
@@ -126,20 +146,35 @@ export function HomeMap({
     }
     setHidden(false);
     setDraft(null);
-    void chat.sendMessage(sends);
+    setPicked(false);
+    const saved = savedAnswer(answers, season, sends);
+    if (saved) return tell(sends, saved);
+    clear();
+    void chat.sendMessage(sends, told ? { after: told } : {});
   };
-  const fill = useCallback((text: string, byKey: boolean) => {
-    setDraft({ text, typed: false });
-    setHidden(true);
-    // From the keyboard's list the next key asks it; a click leaves the reader on the map
-    if (byKey) input.current?.focus({ preventScroll: true });
-  }, []);
+  const pick = useCallback(
+    (text: string, byKey: boolean) => {
+      const saved = savedAnswer(answers, season, text);
+      if (saved) {
+        stop();
+        tell(text, saved);
+      }
+      setDraft(saved ? null : { text, typed: false });
+      setHidden(!saved);
+      setPicked(true);
+      // From the keyboard's list the focus goes on to the box; a click leaves the reader on the map
+      if (byKey) input.current?.focus({ preventScroll: true });
+    },
+    [answers, season, stop, tell],
+  );
+  const letGo = useCallback(() => setPicked(false), []);
   const hide = () => {
     // The X and the answer go: focus held in them would drop to the page's top, so it stays on the box (not its field,
     // which would open a phone's keyboard)
     const box = input.current?.closest<HTMLElement>("[data-dark]");
     const lost = !!document.activeElement?.closest("[data-thread], [data-hide]");
     setHidden(true);
+    setPicked(false);
     if (lost) box?.focus({ preventScroll: true });
   };
 
@@ -149,7 +184,7 @@ export function HomeMap({
       // The words and the box take the mouse; the rest of the page is the map's
       className="pointer-events-none flex flex-1 flex-col bg-map-chalk font-body text-map-ink min-[760px]:grid min-[760px]:grid-cols-[minmax(0,1fr)_minmax(0,440px)] min-[760px]:content-end min-[760px]:items-end min-[760px]:gap-x-12 min-[760px]:gap-y-6 min-[760px]:px-[clamp(16px,3vw,44px)] min-[760px]:pb-[clamp(20px,3vw,40px)]"
     >
-      <div ref={head} data-words="" className="pointer-events-auto relative z-3 px-4 pb-1 min-[760px]:p-0">
+      <div ref={head} data-words="" className="relative z-3 px-4 pb-1 *:pointer-events-auto *:w-fit min-[760px]:p-0">
         {words ? (
           <>
             <div className="grid *:[grid-area:1/1]">
@@ -187,7 +222,9 @@ export function HomeMap({
           podium={picture?.kind === "podium" ? picture.podium : NO_PODIUM}
           headRef={head}
           threadRef={thread}
-          onAsk={fill}
+          picked={picked}
+          onAsk={pick}
+          onLetGo={letGo}
         />
       ) : (
         <div
@@ -228,8 +265,8 @@ export function HomeMap({
           asked={question?.id ?? null}
           answer={answer}
           open={open}
-          busy={chat.isLoading}
-          error={chat.error}
+          busy={told ? coming : chat.isLoading}
+          error={error}
           threadRef={thread}
         />
       </AskBox>

@@ -36,8 +36,8 @@ for (const { name, example, at } of STATES) {
   });
 }
 
-// A track beside the lens's own, clicked or tapped, then the ask box in use: the ring round the field and Ask while
-// either has the focus, and Ask's own line for the keyboard
+// A track clicked or tapped: its answer comes in and the lens stays on it while the mouse goes to the box. Then the ask
+// box in use, the answer put away, and the lens past the tracks (empty) and over the headline
 test("home, asking", async ({ page }, info) => {
   const api = path.join(info.project.testDir, "..", "e2e", "fixtures", "api");
   const dir = shotsDir(OUT, runOf(process.env.LOOK_RUN), info.project.name);
@@ -49,18 +49,33 @@ test("home, asking", async ({ page }, info) => {
   await page.clock.install({ time: new Date("2026-12-06T18:00:00Z") });
   await page.goto("/");
   await page.waitForTimeout(3500);
+  const touch = info.project.use.hasTouch;
   // The parked race is first in a phone's column, so round 1 is the one under it
-  const track = page.getByRole("button", { name: info.project.use.hasTouch ? /^Round 1, / : /^Round 2, / });
+  const track = page.getByRole("button", { name: touch ? /^Round 1, / : /^Round 5, / });
   const at = await track.evaluate((el) => {
     const { left, top } = el.getBoundingClientRect();
     return { x: left, y: top };
   });
-  if (info.project.use.hasTouch) await page.touchscreen.tap(at.x, at.y);
+  if (touch) await page.touchscreen.tap(at.x, at.y);
   else await page.mouse.click(at.x, at.y);
-  await page.waitForTimeout(1500);
-  await shot("1-track");
+  await page.waitForTimeout(250);
+  await shot("1-clicked");
+  await page.waitForTimeout(2500);
   await page.getByRole("textbox").click();
-  await shot("2-field");
+  await page.waitForTimeout(1000);
+  await shot("2-answered");
   await page.keyboard.press("Tab");
   await shot("3-ask-by-tab");
+  await page.getByRole("button", { name: "Hide the answer" }).click();
+  await page.waitForTimeout(500);
+  if (touch) return;
+  const box = await page.locator("#ask").boundingBox();
+  const head = await page.getByRole("heading", { level: 1 }).boundingBox();
+  if (!box || !head) throw new Error("no ask box or headline");
+  await page.mouse.move(box.x + 200, box.y - 90, { steps: 20 });
+  await page.waitForTimeout(1200);
+  await shot("4-past-the-tracks");
+  await page.mouse.move(head.x + head.width / 2, head.y + head.height / 2, { steps: 20 });
+  await page.waitForTimeout(1200);
+  await shot("5-over-the-headline");
 });

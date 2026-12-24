@@ -94,6 +94,15 @@ async function openPaused(page: Page, [example, at]: State, { run = false } = {}
   }).toPass({ intervals: [25], timeout: 15_000 });
 }
 
+/**
+ * Wait on a paused clock. The page's time moves on by `ms` as it would, but only the last `frames` ms are drawn frame
+ * by frame: enough for the lens to come to rest, and drawing a whole quiet wait takes most of a second of real time.
+ */
+async function wait(page: Page, ms: number, frames = 1200) {
+  if (ms > frames) await page.clock.fastForward(ms - frames);
+  await page.clock.runFor(Math.min(ms, frames));
+}
+
 /** The chat answers `text`, once `until` is done. Returns what it was asked, in order. */
 async function chatSays(page: Page, text: string, until: Promise<void> = Promise.resolve()) {
   const asked: string[] = [];
@@ -109,6 +118,10 @@ async function chatSays(page: Page, text: string, until: Promise<void> = Promise
   });
   return asked;
 }
+/** The engineer's saved answers, by question. */
+const SAVED: Record<string, string> = JSON.parse(
+  readFileSync(path.join(process.cwd(), "lib/constants/race-answers.json"), "utf8"),
+)["2026"];
 const LONG_ANSWER = "The race came down to the last stint. ".repeat(24);
 
 /** A promise and the call that settles it, to hold a request back. */
@@ -268,14 +281,14 @@ function lens(page: Page): Promise<Lens> {
 }
 
 /**
- * Wait until the lens rests on a round's track. In a small window it can stop up to 12px short of an outer track, where
+ * Wait until the lens rests on a round's track. In a small window it can stop up to 20px short of an outer track, where
  * that race's label still fits inside it.
  */
 const expectLensOn = (page: Page, round: number) =>
   expect.poll(async () => {
     const l = await lens(page);
     const side = Math.min(l.x, (page.viewportSize()?.width ?? 0) - l.x);
-    return l.apart < (side < l.r ? 12 : 1) ? l.named : `moving, near ${l.named}`;
+    return l.apart < (side < l.r ? 20 : 1) ? l.named : `moving, near ${l.named}`;
   }).toBe(round);
 
 /** What stops the lens's label being read where it is now: "" when it's whole inside the lens with nothing over it. */
@@ -476,8 +489,11 @@ test("a briefing that keeps failing shows its notice in the map's place, with th
 });
 
 test("a calendar that keeps failing shows one notice through its retries, then stops asking", async ({ page }) => {
-  // About 95 seconds of the page's clock, run frame by frame
-  test.setTimeout(90_000);
+  test.setTimeout(60_000);
+  // A second of the page's time at once: its timers fire, and the map draws one frame of it, not sixty
+  const seconds = async (n: number) => {
+    for (let i = 0; i < n; i++) await page.clock.fastForward(1000);
+  };
   let asked = 0;
   await page.route("**/api/v1/seasons/2026/races**", (route) => {
     asked++;
@@ -490,14 +506,14 @@ test("a calendar that keeps failing shows one notice through its retries, then s
   await expect(notice).toBeVisible();
   // Four automatic retries, 15 seconds apart; the notice stays up through each one, so its count isn't restarted
   for (let i = 1; i <= 4; i++) {
-    await page.clock.runFor(16_000);
+    await seconds(16);
     await expect.poll(() => asked).toBe(1 + i);
-    await expect(notice).toBeVisible();
+    await expect(notice).toContainText(/Retrying in|Still no signal/);
   }
   await expect(notice).toContainText("Still no signal");
   await expect(box(page)).toBeVisible();
   // Two more retry intervals pass with no request
-  await page.clock.runFor(31_000);
+  await seconds(31);
   expect(asked).toBe(5);
 });
 
@@ -589,7 +605,7 @@ test("with reduced motion the map is drawn and the lens open at once, and it doe
   const opened = await lens(page);
   expect(opened).toMatchObject({ named: first, shown: true });
   await expect(rim(page)).toHaveCSS("opacity", "0.9");
-  await page.clock.runFor(12_000);
+  await wait(page, 12_000, 32);
   expect(await lens(page)).toEqual(opened);
 });
 
@@ -752,8 +768,9 @@ test.describe("with motion", () => {
     }
     for (let i = 1; i <= 40; i++) await frame(`${i} frames after it stopped`);
     expect(seen).toEqual(row.map((t) => t.round));
-    // And across the whole map in three frames, to the last track
-    const end = tracks[tracks.length - 1];
+    // And across the whole map in three frames, to the last row's first track, over tracks all the way
+    const foot = Math.max(...tracks.map((t) => t.y));
+    const end = tracks.find((t) => foot - t.y < 40) ?? tracks[0];
     for (const part of [0.3, 0.7, 1]) {
       await page.mouse.move(to.x + (end.x - to.x) * part, from.y + (end.y - from.y) * part);
       await frame(`${part} of the way through the flick`);
@@ -777,8 +794,8 @@ test.describe("with motion", () => {
       middle([tracks[2], tracks[3], tracks[cols + 2], tracks[cols + 3]]),
     ]) {
       await page.mouse.move(gap.x, gap.y);
-      for (const wait of [2000, 3000]) {
-        await page.clock.runFor(wait);
+      for (const ms of [2000, 3000]) {
+        await wait(page, ms);
         const l = await lens(page);
         expect(Math.hypot(l.x - gap.x, l.y - gap.y)).toBeLessThan(1);
         expect(l.nearest).toContain(l.named);
@@ -794,24 +811,24 @@ test.describe("with motion", () => {
     const at = async () => (await lens(page)).named;
     if (phone(page)) {
       // A phone's lens goes by the scroll alone
-      await page.clock.runFor(8000);
+      await wait(page, 8000);
       expect(await at()).toBe(1);
       return;
     }
-    await page.clock.runFor(3400);
+    await wait(page, 3400);
     expect(await at()).toBe(13);
     await page.clock.runFor(400);
     expect(await at()).toBe(14);
-    await page.clock.runFor(3000);
+    await wait(page, 3000);
     expect(await at()).toBe(14);
     await page.clock.runFor(500);
     expect(await at()).toBe(15);
     const { x, y } = await spot(page, 1);
     await page.mouse.move(x, y);
-    await page.clock.runFor(9000);
+    await wait(page, 9000);
     expect(await at()).toBe(1);
     // Then the tour goes on from where it was
-    await page.clock.runFor(1500);
+    await wait(page, 1500);
     expect(await at()).toBe(16);
   });
 
@@ -819,32 +836,31 @@ test.describe("with motion", () => {
     ["in race week", RACE_WEEK],
     ["after a race", AFTER_RACE],
   ] as const) {
-    test(`${when} the lens is bigger on its race, and goes back to it 3.5 seconds after the mouse rests elsewhere`, async ({
+    test(`${when} the lens is the same size on its race as on any other, and goes back to it 3.5 seconds after the mouse rests elsewhere`, async ({
       page,
     }) => {
       await openPaused(page, state);
-      await page.clock.runFor(3000);
+      await wait(page, 3000);
       const home = await lens(page);
       expect(home).toMatchObject({ named: 23, shown: true });
       if (phone(page)) {
-        // A phone's lens is only a little bigger there, and stays with the scroll
+        // A phone's lens stays with the scroll
         await scrollPage(page, 900);
-        await page.clock.runFor(6000);
+        await wait(page, 6000);
         const away = await lens(page);
         expect(away.named).not.toBe(23);
-        expect(home.r / away.r).toBeCloseTo(1.06, 1);
-        expect(home.r).toBeGreaterThan(away.r);
+        expect(home.r).toBeCloseTo(away.r, 0);
         return;
       }
       const { x, y } = await spot(page, 1);
       await page.mouse.move(x, y);
-      await page.clock.runFor(1500);
+      await wait(page, 1500);
       const away = await lens(page);
       expect(away.named).toBe(1);
-      expect(home.r / away.r).toBeCloseTo(1.22, 1);
-      await page.clock.runFor(1900);
+      expect(home.r).toBeCloseTo(away.r, 0);
+      await wait(page, 1900);
       expect((await lens(page)).named).toBe(1);
-      await page.clock.runFor(1500);
+      await wait(page, 1500);
       const back = await lens(page);
       expect(back.named).toBe(23);
       expect(back.apart).toBeLessThan(1);
@@ -858,7 +874,7 @@ test.describe("with motion", () => {
     await openPaused(page, RACE_WEEK);
     const { x, y } = await spot(page, 1);
     await page.mouse.move(x, y);
-    await page.clock.runFor(2500);
+    await wait(page, 2500);
     const b = await ask(page).boundingBox();
     if (!b) throw new Error("no ask box");
     await page.mouse.move(b.x + 60, b.y + 40);
@@ -878,33 +894,92 @@ test.describe("with motion", () => {
     await openPaused(page, RACE_WEEK);
     const { x, y } = await spot(page, 1);
     await page.mouse.move(x, y);
-    await page.clock.runFor(2500);
+    await wait(page, 2500);
     const b = await ask(page).boundingBox();
     if (!b) throw new Error("no ask box");
     // Over the box before and after: it moves right with the window's edge
     await page.mouse.move(b.x + 300, b.y + 40);
     const size = page.viewportSize() ?? { width: 1440, height: 900 };
     await resize(page, { width: size.width + 160, height: size.height });
-    await page.clock.runFor(2500);
+    await wait(page, 2500);
     expect((await lens(page)).named).toBe(23);
   });
 
-  test("a click holds the lens on its track until the mouse moves", async ({ page }) => {
+  test("the lens goes with the mouse past the tracks, over the words and the top bar, and names nothing there", async ({ page }) => {
     if (phone(page)) return;
-    // Race week, when a resting mouse would lose it to the race after 3.5 seconds
+    await openPaused(page, OFF_SEASON);
+    await wait(page, 2500);
+    const h1 = await page.getByRole("heading", { level: 1 }).boundingBox();
+    const tracks = await spots(page);
+    if (!h1) throw new Error("no headline");
+    const foot = Math.max(...tracks.map((t) => t.y));
+    const past = [
+      { where: "over the headline", x: h1.x + h1.width / 2, y: h1.y + h1.height - 30 },
+      { where: "over the top bar", x: (page.viewportSize()?.width ?? 0) / 2, y: 6 },
+    ];
+    for (const { where, x, y } of past) {
+      // From a track straight there: no edge on the way where the lens stops
+      const { x: fromX, y: fromY } = await spot(page, 2);
+      await page.mouse.move(fromX, fromY);
+      await wait(page, 1500);
+      expect((await lens(page)).shown, `${where}: on a track first`).toBe(true);
+      await page.mouse.move(x, y);
+      await wait(page, 1500);
+      const l = await lens(page);
+      expect(Math.hypot(l.x - x, l.y - y), where).toBeLessThan(1);
+      expect(l.shown, `${where}: no race in it`).toBe(false);
+    }
+    expect(foot).toBeLessThan(h1.y);
+  });
+
+  test("a clicked track keeps the lens wherever the mouse goes, until its answer is put away", async ({ page }) => {
+    if (phone(page)) return;
+    // Race week, when a lens let go would be back on the race after 3.5 seconds
     await openPaused(page, RACE_WEEK);
-    await page.clock.runFor(2500);
+    await wait(page, 2500);
     const { x, y } = await spot(page, 3);
     // Off its middle: the lens goes to the track, not to the mouse
     await page.mouse.click(x + 20, y + 12);
-    await page.clock.runFor(8000);
-    const held = await lens(page);
-    expect(held.named).toBe(3);
-    expect(held.apart).toBeLessThan(1);
-    await page.mouse.move(x + 30, y + 12);
-    await page.clock.runFor(1500);
-    const free = await lens(page);
-    expect(Math.hypot(free.x - x - 30, free.y - y - 12)).toBeLessThan(1);
+    await wait(page, 1500);
+    await expect(rim(page)).toHaveAttribute("data-held");
+    const b = await ask(page).boundingBox();
+    const other = await spot(page, 12);
+    if (!b) throw new Error("no ask box");
+    for (const to of [other, { x: b.x + 60, y: b.y + b.height - 40 }, other]) {
+      await page.mouse.move(to.x, to.y, { steps: 4 });
+      await wait(page, 5000);
+      const held = await lens(page);
+      expect(held).toMatchObject({ named: 3, shown: true });
+      expect(held.apart).toBeLessThan(1);
+    }
+    await hide(page).click();
+    await wait(page, 5000);
+    // It waits there for the mouse, which is still in the box
+    expect((await lens(page)).named).toBe(3);
+    await page.mouse.move(other.x, other.y);
+    await wait(page, 1500);
+    expect((await lens(page)).named).toBe(12);
+    await expect(rim(page)).not.toHaveAttribute("data-held");
+  });
+
+  test("a click past the tracks lets a clicked track go and asks nothing", async ({ page }) => {
+    if (phone(page)) return;
+    await openPaused(page, OFF_SEASON);
+    await wait(page, 2500);
+    const { x, y } = await spot(page, 3);
+    await page.mouse.click(x, y);
+    await wait(page, 1500);
+    await expect(box(page)).toHaveValue("How did Antonelli win the Japanese Grand Prix from pole?");
+    // Between the words and the ask box, under the last row
+    const b = await ask(page).boundingBox();
+    if (!b) throw new Error("no ask box");
+    await page.mouse.click(b.x - 24, b.y + b.height - 30);
+    await wait(page, 1500);
+    const l = await lens(page);
+    // To a pixel each way: a click's own place is rounded
+    expect(Math.hypot(l.x - b.x + 24, l.y - b.y - b.height + 30)).toBeLessThan(2);
+    expect(l.shown).toBe(false);
+    await expect(box(page)).toHaveValue("How did Antonelli win the Japanese Grand Prix from pole?");
   });
 
   test("race week: the keyboard holds the lens on its track, and leaving the map sends it back to the race", async ({
@@ -913,32 +988,32 @@ test.describe("with motion", () => {
     if (phone(page)) return;
     await openPaused(page, RACE_WEEK);
     await track(page, 5).focus();
-    await page.clock.runFor(6000);
+    await wait(page, 6000);
     expect((await lens(page)).named).toBe(5);
     await box(page).focus();
-    await page.clock.runFor(3300);
+    await wait(page, 3300);
     expect((await lens(page)).named).toBe(5);
-    await page.clock.runFor(1500);
+    await wait(page, 1500);
     expect((await lens(page)).named).toBe(23);
   });
 
-  test("Enter on a track keeps the lens on it while its question waits in the field, until the mouse moves", async ({
-    page,
-  }) => {
+  test("Enter on a track keeps the lens on it, wherever the mouse goes, until its answer is put away", async ({ page }) => {
     if (phone(page)) return;
     // Race week, when a lens let go would be back on the race after 3.5 seconds
     await openPaused(page, RACE_WEEK);
     await track(page, 5).focus();
-    await page.clock.runFor(2500);
+    await wait(page, 2500);
     await page.keyboard.press("Enter");
     await expect(box(page)).toBeFocused();
-    await page.clock.runFor(5000);
+    const { x, y } = await spot(page, 2);
+    await page.mouse.move(x, y);
+    await wait(page, 5000);
     const held = await lens(page);
     expect(held.named).toBe(5);
     expect(held.apart).toBeLessThan(1);
-    const { x, y } = await spot(page, 2);
-    await page.mouse.move(x, y);
-    await page.clock.runFor(1500);
+    await page.keyboard.press("Escape");
+    await page.mouse.move(x + 1, y);
+    await wait(page, 1500);
     expect((await lens(page)).named).toBe(2);
   });
 
@@ -967,16 +1042,61 @@ test.describe("with motion", () => {
 
 // ── A click, a tap and the keyboard on the map ──
 
-test("a click on a track puts its question in the box, not sent, and leaves the reader on the map", async ({ page }) => {
+test("a click on a track opens the engineer's saved answer at once, without the chat, and leaves the reader on the map", async ({
+  page,
+}) => {
   const seen = watch(page);
   await open(page, OFF_SEASON);
   await clickTrack(page, 1);
   await expect(box(page)).toHaveValue("How did Russell win the Australian Grand Prix from pole?");
+  await expect(thread(page)).toHaveText(SAVED["How did Russell win the Australian Grand Prix from pole?"]);
   await expect(box(page)).not.toBeFocused();
-  // A race still to run asks what to know before it
+  // Another track's takes its place
+  await clickTrack(page, 2);
+  await expect(thread(page)).toHaveText(SAVED["How did Antonelli win the Chinese Grand Prix from pole?"]);
+  // A race still to run has none: its question waits in the box
   await clickTrack(page, 22);
   await expect(box(page)).toHaveValue("What should I know before the Qatar Grand Prix?");
+  await expectClosed(page);
   expect(seen.chat).toEqual([]);
+});
+
+test("a saved answer comes in as a live one does, and a typed question after it carries it along", async ({ page }) => {
+  let sent: { message: string; history: { role: string; content: string }[] } | undefined;
+  await page.route("**/api/v1/chat", (route) => {
+    sent = route.request().postDataJSON();
+    return route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: 'data: {"type":"token","data":"Russell."}\n\ndata: {"type":"done"}\n\n',
+    });
+  });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openPaused(page, OFF_SEASON);
+  await wait(page, 3000);
+  const question = "How did Antonelli win the Canadian Grand Prix from second?";
+  await clickTrack(page, 5);
+  await expect(thread(page)).toContainText("Transmitting");
+  await page.clock.runFor(600);
+  const some = (await thread(page).textContent()) ?? "";
+  expect(some.length).toBeGreaterThan(5);
+  expect(some.length).toBeLessThan(SAVED[question].length);
+  expect(SAVED[question].startsWith(some.trim())).toBe(true);
+  await wait(page, 4000, 3000);
+  await expect(thread(page)).toHaveText(SAVED[question]);
+  // The same question asked again is still the saved one's
+  await send(page).click();
+  await wait(page, 4000, 3000);
+  await expect(thread(page)).toHaveText(SAVED[question]);
+  expect(sent).toBeUndefined();
+  await box(page).fill("Who was on pole?");
+  await send(page).click();
+  await expect(thread(page)).toHaveText("Russell.");
+  expect(sent?.message).toBe("Who was on pole?");
+  expect(sent?.history).toEqual([
+    { role: "user", content: question },
+    { role: "assistant", content: SAVED[question] },
+  ]);
 });
 
 test("a click between two tracks asks about the nearer one", async ({ page }) => {
@@ -1001,7 +1121,7 @@ test("the lens says where a winner started, and so does the click's question", a
 test.describe("on a touch screen", () => {
   test.use({ hasTouch: true });
 
-  test("a tap on a track puts its question in the box, not sent, with the lens on it", async ({ page }) => {
+  test("a tap on a track opens its saved answer, with the lens on it", async ({ page }) => {
     const seen = watch(page);
     await open(page, OFF_SEASON);
     const { x, y } = await bring(page, 5);
@@ -1011,6 +1131,8 @@ test.describe("on a touch screen", () => {
     await expect(box(page)).not.toBeFocused();
     await expectLensOn(page, 5);
     // The one under it: the lens goes there too, so the race it shows is the race in the box
+    // (on a small phone the open answer lies over it, so it's put away first)
+    if (phone(page)) await hide(page).click();
     const below = await spot(page, phone(page) ? 6 : 13);
     await page.touchscreen.tap(below.x, below.y);
     await expect(box(page)).toHaveValue(
@@ -1033,20 +1155,24 @@ test.describe("on a touch screen", () => {
   });
 });
 
-test("Enter on a track in the keyboard's list puts its question in the field, focused, and Enter again asks it", async ({
+test("Enter on a track in the keyboard's list opens its answer; a race with none waits in the field for another Enter", async ({
   page,
 }) => {
-  const asked = await chatSays(page, "He passed Russell at the start.");
+  const asked = await chatSays(page, "It's the race before the last.");
   await open(page, OFF_SEASON);
   await track(page, 5).focus();
   await expectLensOn(page, 5);
   await page.keyboard.press("Enter");
-  await expect(box(page)).toHaveValue("How did Antonelli win the Canadian Grand Prix from second?");
+  await expect(thread(page)).toHaveText(SAVED["How did Antonelli win the Canadian Grand Prix from second?"]);
+  await expect(box(page)).toBeFocused();
+  await track(page, 22).focus();
+  await page.keyboard.press("Enter");
+  await expect(box(page)).toHaveValue("What should I know before the Qatar Grand Prix?");
   await expect(box(page)).toBeFocused();
   expect(asked).toEqual([]);
   await page.keyboard.press("Enter");
-  await expect(thread(page)).toContainText("He passed Russell at the start.");
-  expect(asked).toEqual(["How did Antonelli win the Canadian Grand Prix from second?"]);
+  await expect(thread(page)).toContainText("It's the race before the last.");
+  expect(asked).toEqual(["What should I know before the Qatar Grand Prix?"]);
 });
 
 test("Tab goes from track to track, out to the ask box after the last and back to the top bar before the first", async ({
@@ -1280,14 +1406,14 @@ test("the X or Escape puts an answer away, and focus held in the answer goes to 
   await expect(box(page)).toBeFocused();
 });
 
-test("a click on the map closes an open answer and puts the track's question in the field", async ({ page }) => {
+test("a click on a track puts its own answer in the place of an open one", async ({ page }) => {
   const asked = await chatSays(page, LONG_ANSWER);
   await open(page, OFF_SEASON);
   await box(page).press("Enter");
   await expect(thread(page)).toContainText("the last stint");
   await clickTrack(page, 8);
-  await expectClosed(page);
   await expect(box(page)).toHaveValue("How did Russell win the Austrian Grand Prix from pole?");
+  await expect(thread(page)).toHaveText(SAVED["How did Russell win the Austrian Grand Prix from pole?"]);
   expect(asked).toHaveLength(1);
 });
 
@@ -1330,12 +1456,14 @@ test("opening an answer moves no track and not the lens, at any size", async ({ 
     await clickTrack(page, round);
     await expectLensOn(page, round);
     const before = await places();
+    await box(page).fill("Tell me everything about it");
     await box(page).press("Enter");
     await expect(thread(page)).toContainText("the last stint");
     await expect.poll(() => thread(page).evaluate((el) => el.clientHeight)).toBeGreaterThan(100);
     expect(await places(), `${size.width}x${size.height}`).toEqual(before);
     await expectLensOn(page, round);
     // Nor does scrolling the answer
+    if (!phone(page) && size.width >= 1280) expect(await underAnswer(page), `${size.width}x${size.height}`).toEqual([]);
     await thread(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
     await expect(thread(page)).toHaveAttribute("data-more", "false");
     await expectLensOn(page, round);
@@ -1343,6 +1471,20 @@ test("opening an answer moves no track and not the lens, at any size", async ({ 
     await expectClosed(page);
   }
 });
+
+/** The rounds whose tracks the open ask box covers any of, their contour lines aside. */
+function underAnswer(page: Page): Promise<number[]> {
+  return page.evaluate(() => {
+    const b = document.getElementById("ask")?.getBoundingClientRect();
+    if (!b) throw new Error("no ask box");
+    return [...document.querySelectorAll<SVGPathElement>("[data-day-tracks] path[data-round]")]
+      .filter((p) => {
+        const t = p.getBoundingClientRect();
+        return t.right > b.left && t.left < b.right && t.bottom > b.top && t.top < b.bottom;
+      })
+      .map((p) => Number(p.dataset.round));
+  });
+}
 
 /** The phones a long answer is checked on, by the width of the project running. */
 const PHONES: Record<number, number[]> = { 390: [844], 360: [740, 640] };
@@ -1357,6 +1499,7 @@ test("on a phone a long answer leaves the lens's label in view above the box, do
     await open(page, OFF_SEASON);
     await clickTrack(page, 13);
     await expectLensOn(page, 13);
+    await box(page).fill("Tell me everything about it");
     await box(page).press("Enter");
     await expect(thread(page)).toContainText("the last stint");
     await expect.poll(() => thread(page).evaluate((el) => el.clientHeight)).toBeGreaterThan(100);

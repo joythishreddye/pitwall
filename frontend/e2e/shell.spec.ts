@@ -349,7 +349,7 @@ test.describe("the shell", () => {
 });
 
 test.describe("the homepage's own top bar, ask box and credit", () => {
-  test("every control is at least 44 by 44 px, but the credit's links, which are words in a sentence", async ({ page }) => {
+  test("every control is at least 44 by 44 px, but the credit's link, which is words in a sentence", async ({ page }) => {
     // A failed ask opens the answer's place in the box, with its X
     await page.route("**/api/v1/chat", (route) => route.fulfill({ status: 500, json: { detail: "down" } }));
     await openPage(page, "/");
@@ -360,14 +360,15 @@ test.describe("the homepage's own top bar, ask box and credit", () => {
     const seen = ":is(header, main) :is(a, button, input):not([data-track-list] *)";
     expect(await smallControls(page, seen), "controls under 44 by 44 px").toEqual([]);
     // The 44px rule exempts a link inside a sentence, where a taller target would push its lines apart (WCAG 2.5.8,
-    // Inline): each of the credit's is one, in the footer's own text
+    // Inline): the credit's is one, in the footer's own text. It goes to every source and its licence
     const credit = page.getByRole("contentinfo").getByRole("link");
-    await expect(credit).toHaveText(["Jolpica F1", "CC BY-NC-SA 4.0", "Data and map credits"]);
+    await expect(credit).toHaveText(["Jolpica F1"]);
+    await expect(credit).toHaveAttribute("href", /\/DATA_LICENSE\.md$/);
     expect(
       await credit.evaluateAll((links) =>
         links.map((a) => getComputedStyle(a).display === "inline" && a.previousSibling?.nodeType === Node.TEXT_NODE),
       ),
-    ).toEqual([true, true, true]);
+    ).toEqual([true]);
   });
 
   test("no text on the homepage is under 13 px, a phone's too", async ({ page }) => {
