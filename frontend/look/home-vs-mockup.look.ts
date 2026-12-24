@@ -16,7 +16,7 @@ test.skip(!REFERENCE || !existsSync(REFERENCE), "LOOK_REFERENCE names no mockup 
 // The mockup picks its state from the address's hash; the build from a saved briefing at a moment (as home.look.ts)
 const STATES = [
   { name: "off-season", example: "off-season-2026", at: "2026-12-09T13:00:00Z", walk: true },
-  { name: "race-week", example: "race-week-abu-dhabi", at: "2026-12-02T16:00:00Z", walk: true },
+  { name: "race-week", example: "race-week-abu-dhabi", at: "2026-12-03T12:00:00Z", walk: true },
   { name: "after-race", example: "after-race-abu-dhabi", at: "2026-12-06T18:00:00Z", walk: false },
 ] as const;
 type Who = "mockup" | "build";
@@ -105,7 +105,7 @@ function install() {
       label: "[data-lens-label]",
       lines: "[data-day-tracks] path.animate-map-draw",
       h1: "[data-words] h1",
-      line: "p:has([data-line])",
+      line: "[data-hint]",
     },
   } as const;
   const now = () => new Event("t").timeStamp;
@@ -137,21 +137,22 @@ function install() {
     const night = q(SEL[who].night) as SVGElement | null;
     const m = /circle\(([\d.]+)px at ([\d.-]+)px ([\d.-]+)px\)/.exec(night?.style.clipPath ?? "");
     if (!m) return { x: Number.NaN, y: Number.NaN, r: 0 };
-    // The build magnifies the night about the lens's centre and clips it before the scale
-    const s = /scale\(([\d.]+)\)/.exec(night?.style.transform ?? "");
-    return { x: Number(m[2]), y: Number(m[3]), r: Number(m[1]) * (s ? Number(s[1]) : 1) };
+    return { x: Number(m[2]), y: Number(m[3]), r: Number(m[1]) };
   };
-  // The build's track list names each track in the tracks' order, which is the label's data-track
+  // The build's track list names each track by its round, which is the lens label's data-track
   const listNames = () =>
-    [...document.querySelectorAll("[data-track-list] button")].map(
-      (b) => /^Round \d+, (.+?): /.exec(b.textContent ?? "")?.[1] ?? "",
-    );
-  const label = (who: Who, names: string[]) => {
+    Object.fromEntries(
+      [...document.querySelectorAll("[data-track-list] button")].map((b) => {
+        const m = /^Round (\d+), (.+?): /.exec(b.textContent ?? "");
+        return m ? [m[1], m[2]] : ["", ""];
+      }),
+    ) as Record<string, string>;
+  const label = (who: Who, names: Record<string, string>) => {
     const lab = q(SEL[who].label) as HTMLElement | null;
     if (!lab) return { a: 0, n: "" };
     const a = Number(getComputedStyle(lab).opacity);
     if (who === "mockup") return { a, n: q("#ln")?.textContent ?? "" };
-    return { a, n: lab.dataset.track == null ? "" : (names[Number(lab.dataset.track)] ?? "") };
+    return { a, n: names[lab.dataset.track ?? ""] ?? "" };
   };
   const rect = (el: Element | null) => {
     if (!el) return null;
@@ -166,13 +167,13 @@ function install() {
     start(who) {
       frames = [];
       running = true;
-      const byIndex = who === "build" ? listNames() : [];
+      const byRound = who === "build" ? listNames() : {};
       const raf = window.requestAnimationFrame.bind(window);
       const tick = () => {
         if (!running) return;
         const fr = fieldBox(who);
         const l = lens(who);
-        const lab = label(who, byIndex);
+        const lab = label(who, byRound);
         frames.push({
           t: now(),
           x: l.x,
@@ -205,20 +206,8 @@ function install() {
         roundOf = (el) => Math.round(Number.parseFloat((el as SVGElement).style.animationDelay) / 45);
         nameOf = (r) => names[String(r)] ?? "";
       } else {
-        // The build's lines carry their track's outline, as do its defs, whose ids end in the round
-        const byD = new Map(
-          [...document.querySelectorAll(`${SEL.build.day} defs path[id]`)].map((p) => [
-            p.getAttribute("d"),
-            Number(/-t(\d+)$/.exec(p.id)?.[1] ?? 0),
-          ]),
-        );
-        roundOf = (el) => byD.get(el.getAttribute("d")) ?? 0;
-        const byRound = Object.fromEntries(
-          [...document.querySelectorAll("[data-track-list] button")].map((b) => {
-            const m = /^Round (\d+), (.+?): /.exec(b.textContent ?? "");
-            return m ? [m[1], m[2]] : ["", ""];
-          }),
-        );
+        roundOf = (el) => Number((el as SVGElement).dataset.round ?? 0);
+        const byRound = listNames();
         nameOf = (r) => byRound[String(r)] ?? "";
       }
       return lines.map((el) => {
@@ -306,7 +295,7 @@ function install() {
       const lab = q(S.label) as HTMLElement | null;
       const words = lab
         ? [...lab.querySelectorAll("*")]
-            .filter((e) => e.children.length === 0 && (e.textContent ?? "").trim())
+            .filter((e) => e.children.length === 0 && (e.textContent ?? "").trim() && e.getClientRects().length > 0)
             .map((e) => {
               const cs = getComputedStyle(e);
               return `${(e.textContent ?? "").trim().slice(0, 32)} (${cs.fontSize} ${cs.fontWeight} ${cs.fontFamily.split(",")[0]} ${cs.color})`;
@@ -348,7 +337,7 @@ function install() {
         line: lineEl && {
           ...rect(lineEl),
           size: getComputedStyle(lineEl).fontSize,
-          text: (who === "mockup" ? lineEl.textContent : lineEl.querySelector("[data-line]")?.textContent) ?? "",
+          text: lineEl.textContent ?? "",
         },
         ask: ask && {
           ...rect(ask),
@@ -397,16 +386,32 @@ async function openMockup(page: Page, info: TestInfo, hash: string) {
   await page.goto(`/__reference/mockup.html#${hash}`, { waitUntil: "commit" });
 }
 
-/** The build in a state, as home.look.ts serves it: a saved briefing, its standings, the clock at its moment. */
+// Abu Dhabi's real podium (Dec 6), as the mockup shows it: the saved example was written before the race, so its own is
+// made up
+const PODIUM = [
+  { position: 1, code: "VER", name: "Max Verstappen", team: "Red Bull", teamId: "red_bull", grid: 4 },
+  { position: 2, code: "PIA", name: "Oscar Piastri", team: "McLaren", teamId: "mclaren" },
+  { position: 3, code: "ANT", name: "Andrea Kimi Antonelli", team: "Mercedes", teamId: "mercedes" },
+];
+
+/**
+ * The build in a state, as home.look.ts serves it: a saved briefing, its standings, the clock at its moment. The
+ * season is the mockup's: all of 2026's results, Abu Dhabi's left out in race week.
+ */
 async function openBuild(page: Page, info: TestInfo, example: string, at: string) {
   const api = path.join(info.project.testDir, "..", "e2e", "fixtures", "api");
   const standings = path.join(api, "briefing", "standings", `${example}.json`);
   if (existsSync(standings)) {
     await page.route("**/api/v1/standings/*", (route) => route.fulfill({ path: standings }));
   }
-  await page.route("**/api/v1/briefing**", (route) =>
-    route.fulfill({ path: path.join(api, "briefing", `${example}.json`) }),
-  );
+  const briefing = JSON.parse(readFileSync(path.join(api, "briefing", `${example}.json`), "utf8"));
+  if (briefing.picture.kind === "podium") {
+    briefing.picture.podium = PODIUM.map((slot, i) => ({ ...briefing.picture.podium[i], ...slot }));
+  }
+  await page.route("**/api/v1/briefing**", (route) => route.fulfill({ json: briefing }));
+  const season = JSON.parse(readFileSync(path.join(api, "seasons-2026-races-final.json"), "utf8"));
+  if (briefing.picture.kind === "sessions") season.at(-1).winner = null;
+  await page.route("**/api/v1/seasons/2026/races", (route) => route.fulfill({ json: season }));
   // install, not setFixedTime: the page's motion runs on Date.now and requestAnimationFrame
   await page.clock.install({ time: new Date(at) });
   await page.goto("/", { waitUntil: "commit" });

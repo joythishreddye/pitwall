@@ -7,6 +7,7 @@ import {
   countdownBoxes,
   decidedChampion,
   formatPoints,
+  gridPlace,
   gridWords,
   heroPhotoSrcSet,
   holdsGrandPrix,
@@ -144,9 +145,28 @@ describe("the hero's words", () => {
     expect(gridWords(1)).toBe("pole");
     expect(gridWords(2)).toBe("second on the grid");
     expect(gridWords(10)).toBe("tenth on the grid");
+    expect(gridWords(11)).toBe("11th on the grid");
     expect(gridWords(22)).toBe("22nd on the grid");
     expect(gridWords(0)).toBe("the pit lane");
     expect(gridWords(null)).toBeNull();
+  });
+
+  it("says a grid place on its own in a word or two", () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(gridPlace)).toEqual([
+      "pole",
+      "second",
+      "third",
+      "fourth",
+      "fifth",
+      "sixth",
+      "seventh",
+      "eighth",
+      "ninth",
+      "tenth",
+    ]);
+    expect([11, 21, 22].map(gridPlace)).toEqual(["11th", "21st", "22nd"]);
+    expect(gridPlace(0)).toBe("the pit lane");
+    expect(gridPlace(null)).toBeNull();
   });
 
   it("writes the standfirst from the grid, the win count and the margin", () => {

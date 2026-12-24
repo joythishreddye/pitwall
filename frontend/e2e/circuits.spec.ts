@@ -25,7 +25,7 @@ test("the race week map draws Qatar's circuit", async ({ page }) => {
   // The homepage map parks its lens on the next race: Lusail's outline (keyed `losail`) is on the map and the lens
   // names the race
   await expect(page.locator("[data-map-field]")).toContainText("Qatar Grand Prix");
-  await expect(page.locator(`[data-map-field] defs path[d="${circuitPaths.losail.d}"]`)).toHaveCount(1);
+  await expect(page.locator('[data-day-tracks] path[data-round="22"]')).toHaveAttribute("d", circuitPaths.losail.d);
 });
 
 test("every 2026 race card draws its circuit, Sepang's (round 16) included", async ({ page }) => {

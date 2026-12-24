@@ -17,3 +17,18 @@ export function contrastRatio(a: string, b: string): number {
   const [la, lb] = [luminance(a), luminance(b)];
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
+
+/**
+ * A colour that reads on `ground` at `ratio`: itself when it already does, else mixed with as little white as it takes
+ * (for a dark ground: Red Bull's blue and Ferrari's red are under 4.5:1 on the homepage's night).
+ */
+export function liftOn(hex: string, ground: string, ratio = 4.5): string {
+  if (!(contrastRatio(hex, ground) < ratio)) return hex;
+  const n = parseInt(hex.slice(1), 16);
+  const channels = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  for (let step = 1; step < 50; step++) {
+    const mixed = `#${channels.map((c) => Math.round(c + ((255 - c) * step) / 50).toString(16).padStart(2, "0")).join("")}`;
+    if (contrastRatio(mixed, ground) >= ratio) return mixed;
+  }
+  return "#ffffff";
+}

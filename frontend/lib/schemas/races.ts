@@ -14,6 +14,8 @@ const WinnerSchema = z.object({
   forename: z.string(),
   constructor_ref: z.string(),
   constructor_name: z.string(),
+  // Where he started: 1 is pole, 0 the pit lane. Optional: the page may deploy before the API sends it
+  grid: z.number().nullish(),
 });
 
 export const RaceCalendarItemSchema = z.object({

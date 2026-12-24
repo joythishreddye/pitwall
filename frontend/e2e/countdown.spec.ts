@@ -28,7 +28,7 @@ for (const timezoneId of ["America/Los_Angeles", "Asia/Tokyo"]) {
       await page.clock.setFixedTime(new Date("2026-11-28T16:00:00Z"));
       await page.goto("/");
       // The map's lens, parked on Qatar: days, then hours, minutes and seconds
-      const timer = page.getByRole("timer", { name: "Time to the race" });
+      const timer = page.locator("[data-lens-label] > div:not([hidden]) em");
       await expect(timer).toHaveText("Lights out in 1d 00:00:00");
     });
 
