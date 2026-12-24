@@ -74,8 +74,13 @@ class FakeTable:
     def __init__(self, rows: list[dict]) -> None:
         self.rows = rows
 
-    def select(self, *_args, **_kwargs) -> "FakeTable":
-        return self
+    def select(self, columns: str, **_kwargs) -> "FakeTable":
+        # Like PostgREST, a row carries grid only when the query asks for it
+        if "grid" in columns:
+            return self
+        return FakeTable(
+            [{k: v for k, v in r.items() if k != "grid"} for r in self.rows]
+        )
 
     def eq(self, column: str, value: object) -> "FakeTable":
         return FakeTable([r for r in self.rows if r[column] == value])
@@ -121,10 +126,13 @@ def _race(race_id: int, season: int, rnd: int, name: str) -> dict:
     }
 
 
-def _finish(race_id: int, position: int, surname: str | None) -> dict:
+def _finish(
+    race_id: int, position: int, surname: str | None, grid: int | None = 1
+) -> dict:
     return {
         "race_id": race_id,
         "position": position,
+        "grid": grid,
         "drivers": {"forename": "Test", "surname": surname} if surname else None,
         "constructors": {"ref": "mclaren", "name": "McLaren"},
     }
@@ -148,7 +156,7 @@ def calendar_db() -> Iterator[FakeDB]:
                 # this season's
                 *(_finish(1000 + i, 1, "Hamilton") for i in range(ROW_CAP)),
                 # P2 after P1, so only the P1 filter keeps Norris the winner
-                _finish(2, 1, "Norris"),
+                _finish(2, 1, "Norris", grid=3),
                 _finish(2, 2, "Piastri"),
                 # Round 2's winner row lost its driver; round 3 has no results yet
                 _finish(3, 1, None),
@@ -180,11 +188,27 @@ async def test_the_calendar_comes_in_round_order_with_each_winner(
         "forename": "Test",
         "constructor_ref": "mclaren",
         "constructor_name": "McLaren",
+        "grid": 3,
     }
     # No driver row, no winner; a race not run yet has none either
     assert races[1]["winner"] is None
     assert races[2]["winner"] is None
     assert races[2]["circuit"]["name"] == "Suzuka Circuit"
+
+
+@pytest.mark.parametrize(
+    "grid", [0, None], ids=["from the pit lane", "with no grid place stored"]
+)
+async def test_the_winners_grid_place_is_passed_on_as_stored(
+    calendar_db: FakeDB, grid: int | None
+) -> None:
+    calendar_db.tables["race_results"] = [_finish(2, 1, "Norris", grid=grid)]
+
+    response = await _get("/api/v1/seasons/2026/races")
+
+    assert response.status_code == 200
+    # 0 stays 0, never null
+    assert response.json()[0]["winner"]["grid"] == grid
 
 
 async def test_a_season_with_no_races_404s(calendar_db: FakeDB) -> None:
