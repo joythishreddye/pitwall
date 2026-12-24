@@ -62,17 +62,10 @@ const LABEL_EDGE = 8;
 /** A race's name wider than this many of the lens's radii, or than this many px, takes two lines ("Bahrain GP in Malaysia"). */
 const NAME_ROOM = 1.75;
 const NAME_MAX = 180;
-/** The space between the map's last row and the ask box's column, and between its tracks and an open answer. */
-const ASIDE_GAP = 24;
-const ANSWER_GAP = 8;
-/** An open answer's room on a laptop is never less than this, in px: four lines. */
-const ANSWER_MIN = 96;
 
-/** What the map is laid out against: the field, and on a laptop what the top bar, the words and the ask box leave of it. */
+/** What the map is laid out against: the field, and on a laptop what the top bar and the words leave of it. */
 interface Geometry extends MapRoom {
   phone: boolean;
-  /** The closed ask box's top, down from the field's. */
-  ask: number;
 }
 
 /** The map as drawn: `order[i]` is the track in cell i (a phone's column puts the parked race first). */
@@ -85,7 +78,6 @@ interface Drawing {
   boxes: Box[];
   contours: number[];
   line: number;
-  clear: number | null;
 }
 
 interface Lens {
@@ -414,7 +406,6 @@ export const SeasonMap = memo(function SeasonMap({
     const measure = () => {
       const box = el.getBoundingClientRect();
       const bar = document.querySelector("header")?.getBoundingClientRect().bottom ?? box.top;
-      const ask = document.getElementById(ASK_BOX_ID)?.getBoundingClientRect();
       const next: Geometry = laptop.matches
         ? {
             phone: false,
@@ -422,11 +413,8 @@ export const SeasonMap = memo(function SeasonMap({
             height: box.height,
             top: Math.max(84, bar - box.top + 8),
             words: box.bottom - head.getBoundingClientRect().top,
-            aside: (ask?.left ?? box.right) - box.left - ASIDE_GAP,
-            // An open answer raises the box by its own height
-            ask: (ask ? ask.top + (threadRef.current?.offsetHeight ?? 0) : box.bottom) - box.top,
           }
-        : { phone: true, width: box.width, height: 0, top: 0, words: 0, aside: 0, ask: 0 };
+        : { phone: true, width: box.width, height: 0, top: 0, words: 0 };
       setGeo((g) =>
         g && (Object.keys(next) as (keyof Geometry)[]).every((key) => g[key] === next[key]) ? g : next,
       );
@@ -436,28 +424,17 @@ export const SeasonMap = memo(function SeasonMap({
     watch.observe(el);
     watch.observe(head);
     return () => watch.disconnect();
-  }, [headRef, threadRef]);
+  }, [headRef]);
 
   const drawing = useMemo<Drawing | null>(() => {
     if (!geo || !geo.width || !tracks.length) return null;
     const order = geo.phone ? phoneOrder(tracks.length, parked) : tracks.map((_, i) => i);
     const boxes = measureBoxes(order.map((i) => tracks[i]));
-    const { cells, r, height, clear } = geo.phone ? phoneLayout(boxes, geo.width) : laptopLayout(boxes, geo);
-    return { geo, height, r, order, cells, boxes, clear, ...lineWeights(medianScale(cells)) };
+    const { cells, r, height } = geo.phone ? phoneLayout(boxes, geo.width) : laptopLayout(boxes, geo);
+    return { geo, height, r, order, cells, boxes, ...lineWeights(medianScale(cells)) };
   }, [geo, tracks, parked]);
 
   const start = startIndex(tracks);
-
-  // An open answer takes the room the map leaves over the ask box, and scrolls past that
-  useEffect(() => {
-    const box = document.getElementById(ASK_BOX_ID);
-    if (!box || drawing?.clear == null) return;
-    const room = Math.max(ANSWER_MIN, Math.floor(drawing.geo.ask - drawing.clear - ANSWER_GAP));
-    box.style.setProperty("--answer-room", `${room}px`);
-    return () => {
-      box.style.removeProperty("--answer-room");
-    };
-  }, [drawing]);
 
   useEffect(() => {
     if (!picked && lens.current.held === "picked") lens.current.held = "mouse";

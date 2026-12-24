@@ -219,7 +219,7 @@ describe("lineWeights and drawDelay", () => {
 });
 
 const TOP = 84;
-const ROOM = { width: 1440, height: 900, top: TOP, words: 274, aside: 933 };
+const ROOM = { width: 1440, height: 900, top: TOP, words: 274 };
 const SQUARISH = Array.from({ length: 23 }, (_, i) => box(380 + (i % 5) * 20, 420 - (i % 4) * 30));
 
 /** The column count, read back from the cells: the first row ends where x stops rising. */
@@ -233,29 +233,28 @@ function bounds(b: Box, c: Cell) {
   return { w, h, left: c.x - w / 2, right: c.x + w / 2, top: c.y - h / 2, bottom: c.y + h / 2 };
 }
 
-// The room each window leaves: under the top bar, over the headline (two lines at 1440, more on a tablet) and before
-// the ask box's column. `stops`: the last row ends there, so an open answer covers no track
+// The room each window leaves: under the top bar and over the headline (two lines at 1440, more on a tablet)
 describe.each([
-  { width: 1910, height: 950, words: 204, aside: 1402, cols: 8, stops: true },
-  { width: 1440, height: 900, words: 274, aside: 933, cols: 9, stops: true },
-  { width: 1280, height: 720, words: 263, aside: 778, cols: 8, stops: true },
-  { width: 768, height: 1024, words: 330, aside: 281, cols: 6, stops: false },
-])("laptopLayout at $width x $height", ({ width, height, words, aside, cols, stops }) => {
-  const room = { width, height, top: TOP, words, aside };
+  { width: 1910, height: 950, words: 204, cols: 8 },
+  { width: 1440, height: 900, words: 274, cols: 8 },
+  { width: 1280, height: 720, words: 263, cols: 8 },
+  { width: 768, height: 1024, words: 330, cols: 6 },
+])("laptopLayout at $width x $height", ({ width, height, words, cols }) => {
+  const room = { width, height, top: TOP, words };
   const layout = laptopLayout(SQUARISH, room);
-  const { cells, r, clear } = layout;
+  const { cells, r } = layout;
   const rows = Math.ceil(23 / cols);
   const lastRow = cells.slice((rows - 1) * cols);
   const wide = (c: Cell) => c.halfW / 0.54;
   const tall = (c: Cell) => c.halfH / 0.54;
   const ch = tall(cells[0]);
 
-  it("has this many columns, its rows filling the width and the short last one ending before the ask box or centred", () => {
+  it("has this many columns, its rows filling the width and the short last one centred", () => {
     expect(columns(cells)).toBe(cols);
-    cells.slice(0, (rows - 1) * cols).forEach((c) => expect(wide(c)).toBeCloseTo(width / cols));
+    cells.forEach((c) => expect(wide(c)).toBeCloseTo(width / cols));
+    expect(lastRow.length).toBeLessThan(cols);
     const middle = (lastRow[0].x + lastRow[lastRow.length - 1].x) / 2;
-    expect(Math.abs(middle - (stops ? aside : width) / 2)).toBeLessThanOrEqual(0.04 * wide(lastRow[0]));
-    expect(clear == null).toBe(!stops);
+    expect(Math.abs(middle - width / 2)).toBeLessThanOrEqual(0.04 * wide(lastRow[0]));
   });
 
   it("sets the tracks in round order, each a little off its cell's middle", () => {
@@ -292,14 +291,6 @@ describe.each([
     });
   });
 
-  it("leaves the ask box's column free under every row but the last", () => {
-    if (clear == null) return;
-    cells.forEach((c, i) => {
-      const { right, bottom } = bounds(SQUARISH[i], c);
-      expect(right < aside || bottom < clear, `track ${i + 1}`).toBe(true);
-    });
-  });
-
   it("sizes the lens at 74% of the cell's smaller side, and keeps the field's height", () => {
     expect(r).toBe(Math.round(Math.max(84, Math.min(170, Math.min(width / cols, ch) * 0.74))));
     expect(layout.height).toBe(height);
@@ -314,8 +305,8 @@ describe.each([
     for (let x = 1; x < width; x += 13) {
       for (let y = TOP + 0.05 * ch; y < TOP + (rows - 1.05) * ch; y += 13) expect(at(x, y), `${x}, ${y}`).toBe(true);
     }
-    // Over the ask box, over the headline and up in the top bar
-    if (stops) expect(at(width - 40, height - words - 20)).toBe(false);
+    // Beside the short last row, over the headline and up in the top bar
+    expect(at(10, TOP + (rows - 0.5) * ch)).toBe(false);
     expect(at(width / 2, height - words / 2)).toBe(false);
     expect(at(width / 2, 20)).toBe(false);
   });
@@ -323,7 +314,7 @@ describe.each([
 
 describe("laptopLayout and a longer headline", () => {
   it("gives a one-line headline's room to the tracks", () => {
-    const at = (words: number) => laptopLayout(SQUARISH, { width: 1910, height: 950, top: TOP, words, aside: 1402 });
+    const at = (words: number) => laptopLayout(SQUARISH, { width: 1910, height: 950, top: TOP, words });
     expect(at(204).r).toBeGreaterThan(at(294).r);
     expect(at(204).cells[22].y).toBeGreaterThan(at(294).cells[22].y);
   });
@@ -359,7 +350,7 @@ describe("laptopLayout in a very short window", () => {
 
 describe("laptopLayout on a big screen", () => {
   it("never makes the lens wider than a 170px radius", () => {
-    expect(laptopLayout(SQUARISH, { ...ROOM, width: 2560, height: 1440, aside: 2050 }).r).toBe(170);
+    expect(laptopLayout(SQUARISH, { ...ROOM, width: 2560, height: 1440 }).r).toBe(170);
   });
 });
 
@@ -501,7 +492,7 @@ describe("labelTop and lensMargin", () => {
   });
 
   it("lets a laptop's lens closer to the side than its outer tracks, so it's still centred on each", () => {
-    for (const room of [ROOM, { ...ROOM, width: 1910, height: 950, words: 204, aside: 1402 }]) {
+    for (const room of [ROOM, { ...ROOM, width: 1910, height: 950, words: 204 }]) {
       const { cells, r } = laptopLayout(Array.from({ length: 23 }, () => box(400, 300)), room);
       const outer = Math.min(...cells.map((c) => Math.min(c.x, room.width - c.x)));
       expect(lensMargin(label, r, EDGE)).toBeLessThan(outer);

@@ -65,11 +65,8 @@ export function Answer({
       tabIndex={open ? 0 : -1}
       className={cn(
         "mt-3 overflow-y-auto overscroll-contain text-[16px] leading-[1.5] transition-[max-height] duration-[350ms] ease-[ease] data-[more=true]:[mask-image:linear-gradient(to_bottom,black_calc(100%-36px),transparent)] focus-visible:data-[more=true]:[mask-image:none]",
-        // On a phone it stops under the lens's label (42% of the screen, the lens's radius), so the race stays in view;
-        // on a laptop under the map's tracks (season-map.tsx sets the room it leaves)
-        open
-          ? "max-h-[max(120px,calc(58svh-268px))] min-[760px]:max-h-[min(340px,var(--answer-room,340px))]"
-          : "max-h-0",
+        // On a phone it stops under the lens's label (42% of the screen, the lens's radius), so the race stays in view
+        open ? "max-h-[max(120px,calc(58svh-268px))] min-[760px]:max-h-[340px]" : "max-h-0",
       )}
     >
       <div className="min-w-0 break-words">

@@ -1463,7 +1463,6 @@ test("opening an answer moves no track and not the lens, at any size", async ({ 
     expect(await places(), `${size.width}x${size.height}`).toEqual(before);
     await expectLensOn(page, round);
     // Nor does scrolling the answer
-    if (!phone(page) && size.width >= 1280) expect(await underAnswer(page), `${size.width}x${size.height}`).toEqual([]);
     await thread(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
     await expect(thread(page)).toHaveAttribute("data-more", "false");
     await expectLensOn(page, round);
@@ -1471,20 +1470,6 @@ test("opening an answer moves no track and not the lens, at any size", async ({ 
     await expectClosed(page);
   }
 });
-
-/** The rounds whose tracks the open ask box covers any of, their contour lines aside. */
-function underAnswer(page: Page): Promise<number[]> {
-  return page.evaluate(() => {
-    const b = document.getElementById("ask")?.getBoundingClientRect();
-    if (!b) throw new Error("no ask box");
-    return [...document.querySelectorAll<SVGPathElement>("[data-day-tracks] path[data-round]")]
-      .filter((p) => {
-        const t = p.getBoundingClientRect();
-        return t.right > b.left && t.left < b.right && t.bottom > b.top && t.top < b.bottom;
-      })
-      .map((p) => Number(p.dataset.round));
-  });
-}
 
 /** The phones a long answer is checked on, by the width of the project running. */
 const PHONES: Record<number, number[]> = { 390: [844], 360: [740, 640] };

@@ -37,7 +37,7 @@ for (const { name, example, at } of STATES) {
 }
 
 // A track clicked or tapped: its answer comes in and the lens stays on it while the mouse goes to the box. Then the ask
-// box in use, the answer put away, and the lens past the tracks (empty) and over the headline
+// box in use, the answer put away, the lens past the tracks (empty) and over the headline, and an answer over its own track
 test("home, asking", async ({ page }, info) => {
   const api = path.join(info.project.testDir, "..", "e2e", "fixtures", "api");
   const dir = shotsDir(OUT, runOf(process.env.LOOK_RUN), info.project.name);
@@ -45,6 +45,10 @@ test("home, asking", async ({ page }, info) => {
   const shot = (name: string) => page.screenshot({ path: path.join(dir, `home-asking-${name}.png`) });
   await page.route("**/api/v1/briefing**", (route) =>
     route.fulfill({ path: path.join(api, "briefing", "after-race-abu-dhabi.json") }),
+  );
+  // The whole season's results, so the last row's tracks have their saved answers too
+  await page.route("**/api/v1/seasons/2026/races**", (route) =>
+    route.fulfill({ path: path.join(api, "seasons-2026-races-final.json") }),
   );
   await page.clock.install({ time: new Date("2026-12-06T18:00:00Z") });
   await page.goto("/");
@@ -78,4 +82,12 @@ test("home, asking", async ({ page }, info) => {
   await page.mouse.move(head.x + head.width / 2, head.y + head.height / 2, { steps: 20 });
   await page.waitForTimeout(1200);
   await shot("5-over-the-headline");
+  // A track by the box: its answer opens over it, as a chat box does
+  const last = await page.getByRole("button", { name: /^Round 22, / }).evaluate((el) => {
+    const { left, top } = el.getBoundingClientRect();
+    return { x: left, y: top };
+  });
+  await page.mouse.click(last.x, last.y);
+  await page.waitForTimeout(3000);
+  await shot("6-answer-over-its-track");
 });

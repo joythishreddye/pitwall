@@ -55,8 +55,6 @@ export interface MapLayout {
   r: number;
   /** The field's height in px (the phone column sets its own). */
   height: number;
-  /** Where the map leaves the ask box's column free, down from the field's top; null when tracks run over it too. */
-  clear: number | null;
 }
 
 /** What a laptop's map has to fit in, in px in the field. */
@@ -67,8 +65,6 @@ export interface MapRoom {
   top: number;
   /** How much of the field's foot the headline and its line take. */
   words: number;
-  /** Where the ask box's column starts, with a gap before it. */
-  aside: number;
 }
 
 /** The three points of the year, from the briefing the homepage loads (`picture.kind`). */
@@ -236,10 +232,6 @@ const LENS_MAX = 170;
 const LENS_DIP = 5;
 /** How far off its cell's middle a track is set at most, as a share of the cell. */
 const SET_OFF = 0.04;
-/** How far apart the short last row may set its tracks, in cells of the rows over it. */
-const LAST_SPREAD = 1.2;
-/** The map leaves the ask box's column free if its tracks stay at least this big, as a share of their best size. */
-const CLEAR_WORTH = 0.9;
 
 /** The tallest rows that keep the lens off the headline when it's on a track in the last of them. */
 function rowHeight(rows: number, cw: number, free: number): number {
@@ -255,46 +247,33 @@ function rowHeight(rows: number, cw: number, free: number): number {
  * The laptop grid: of 6 to 10 columns, the count whose cells have the biggest side. The tracks sit in round order,
  * each fitted to 74% of its cell by its own outline, turned a little and set a little off its middle, so the grid
  * reads as a map but no two tracks touch. The rows run from under the top bar to over the headline, as tall as keeps
- * the lens off the headline. The short last row stops before the ask box's column, so an answer opening there covers
- * no track; in a window too narrow for that, it's centred over the whole width.
+ * the lens off the headline. The short last row is centred, and an open answer may cover its tracks, as a chat box does.
  */
-export function laptopLayout(boxes: Box[], { width, height, top, words, aside }: MapRoom): MapLayout {
+export function laptopLayout(boxes: Box[], { width, height, top, words }: MapRoom): MapLayout {
   const n = boxes.length;
   const free = Math.max(0, height - top - words);
   const grids = [6, 7, 8, 9, 10].map((cols) => {
     const rows = Math.ceil(n / cols);
     const cw = width / cols;
     const ch = rowHeight(rows, cw, free);
-    const last = n - (rows - 1) * cols;
-    // The last row's cells when it has to stop before the ask box's column
-    const short = Math.min(cw * LAST_SPREAD, Math.max(0, aside) / last);
-    return { cols, rows, cw, ch, last, short, side: Math.min(cw, ch), shortSide: Math.min(cw, ch, short) };
+    return { cols, rows, cw, ch, side: Math.min(cw, ch) };
   });
-  const best = grids.reduce((a, b) => (b.side > a.side ? b : a));
-  // The best grid stops its last row short if that costs little, else the one that loses least by it
-  const worth = (g: { shortSide: number }) => g.shortSide >= best.side * CLEAR_WORTH;
-  const stops = worth(best) ? best : grids.reduce((a, b) => (b.shortSide > a.shortSide ? b : a));
-  const clears = worth(stops);
-  const { cols, rows, cw, ch, last, short } = clears ? stops : best;
-  const lastW = clears ? short : cw;
-  const lastX = ((clears ? aside : width) - last * lastW) / 2;
+  const { cols, rows, cw, ch, side } = grids.reduce((a, b) => (b.side > a.side ? b : a));
+  const lastX = (width - (n - (rows - 1) * cols) * cw) / 2;
   const cells = boxes.map((box, i) => {
     const row = Math.floor(i / cols);
-    const ends = row === rows - 1;
-    const w = ends ? lastW : cw;
     const rot = Math.round((seeded(i + 3) - 0.5) * 16) + (box.turn ?? 0);
     return {
-      x: (ends ? lastX : 0) + ((i % cols) + 0.5) * w + (seeded(i + 1) - 0.5) * 2 * SET_OFF * w,
+      x: (row === rows - 1 ? lastX : 0) + ((i % cols) + 0.5) * cw + (seeded(i + 1) - 0.5) * 2 * SET_OFF * cw,
       y: top + (row + 0.5) * ch + (seeded(i + 7) - 0.5) * 2 * SET_OFF * ch,
       rot,
-      s: fitScale(box, rot, w * 0.74, ch * 0.74),
+      s: fitScale(box, rot, cw * 0.74, ch * 0.74),
       // The set-off too, so two neighbours' patches always meet
-      halfW: w * (0.5 + SET_OFF),
+      halfW: cw * (0.5 + SET_OFF),
       halfH: ch * (0.5 + SET_OFF),
     };
   });
-  const r = Math.round(Math.max(LENS_MIN, Math.min(LENS_MAX, Math.min(cw, ch) * LENS_SHARE)));
-  return { cells, r, height, clear: clears ? top + (rows - 1) * ch : null };
+  return { cells, r: Math.round(Math.max(LENS_MIN, Math.min(LENS_MAX, side * LENS_SHARE))), height };
 }
 
 /** The phone column: one track per row, zigzagging 10% either side of the centre, rows 60% of the width tall. */
@@ -313,7 +292,7 @@ export function phoneLayout(boxes: Box[], width: number): MapLayout {
       halfH: ch / 2,
     };
   });
-  return { cells, r: Math.round(Math.min(width * 0.34, 150)), height: top + boxes.length * ch + bottom, clear: null };
+  return { cells, r: Math.round(Math.min(width * 0.34, 150)), height: top + boxes.length * ch + bottom };
 }
 
 /** The phone column's order: the parked race first, so it's on the first screen; the rest in round order. */
