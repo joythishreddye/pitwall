@@ -1,5 +1,5 @@
-"""The briefing's data (plan U4): the database rows it reads, and the snapshot
-part 2's rules take, assembled for one view at one instant.
+"""The briefing's data: the database rows it reads, and the snapshot the rules in
+lines.py take, assembled for one view at one instant.
 
 ``load_rows`` is the only part that reads the database; the route caches its
 rows for a minute. Everything after it is pure, so cached rows give the right

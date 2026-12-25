@@ -19,7 +19,7 @@ void DrawSVGPlugin;
 // ---------------------------------------------------------------------------
 const SVG_H = 240;
 const PAD = { t: 20, r: 24, b: 44, l: 48 };
-// Axis labels: 11px, the smallest text on the site
+// Axis labels: small, but still readable
 const AXIS_FONT_PX = 11;
 const TICK_LABEL_GAP_PX = 8;
 
@@ -100,8 +100,8 @@ export function dashedDriverRefs(progressions: DriverProgression[]): Set<string>
 }
 
 /**
- * A line's mark in the legend: a team-colour square, or a dashed bar for a dashed line. Only /standings' legend
- * squares glow; the homepage's compact legend and its points list don't.
+ * A line's mark in the legend: a team-colour square, or a dashed bar for a dashed line. `glow` lights the
+ * square, for the full-size chart's legend.
  */
 function swatchStyle(hex: string, dash: boolean, glow: boolean): CSSProperties {
   return dash
@@ -121,7 +121,7 @@ function swatchStyle(hex: string, dash: boolean, glow: boolean): CSSProperties {
       };
 }
 
-/** A driver's legend mark, for a list beside the compact chart: the homepage's points under the title fight. */
+/** A driver's legend mark, for a list that takes the legend's place beside a compact chart. */
 export function LineSwatch({ teamRef, dash }: { teamRef: string; dash: boolean }) {
   return <span aria-hidden="true" className="shrink-0" style={swatchStyle(getTeamHexColor(teamRef), dash, false)} />;
 }
@@ -166,14 +166,13 @@ export interface ChampionshipChartProps {
    */
   drawSeconds?: number;
   /**
-   * Fill mode: the chart grows to the height its flex column leaves it, at least 240 px (the homepage's title
-   * fight beside the briefing). Its own height never sizes the column, and a change of height redraws the lines
+   * Fill mode: the chart grows to the height its flex column leaves it, at least 240 px. Its own height never sizes the column, and a change of height redraws the lines
    * at the new scale without drawing them in again.
    */
   fillHeight?: boolean;
   /**
-   * Leave the legend out: the homepage's title fight lists each driver's points with his line's mark under the
-   * chart, which would say the legend twice. In fill mode, whatever takes the legend's place under the chart must be
+   * Leave the legend out, for a page that lists the drivers with their lines' marks itself and would say the
+   * legend twice. In fill mode, whatever takes the legend's place under the chart must be
    * in the layout from the first render too, so the chart's height is settled before its lines draw.
    */
   hideLegend?: boolean;
@@ -264,8 +263,8 @@ export function ChampionshipChart({
   ).filter((r, i, arr) => arr.indexOf(r) === i);
   if (maxRound > 0 && !ticks.includes(1)) ticks.unshift(1);
 
-  // The homepage's compact chart is in the new look (Barlow Condensed numbers, 13px at the least, the
-  // pw-* greys); the Standings page keeps the old look until it's rebuilt
+  // A compact chart is in the new look (Barlow Condensed numbers, 13px at the least, the
+  // pw-* greys); the full-size one keeps the old look until the Standings page is rebuilt
   const axisPx = compact ? 13 : AXIS_FONT_PX;
   const axisFamily = compact ? "var(--font-display)" : "var(--font-mono)";
   const axisFill = compact ? "var(--color-pw-muted)" : "var(--color-f1-muted)";

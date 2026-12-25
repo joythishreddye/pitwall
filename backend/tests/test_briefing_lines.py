@@ -34,7 +34,7 @@ def _utc(text: str) -> datetime:
     return datetime.fromisoformat(text.replace("Z", "+00:00"))
 
 
-# The approved mockup's data after round 20 of 2026 (home-2026-r20.json)
+# The design mockup's data after round 20 of 2026
 STANDINGS = (
     Driver("ANT", "Antonelli", "Mercedes", 390, 9),
     Driver("VER", "Verstappen", "Red Bull", 279, 3),
@@ -387,7 +387,7 @@ def test_after_a_race_reads_the_title_the_climber_and_who_retired() -> None:
     assert (b.lines[2].icon, b.lines[2].drivers) == ("out", ())
     # The chat gets a chip's text alone, so each race chip names the season and
     # the race in full: "Who won in Las Vegas?" left the season open, and "Who
-    # gained the most places?" the race (post-finale audit, Dec 8)
+    # gained the most places?" the race
     assert b.chips == (
         "Who won the 2026 Las Vegas Grand Prix?",
         "Who scored points in the 2026 Las Vegas Grand Prix?",
@@ -439,7 +439,7 @@ LIN_0 = Retired("LIN", "Lindblad", "RB F1 Team", 0)
 
 def test_a_retirement_before_a_lap_is_done_reads_as_lap_1() -> None:
     # "Lindblad retired after 0 laps" read like a bug on the live page after
-    # Abu Dhabi (post-finale audit, Dec 8): out before a lap is done is out on
+    # Abu Dhabi: out before a lap is done is out on
     # lap 1
     alone = _out(LIN_0)
     assert alone.call == "Lindblad retired on lap 1."

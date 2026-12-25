@@ -1,4 +1,4 @@
-"""Briefing router: the homepage's race engineer briefing (plan U4).
+"""Briefing router: the homepage's race engineer briefing.
 
 One plain ``def`` route, run in FastAPI's threadpool since the Supabase client
 is sync. The database rows are cached for a minute; the view, its lines and

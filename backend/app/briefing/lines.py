@@ -723,7 +723,7 @@ def _after_race(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[
     # answer the second chip. The chat gets a chip's text alone, so each race chip
     # names the season and the race: "in Lusail" alone fetched five Lusail races
     # and only the top of this one's doc (live, Nov 30), and "Who gained the most
-    # places?" named no race at all (post-finale audit, Dec 8). Their first words
+    # places?" named no race at all. Their first words
     # keep the four apart. "How did {P2} get to second?" asked for the race's
     # story, which the data doesn't hold (Russell's lap 2 floor damage in Qatar)
     named = f"the {race.season} {race.name}"

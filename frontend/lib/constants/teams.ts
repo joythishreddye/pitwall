@@ -75,8 +75,8 @@ export function getTeamHexColor(constructorRef: string): string {
 }
 
 /**
- * The dark end of a team's 160deg gradient on face tiles and the hero's slab: four read
- * from the design boards, the rest each channel at 48%. Same refs as the team colours; a team with none gets a grey.
+ * A team's darker shade, for where its colour would fade into a light page: four picked by eye, the rest each
+ * channel at 48%. Same refs as the team colours; a team with none gets a grey.
  */
 const TEAM_DARK_HEX: Record<string, string> = {
   "mercedes": "#0A6B5D",

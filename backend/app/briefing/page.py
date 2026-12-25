@@ -1,7 +1,7 @@
-"""The briefing endpoint's answer (plan U4): the view's header, the engineer's
-lines and chips from part 2, and the picture's data, with times in the
-reader's zone, except a finished race's day: the day it ran at its circuit, as
-every other page gives it.
+"""The briefing endpoint's answer: the view's header, the engineer's lines and
+chips (lines.py), and the picture's data, with times in the reader's zone,
+except a finished race's day: the day it ran at its circuit, as every other
+page gives it.
 
 Pure: the clock, the photo links and the title fight come in as arguments, so
 the e2e fixtures come out the same on every run.
