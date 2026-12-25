@@ -7,7 +7,7 @@
  * the parts are found by their data-f names (see FlagParts).
  */
 import { between, startPlace, type Car, type RaceLaps } from "./laps";
-import { ordinal, pauseAt, type Mark, type View } from "./story";
+import { behindAt, ordinal, pauseAt, type Mark, type View } from "./story";
 
 export interface FlagOptions {
   /** The lap under the hand (or at rest, the last) and whether a hand or an answer is moving through the race */
@@ -870,7 +870,7 @@ export class Flag {
         n === 0 ? (a.fromPits ? "" : "On the grid")
         : a.out && n === a.laps ? "Out"
         : a.disqualified && n === a.laps ? "Disqualified"
-        : red ?? (g !== null && g > 0 ? `+${g.toFixed(3)} s` : places[n] !== 1 ? "" : n === race.laps && a.finish === 1 ? "Winner" : "Leading");
+        : red ?? behindAt(race, a, n, 3);
       const start = n === 0 ? startPlace(a) : places[n];
       const place = start === null ? "in the pit lane" : ordinal(start);
       parts["reading-value"].textContent = start === null ? "Pit lane" : place;

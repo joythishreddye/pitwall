@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { replayPath } from "./files";
-import { driveLine, gapLine } from "./story";
+import { behindAt, driveLine, gapLine } from "./story";
 import { between, placeAt, raceLaps, type Replay, type ReplayDriver, type ReplayEvent } from "./laps";
 import { viewOf } from "./picture";
 
@@ -384,6 +384,9 @@ describe("the 2026 files", () => {
     expect(race.by.B.gaps.slice(1, 4)).toEqual([1, 2, null]);
     expect(driveLine(race, race.by.B, 3)).toBe("B was 2nd.");
     expect(gapLine(race, race.by.B, race.by.A, 3)).toBe("A was ahead of B.");
+    // Never "Leading", for want of a gap
+    expect([1, 2, 3].map((lap) => behindAt(race, race.by.B, lap, 1))).toEqual(["+1.0 s", "+2.0 s", ""]);
+    expect([3, 4].map((lap) => behindAt(race, race.by.A, lap, 3))).toEqual(["Leading", "Winner"]);
     // Nor a picture of the gap between them, past what's known
     expect(viewOf({ kind: "gap", drivers: ["A", "B"], from: 1, to: 2 }, race)).toMatchObject({ kind: "gap", to: 2 });
     expect(viewOf({ kind: "gap", drivers: ["A", "B"], from: 1, to: 3 }, race)).toBeNull();
@@ -400,6 +403,9 @@ describe("the 2026 files", () => {
     expect(race(181).led).toEqual([]);
     // So are more than one in ten: most likely a stoppage
     expect(race(520, 520).led).toEqual([]);
+    // A repair on the source's list, a minute and a half long, is no different
+    const repair = car("X", 10, [160, 255, 90], { stints: [], stops: [{ lap: 1, dur: 95 }] });
+    expect(raceLaps(replay(4, [...field, repair])).led).toEqual([1]);
   });
 
   it("doesn't take the tyres a car started on for new ones, on a lap 1 through the pit lane", () => {

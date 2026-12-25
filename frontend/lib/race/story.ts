@@ -348,6 +348,16 @@ export function driveLine(race: RaceLaps, car: Car, lap: number): string {
   return `${car.last} was ${ordinal(place)}${behind}.${status}`;
 }
 
+/** What a reading says beside a car's place: its gap to the leader, or nothing when that isn't known. */
+export function behindAt(race: RaceLaps, car: Car, lap: number, digits: number): string {
+  const gap = car.gaps[lap];
+  if (gap !== null && gap > 0) return `+${gap.toFixed(digits)} s`;
+  // The last place is the official one: the winner may have crossed the line second
+  const place = lap === car.laps && !car.out && !car.disqualified ? car.finish : car.places[lap];
+  if (place !== 1) return "";
+  return lap === race.laps && car.finish === 1 ? "Winner" : "Leading";
+}
+
 /** One line for the lap under the reader's hand, on the gap between two cars. */
 export function gapLine(race: RaceLaps, a: Car, b: Car, lap: number): string {
   const pause = pauseAt(race, lap, a, b);

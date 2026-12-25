@@ -313,8 +313,9 @@ def _led_through(
     """The laps on which every running car came through the pit lane, each with the
     middle visit's seconds: the safety car led them through, past a blocked straight.
     Not a lap on which half of them or more are known to have changed tyres. One car in
-    ten may have gone to its garage unlisted: its next lap took over five minutes more
-    than theirs, which no car on the track does (Ricciardo at Spa in 2018)."""
+    ten may have come in and stayed: for over a minute on the source's list or, off it,
+    with a next lap over five minutes longer than theirs, which no car on the track has
+    (Ricciardo at Spa in 2018)."""
 
     def changed(driver: dict[str, Any], lap: int) -> bool:
         old, new = _sets(driver, lap, first_lap_on)
@@ -326,6 +327,10 @@ def _led_through(
                 return s["dur"]
         return None
 
+    def stayed(driver: dict[str, Any], lap: int, most: float) -> bool:
+        after = driver["laptimes"][lap : lap + 1]
+        return any(s["lap"] == lap for s in driver["stops"]) or after > [most]
+
     led = {}
     for lap in range(1, laps + 1):
         running = [d for d in drivers if len(d["laptimes"]) >= lap]
@@ -335,7 +340,7 @@ def _led_through(
         field = [
             d
             for d, seconds in zip(running, visits, strict=True)
-            if seconds or len(d["laptimes"]) <= lap or d["laptimes"][lap] <= most
+            if seconds or not stayed(d, lap, most)
         ]
         through = [seconds for seconds in visits if seconds]
         if len(through) < max(_FIELD, _NEARLY_ALL * len(running), len(field)):

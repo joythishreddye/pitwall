@@ -7,7 +7,7 @@
  */
 import { startPlace, type Car, type RaceLaps } from "./laps";
 import { linePlaces, through } from "./flag";
-import { ordinal, pauseAt } from "./story";
+import { behindAt, ordinal, pauseAt } from "./story";
 
 export interface FieldOptions {
   race: RaceLaps;
@@ -438,7 +438,6 @@ export class Field {
     );
     if (quiet || !car) return;
     const out = car.out && lap >= car.laps;
-    const gap = car.gaps[n];
     const pause = pauseAt(race, n, car);
     const red = pause?.kind === "red" ? (pause.inferred ? "Race stopped" : "Red flag") : null;
     const amount = out
@@ -447,7 +446,7 @@ export class Field {
         ? start === null ? "" : "On the grid"
         : car.disqualified && n === car.laps
           ? "Disqualified"
-          : (red ?? (gap !== null && gap > 0 ? `+${gap.toFixed(1)} s` : start !== 1 ? "" : n === race.laps && car.finish === 1 ? "Winner" : "Leading"));
+          : (red ?? behindAt(race, car, n, 1));
     const [name, place, more] = tag.children;
     name.textContent = car.last;
     // Out on its first lap, a car that started there is only out
