@@ -81,6 +81,9 @@ function byResult(race: RaceLaps, winner: Car): string | null {
   const road = race.by[race.leaders[race.laps]];
   if (!road || road === winner) return null;
   const margin = race.cars[1]?.gaps[race.laps];
+  if (road.disqualified) {
+    return `${road.last} crossed the line first and was disqualified. ${winner.last} won${margin == null ? "" : ` by ${s3(margin)} from ${race.cars[1].last}`}.`;
+  }
   return `${road.last} crossed the line first. The official result puts ${winner.last} ahead${margin == null ? "" : ` by ${s3(margin)}`}.`;
 }
 
@@ -270,6 +273,7 @@ export function driveLine(race: RaceLaps, car: Car, lap: number): string {
     return first && first !== car ? `${car.last} started ${where}. ${first.last} started first.` : `${car.last} started first.`;
   }
   const n = Math.min(lap, car.laps);
+  if (car.out && n === car.laps && car.status === "Disqualified") return `${car.last} was disqualified after ${laps(car.laps)}.`;
   if (car.out && n === car.laps) return car.laps ? `${car.last} was out after ${laps(car.laps)}.` : `${car.last} was out on the first lap.`;
   if (car.disqualified && n === car.laps) return `${car.last} crossed the line ${ordinal(car.places[n])} and was disqualified.`;
   if (n === car.laps && n < race.laps) return `${car.last} finished ${ordinal(car.finish)}, ${laps(race.laps - n)} down.`;

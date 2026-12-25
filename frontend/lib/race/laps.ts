@@ -241,7 +241,10 @@ export function raceLaps(replay: Replay): RaceLaps {
   [...cars].sort((a, b) => a.start - b.start).forEach((c, i) => (c.places[0] = i + 1));
   const leaders = [cars.find((c) => c.places[0] === 1)?.code ?? cars[0].code];
   for (let lap = 1; lap <= n; lap++) {
-    const order = cars.filter((c) => c.laps >= lap).sort((a, b) => a.clock[lap] - b.clock[lap]);
+    // Two cars can share a time to the thousandth: the one that was ahead a lap before stays ahead
+    const order = cars
+      .filter((c) => c.laps >= lap)
+      .sort((a, b) => Math.round((a.clock[lap] - b.clock[lap]) * 1000) || a.places[lap - 1] - b.places[lap - 1]);
     order.forEach((c, i) => {
       c.places[lap] = i + 1;
       c.gaps[lap] = stopped(lap) ? null : c.clock[lap] - order[0].clock[lap];

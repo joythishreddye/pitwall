@@ -88,14 +88,16 @@ def _line_times(drivers: list[dict[str, Any]]) -> dict[str, list[float]]:
 
 
 def _orders(times: dict[str, list[float]], laps: int) -> list[list[str]]:
-    """The codes in running order at the end of each lap, among the cars that did it."""
-    return [
-        sorted(
-            (c for c, t in times.items() if len(t) > n),
-            key=lambda c: times[c][n],
-        )
-        for n in range(laps)
-    ]
+    """The codes in running order at the end of each lap, among the cars that did it.
+    Of two with the same time to the thousandth, the one ahead a lap before stays ahead
+    (Azerbaijan 2024, lap 10)."""
+    out: list[list[str]] = []
+    order = list(times)
+    for n in range(laps):
+        still = [c for c in order if len(times[c]) > n]
+        order = sorted(still, key=lambda c: times[c][n])
+        out.append(order)
+    return out
 
 
 def _leaders(orders: list[list[str]]) -> list[Leader]:

@@ -560,3 +560,14 @@ def test_a_race_too_long_for_the_limit_shows_fewer_laps() -> None:
 
     assert len(short) <= 5400 < len(race_facts(brazil, question))
     assert all(d.last in short for d in brazil.drivers)
+
+
+def test_two_cars_on_the_same_time_stay_in_the_order_they_were():
+    """Azerbaijan 2024, lap 10: a dead heat to the thousandth is no pass."""
+    laps = digest(
+        _race([_car("aaa", 1, [90.2, 90.1, 90.0]), _car("bbb", 2, [90.1, 90.2, 91.0])])
+    )
+    assert [(x.code, x.first, x.last) for x in laps.leaders] == [
+        ("bbb", 1, 2),
+        ("aaa", 3, 3),
+    ]

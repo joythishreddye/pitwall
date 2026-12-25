@@ -32,6 +32,13 @@ describe("raceLaps", () => {
     expect(between(race.by.A, race.by.B, 0)).toBeNull();
   });
 
+  it("keeps the car ahead that was ahead, when two share a time to the thousandth", () => {
+    // 90.1 + 90.2 and 90.2 + 90.1 differ in the last bits; B led lap 1, and the finishing order says A first
+    const race = raceLaps(replay(3, [car("A", 1, [90.2, 90.1, 90]), car("B", 2, [90.1, 90.2, 91])]));
+    expect(race.leaders.slice(1)).toEqual(["B", "B", "A"]);
+    expect(race.by.A.places.slice(1)).toEqual([2, 2, 1]);
+  });
+
   it("starts a car from the pit lane behind the grid", () => {
     const race = raceLaps(replay(1, [car("A", 1, [90]), car("P", 2, [91], { grid: 0 }), car("B", 3, [92], { grid: 2 })]));
     expect(race.by.P).toMatchObject({ start: 3, fromPits: true, places: [3, 2] });
