@@ -11,9 +11,10 @@ const WINDOW = 300;
  * kept for a day, as the picture is, so reading every race's page costs the API each race once a day; the first visit
  * after that still gets the old one.
  *
- * A race kept without a result is asked for again once its day has come, once every five minutes however many visit.
- * Each five minutes has an address of its own (the API ignores `at`): at the first one's address, the site would hand
- * out the old answer once more while it fetched the new, and that visit may be the one that makes a shared link's card.
+ * A race kept without a result is asked for again once its day has come: the first visit in each five minutes asks (and
+ * any that come before its answer does), the rest get what it brought. Each five minutes has an address of its own (the
+ * API ignores `at`): at the first one's address, the site would hand out the old answer once more while it fetched the
+ * new, and that visit may be the one that makes a shared link's card.
  */
 export async function loadRace(id: string): Promise<RaceDetail | null> {
   if (!isRaceId(Number(id))) return null;
