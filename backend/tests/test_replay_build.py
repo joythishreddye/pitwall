@@ -757,7 +757,7 @@ def _said(at: str, lap: int, message: str) -> dict[str, Any]:
     return {
         "date": f"2026-10-04T{at}+00:00",
         "lap_number": lap,
-        "category": "SafetyCar" if message.startswith("SAFETY CAR IN") else "Other",
+        "category": "SafetyCar" if message.startswith("SAFETY CAR") else "Other",
         "message": message,
     }
 
@@ -822,6 +822,47 @@ _LIGHTS = "2026-10-04T14:20:00+00:00"
             ],
             [("red", -480.0, 1)],
         ),
+        # Called, stopped before the race began, and behind it all the same
+        (
+            [
+                ("14:10:00", 1, "RACE WILL START BEHIND THE SAFETY CAR"),
+                ("14:12:00", 1, "RED FLAG - RACE SUSPENDED"),
+                ("14:26:00", 3, "ROLLING START"),
+            ],
+            [("red", -480.0, 1), ("sc", 0.0, 1), ("sc_end", 360.0, 3)],
+        ),
+        # It led the first lap only
+        (
+            [
+                ("14:15:01", 1, "RACE WILL START BEHIND THE SAFETY CAR"),
+                ("14:20:45", 1, "ROLLING START"),
+            ],
+            [("sc", 0.0, 1), ("sc_end", 45.0, 1)],
+        ),
+        (
+            [
+                ("14:15:06", 1, "SAFETY CAR LIGHTS ON"),
+                ("14:21:05", 1, "STANDING START"),
+            ],
+            [("sc", 0.0, 1), ("sc_end", 65.0, 1)],
+        ),
+        # Its coming in announced early on the lap it leads
+        (
+            [
+                ("14:15:01", 1, "RACE WILL START BEHIND THE SAFETY CAR"),
+                ("14:20:20", 1, "SAFETY CAR IN THIS LAP"),
+                ("14:22:00", 1, "ROLLING START"),
+            ],
+            [("sc", 0.0, 1), ("sc_end", 20.0, 1)],
+        ),
+        (
+            [
+                ("14:15:06", 1, "SAFETY CAR LIGHTS ON"),
+                ("14:20:17", 1, "SAFETY CAR IN THIS LAP"),
+                ("14:21:45", 1, "ROLLING START"),
+            ],
+            [("sc", 0.0, 1), ("sc_end", 17.0, 1)],
+        ),
         # Called, and stopped on lap 2 with the safety car still out
         (
             [
@@ -839,6 +880,33 @@ _LIGHTS = "2026-10-04T14:20:00+00:00"
                 ("14:48:47", 3, "STANDING START"),
             ],
             [("sc_end", -60.0, 1)],
+        ),
+        # Its lights on is all that's said, and it comes in before the standing start
+        (
+            [
+                ("14:15:06", 1, "SAFETY CAR LIGHTS ON"),
+                ("14:23:00", 2, "SAFETY CAR IN THIS LAP"),
+                ("14:23:37", 2, "STANDING START"),
+            ],
+            [("sc", 0.0, 1), ("sc_end", 180.0, 2)],
+        ),
+        # Sent out before the start, and the race begun behind it
+        (
+            [
+                ("14:15:06", 1, "SAFETY CAR LIGHTS ON"),
+                ("14:19:00", 1, "SAFETY CAR DEPLOYED"),
+                ("14:23:37", 2, "ROLLING START"),
+            ],
+            [("sc", -60.0, 1), ("sc", 0.0, 1), ("sc_end", 217.0, 2)],
+        ),
+        # Its lights on for the formation lap, then sent out in the race
+        (
+            [
+                ("14:10:02", 1, "SAFETY CAR LIGHTS ON"),
+                ("14:35:00", 9, "SAFETY CAR DEPLOYED"),
+                ("14:41:00", 12, "SAFETY CAR IN THIS LAP"),
+            ],
+            [("sc", 900.0, 9), ("sc_end", 1260.0, 12)],
         ),
         # After a red flag the same words end no safety car (São Paulo 2024)
         ([("15:02:36", 33, "ROLLING START")], []),

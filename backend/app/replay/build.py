@@ -544,6 +544,9 @@ def stored_start(results: dict[str, Any]) -> float | None:
 _STARTS_BEHIND = "RACE WILL START BEHIND THE SAFETY CAR"
 _LIGHTS_ON = "SAFETY CAR LIGHTS ON"
 _AWAY = ("ROLLING START", "STANDING START")
+# A start is logged a second or so off the first lap's own clock; the shortest lap
+# behind the safety car takes far longer than this
+_FIRST_LAP_BEGUN_S = 30
 
 
 def classify(row: dict[str, Any]) -> tuple[str | None, dict[str, Any]]:
@@ -643,14 +646,22 @@ def _race_control(rows: list[dict[str, Any]], t0: float) -> list[dict[str, Any]]
             ahead = {"t": max(t, 0.0), "lap": 1, "kind": "sc", "msg": msg}
             called = msg == _STARTS_BEHIND
             kind = None
-        elif ahead and (msg in _AWAY or kind in ("sc_end", "red")):
-            # Away on lap 2 or later, the laps before it were behind the car; away
-            # before that, or stopped before the race began, it led none of them
-            away = msg in _AWAY and (row.get("lap_number") or 1) > 1
-            if away or (called and t > 0 and msg not in _AWAY):
+        elif ahead and (msg in _AWAY or kind == "sc_end"):
+            # It's called in once the race has begun, or the cars get away well into
+            # the first lap or later: it led them until then. Before that it led only
+            # the formation lap
+            if t > (_FIRST_LAP_BEGUN_S if msg in _AWAY else 0):
                 out.append(ahead)
-                kind = kind or "sc_end"
+                kind = "sc_end"
             ahead = None
+        elif ahead and kind == "red":
+            if t > 0:  # what starts after a stoppage isn't the race's own start
+                if called:
+                    out.append(ahead)
+                ahead = None
+            called = False  # stopped before the race began, the call may not stand
+        elif kind == "sc" and t > 0 and not called:
+            ahead = None  # sent out later on, so it wasn't out from the start
         if kind is None:
             continue
         out.append(
