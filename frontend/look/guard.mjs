@@ -1,6 +1,5 @@
 // `npm run look` runs this first. It refuses when another Playwright browser is up or the look's ports are taken,
-// so one server and one headless browser run at a time (the laptop froze once under parallel dev servers plus
-// browser automation).
+// so one server and one headless browser run at a time (several at once can freeze a laptop).
 import { execFileSync } from "node:child_process";
 import net from "node:net";
 import { fileURLToPath } from "node:url";
