@@ -75,8 +75,8 @@ export function getTeamHexColor(constructorRef: string): string {
 }
 
 /**
- * The dark end of a team's 160deg gradient on face tiles and the hero's slab (DESIGN.md, `team-dark`): four read
- * from the option A boards, the rest each channel at 48%. Same refs as the team colours; a team with none gets a grey.
+ * A team's darker shade, for where its colour would fade into a light page: four set by hand, the rest each
+ * channel at 48%. Same refs as the team colours; a team with none gets a grey.
  */
 const TEAM_DARK_HEX: Record<string, string> = {
   "mercedes": "#0A6B5D",
@@ -104,7 +104,7 @@ export function getTeamDarkHexColor(constructorRef: string): string {
 }
 
 /**
- * Whether a team's colour may be text at a size (DESIGN.md): Red Bull and Ferrari only as large text (24px, or
+ * Whether a team's colour may be text at a size: Red Bull and Ferrari only as large text (24px, or
  * 18.66px bold), Audi never; the rest at any size on `ground` or `panel`.
  */
 export function teamColorAsText(constructorRef: string, large: boolean): boolean {

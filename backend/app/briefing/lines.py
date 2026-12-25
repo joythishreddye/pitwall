@@ -1,4 +1,4 @@
-"""The engineer's briefing: each view's lines and chips (brief 001).
+"""The engineer's briefing: each view's lines and chips.
 
 Built by rules from a snapshot of the season's data, with no LLM call on page
 load. Each call is at most 52 characters, so it fits one line of the 520 px
@@ -27,7 +27,7 @@ from app.briefing.title import (
 
 CALL_MAX = 52
 # The after-race view's own lines (CLIMBER, OUT) sit in the new look's TEAM
-# RADIO panel, at least 560 px wide at 1440 (DESIGN.md), whose board runs its
+# RADIO panel, at least 560 px wide at 1440, whose board runs its
 # lines to 72 characters; the other lines keep CALL_MAX until their own rework
 WIDE_CALL_MAX = 72
 
@@ -658,7 +658,7 @@ def _out_line(out: Sequence[Retired], at: str, laps: int | None) -> Line:
         )
     first, *rest = out
     n = len(out)
-    # Every name up to three, else the count (his answer, Dec 2): the detail
+    # Every name up to three, else the count: the detail
     # always names them all
     when, *later = _out_when(out)
     listed = (
@@ -689,7 +689,7 @@ def _after_race(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[
     race = latest.race
     at = _in(race)
     # The podium is in the page's hero and the next race in its own panel, so
-    # the lines say what no panel shows (DESIGN.md; his answer, Dec 2): the
+    # the lines say what no panel shows: the
     # title, who gained the most places and who retired
     lines: list[Line] = []
     if f.leader is not None:
@@ -723,7 +723,7 @@ def _after_race(s: Snapshot, f: _Facts, zone: tzinfo) -> tuple[list[Line], list[
     # answer the second chip. The chat gets a chip's text alone, so each race chip
     # names the season and the race: "in Lusail" alone fetched five Lusail races
     # and only the top of this one's doc (live, Nov 30), and "Who gained the most
-    # places?" named no race at all (post-finale audit, Dec 8). Their first words
+    # places?" named no race at all. Their first words
     # keep the four apart. "How did {P2} get to second?" asked for the race's
     # story, which the data doesn't hold (Russell's lap 2 floor damage in Qatar)
     named = f"the {race.season} {race.name}"

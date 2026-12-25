@@ -1,5 +1,5 @@
-"""The briefing's data (plan U4): the database rows it reads, and the snapshot
-part 2's rules take, assembled for one view at one instant.
+"""The briefing's data: the database rows it reads, and the snapshot the rules in
+lines.py take, assembled for one view at one instant.
 
 ``load_rows`` is the only part that reads the database; the route caches its
 rows for a minute. Everything after it is pure, so cached rows give the right
@@ -302,7 +302,7 @@ class _Race:
 
 def race_start(row: Mapping, schedule: RoundSchedule | None) -> datetime | None:
     """A race's start in UTC: its date and time, else the session times file's
-    race start, else None: such a race is never a view's race, since part 1
+    race start, else None: such a race is never a view's race, since clock.py
     needs a start instant and midnight would be a made-up time."""
     if row.get("time"):
         clock = time.fromisoformat(str(row["time"]))

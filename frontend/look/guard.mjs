@@ -1,6 +1,5 @@
 // `npm run look` runs this first. It refuses when another Playwright browser is up or the look's ports are taken,
-// so one server and one headless browser run at a time (the laptop froze once under parallel dev servers plus
-// browser automation). These are the UI gate's own checks (gates.py: is_browser_cmd, browser_procs, port_busy).
+// so one server and one headless browser run at a time (several at once can freeze a laptop).
 import { execFileSync } from "node:child_process";
 import net from "node:net";
 import { fileURLToPath } from "node:url";
@@ -13,7 +12,7 @@ const CLI_DAEMON = /^\S*\/node\S*\s+\S*\/cliDaemon\.js(\s|$)/; // a playwright-c
 const NOT_BROWSER =
   /^\S*\/(?:[a-z]*sh|python[\d.]*|grep|egrep|ps|pgrep|env|perl|ruby|cat|sed|awk)(\s|$)|^(?:[a-z]*sh|python[\d.]*|grep|ps|env)(\s|$)/;
 
-/** The look's server (e2e/serve.mjs, the UI gate's port in verify.json) and its fixture API. */
+/** The look's server (e2e/serve.mjs) and its fixture API. */
 export const LOOK_PORTS = [3100, FIXTURE_API_PORT];
 
 /**
@@ -42,7 +41,7 @@ export function browsersIn(psOutput, self = process.pid) {
 
 /**
  * Whether something already listens on the port, on either loopback address: a server bound to ::1 alone never
- * answers on 127.0.0.1 (gates.py's port_busy checks 127.0.0.1 only).
+ * answers on 127.0.0.1.
  * @param {number} port
  * @param {string[]} [hosts]
  * @returns {Promise<boolean>}
@@ -92,8 +91,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error(
       `look: not started (one server and one browser at a time):\n- ${found.join("\n- ")}\n` +
         "A server is a look's own leftover only if it started while that look ran and from no terminal " +
-        "(ps -o lstart=,tty= -p <pid>); any other is his, so leave it. The UI gate stops its own server and browser " +
-        "when it ends, so wait for it.",
+        "(ps -o lstart=,tty= -p <pid>); any other is someone's own, so leave it. An e2e run stops its server and " +
+        "browser when it ends, so wait for it.",
     );
     process.exit(1);
   }

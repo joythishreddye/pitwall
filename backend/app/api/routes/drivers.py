@@ -153,8 +153,8 @@ def _title_decided(
     - The rounds after ``latest`` are still to come, with the sprints the file
       marks. With none left, the final order names the champion (countback
       settles a tie on points), as the briefing's does. Otherwise his lead
-      over second place must be bigger than the points they hold (brief 001's
-      maths, app/briefing/title.py), so it needs a second place stored with
+      over second place must be bigger than the points they hold (the maths in
+      app/briefing/title.py), so it needs a second place stored with
       its points, and his: a lead over third, or over points not stored,
       isn't known.
 
@@ -256,7 +256,7 @@ def _season_won(
     (_title_decided), in any year: on Jan 1 an unfinished season doesn't turn
     into a title. A season before FIRST_SEASON_RUN_HERE has no file and was
     loaded whole after it ended, so leading its latest stored round counts,
-    as it always has (his call, Nov 30). A later season with no file, or a
+    as it always has. A later season with no file, or a
     file that can't be read, is no title: run round by round, its standings
     may stop short of its last race.
 

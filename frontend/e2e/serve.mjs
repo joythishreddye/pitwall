@@ -1,6 +1,5 @@
 // Serves the e2e build: the fixture API plus `next start`, both on 127.0.0.1, in one process group.
-// The UI gate runs this as verify.json's `start` (with PORT set) and kills the group when it's done;
-// Playwright's webServer runs it when the suite is started by hand.
+// Playwright's webServer runs it. A script that runs it itself sets PORT and kills the group when it's done.
 // It refuses a build that wasn't made by `build:e2e`, because that build would call the production API.
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";

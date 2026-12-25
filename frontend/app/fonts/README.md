@@ -22,7 +22,7 @@
 
 - **Source:** the latin subset files Google Fonts served to `next/font/google` on 2026-11-26, byte for byte; the
   Barlow and Barlow Condensed files (static, one per weight and style) from Google Fonts' css2 API on 2026-12-02.
-- **Which pages:** Barlow and Barlow Condensed are the new look's fonts (DESIGN.md): the shell and the homepage.
+- **Which pages:** Barlow and Barlow Condensed are the new look's fonts: the shell and the homepage.
   Inter, IBM Plex Sans and JetBrains Mono stay for the pages not yet rebuilt.
 - **Licence:** SIL Open Font License 1.1, one `OFL-*.txt` per family, from github.com/google/fonts.
 - **Coverage:** latin only. Letters outside it (ł, ő, ş, Cyrillic, Greek) use the fallback font. The site's text and the knowledge docs had none on 2026-11-26.

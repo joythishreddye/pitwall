@@ -12,7 +12,7 @@ interface ScannerLineProps {
   speed?: number;
   /**
    * The scan's colour, as the gradient's middle stop (a Tailwind `via-` class). The old pages keep their cyan; the
-   * new look passes a pw-* token (DESIGN.md retires cyan)
+   * new look passes a pw-* token (it retires cyan)
    */
   via?: string;
 }

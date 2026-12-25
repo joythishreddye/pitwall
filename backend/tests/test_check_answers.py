@@ -213,7 +213,7 @@ def test_another_driver_on_pole_is_fine(answer: str) -> None:
 @pytest.mark.parametrize(
     ("check_id", "answer", "reason"),
     [
-        # Codex's review, Dec 11: each says the right words in a wrong story
+        # Each says the right words in a wrong story
         (
             "after-race",
             "Verstappen won the 2026 Abu Dhabi Grand Prix from pole.",

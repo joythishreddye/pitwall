@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect, test, type Route } from "@playwright/test";
 
 // The message a page shows when its data doesn't load is readable: small red text is f1-red-text (#FF5C5C, 6.33:1
-// on the page's background), never the brand red #DC0000 (3.69:1), per DESIGN.md. Before, the shared error message
+// on the page's background), never the brand red #DC0000 (3.69:1). Before, the shared error message
 // on Standings, Races and Drivers used the brand red at 14 px. And a season picked with no connection shows that error,
 // where Drivers showed "NO DRIVERS MATCH FILTER" and Standings an empty table under "Loading...", and loads once the
 // connection is back; a season already loaded keeps its list offline. And a season list that failed to load is tried

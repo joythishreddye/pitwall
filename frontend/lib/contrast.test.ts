@@ -11,7 +11,7 @@ describe("contrastRatio", () => {
   it("matches WCAG's worked values", () => {
     // #767676 on white is the classic 4.54:1, just over AA
     expect(contrastRatio("#767676", "#ffffff")).toBeCloseTo(4.54, 2);
-    // Red Bull's blue on the ask box's ink: under 4.5 (DESIGN.md: only as large text)
+    // Red Bull's blue on the ask box's ink: under 4.5 (only as large text)
     expect(contrastRatio("#3671C6", "#15171B")).toBeLessThan(4.5);
   });
 

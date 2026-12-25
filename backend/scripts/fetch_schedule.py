@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.schedule import DATA_DIR, schedule_from_jolpica
 
 JOLPICA = "https://api.jolpi.ca/ergast/f1"
-# Jolpica asks clients to back off on a 429 (docs/briefs/002-race-data-spine.md)
+# Jolpica asks clients to back off on a 429
 _BACKOFF_SECONDS = 60
 _ATTEMPTS = 3
 

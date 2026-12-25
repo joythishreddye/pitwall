@@ -7,10 +7,9 @@ import type { Briefing } from "@/lib/schemas/briefing";
 import type { RaceCalendarItem } from "@/lib/schemas/races";
 
 /*
- * The homepage map (DESIGN.md, The homepage): the season's tracks on a light page under a night lens, ported from the
- * Dec 13 mockup Joythish picked over the build that came after it (Dec 22). Every number here is the mockup's own; a
- * change to one is a change to his pick. These are the map's plain parts: which state the year is in, the tracks from
- * the calendar, the laptop grid and the phone column, the scroll-to-lens mapping on phones, the words for each point
+ * The homepage map: the season's tracks on a light page under a night lens, ported from the design mockup. Every number
+ * here is the mockup's own. These are the map's plain parts: which state the year is in, the tracks from the calendar,
+ * the laptop grid and the phone column, the scroll-to-lens mapping on phones, the words for each point
  * of the year and the question a track puts in the ask box. The component measures each outline and draws.
  */
 

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 // The race page's header at every width: the circuit, date and round line wraps without leaving a "|" at the start
-// or end of a line (at 390 px it read "| 2026-11-08 |"), and no text on the page is under DESIGN.md's 11 px (the
+// or end of a line (at 390 px it read "| 2026-11-08 |"), and no text on the page is under 11 px (the
 // circuit facts labels were 10 px). The three projects run 1440, 768 and 390; 360 is added for the narrowest
 // phones. Brazil 2026 (race 193) from the saved fixture.
 

@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 // page. The API's local_date gives the circuit's day (e2e/fixtures/api: every race's local_date is its date except
 // Las Vegas's). Countdowns still count to the UTC start (countdown.spec.ts). The homepage's after-race line gets the
 // circuit's day from the briefing endpoint (backend/tests/test_briefing_route.py); its recent-results tile, tested
-// here before, went with the old homepage (docs/briefs/001-briefing-homepage.md).
+// here before, went with the old homepage.
 
 let errors: string[] = [];
 test.beforeEach(async ({ context, baseURL, page }) => {

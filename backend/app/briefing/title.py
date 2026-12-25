@@ -1,4 +1,4 @@
-"""Title maths (brief 001, The engineer's briefing).
+"""Title maths for the engineer's briefing.
 
 Points left at most = remaining races x 25 + remaining sprints x 8 (drivers),
 and remaining races x 43 + remaining sprints x 15 (constructors). A title is

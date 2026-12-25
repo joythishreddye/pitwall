@@ -1,4 +1,4 @@
-"""The briefing's lines and chips for each view (brief 001), on fixed data."""
+"""The briefing's lines and chips for each view, on fixed data."""
 
 import re
 import zoneinfo
@@ -34,7 +34,7 @@ def _utc(text: str) -> datetime:
     return datetime.fromisoformat(text.replace("Z", "+00:00"))
 
 
-# The approved mockup's data after round 20 of 2026 (home-2026-r20.json)
+# The design mockup's data after round 20 of 2026
 STANDINGS = (
     Driver("ANT", "Antonelli", "Mercedes", 390, 9),
     Driver("VER", "Verstappen", "Red Bull", 279, 3),
@@ -246,7 +246,7 @@ def test_race_week_with_the_title_open() -> None:
         decided.lines[4].detail,
     ]
     assert [line.drivers for line in b.lines] == [(), ("ANT",), ("VER",)]
-    # The brief's four race-week chips stay, second place included: the
+    # The four race-week chips stay, second place included: the
     # engineer can say nobody else can reach it. Only the title chip differs
     # from the decided week's, since the title is still open
     assert b.chips == (
@@ -362,7 +362,7 @@ def test_after_a_race_names_the_teams_champion_once_that_title_is_decided() -> N
 
 def test_after_a_race_reads_the_title_the_climber_and_who_retired() -> None:
     # The podium is in the page's hero and the next race in its own panel, so
-    # the lines say what no panel shows (his answer, Dec 2)
+    # the lines say what no panel shows
     b = build_briefing(View.AFTER_RACE, AFTER_VEGAS, "UTC")
 
     assert _tags(b) == ["TITLE", "CLIMBER", "OUT"]
@@ -387,7 +387,7 @@ def test_after_a_race_reads_the_title_the_climber_and_who_retired() -> None:
     assert (b.lines[2].icon, b.lines[2].drivers) == ("out", ())
     # The chat gets a chip's text alone, so each race chip names the season and
     # the race in full: "Who won in Las Vegas?" left the season open, and "Who
-    # gained the most places?" the race (post-finale audit, Dec 8)
+    # gained the most places?" the race
     assert b.chips == (
         "Who won the 2026 Las Vegas Grand Prix?",
         "Who scored points in the 2026 Las Vegas Grand Prix?",
@@ -439,7 +439,7 @@ LIN_0 = Retired("LIN", "Lindblad", "RB F1 Team", 0)
 
 def test_a_retirement_before_a_lap_is_done_reads_as_lap_1() -> None:
     # "Lindblad retired after 0 laps" read like a bug on the live page after
-    # Abu Dhabi (post-finale audit, Dec 8): out before a lap is done is out on
+    # Abu Dhabi: out before a lap is done is out on
     # lap 1
     alone = _out(LIN_0)
     assert alone.call == "Lindblad retired on lap 1."
@@ -549,7 +549,7 @@ def test_a_race_named_for_its_country_is_placed_by_its_town() -> None:
 
 
 def test_a_climber_from_the_pit_lane_reads_as_the_pit_lane() -> None:
-    # floor-ok: the after-race view lost its podium and next-race lines (Dec 2)
+    # The after-race view has no podium or next-race line
     latest = replace(
         AFTER_VEGAS.latest, climber=Climber("LEC", "Leclerc", "Ferrari", 0, 9, 13)
     )
@@ -766,7 +766,7 @@ def test_a_race_with_no_start_time_gives_its_stored_date_and_no_time(
 def test_the_off_season_crowns_no_one_a_race_without_a_result_could_still_change() -> (
     None
 ):
-    # Part 1 leaves a race with no result 3 days after its start, so the off-season
+    # The clock leaves a race with no result 3 days after its start, so the off-season
     # can come with the finale still in the data. A cancelled race and a late
     # result look the same there, so the race still counts as left to run
     close = (replace(STANDINGS[0], points=299), *STANDINGS[1:])
@@ -1127,7 +1127,7 @@ def test_a_champion_alone_in_the_standings_is_clear_of_nobody() -> None:
 
 
 def test_after_the_finale_a_skipped_race_without_a_result_is_no_next_race() -> None:
-    # Qatar never got a result and the clock moved on (part 1): after Abu Dhabi,
+    # Qatar never got a result and the clock moved on: after Abu Dhabi,
     # with no 2027 dates, Qatar still counts for the title but isn't still to come
     finale = replace(
         AFTER_VEGAS,

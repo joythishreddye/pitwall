@@ -1,4 +1,4 @@
-"""Which view the clock picks, and race week's phases (brief 001, The three views).
+"""Which view the clock picks, and race week's phases.
 
 - After a race: for 72 hours from the scheduled start of the latest race with
   results; at exactly 72 hours the next view takes over.

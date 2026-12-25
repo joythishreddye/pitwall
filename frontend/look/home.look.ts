@@ -5,7 +5,7 @@ import { blockOutside, OUT, runOf, shoot, shotsDir, watch } from "./kit";
 
 // The homepage in its three states, served as e2e/home.spec.ts serves them: one saved briefing example from
 // e2e/fixtures/api/briefing/, its standings when saved, and the clock started at the example's moment (time runs, so the motion plays). A change to the
-// homepage adds what it changes here (a hover, a click, an answer), so Claude sees it before Joythish does.
+// homepage adds what it changes here (a hover, a click, an answer), so it's seen before the change ships.
 const STATES = [
   { name: "off-season", example: "off-season-2026", at: "2026-12-09T13:00:00Z" },
   { name: "race-week", example: "race-week-abu-dhabi", at: "2026-12-02T16:00:00Z" },

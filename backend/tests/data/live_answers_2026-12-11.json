@@ -1,5 +1,5 @@
 {
-  "description": "The production engineer's answers to evals/answer_checks.json's six questions, asked as a visitor on Dec 11, 2026 (asked_at, UTC), before task 019's fixes: chip-1, after-race and race-week are wrong, chips 2 to 4 right. tests/test_check_answers.py replays them.",
+  "description": "The production engineer's answers to evals/answer_checks.json's six questions, asked as a visitor on Dec 11, 2026 (asked_at, UTC), before the fixes that followed: chip-1, after-race and race-week are wrong, chips 2 to 4 right. tests/test_check_answers.py replays them.",
   "answers": {
     "chip-1": {
       "question": "How did Antonelli win the 2026 title?",

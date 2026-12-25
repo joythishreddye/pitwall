@@ -10,7 +10,7 @@ const examples = readdirSync(DIR).filter((name) => name.endsWith(".json"));
 const parse = (file: string) => BriefingSchema.safeParse(JSON.parse(readFileSync(file, "utf8")));
 
 describe("BriefingSchema", () => {
-  it("has brief 001's examples to check", () => {
+  it("has nine examples to check", () => {
     expect(examples.length).toBe(9);
   });
 

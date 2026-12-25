@@ -3,8 +3,6 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 // Small things the live-site check found on the race and driver pages (2026-11-28):
-// - (a race page's breadcrumb ended in its id; its tests went with the breadcrumb bar, Dec 2: floor-ok: the new
-//   shell retired the breadcrumb bar on every page, DESIGN.md, The shell)
 // - every driver with no finishing place read DNF: one who didn't start reads DNS now (DSQ, NC and DNQ likewise);
 // - on a driver's page a retirement read as a finishing place (P21, with a lost-places number), since the API gives
 //   retirements a position too; it reads DNF now;
@@ -48,10 +46,10 @@ test("a race's results say who didn't start and who retired", async ({ page }) =
   const row = (name: string) => page.locator(".result-row").filter({ hasText: name });
   await expect(row("Bottas").locator("span").first()).toHaveText("DNS");
   await expect(row("Stroll").locator("span").first()).toHaveText("DNF");
-  // small red text in the brighter red (DESIGN.md: f1-red is for fills, bars, icons and borders)
+  // small red text in the brighter red (f1-red is for fills, bars, icons and borders)
   await expect(row("Bottas").locator("span").first()).toHaveCSS("color", RED_TEXT);
   await expect(row("Stroll").locator("span").first()).toHaveCSS("color", RED_TEXT);
-  // the warning icon beside the label (from 1024 px) keeps the brand red: DESIGN.md gives icons f1-red
+  // the warning icon beside the label (from 1024 px) keeps the brand red, as icons do
   await expect(row("Stroll").locator("span").first().locator("svg")).toHaveCSS("color", BRAND_RED);
 });
 

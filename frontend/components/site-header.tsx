@@ -8,7 +8,7 @@ import { HomeHeader } from "@/components/home-map/home-header";
 import { SlantFace } from "@/components/ui/slant-face";
 import { cn } from "@/lib/utils";
 
-// The top bar (DESIGN.md, The shell): the wordmark, 7 items and the red ASK THE ENGINEER button, which replaces the
+// The top bar: the wordmark, 7 items and the red ASK THE ENGINEER button, which replaces the
 // old Chat item. Where the full bar doesn't fit (phones and tablets, below 1100px: it needs 1080px with its gutters,
 // measured Dec 2), a phone bar takes its place: the wordmark, a Menu button holding the 7 items, and a red ASK button.
 // The homepage has a bar of its own (home-map/home-header.tsx).
@@ -18,7 +18,7 @@ const NAV_ITEMS = [
   { href: "/races", label: "RACES" },
   { href: "/drivers", label: "DRIVERS" },
   { href: "/predictions", label: "PREDICTIONS" },
-  // A link to the Live page, not a status label (DESIGN.md, Don't)
+  // A link to the Live page, not a status label
   { href: "/live", label: "LIVE" },
   { href: "/academy", label: "ACADEMY" },
 ] as const;

@@ -1,4 +1,4 @@
-"""The briefing homepage's rules (docs/briefs/001-briefing-homepage.md).
+"""The homepage briefing's rules.
 
 ``snapshot.load_rows`` is the package's one database read, and it reads the
 session times files (app.schedule) too. Everything else is pure functions over

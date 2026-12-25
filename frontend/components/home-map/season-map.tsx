@@ -40,8 +40,8 @@ import {
 } from "@/lib/season-map";
 
 /*
- * The season's tracks on the light page and the round night lens over them (DESIGN.md, The homepage), ported from the
- * Dec 13 mockup: the same grid, draw, lens and timings. The lens lives in a ref and its own frame loop, so moving it
+ * The season's tracks on the light page and the round night lens over them, ported from the design
+ * mockup: the same grid, draw, lens and timings. The lens lives in a ref and its own frame loop, so moving it
  * never renders React; the two drawings render only when the layout or the season changes.
  */
 

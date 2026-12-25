@@ -1,6 +1,6 @@
 """The chat's title notes: whether the drivers' title is decided, and who won
-the teams' title once it is, from brief 001's title maths and the season's
-schedule; and the constructors' standings in the chat's context."""
+the teams' title once it is, from the briefing's title maths and the
+season's schedule; and the constructors' standings in the chat's context."""
 
 from datetime import datetime
 from unittest.mock import MagicMock

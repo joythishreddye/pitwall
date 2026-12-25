@@ -1,4 +1,4 @@
-// A local stand-in for the PitWall API and OpenF1, for the e2e suite and the UI gate.
+// A local stand-in for the PitWall API and OpenF1, for the e2e suite.
 // It serves saved JSON only, so test runs never reach the production API, the chat or OpenF1
 // (which answers 401 to everyone during a live F1 session). Unknown paths answer 404 and are logged,
 // so a page that starts calling something new fails loudly instead of quietly going to production.

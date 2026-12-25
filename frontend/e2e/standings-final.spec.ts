@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 // The standings subtitle says "Final standings" only once the table is the season's last: its round is the
 // calendar's last, every race has a winner, and the table holds that round's Grand Prix, not only its sprint
-// (post-finale audit, Dec 8, 2026: after the finale it still read "Round 23 · 2026 season"). The saved data
+// (after the 2026 finale it still read "Round 23 · 2026 season"). The saved data
 // is 2026 after round 21, so each test answers the two calls with that data moved on to the finale.
 
 type Standings = { round: number; driver_standings: { wins: number }[] };

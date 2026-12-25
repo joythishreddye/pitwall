@@ -1,5 +1,5 @@
 """Driver headshot links, fetched between sessions and served with the data, so
-no page calls OpenF1 (brief 002).
+no page calls OpenF1.
 
 One static file per season, ``app/data/headshots/<season>.json``, written by
 scripts/fetch_headshots.py: for each round, every driver in that race and his

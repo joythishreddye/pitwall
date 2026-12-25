@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
 // The pages no other test measures, at every width: nothing runs past the screen, so a phone never scrolls
-// sideways. The three projects run 1440, 768 and 390; the block below adds 360 (most Android phones). The UI gate
-// measures the homepage itself, and the standings, race and driver pages and the chat have their own specs.
+// sideways. The three projects run 1440, 768 and 390; the block below adds 360 (most Android phones). The homepage
+// and the standings, race and driver pages and the chat have their own specs.
 // The races and drivers lists load the saved 2026 fixtures; Academy, Predictions, Live and the dashboard load no data.
 
 const PAGES = ["/races", "/drivers", "/academy", "/predictions", "/live", "/dashboard"];

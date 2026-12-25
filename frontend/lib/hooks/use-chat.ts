@@ -7,8 +7,8 @@ import { readerTimeZone } from "@/lib/time-zone";
 const OFFLINE_MESSAGE =
   "Can't reach PitWall's race engineer right now. Try again.";
 
-// What a visitor reads when an answer fails for a reason the page can't name, in the engineer's own voice
-// (DESIGN.md): what happened, then what to do. Never a developer's error text.
+// What a visitor reads when an answer fails for a reason the page can't name, in the engineer's own voice:
+// what happened, then what to do. Never a developer's error text.
 const NO_ANSWER_MESSAGE = "My answer didn't come through. Try asking again.";
 const CUT_OFF_MESSAGE = "My answer was cut off. Try asking again.";
 const UNKNOWN_FAILURE_MESSAGE = "I couldn't answer that just now. Try again.";

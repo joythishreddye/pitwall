@@ -5,7 +5,7 @@ import { usePassed } from "@/lib/hooks/use-passed";
 import { HomeMap } from "./home-map";
 
 /**
- * The homepage's body (DESIGN.md, The homepage): the season, mapped. One briefing request says the point of the year (the
+ * The homepage's body: the season, mapped. One briefing request says the point of the year (the
  * off-season, race week or after a race); the map brings the season's tracks. The page is light top to bottom, the
  * top bar and footer included (data-home-map, globals.css). It calls the chat only when someone asks.
  */
