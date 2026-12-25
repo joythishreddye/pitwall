@@ -294,7 +294,8 @@ export const startPlace = (car: Car) => (car.fromPits ? null : car.start);
 const setsAt = (d: ReplayDriver, lap: number, fresh: 0 | 1) => ({
   // The last one to end there: a set can be listed twice for one lap
   old: d.stints.findLast((x) => x[1] === lap - 1 + fresh),
-  next: d.stints.find((x) => x[0] === lap + fresh),
+  // Never the set it started on
+  next: d.stints.find((x, i) => i > 0 && x[0] === lap + fresh),
 });
 
 /**
@@ -319,7 +320,7 @@ function ledThrough({ drivers, laps }: Replay, fresh: 0 | 1): Map<number, number
 /** 0 when the file counts a new set of tyres from the lap of the stop itself, 1 when from the lap after. */
 function tyresFrom(replay: Replay): 0 | 1 {
   const starts = (add: number) =>
-    replay.drivers.reduce((t, d) => t + d.stops.filter((s) => d.stints.some((x) => x[0] === s.lap + add)).length, 0);
+    replay.drivers.reduce((t, d) => t + d.stops.filter((s) => d.stints.some((x, i) => i > 0 && x[0] === s.lap + add)).length, 0);
   return starts(0) > starts(1) ? 0 : 1;
 }
 

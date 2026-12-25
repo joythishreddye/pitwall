@@ -302,7 +302,7 @@ function checker(replay: Replay) {
     const on = replay.drivers.filter((d) => d.laptimes[lap - 1] !== undefined).map((d) => d.stops.find((s) => s.lap === lap && (s.dur ?? 99) <= 60)?.dur ?? 0);
     const sorted = [...on].sort((a, b) => a - b);
     // A new compound on half of them or more: they all stopped for tyres
-    const from = (add: number) => replay.drivers.flatMap((d) => d.stops.filter((s) => d.stints.some((x) => x[0] === s.lap + add))).length;
+    const from = (add: number) => replay.drivers.flatMap((d) => d.stops.filter((s) => d.stints.some((x, i) => i > 0 && x[0] === s.lap + add))).length;
     const first = lap + (from(0) > from(1) ? 0 : 1);
     if (2 * replay.drivers.filter((d) => d.stints.some((x, i) => i > 0 && x[0] === first && x[2] !== d.stints[i - 1][2])).length >= on.length) return false;
     return on.length >= 5 && sorted[0] > 0 && dur <= sorted[Math.floor((on.length - 1) / 2)] + 4;

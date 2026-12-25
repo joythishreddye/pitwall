@@ -376,6 +376,13 @@ describe("the 2026 files", () => {
     expect(driveLine(race, race.by.B, 2)).toBe("B went through the pit lane with the whole field and was 2nd at the line.");
   });
 
+  it("doesn't take the tyres a car started on for new ones, on a lap 1 through the pit lane", () => {
+    const through = { stops: [{ lap: 1, dur: 22 }], stints: [[1, 8, "H", 0]] as ReplayDriver["stints"] };
+    const race = raceLaps(replay(8, [..."ABCDE"].map((code, i) => car(code, i + 1, Array(8).fill(90 + i), through))));
+    expect(race.led).toEqual([1]);
+    expect(race.by.C).toMatchObject({ passes: [1], stops: [] });
+  });
+
   it("keeps the stops of a lap on which the whole field changed tyres", () => {
     const wet = { stops: [{ lap: 4, dur: 22 }], stints: [[1, 4, "M", 1], [5, 8, "W", 0]] as ReplayDriver["stints"] };
     const race = raceLaps(replay(8, [..."ABCDE"].map((code, i) => car(code, i + 1, Array(8).fill(90 + i), wet))));
