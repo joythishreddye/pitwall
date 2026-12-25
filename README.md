@@ -33,7 +33,7 @@ In F1, the pit wall is where race engineers read the data and make the calls. Pi
 |---|--:|--:|
 | Search by meaning alone | 88% | 0.80 |
 | **With linking, as it runs live** | **100%** | **0.86** |
-| 36 more it was never tuned on, first run | 100% | 0.91 |
+| 36 more it was never tuned on, first full run | 100% | 0.91 |
 
 Without linking, the small model's guesses miss the right page nine times. A reranker stays switched off: it pushes that page down more often than up, and takes 2.9 seconds instead of 0.2. Six questions are also checked end to end, for facts missed or wrong.
 

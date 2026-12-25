@@ -30,7 +30,9 @@ The times are the search alone, on a laptop.
 
 - They file five rules questions and one corner question ("Who are the Degner curves named after?") under explainers, which hides the regulations and Suzuka's page.
 - They put Blanchimont in Monaco. It's at Spa.
-- The model doesn't know today's date, so it reads "last year" as 2023, and an Abu Dhabi race with no year as 2023's.
+- The model doesn't know today's date, so it reads "last year" as 2023.
+
+The ninth, an Abu Dhabi race with no year, plain search gets wrong too.
 
 **So linking went in.** On Nov 1, 2026 it took hits from [78%](../backend/evals/results/2026-11-01T1835Z-local-local-raw.json) to [100%](../backend/evals/results/2026-11-01T1853Z-local-local-linked.json) on the 55 questions there were then. It's plain code ([`entities.py`](../backend/app/rag/entities.py)). It never filters on a kind of page alone, it turns names into the ones the pages use ("singapore" becomes `marina_bay`), it knows 24 corner names, and it reads the years a question means but doesn't write. A corner the question names beats a different circuit the model guessed.
 
@@ -56,7 +58,7 @@ So `backend/scripts/check_answers.py` puts six questions through the live setup'
 - **It's strict.** Three of plain search's nine misses found the season's summary page, which has the answer too, and two of the small model's nine found an explainer that covers it. Counting those, plain search is at 92% and the small model's filters at 91%.
 - **It knows its own examples.** Three questions that matched the examples in the small model's prompt were reworded.
 - **It doesn't cover false alarms,** like "a stroll" turning into Lance Stroll. Unit tests do.
-- **Six checked answers aren't many.** They're the questions the homepage offered on Dec 11.
+- **Six checked answers aren't many.** A wrong fact in any other answer gets through.
 
 ## When a change passes
 
