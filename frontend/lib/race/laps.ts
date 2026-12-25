@@ -177,7 +177,7 @@ function stoodStill(replay: Replay): Pause[] {
     const running = runningAt(runs, now);
     const waiting = running.filter(long);
     // Laps told of already make it the same stoppage, seen from another car: one car's lap can touch two of them
-    if (waiting.length < NEARLY_ALL * running.length || waiting.filter((y) => told.has(y)).length > (1 - NEARLY_ALL) * waiting.length) return [];
+    if (waiting.length < NEARLY_ALL * running.length || 10 * waiting.filter((y) => told.has(y)).length > waiting.length) return [];
     waiting.forEach((y) => told.add(y));
     const lap = Math.max(...waiting.map((y) => y.lap)); // the leader's
     const stood = waiting.map((y) => Math.max(...y.stops.map((s) => (Math.abs(s.lap - y.lap) <= 1 ? (s.dur ?? 0) : 0)))).filter((s) => s > RED_STOP_S);

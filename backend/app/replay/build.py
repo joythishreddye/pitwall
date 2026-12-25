@@ -294,12 +294,14 @@ def _slips(short: float) -> list[float]:
 
 def _mend_laps(
     inp: RaceInput, drivers: dict[str, dict[str, Any]]
-) -> tuple[list[dict[str, Any]], int]:
-    """Put back the odd second the source's lap times lose, so that they add up to the
-    official race time (nine cars at Austin in 2022, none from 2023 on). It goes on the
-    lap that brings the car's places nearest to the source's own, lap by lap; between
-    laps that do as well, on the longest. Returns what was put back, and how many places
-    still differ from the source's."""
+) -> tuple[list[dict[str, Any]], int, dict[str, float]]:
+    """Put back the odd second the source's lap times lose, where that puts a car in the
+    wrong place: nine cars at Austin in 2022 don't add up to their official race time
+    (none does that from 2023 on). It goes on the lap that brings the car's places
+    nearest to the source's own, lap by lap, and `between` says which laps do as well:
+    of those the longest gets it. A car whose places are right without it keeps its
+    times. Returns what was put back, how many places still differ, and the seconds the
+    other cars are out by."""
     # Each car's place at the end of each lap, as the source has it
     given: dict[int, dict[str, int]] = {}
     for race in inp.laps:
@@ -324,37 +326,43 @@ def _mend_laps(
         if d["raceTime"] and len(d["laptimes"]) == d["laps"]
         if (found := _slips(round(d["raceTime"] - sum(d["laptimes"]), 3)))
     }
-    put: dict[str, tuple[int, float]] = {}
+    put: dict[str, tuple[int, float, int, int]] = {}
     for _ in range(5):  # a car's best lap can move when another's times are mended
         before = dict(put)
         for did, found in slips.items():
             if did in put:
-                n, secs = put.pop(did)
+                n, secs, *_ = put.pop(did)
                 clocks[did][n - 1 :] = [t - secs for t in clocks[did][n - 1 :]]
             times = drivers[did]["laptimes"]
             laps = range(1, len(times) + 1)
             as_is = [wrong(did, n, 0) for n in laps]
-            best = min(
+            fits = [
                 (sum(as_is[: n - 1]) + sum(after[n - 1 :]), i, -times[n - 1], n, secs)
                 for i, secs in enumerate(found)
                 for after in [[wrong(did, n, secs) for n in laps]]
                 for n in laps
                 if times[n - 1] + secs > 0
-            )
-            put[did] = best[3:]
-            n, secs = put[did]
+            ]
+            least, i, _, n, secs = min(fits)
+            if least >= sum(as_is):
+                continue
+            same = [f[3] for f in fits if f[:2] == (least, i)]
+            put[did] = n, secs, min(same), max(same)
             clocks[did][n - 1 :] = [t + secs for t in clocks[did][n - 1 :]]
         if put == before:
             break
-    for did, (n, secs) in put.items():
+    for did, (n, secs, *_) in put.items():
         times = drivers[did]["laptimes"]
         times[n - 1] = round(times[n - 1] + secs, 3)
     off = sum(wrong(did, n, 0) > 0 for n, row in given.items() for did in row)
     mended = [
-        {"code": drivers[did]["code"], "lap": n, "secs": secs}
-        for did, (n, secs) in put.items()
+        {"code": drivers[did]["code"], "lap": n, "secs": secs, "between": [a, b]}
+        for did, (n, secs, a, b) in put.items()
     ]
-    return mended, off
+    uneven = {
+        drivers[did]["code"]: found[0] for did, found in slips.items() if did not in put
+    }
+    return mended, off, uneven
 
 
 def _lap_at(laptimes: list[float], now: float) -> tuple[int, float] | None:
@@ -678,7 +686,8 @@ def result_changes(drivers: list[dict[str, Any]]) -> list[dict[str, Any]]:
     stewards' changes after the flag, for the engineer to call out.
 
     Each entry: the code, the place crossed in (among the timed cars), the official
-    place, and the seconds added when the official time shows them (finishers only).
+    place, and the seconds added when the official time shows them (finishers only):
+    penalties come in fives, and an odd second is the source's lap times.
     A car is listed when a car that crossed behind it is officially ahead, so a
     disqualification ahead doesn't hide its penalty; cars that moved up because of
     someone else's penalty aren't listed.
@@ -694,7 +703,8 @@ def result_changes(drivers: list[dict[str, Any]]) -> list[dict[str, Any]]:
         d = timed[code]
         added = None
         if d["raceTime"] is not None:
-            added = round(d["raceTime"] - sum(d["laptimes"][: d["laps"]]), 1)
+            more = d["raceTime"] - sum(d["laptimes"][: d["laps"]])
+            added = 5.0 * round(more / 5)
         changes.append(
             {"code": code, "crossed": crossed, "official": d["pos"], "addedSecs": added}
         )
@@ -710,7 +720,7 @@ def build_replay(inp: RaceInput) -> dict[str, Any]:
     laps = _lap_times(inp, drivers)
     _stops(inp, drivers)
     _whole_hours(list(drivers.values()))
-    mended, off = _mend_laps(inp, drivers)
+    mended, off, uneven = _mend_laps(inp, drivers)
     _stints(inp, drivers)
     t0, how = lights_out(inp, drivers)
     ordered = sorted(drivers.values(), key=lambda d: d["pos"])
@@ -734,6 +744,8 @@ def build_replay(inp: RaceInput) -> dict[str, Any]:
         checks["mendedLaps"] = mended
     if off:
         checks["placesOff"] = off
+    if uneven:
+        checks["unevenLaps"] = uneven
     stored = stored_start(inp.results)
     if t0 is not None and stored is not None:
         off = round(stored - t0)

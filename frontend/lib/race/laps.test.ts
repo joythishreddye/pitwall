@@ -326,6 +326,12 @@ describe("the 2026 files", () => {
     expect(raceLaps(replay(4, [...whole, ...split])).pauses.map((p) => p.inferred)).toEqual([2]);
   });
 
+  it("tells two stoppages apart when one car in ten waited through both", () => {
+    const cars = [..."ABCDEFGHI"].map((code, i) => car(code, i + 1, [90, 700, 90, 700, 90]));
+    const race = raceLaps(replay(5, [...cars, car("J", 10, [90, 1500, 90])]));
+    expect(race.pauses.map((p) => p.inferred)).toEqual([2, 4]);
+  });
+
   it("tells two stoppages apart when one car's lap touches both", () => {
     const others = [..."BCDEFGHIJ"].map((code, i) => car(code, i + 2, [91 + i, 699, 800, 90, 90]));
     const race = raceLaps(replay(5, [car("A", 1, [90, 710, 400, 400, 90]), ...others]));

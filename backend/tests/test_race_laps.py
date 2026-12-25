@@ -738,6 +738,13 @@ def test_two_stoppages_stay_two_when_one_cars_lap_touches_both() -> None:
     assert digest(_race([winner, *others])).red_flag == [(1, 3), (2, 4)]
 
 
+def test_a_car_in_ten_waiting_through_both_stoppages_leaves_them_two() -> None:
+    twice = [90.0, 700.0, 90.0, 700.0, 90.0]
+    cars = [_car(c * 3, i, twice) for i, c in enumerate("ABCDEFGHI", start=1)]
+    race = digest(_race([*cars, _car("JJJ", 10, [90.0, 1500.0, 90.0])]))
+    assert race.red_flag == [(1, 3), (3, 5)]
+
+
 def test_long_repairs_after_the_winner_is_home_are_no_stoppage() -> None:
     cars = [_car("AAA", 1, [90.0] * 3), _car("BBB", 2, [91.0, 900.0])]
     assert digest(_race([*cars, _car("CCC", 3, [92.0, 950.0])])).red_flag == []

@@ -10,7 +10,6 @@ import sys
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
-from unittest.mock import ANY
 
 import pytest
 
@@ -353,15 +352,29 @@ def _slipped(driver_id: str, lap_number: int, secs: float) -> list[dict[str, Any
 
 
 def test_the_second_a_lap_time_lost_is_put_back(replay: dict[str, Any]) -> None:
-    # Austin 2022 had nine cars a second or so out, and Vettel's led lap went to another
-    assert not {"mendedLaps", "placesOff"} & set(replay["checks"])
-    built = build_replay(_brazil(laps=_slipped("leclerc", 71, 1.5)))
-    assert built["checks"]["mendedLaps"] == [{"code": "LEC", "lap": ANY, "secs": 1.5}]
-    assert "placesOff" not in built["checks"]
+    # Austin 2022 had nine cars a second or so out, and a lap Vettel led went to another
+    odd = {"mendedLaps", "placesOff", "unevenLaps"}
+    assert not odd & set(replay["checks"])
+    built = build_replay(_brazil(laps=_slipped("leclerc", 40, 21.3)))
+    (mended,) = built["checks"]["mendedLaps"]
+    assert (mended["code"], mended["secs"]) == ("LEC", 21.3)
+    first, last = mended["between"]
+    assert first <= 40 <= last and first <= mended["lap"] <= last
+    assert not (odd - {"mendedLaps"}) & set(built["checks"])
     lec = _driver(built, "LEC")
     # His penalty is still told apart from it
     assert round(lec["raceTime"] - sum(lec["laptimes"]), 3) == 5.0
     assert built["resultChanges"] == replay["resultChanges"]
+
+
+def test_an_odd_second_that_moves_no_car_is_noted_and_left_alone() -> None:
+    # Nothing says which lap lost it
+    laps = _slipped("lawson", 71, 0.25)
+    built = build_replay(_brazil(laps=laps))
+    assert built["checks"]["unevenLaps"] == {"LAW": 0.25}
+    assert not {"mendedLaps", "placesOff"} & set(built["checks"])
+    law, was = _driver(built, "LAW"), _driver(build_replay(_brazil()), "LAW")
+    assert law["laptimes"][-1] == round(was["laptimes"][-1] - 0.25, 3)
 
 
 def test_a_place_the_lap_times_cant_explain_is_counted() -> None:
