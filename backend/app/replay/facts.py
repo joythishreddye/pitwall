@@ -377,7 +377,10 @@ def _got_ahead(race: RaceLaps, d: DriverLaps, other: DriverLaps, lap: int) -> st
     if _stopped_on(race, lap):
         return ahead
     lost = _stop_that_cost_the_place(other, lap)
-    if lost and (lost.red_flag or any(s.lap == lost.lap for s in d.stops)):
+    own = [s for s in d.stops if lost and s.lap == lost.lap]
+    if lost and own and lost.minutes and not any(s.minutes for s in own):
+        return f"{ahead}, whose stop took longer"
+    if lost and (lost.red_flag or own):
         return ahead  # both were in the pits that lap, so it cost the other nothing
     if lost:
         did = "gone through the pit lane" if _passed(lost) else "stopped"

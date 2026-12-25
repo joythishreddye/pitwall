@@ -92,7 +92,10 @@ function byResult(race: RaceLaps, winner: Car): string | null {
 /** What the car in front did, for a lead that came without passing it on the road */
 const GAVE_WAY = { retired: "was out", stopped: "stopped", through: "went through the pit lane" };
 
-/** How the lead came at `lap`: a car still running and not in the pits was passed on the road. Null when no stop is known. */
+/**
+ * How the lead came at `lap`: a car still running and not in the pits was passed on the road. Null when no stop is known,
+ * and on a lap the race was stopped on: the laps don't show how it came there (Mugello 2020).
+ */
 function leadFrom(race: RaceLaps, lap: number): { car: Car; how: "past" | keyof typeof GAVE_WAY } | null {
   const car = race.by[race.leaders[lap - 1]];
   if (!car) return null;
@@ -100,7 +103,8 @@ function leadFrom(race: RaceLaps, lap: number): { car: Car; how: "past" | keyof 
   if (!race.stops) return null;
   if (car.stops.some((s) => near(lap)(s.lap))) return { car, how: "stopped" };
   // A lap the whole field went through the pit lane on cost nobody a place (Spa 2018: Vettel passed Hamilton on the road)
-  return { car, how: car.passes.some((l) => near(lap)(l) && !race.led.includes(l)) ? "through" : "past" };
+  if (car.passes.some((l) => near(lap)(l) && !race.led.includes(l))) return { car, how: "through" };
+  return race.pauses.some((p) => p.kind === "red" && lap >= p.from && lap <= p.to) ? null : { car, how: "past" };
 }
 
 /** The first lap both cars ran with their last tyres on, clear of any stoppage. */
