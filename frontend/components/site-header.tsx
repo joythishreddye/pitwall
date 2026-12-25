@@ -1,16 +1,17 @@
 "use client";
 
-import { type MouseEvent, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Menu, Mic, Radio, X } from "lucide-react";
+import { HomeHeader } from "@/components/home-map/home-header";
 import { SlantFace } from "@/components/ui/slant-face";
-import { ASK_BOX_ID } from "@/lib/home";
 import { cn } from "@/lib/utils";
 
 // The top bar (DESIGN.md, The shell): the wordmark, 7 items and the red ASK THE ENGINEER button, which replaces the
 // old Chat item. Where the full bar doesn't fit (phones and tablets, below 1100px: it needs 1080px with its gutters,
 // measured Dec 2), a phone bar takes its place: the wordmark, a Menu button holding the 7 items, and a red ASK button.
+// The homepage has a bar of its own (home-map/home-header.tsx).
 const NAV_ITEMS = [
   { href: "/", label: "HOME" },
   { href: "/standings", label: "STANDINGS" },
@@ -24,11 +25,6 @@ const NAV_ITEMS = [
 
 function isActive(pathname: string, href: string): boolean {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
-}
-
-/** The engineer: the question box on the homepage, the chat page anywhere else. */
-function askHref(pathname: string): string {
-  return pathname === "/" ? `#${ASK_BOX_ID}` : "/chat";
 }
 
 function Wordmark({ small }: { small?: boolean }) {
@@ -45,7 +41,7 @@ function Wordmark({ small }: { small?: boolean }) {
           small ? "h-[27px] w-9 [--slant:7px]" : "h-[30px] w-10 [--slant:8px]",
         )}
       >
-        <Radio className="h-[18px] w-[18px] text-pw-strong" strokeWidth={2.2} />
+        <Radio className="h-[18px] w-[18px] text-pw-on-red" strokeWidth={2.2} />
       </span>
       <span
         className={cn(
@@ -59,45 +55,32 @@ function Wordmark({ small }: { small?: boolean }) {
   );
 }
 
-function AskButton({ pathname, short }: { pathname: string; short?: boolean }) {
-  const router = useRouter();
-  const href = askHref(pathname);
-  const props = {
-    href,
-    "aria-label": short ? "Ask the engineer" : undefined,
-    className: cn(
-      "flex h-11 shrink-0 cursor-pointer font-display text-[18px] font-bold italic tracking-[0.05em] text-pw-strong",
-      short ? "[--slant:9px]" : "[--slant:10px]",
-    ),
-  };
-  // The red face carries the slant, so the link keeps its focus ring
-  const face = (
-    <SlantFace className={cn("gap-2.5 bg-pw-red", short ? "px-[18px]" : "px-6")}>
-      <Mic className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden="true" />
-      {short ? "ASK" : "ASK THE ENGINEER"}
-    </SlantFace>
+/** The engineer's own page, one press away from every page. */
+function AskButton({ short }: { short?: boolean }) {
+  return (
+    <Link
+      href="/chat"
+      aria-label={short ? "Ask the engineer" : undefined}
+      className={cn(
+        "group flex h-11 shrink-0 cursor-pointer font-display text-[18px] font-bold italic tracking-[0.05em] text-pw-on-red",
+        short ? "[--slant:9px]" : "[--slant:10px]",
+      )}
+    >
+      {/* The face carries the slant, so the link keeps its focus ring */}
+      <SlantFace className={cn("gap-2.5 bg-pw-red", short ? "px-[18px]" : "px-6")}>
+        <Mic className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden="true" />
+        {short ? "ASK" : "ASK THE ENGINEER"}
+      </SlantFace>
+    </Link>
   );
-  // The homepage's question box is a jump within the page; the chat is a page, reached without a reload
-  return href.startsWith("#") ? (
-    <a {...props} onClick={(e) => toChatWithoutBox(e, router)}>
-      {face}
-    </a>
-  ) : (
-    <Link {...props}>{face}</Link>
-  );
-}
-
-/** While the briefing is loading or down, the homepage holds no question box, so ASK opens the chat instead. */
-function toChatWithoutBox(e: MouseEvent<HTMLAnchorElement>, router: ReturnType<typeof useRouter>) {
-  // A click that opens a new tab or window stays the browser's
-  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-  if (document.getElementById(ASK_BOX_ID)) return;
-  e.preventDefault();
-  router.push("/chat");
 }
 
 export function SiteHeader() {
   const pathname = usePathname();
+  return pathname === "/" ? <HomeHeader /> : <SiteBar pathname={pathname} />;
+}
+
+function SiteBar({ pathname }: { pathname: string }) {
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const menuId = useId();
   // The menu belongs to the page it was opened on, so moving to another page closes it without an effect
@@ -120,10 +103,11 @@ export function SiteHeader() {
   }, [open]);
 
   return (
-    <header className="border-b border-pw-rule bg-pw-ground font-body">
+    <header data-shell="" className="border-b border-pw-rule bg-pw-ground font-body">
       {/* The full bar */}
       <div className="mx-auto hidden h-16 w-full max-w-[1440px] items-center gap-10 px-10 min-[1100px]:flex">
         <Wordmark />
+        {/* Each item is a 44px box, 28px apart, its underline across the box */}
         <nav aria-label="Main" className="flex h-full items-stretch gap-7">
           {NAV_ITEMS.map(({ href, label }) => {
             const active = isActive(pathname, href);
@@ -134,9 +118,7 @@ export function SiteHeader() {
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex min-w-11 cursor-pointer items-center justify-center border-b-[3px] pt-[3px] font-display text-[17px] font-semibold tracking-[0.07em] transition-colors duration-100 ease-out",
-                  active
-                    ? "border-pw-red text-pw-strong"
-                    : "border-transparent text-pw-muted hover:text-pw-strong",
+                  active ? "border-pw-red text-pw-strong" : "border-transparent text-pw-muted hover:text-pw-strong",
                 )}
               >
                 {label}
@@ -145,7 +127,7 @@ export function SiteHeader() {
           })}
         </nav>
         <div className="ml-auto">
-          <AskButton pathname={pathname} />
+          <AskButton />
         </div>
       </div>
 
@@ -163,7 +145,7 @@ export function SiteHeader() {
         >
           {open ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
         </button>
-        <AskButton pathname={pathname} short />
+        <AskButton short />
       </div>
       {open && (
         <nav

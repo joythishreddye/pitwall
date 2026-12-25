@@ -31,9 +31,11 @@ export default defineConfig({
     serviceWorkers: "block",
   },
   projects: [
-    // His window first (~1910x950, his Dec 14 screenshot), then a common laptop and a phone
+    // His window first (~1910x950, his Dec 14 screenshot), then a common laptop, a tablet and a phone
     { name: "w1910", use: { viewport: { width: 1910, height: 950 } } },
     { name: "w1440", use: { viewport: { width: 1440, height: 900 } } },
+    // A tablet held upright: the homepage's middle layout (760px to 1100px)
+    { name: "w768", use: { viewport: { width: 768, height: 1024 } } },
     { name: "w390", use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
   ],
   webServer: {

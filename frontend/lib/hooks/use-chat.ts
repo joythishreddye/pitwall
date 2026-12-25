@@ -5,13 +5,13 @@ import { API_BASE } from "@/lib/api-client";
 import { readerTimeZone } from "@/lib/time-zone";
 
 const OFFLINE_MESSAGE =
-  "Can't reach PitWall's race engineer right now. Try again in a minute.";
+  "Can't reach PitWall's race engineer right now. Try again.";
 
 // What a visitor reads when an answer fails for a reason the page can't name, in the engineer's own voice
 // (DESIGN.md): what happened, then what to do. Never a developer's error text.
 const NO_ANSWER_MESSAGE = "My answer didn't come through. Try asking again.";
 const CUT_OFF_MESSAGE = "My answer was cut off. Try asking again.";
-const UNKNOWN_FAILURE_MESSAGE = "I couldn't answer that just now. Try again in a minute.";
+const UNKNOWN_FAILURE_MESSAGE = "I couldn't answer that just now. Try again.";
 // A 429 is a refusal for a minute (a burst) or for the day (a reader's share, the day's answers), and the page
 // can't tell which (the API doesn't expose Retry-After), so the sentence promises neither
 const TOO_MANY_MESSAGE = "I've had too many questions for now. Try again later.";
@@ -92,6 +92,8 @@ export interface SendOptions {
    * answers gives later taps the first tap's answer; one that doesn't ignores the flag.
    */
   chip?: boolean;
+  /** A question and answer the page showed without the chat: they join the thread first, so this one can follow on. */
+  after?: { question: string; answer: string };
 }
 
 export function useChat({ storageKey = SESSION_KEY }: UseChatOptions = {}) {
@@ -122,12 +124,18 @@ export function useChat({ storageKey = SESSION_KEY }: UseChatOptions = {}) {
   }, [messages, restored, storageKey]);
 
   const sendMessage = useCallback(
-    async (content: string, { chip = false }: SendOptions = {}) => {
+    async (content: string, { chip = false, after }: SendOptions = {}) => {
       if (!content.trim() || isLoading) return;
 
       setError(null);
 
       const now = Date.now();
+      const before: ChatMessage[] = after
+        ? [
+            { id: crypto.randomUUID(), role: "user", content: after.question, timestamp: now - 2 },
+            { id: crypto.randomUUID(), role: "assistant", content: after.answer, timestamp: now - 1 },
+          ]
+        : [];
       const userMessage: ChatMessage = {
         id: crypto.randomUUID(),
         role: "user",
@@ -143,13 +151,13 @@ export function useChat({ storageKey = SESSION_KEY }: UseChatOptions = {}) {
         timestamp: now + 1,
       };
 
-      setMessages((prev) => [...prev, userMessage, assistantMessage]);
+      setMessages((prev) => [...prev, ...before, userMessage, assistantMessage]);
       setIsLoading(true);
 
       // Build history from existing messages (last 3 exchanges = 6 messages); a chip goes alone
       const history = chip
         ? []
-        : messages
+        : [...messages, ...before]
             .filter((m) => !m.isStreaming)
             .slice(-6)
             .map((m) => ({ role: m.role, content: m.content }));

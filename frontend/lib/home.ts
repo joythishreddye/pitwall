@@ -101,13 +101,19 @@ export function ordinal(n: number): string {
   return `${n}th`;
 }
 
-/** Where a driver started, in words: "pole", "second on the grid", "the pit lane" (grid 0). */
-export function gridWords(grid: number | null): string | null {
+/** Where a driver started, in a word or two: "pole", "second", "19th", "the pit lane" (grid 0). */
+export function gridPlace(grid: number | null): string | null {
   if (grid == null) return null;
   if (grid === 0) return "the pit lane";
   if (grid === 1) return "pole";
   const words = ["second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
-  return `${grid <= 10 ? words[grid - 2] : ordinal(grid)} on the grid`;
+  return words[grid - 2] ?? ordinal(grid);
+}
+
+/** Where a driver started, in a sentence: "pole", "second on the grid", "the pit lane" (grid 0). */
+export function gridWords(grid: number | null): string | null {
+  const place = gridPlace(grid);
+  return grid != null && grid > 1 ? `${place} on the grid` : place;
 }
 
 /** A gap in seconds as the standfirst says it: "31.476 seconds". */

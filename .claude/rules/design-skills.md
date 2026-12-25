@@ -19,6 +19,11 @@ repo root before any frontend file is read.
 - **web-design-guidelines reads code;** it doesn't replace verify-outcome.
 - **Playground pages go in the session's scratchpad,** never in the repo.
 - Never add Vercel's deploy-to-vercel, vercel-cli-with-tokens or vercel-optimize.
+- **Charles Liu's skills (added 2026-12-14)** follow the same rules: DESIGN.md wins, and their captures (web-frames.mjs)
+  run only against the fixture build with his OK. PitWall's copy of charles-unreasonable-craft has no asset step: its
+  step 2 and `references/assets.md`, which searched `.env` files for API key names and made assets with paid models,
+  were taken out on his Dec 18 pick (`.claude/skills/SOURCES.md`); an update never brings them back. Its scripts need
+  `npm install --prefix <skill>/scripts` once per checkout.
 
 ## The routine for UI work (his ask, 2026-12-09)
 These run without being asked. Name each one, with what it found, in the change's report.
@@ -43,16 +48,17 @@ These run without being asked. Name each one, with what it found, in the change'
   choices still went back to him during the homepage polish (the lens, the nav gaps, the round 5 layout, the answer's
   room twice, the zoom). Three got "go with your pick", and two more matched Claude's own pick; the sixth came from a
   blank left side he spotted himself.
-- **Polish rounds with a critic** (memory note feedback_critic_does_rounds): before round 1, list what the critic may
-  not change (his picks and rules, each with his words and their date, and DESIGN.md's fixed values, each with its
-  DESIGN.md line) and give each round's critic that list. Log every ask as built, refused with a reason, or held for
-  him; an ask that needs a DESIGN.md change is held for his one look, never refused. A round counts as a raise only when
-  the weighted score beats the best score so far by 0.2 or more (about half a point on design). Stop after two rounds in
-  a row without a raise, or once every ask a critic makes would break the list or is held for him, then ask him one
-  short question with the scores, another round or his look now, and start no new round without his answer. Why: on the
-  homepage (Dec 14 to 17) the last three critics moved the score 0.10 in all, and each +0.05 restarted the three-round
-  stop. A limit Claude had set itself ("covers no track") was listed as one of his rules and kept the critics' most
-  repeated ask, a bigger answer, off the table, though his own words were "either leave space for the expanded ai race
-  engineer's answer or some other way". Four critics flagged the off-season headline; it never changed and no reason was
-  logged. The pass ended only when he wrote "im not sure at this point if you are doing some real fixes or just going in
-  cricles fixing small petty things".
+- **A design change passes only if it beats the best version so far side by side** (his rule, Dec 22, 2026: "a design
+  change passes only if it beats the best version so far side by side, never by an AI critic's score"; memory note
+  feedback_critic_does_rounds). No score decides whether a change stays: no critic's score, bar or weighted average, and
+  no skill's own scored loop (charles-unreasonable-craft's 9-or-more bar, Impeccable's critique scores) overrides this
+  rule. Put the best version so far and the changed one next to each other at the same window size, state and moment,
+  live wherever motion matters (the same scripted pointer path on both, filmstrips at the same milliseconds); the change
+  stays only if it clearly wins, and a tie keeps the best so far. Claude may make that call inside a look he picked; what
+  he judges, he sees as both versions live, unlabelled, with no recommendation shown before his pick. A critic may still
+  list problems, as input, never as a verdict. Stop after two rounds in a row with no new best and show him the best.
+  When a picked design is the reference (his Dec 13 mockup for the homepage), "best so far" starts as that design, and
+  a departure from it needs a stated reason (a phone, the keyboard, reduced motion, an accessibility check, data the
+  site doesn't have), never "it seemed better". Why: in the Dec 14 to 17 craft pass five critics moved the homepage's
+  score from 5.85 to 6.75, and each of his six Dec 22 complaints traced to a change a critic had asked for; side by side
+  on Dec 22 he picked the Dec 13 mockup over the build.

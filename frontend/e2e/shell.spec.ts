@@ -1,15 +1,23 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // The site's shell (DESIGN.md, The shell): the top bar with the wordmark, 7 items and ASK THE ENGINEER, a phone bar
-// with a Menu below 1100px, and the footer.
+// with a Menu below 1100px, and the footer. Every page has it but the homepage, whose own light top bar and one-line
+// credit are checked in the second half of this file; the shell's own checks run on the standings page.
 //
 // floor-ok: the sidebar and phone tab bar retired with the old shell (DESIGN.md: they go on every page at once), so
 // their visibility test and baselines became the full bar's and the phone bar's.
+//
+// floor-ok: Joythish picked the Dec 13 mockup on Dec 22, whose homepage has a top bar of its own and no ASK THE ENGINEER
+// So the two tests of the shell's bar as only the homepage wore it went: its quiet outline ASK, and its evenly padded items.
 const SHELL = "header, footer";
+// A page that wears the shell
+const SHELL_PAGE = "/standings";
 // A fixed clock, so anything the page computes from today's date is the same on every run.
 const NOW = new Date("2026-11-25T18:00:00Z");
 // Where the full bar fits (site-header.tsx): below this the phone bar takes its place
 const FULL_BAR = 1100;
+// The width from which the homepage shows its four links (home-header.tsx); below it a Menu takes their place
+const HOME_LINKS = 760;
 
 // Nothing reaches the network beyond this machine, not even once: a request to any other host is aborted
 // before it's sent, and the first test below then fails on it.
@@ -21,36 +29,138 @@ test.beforeEach(async ({ context, baseURL }) => {
   );
 });
 
-async function openHome(page: Page) {
+async function openPage(page: Page, path: string) {
   await page.clock.setFixedTime(NOW);
-  await page.goto("/");
+  await page.goto(path);
   await page.waitForLoadState("networkidle");
 }
 
-const wide = (page: Page) => (page.viewportSize()?.width ?? 0) >= FULL_BAR;
+const width = (page: Page) => page.viewportSize()?.width ?? 0;
+const wide = (page: Page) => width(page) >= FULL_BAR;
 
-// DESIGN.md's focus ring (Accessibility): 2px solid white
+// DESIGN.md's focus ring (Accessibility): 2px solid white, or the page's ink on the light homepage's own shell
 const RING = { width: "2px", style: "solid", colour: "rgb(255, 255, 255)" };
+const INK_RING = { ...RING, colour: "rgb(21, 23, 27)" };
 const ring = (el: Locator) =>
   el.evaluate((node) => {
     const style = getComputedStyle(node);
     return { width: style.outlineWidth, style: style.outlineStyle, colour: style.outlineColor };
   });
+/** The brightest pixel in a shot (0 to 255, by its darkest channel), read back by the page. */
+const brightest = (page: Page, png: Buffer) =>
+  page.evaluate(async (src) => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("no canvas");
+    ctx.drawImage(image, 0, 0);
+    const { data } = ctx.getImageData(0, 0, image.width, image.height);
+    let most = 0;
+    for (let i = 0; i < data.length; i += 4) most = Math.max(most, Math.min(data[i], data[i + 1], data[i + 2]));
+    return most;
+  }, `data:image/png;base64,${png.toString("base64")}`);
 
+/** Reach a control by the keyboard: a focus set by a script alone needn't show the ring. */
+async function tabTo(page: Page, el: Locator) {
+  await el.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(el).toBeFocused();
+}
+
+/** The controls a selector finds that are smaller than 44 by 44 px on screen. */
+const smallControls = (page: Page, selector: string) =>
+  page.evaluate(
+    (found) =>
+      [...document.querySelectorAll<HTMLElement>(found)].flatMap((el) => {
+        const box = el.getBoundingClientRect();
+        if (box.width === 0 || (box.height >= 44 && box.width >= 44)) return [];
+        return [`${box.width}x${box.height}px "${el.textContent?.trim() || el.getAttribute("aria-label")}"`];
+      }),
+    selector,
+  );
+
+/** The text on screen under a selector that's smaller than `floor` px. */
+const smallText = (page: Page, selector: string, floor: number) =>
+  page.evaluate(
+    ([roots, min]) => {
+      const out: string[] = [];
+      for (const root of document.querySelectorAll(roots)) {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const el = n.parentElement;
+          if (!el || !n.nodeValue?.trim() || el.getClientRects().length === 0) continue;
+          const size = parseFloat(getComputedStyle(el).fontSize);
+          if (size < min) out.push(`${size}px "${n.nodeValue.trim()}"`);
+        }
+      }
+      return out;
+    },
+    [selector, floor] as const,
+  );
+
+test("no request leaves the machine, and none goes to the chat", async ({ page, baseURL }) => {
+  const urls: string[] = [];
+  page.on("request", (req) => urls.push(req.url()));
+  await openPage(page, "/");
+  const origin = new URL(baseURL ?? "http://127.0.0.1").hostname;
+  const outside = urls.filter((u) => !u.startsWith("data:") && new URL(u).hostname !== origin);
+  expect(outside, "requests that left 127.0.0.1").toEqual([]);
+  expect(urls.filter((u) => u.includes("/api/v1/chat"))).toEqual([]);
+});
+
+test("the first Tab reaches SKIP TO CONTENT, seen only then, and it jumps past the top bar", async ({ page }) => {
+  // White on the dark pages; ink on the light homepage, where white can't be seen
+  for (const [path, seen] of [
+    ["/", INK_RING],
+    [SHELL_PAGE, RING],
+  ] as const) {
+    await openPage(page, path);
+    const skip = page.getByRole("link", { name: "SKIP TO CONTENT" });
+    // Out of sight until the keyboard reaches it
+    expect((await skip.boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
+    await page.keyboard.press("Tab");
+    await expect(skip).toBeFocused();
+    await expect.poll(async () => (await skip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await expect.poll(() => ring(skip)).toEqual(seen);
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(new RegExp(`${path}#main$`));
+    // The next stop is on the page, past the bar's
+    await page.keyboard.press("Tab");
+    expect(
+      await page.evaluate(() => document.activeElement?.closest("main") != null),
+      `${path}: focus is on the page`,
+    ).toBe(true);
+  }
+});
+
+test("Escape in the open menu takes focus back to the Menu button", async ({ page }) => {
+  for (const [path, links] of [
+    ["/", HOME_LINKS],
+    [SHELL_PAGE, FULL_BAR],
+  ] as const) {
+    await openPage(page, path);
+    const open = page.getByRole("button", { name: "Open menu" });
+    if (width(page) >= links) {
+      // Where the bar shows its links there's no Menu to open
+      await expect(open).toBeHidden();
+      continue;
+    }
+    await open.click();
+    await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: /^standings$/i }).focus();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("navigation", { name: "Menu" })).toHaveCount(0);
+    await expect(open).toBeFocused();
+  }
+});
 
 test.describe("the shell", () => {
-  test("no request leaves the machine, and none goes to the chat", async ({ page, baseURL }) => {
-    const urls: string[] = [];
-    page.on("request", (req) => urls.push(req.url()));
-    await openHome(page);
-    const origin = new URL(baseURL ?? "http://127.0.0.1").hostname;
-    const outside = urls.filter((u) => !u.startsWith("data:") && new URL(u).hostname !== origin);
-    expect(outside, "requests that left 127.0.0.1").toEqual([]);
-    expect(urls.filter((u) => u.includes("/api/v1/chat"))).toEqual([]);
-  });
-
   test("the full bar shows where it fits, the phone bar with a Menu below that", async ({ page }) => {
-    await openHome(page);
+    await openPage(page, SHELL_PAGE);
     const main = page.getByRole("navigation", { name: "Main" });
     const menu = page.getByRole("button", { name: "Open menu" });
     if (wide(page)) {
@@ -65,12 +175,12 @@ test.describe("the shell", () => {
         "LIVE",
         "ACADEMY",
       ]);
-      await expect(main.getByRole("link", { name: "HOME" })).toHaveAttribute("aria-current", "page");
+      await expect(main.getByRole("link", { name: "STANDINGS" })).toHaveAttribute("aria-current", "page");
       // The full bar's items and ASK fit on one row, with nothing pushed past the 1440 column's gutter
       const ask = page.getByRole("banner").getByRole("link", { name: "ASK THE ENGINEER" });
       const box = await ask.boundingBox();
       expect(box?.y).toBeLessThan(20);
-      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual((page.viewportSize()?.width ?? 0) - 40 + 1);
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width(page) - 40 + 1);
     } else {
       await expect(main).toBeHidden();
       await expect(menu).toBeVisible();
@@ -79,7 +189,7 @@ test.describe("the shell", () => {
   });
 
   test("below the full bar, the Menu opens the 7 items, and Escape or a link closes it", async ({ page }) => {
-    await openHome(page);
+    await openPage(page, SHELL_PAGE);
     if (wide(page)) {
       // Where the full bar shows every item there's no Menu to open
       await expect(page.getByRole("button", { name: "Open menu" })).toBeHidden();
@@ -90,7 +200,8 @@ test.describe("the shell", () => {
     await expect(close).toHaveAttribute("aria-expanded", "true");
     const items = page.getByRole("navigation", { name: "Menu" }).getByRole("link");
     await expect(items).toHaveCount(7);
-    await expect(items.first()).toHaveAttribute("aria-current", "page");
+    await expect(items.nth(1)).toHaveText("STANDINGS");
+    await expect(items.nth(1)).toHaveAttribute("aria-current", "page");
     for (const box of await items.evaluateAll((links) => links.map((l) => l.getBoundingClientRect().height))) {
       expect(box).toBeGreaterThanOrEqual(44);
     }
@@ -99,29 +210,66 @@ test.describe("the shell", () => {
     await expect(page.getByRole("navigation", { name: "Menu" })).toHaveCount(0);
 
     await page.getByRole("button", { name: "Open menu" }).click();
-    await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "STANDINGS" }).click();
-    await expect(page).toHaveURL(/\/standings$/);
+    await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "RACES" }).click();
+    await expect(page).toHaveURL(/\/races$/);
     await expect(page.getByRole("navigation", { name: "Menu" })).toHaveCount(0);
   });
 
-  test("ASK THE ENGINEER goes to the question box on the homepage and to the chat elsewhere", async ({ page }) => {
-    await openHome(page);
-    const ask = page.getByRole("banner").getByRole("link", { name: /ask/i }).filter({ visible: true });
-    await expect(ask).toHaveAttribute("href", "#ask");
-    await page.clock.setFixedTime(NOW);
-    await page.goto("/academy");
-    const away = page.getByRole("banner").getByRole("link", { name: /ask/i }).filter({ visible: true });
-    await expect(away).toHaveAttribute("href", "/chat");
-    // The chat is reached without a reload: a mark on the window survives a client-side page change only
+  test("ASK THE ENGINEER is red on both bars and goes to the chat, without a reload", async ({ page }) => {
+    await openPage(page, SHELL_PAGE);
+    const ask = page.getByRole("banner").getByRole("link", { name: /ask the engineer/i }).filter({ visible: true });
+    await expect(ask).toHaveAttribute("href", "/chat");
+    // Its fill is on the slanted face inside it
+    expect(
+      await ask.evaluate((a) => getComputedStyle(a.querySelector("svg")?.parentElement ?? a).backgroundColor),
+    ).toBe("rgb(217, 0, 27)");
+    // A mark on the window survives a client-side page change only
     await page.evaluate(() => Object.assign(window, { pitwallSameDocument: true }));
-    await away.click();
+    await ask.click();
     await expect(page).toHaveURL(/\/chat$/);
     expect(await page.evaluate(() => "pitwallSameDocument" in window), "the page reloaded").toBe(true);
   });
 
+  // Every page keeps the shell's nav till its own redesign: 44px boxes 28px apart, 40px after the wordmark, the active
+  // one underlined across its whole box
+  test("the full bar's items keep their 44px boxes 28px apart, the active one underlined across it", async ({ page }) => {
+    await page.clock.setFixedTime(NOW);
+    await page.goto("/academy");
+    if (!wide(page)) return;
+    const nav = page.getByRole("navigation", { name: "Main" });
+    // Polled: under reduced motion every property takes a 0.01ms transition (globals.css)
+    await expect
+      .poll(() =>
+        nav.evaluate((el) => {
+          const links = [...el.querySelectorAll("a")];
+          const boxes = links.map((a) => a.getBoundingClientRect());
+          const mark = document.querySelector('header a[aria-label="PitWall home"]')?.getBoundingClientRect();
+          const active = links.find((a) => a.getAttribute("aria-current") === "page");
+          const line = active ? getComputedStyle(active) : null;
+          return {
+            gap: getComputedStyle(el).columnGap,
+            fromWordmark: Math.round(boxes[0].left - (mark?.right ?? 0)),
+            gaps: boxes.slice(1).map((b, i) => Math.round(b.left - boxes[i].right)),
+            boxes: links.map((a) => `${getComputedStyle(a).minWidth} ${getComputedStyle(a).paddingLeft}`),
+            // The underline is the link's own border, its words straight inside it
+            underline: line && `${active?.textContent} ${line.borderBottomWidth} ${line.borderBottomStyle} ${line.borderBottomColor}`,
+            inside: active?.childElementCount,
+          };
+        }),
+      )
+      .toEqual({
+        gap: "28px",
+        fromWordmark: 40,
+        gaps: [28, 28, 28, 28, 28, 28],
+        boxes: Array(7).fill("44px 0px"),
+        underline: "ACADEMY 3px solid rgb(217, 0, 27)",
+        inside: 0,
+      });
+  });
+
   // A page that fills the window under the top bar (the chat) sizes itself by --pw-header-h (globals.css)
   test("the top bar is as tall as --pw-header-h says", async ({ page }) => {
-    await openHome(page);
+    await openPage(page, SHELL_PAGE);
     const { bar, said } = await page.evaluate(() => ({
       bar: document.querySelector("header")?.getBoundingClientRect().height ?? 0,
       said: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--pw-header-h")),
@@ -130,25 +278,14 @@ test.describe("the shell", () => {
   });
 
   test("every control in the shell is at least 44 by 44 px", async ({ page }) => {
-    await openHome(page);
-    const small = await page.evaluate((selector) => {
-      const out: string[] = [];
-      for (const root of document.querySelectorAll(selector))
-        for (const el of root.querySelectorAll<HTMLElement>("a, button")) {
-          const box = el.getBoundingClientRect();
-          if (box.width === 0) continue;
-          if (box.height < 44 || box.width < 44)
-            out.push(`${box.width}x${box.height}px "${el.textContent?.trim() || el.getAttribute("aria-label")}"`);
-        }
-      return out;
-    }, SHELL);
-    expect(small, "shell controls under 44 by 44 px").toEqual([]);
+    await openPage(page, SHELL_PAGE);
+    expect(await smallControls(page, ":is(header, footer) :is(a, button)"), "shell controls under 44 by 44 px").toEqual([]);
   });
 
   // The full bar needs about 1080px with its gutters (site-header.tsx), so at 1100 its 7 items stay clear of ASK
   test("the full bar fits from 1100px, its items clear of ASK THE ENGINEER", async ({ page }) => {
     await page.setViewportSize({ width: FULL_BAR, height: 800 });
-    await openHome(page);
+    await openPage(page, SHELL_PAGE);
     const { navRight, askLeft, askRight } = await page.evaluate(() => {
       const nav = document.querySelector('header nav[aria-label="Main"]')?.getBoundingClientRect();
       const ask = [...document.querySelectorAll("header a")]
@@ -162,131 +299,22 @@ test.describe("the shell", () => {
 
   // DESIGN.md's gutters: 16px on a phone, 40px from 768px, as the page below the bar uses
   test("the top bar's wordmark lines up with the page's column", async ({ page }) => {
-    await openHome(page);
-    const width = page.viewportSize()?.width ?? 0;
+    await openPage(page, SHELL_PAGE);
     const left = await page
       .getByRole("link", { name: "PitWall home", exact: true })
       .filter({ visible: true })
       .evaluate((el) => el.getBoundingClientRect().left);
-    expect(left).toBe(width >= 768 ? 40 : 16);
-  });
-
-  // clip-path clips an outline too, so a clipped link or button would hide the 2px focus ring (DESIGN.md call 5):
-  // a slanted control's fill sits on a clipped face inside it instead (components/ui/slant-face.tsx)
-  test("no link or button on the homepage is clipped, so each shows its focus ring", async ({ page }) => {
-    await openHome(page);
-    const clipped = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>("header a, header button, main a, main button")]
-        .filter((el) => getComputedStyle(el).clipPath !== "none")
-        .map((el) => el.textContent?.trim() || el.getAttribute("aria-label")),
-    );
-    expect(clipped, "clipped controls").toEqual([]);
-    // The ring itself: a focused hero button draws its 2px white outline outside the button
-    const button = page.getByRole("link", { name: "FINAL STANDINGS" });
-    await button.focus();
-    await page.keyboard.press("Shift+Tab");
-    await page.keyboard.press("Tab");
-    await expect(button).toBeFocused();
-    // Polled: one run read the button's style before its ring applied
-    await expect
-      .poll(() =>
-        button.evaluate((el) => {
-          const style = getComputedStyle(el);
-          return { width: style.outlineWidth, style: style.outlineStyle, colour: style.outlineColor };
-        }),
-      )
-      .toEqual({ width: "2px", style: "solid", colour: "rgb(255, 255, 255)" });
-  });
-
-  // Buttons and text boxes too (globals.css, Focus ring): an outline rule for form controls once outranked the ring,
-  // so none of them showed it. A click shows no ring, a text box's included (browsers count that as keyboard focus)
-  test("Tab shows the focus ring on a button and on the question box, and a click shows none", async ({ page }) => {
-    await openHome(page);
-    const line = page.getByRole("list", { name: "The briefing" }).getByRole("button").first();
-    const box = page.getByRole("textbox", { name: "Ask the race engineer" });
-    // Each control keeps its own border when focused: a focus rule once turned it a retired grey (#2B2B2B)
-    const border = (el: Locator) => el.evaluate((node) => getComputedStyle(node).borderTopColor);
-    const boxBorder = await border(box);
-
-    await line.focus();
-    await page.keyboard.press("Shift+Tab");
-    await page.keyboard.press("Tab");
-    await expect(line).toBeFocused();
-    await expect.poll(() => ring(line)).toEqual(RING);
-
-    await box.focus();
-    await page.keyboard.press("Shift+Tab");
-    await page.keyboard.press("Tab");
-    await expect(box).toBeFocused();
-    await expect.poll(() => ring(box)).toEqual(RING);
-
-    // Clicks: the top-left corner of the bar first, so the box's focus comes from the click alone
-    await page.mouse.click(1, 1);
-    await box.click();
-    await expect(box).toBeFocused();
-    await expect.poll(() => ring(box)).toMatchObject({ style: "none" });
-    expect(await border(box), "the question box keeps its border when clicked").toBe(boxBorder);
-    await line.click();
-    await expect(line).toBeFocused();
-    await expect.poll(() => ring(line)).toMatchObject({ style: "none" });
-  });
-
-  test("the first Tab reaches SKIP TO CONTENT, seen only then, and it jumps past the top bar", async ({ page }) => {
-    await openHome(page);
-    const skip = page.getByRole("link", { name: "SKIP TO CONTENT" });
-    // Out of sight until the keyboard reaches it
-    expect((await skip.boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
-    await page.keyboard.press("Tab");
-    await expect(skip).toBeFocused();
-    await expect.poll(async () => (await skip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    await expect.poll(() => ring(skip)).toEqual(RING);
-    await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/#main$/);
-    // The next stop is on the page, past the bar's
-    await page.keyboard.press("Tab");
-    expect(await page.evaluate(() => document.activeElement?.closest("main") != null), "focus is on the page").toBe(
-      true,
-    );
-  });
-
-  test("Escape in the open menu takes focus back to the Menu button", async ({ page }) => {
-    await openHome(page);
-    if (wide(page)) {
-      await expect(page.getByRole("button", { name: "Open menu" })).toBeHidden();
-      return;
-    }
-    await page.getByRole("button", { name: "Open menu" }).click();
-    const link = page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "STANDINGS" });
-    await link.focus();
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("navigation", { name: "Menu" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Open menu" })).toBeFocused();
+    expect(left).toBe(width(page) >= 768 ? 40 : 16);
   });
 
   test("no text in the shell is under 13 px, or 12 px on a phone", async ({ page }) => {
-    await openHome(page);
-    const floor = (page.viewportSize()?.width ?? 0) < 768 ? 12 : 13;
-    const small = await page.evaluate(
-      ([selector, min]) => {
-        const out: string[] = [];
-        for (const root of document.querySelectorAll(selector as string)) {
-          const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-          for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-            const el = n.parentElement;
-            if (!el || !n.nodeValue?.trim() || el.getClientRects().length === 0) continue;
-            const size = parseFloat(getComputedStyle(el).fontSize);
-            if (size < (min as number)) out.push(`${size}px "${n.nodeValue.trim()}"`);
-          }
-        }
-        return out;
-      },
-      [SHELL, floor] as const,
-    );
-    expect(small, `shell text under ${floor} px`).toEqual([]);
+    await openPage(page, SHELL_PAGE);
+    const floor = width(page) < 768 ? 12 : 13;
+    expect(await smallText(page, SHELL, floor), `shell text under ${floor} px`).toEqual([]);
   });
 
   test("the shell shows no LIVE label or pulsing live dot outside a session", async ({ page }) => {
-    await openHome(page);
+    await openPage(page, SHELL_PAGE);
     const live = await page.evaluate((selector) => {
       const out: string[] = [];
       for (const root of document.querySelectorAll<HTMLElement>(selector)) {
@@ -313,9 +341,125 @@ test.describe("the shell", () => {
   });
 
   // Baselines of the top bar at each width (an approval point: see DESIGN.md, Checks). The page content isn't
-  // in them, so the homepage can change without touching these.
+  // in them, so the standings page can change without touching these.
   test("the top bar matches its approved screenshots", async ({ page }) => {
-    await openHome(page);
+    await openPage(page, SHELL_PAGE);
     await expect(page.getByRole("banner")).toHaveScreenshot("topbar.png");
+  });
+});
+
+test.describe("the homepage's own top bar, ask box and credit", () => {
+  test("every control is at least 44 by 44 px, but the credit's link, which is words in a sentence", async ({ page }) => {
+    // A failed ask opens the answer's place in the box, with its X
+    await page.route("**/api/v1/chat", (route) => route.fulfill({ status: 500, json: { detail: "down" } }));
+    await openPage(page, "/");
+    await page.locator("#ask button[type='submit']").click();
+    await expect(page.getByRole("button", { name: "Hide the answer" })).toBeVisible();
+    if (width(page) < HOME_LINKS) await page.getByRole("button", { name: "Open menu" }).click();
+    // The keyboard's list isn't seen and the mouse never meets it: a click on the map goes to the nearest track
+    const seen = ":is(header, main) :is(a, button, input):not([data-track-list] *)";
+    expect(await smallControls(page, seen), "controls under 44 by 44 px").toEqual([]);
+    // The 44px rule exempts a link inside a sentence, where a taller target would push its lines apart (WCAG 2.5.8,
+    // Inline): the credit's is one, in the footer's own text. It goes to every source and its licence
+    const credit = page.getByRole("contentinfo").getByRole("link");
+    await expect(credit).toHaveText(["Jolpica F1"]);
+    await expect(credit).toHaveAttribute("href", /\/DATA_LICENSE\.md$/);
+    expect(
+      await credit.evaluateAll((links) =>
+        links.map((a) => getComputedStyle(a).display === "inline" && a.previousSibling?.nodeType === Node.TEXT_NODE),
+      ),
+    ).toEqual([true]);
+  });
+
+  test("no text on the homepage is under 13 px, a phone's too", async ({ page }) => {
+    await openPage(page, "/");
+    await expect(page.locator("[data-lens-label]")).toHaveCSS("opacity", "1");
+    expect(await smallText(page, "header, main, footer", 13), "homepage text under 13 px").toEqual([]);
+  });
+
+  // clip-path clips an outline too, so a clipped link or button would hide the 2px focus ring (DESIGN.md call 5):
+  // a slanted control's fill sits on a clipped face inside it instead (components/ui/slant-face.tsx)
+  test("no link or button on the homepage is clipped, so each shows its focus ring", async ({ page }) => {
+    await openPage(page, "/");
+    const clipped = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(":is(header, main, footer) :is(a, button)")]
+        .filter((el) => getComputedStyle(el).clipPath !== "none")
+        .map((el) => el.textContent?.trim() || el.getAttribute("aria-label")),
+    );
+    expect(clipped, "clipped controls").toEqual([]);
+    // The rings themselves: ink on the light top bar, on its first link or a phone's Menu button
+    const bar = page.getByRole("banner");
+    await tabTo(page, bar.getByRole("link", { name: "PitWall home" }));
+    await expect.poll(() => ring(bar.getByRole("link", { name: "PitWall home" }))).toEqual(INK_RING);
+    const next =
+      width(page) < HOME_LINKS
+        ? bar.getByRole("button", { name: "Open menu" })
+        : bar.getByRole("link", { name: "Standings" });
+    await page.keyboard.press("Tab");
+    await expect(next).toBeFocused();
+    await expect.poll(() => ring(next)).toEqual(INK_RING);
+  });
+
+  // The mockup's ask box: the ring goes round the whole form, field and button together, while either has the focus,
+  // however it was reached. For the keyboard Ask's own ring adds a line down its left side, so the two can be told apart
+  test("the ask form shows the focus ring while its field or Ask has the focus; Ask adds its own by Tab", async ({
+    page,
+  }) => {
+    await page.route("**/api/v1/chat", (route) => route.fulfill({ status: 500, json: { detail: "down" } }));
+    await openPage(page, "/");
+    const form = page.locator("#ask form");
+    const field = page.getByRole("textbox", { name: "Ask the race engineer" });
+    const ask = page.locator("#ask button[type='submit']");
+    await expect.poll(() => ring(form)).toMatchObject({ style: "none" });
+
+    await tabTo(page, field);
+    await expect.poll(() => ring(form)).toEqual(RING);
+    // One ring, not two
+    await expect.poll(() => ring(field)).toMatchObject({ style: "none" });
+
+    await tabTo(page, ask);
+    await expect.poll(() => ring(ask)).toEqual(RING);
+    await expect.poll(() => ring(form)).toEqual(RING);
+    // Ask's own can be seen: white down its left side, 2 to 4px off it, over the field
+    const b = await ask.boundingBox();
+    if (!b) throw new Error("no Ask button");
+    const side = await page.screenshot({
+      clip: { x: Math.floor(b.x) - 5, y: Math.round(b.y + b.height / 2), width: 5, height: 1 },
+    });
+    expect(await brightest(page, side), "the brightest pixel left of Ask").toBeGreaterThan(200);
+
+    // Clicks: the page's top-left corner first, so the field's focus comes from the click alone
+    await page.mouse.click(1, 1);
+    await expect(ask).not.toBeFocused();
+    await field.click();
+    await expect.poll(() => ring(form)).toEqual(RING);
+    await expect.poll(() => ring(field)).toMatchObject({ style: "none" });
+    await ask.click();
+    await expect(ask).toBeFocused();
+    await expect.poll(() => ring(ask)).toMatchObject({ style: "none" });
+    await expect.poll(() => ring(form)).toEqual(RING);
+    // Off the box, no ring
+    await page.mouse.click(1, 1);
+    await expect.poll(() => ring(form)).toMatchObject({ style: "none" });
+  });
+
+  test("the wordmark, the headline and the credit start at one left edge, the page's gutter", async ({ page }) => {
+    await openPage(page, "/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const lefts = await page.evaluate(() => {
+      const textLeft = (el: Element | null) => {
+        const words = document.createRange();
+        if (el) words.selectNodeContents(el);
+        return words.getBoundingClientRect().left;
+      };
+      return [
+        document.querySelector('header a[aria-label="PitWall home"]')?.getBoundingClientRect().left ?? -1,
+        document.querySelector("h1")?.getBoundingClientRect().left ?? -1,
+        textLeft(document.querySelector("footer")),
+      ];
+    });
+    // 3% of the window, 16 to 44px
+    const gutter = Math.min(44, Math.max(16, width(page) * 0.03));
+    for (const left of lefts) expect(Math.abs(left - gutter), `${left}px, for ${gutter}px`).toBeLessThan(1);
   });
 });

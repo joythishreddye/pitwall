@@ -123,7 +123,7 @@ export default function RootLayout({
         <TabFocus />
         <Providers>
           {/* The new look's shell (DESIGN.md): the top bar over every page, no sidebar, breadcrumb or tab bar */}
-          <div className="flex min-h-screen flex-col">
+          <div data-frame="" className="flex min-h-screen flex-col">
             <SiteHeader />
             {/* Inter for the pages not rebuilt yet (DESIGN.md, Known departures); the homepage sets Barlow itself */}
             <main id="main" className="flex-1 font-sans">

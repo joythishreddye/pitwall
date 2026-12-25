@@ -51,6 +51,8 @@ class WinnerInfo(BaseModel):
     forename: str
     constructor_ref: str
     constructor_name: str
+    # Where he started: 1 is pole, 0 the pit lane
+    grid: int | None = None
 
 
 class RaceCalendarEntry(BaseModel):
@@ -149,7 +151,9 @@ def get_season_races(year: int, db: DB) -> list[RaceCalendarEntry]:
     if race_ids:
         winners_result = (
             db.table("race_results")
-            .select("race_id, drivers(forename, surname), constructors(ref, name)")
+            .select(
+                "race_id, grid, drivers(forename, surname), constructors(ref, name)"
+            )
             .in_("race_id", race_ids)
             .eq("position", 1)
             .execute()
@@ -164,6 +168,7 @@ def get_season_races(year: int, db: DB) -> list[RaceCalendarEntry]:
                     forename=driver.get("forename", ""),
                     constructor_ref=constructor.get("ref", ""),
                     constructor_name=constructor.get("name", ""),
+                    grid=w.get("grid"),
                 )
         for entry in entries:
             entry.winner = winners_by_race.get(entry.id)

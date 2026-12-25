@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
-@theme inline {
-  /* ── The new look (DESIGN.md, option A): the shell and the homepage. The f1-* greys and fonts below stay for
-        the pages not yet rebuilt (DESIGN.md, Known departures) ── */
+/* ── The new look (DESIGN.md, option A): the shell and the pages. Not inline, so the utilities read the variables and
+      the homepage can turn the shell light (the block after Base) ── */
+@theme {
   --color-pw-ground: #0A0B0F;
   --color-pw-panel: #13151B;
   --color-pw-raised: #1A1D25;
@@ -27,6 +27,41 @@
   --color-pw-red-dark: #57000B;
   /* The position tile of P2 and P3 on the hero's podium */
   --color-pw-tile: #2A2E38;
+  /* White on the red fill, whatever the shell's colours (the ASK button) */
+  --color-pw-on-red: #FFFFFF;
+
+  /* ── The homepage map (DESIGN.md, The homepage): a light page under a night lens ── */
+  --color-map-chalk: #E6E8E8;
+  --color-map-ink: #15171B;
+  --color-map-soft: #4A5058;
+  --color-map-line: #A3A9B0;
+  --color-map-night: #0D0F13;
+  --color-map-night-text: #AEB4BB;
+  /* The ask box on it: the speaker's name, the answer, the field and what it offers */
+  --color-map-who: #B8BDC4;
+  --color-map-paper: #F2F3F4;
+  --color-map-field: #22252B;
+  --color-map-field-hint: #9AA0A8;
+
+  /* Each outline draws itself once on arrival, one round after another (lib/season-map.ts, drawDelay; reduced motion:
+     drawn at once) */
+  --animate-map-draw: map-draw 1.3s cubic-bezier(0.3, 0, 0.2, 1) forwards;
+  @keyframes map-draw {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  /* The season's loader waits before it shows, so a quick load never flashes it */
+  --animate-map-wait: map-wait 200ms ease-out 600ms both;
+  @keyframes map-wait {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+@theme inline {
+  /* The f1-* greys and fonts below stay for the pages not yet rebuilt (DESIGN.md, Known departures) */
   --font-display: var(--font-barlow-condensed), "Arial Narrow", sans-serif;
   --font-body: var(--font-barlow), system-ui, sans-serif;
 
@@ -84,6 +119,71 @@ body {
   font-family: var(--font-body);
 }
 
+/* The homepage is light top to bottom, the top bar and the footer included, while every other page stays dark
+   (DESIGN.md, The homepage). The page marks itself with data-home-map in every state; the shell's colours change
+   only inside the top bar and the footer, so the page's own dark parts (the ask box) keep the dark values */
+html:has([data-home-map]) {
+  color-scheme: light;
+  /* The mockup's letters at the system's own weight; `antialiased` (app/layout.tsx) thins them on a Mac */
+  -webkit-font-smoothing: auto;
+  -moz-osx-font-smoothing: auto;
+}
+html:has([data-home-map]) body {
+  background: var(--color-map-chalk);
+}
+html:has([data-home-map]) :is([data-shell], [data-home-map]) {
+  --color-pw-ground: #E6E8E8;
+  --color-pw-panel: #F2F3F4;
+  --color-pw-raised: #F2F3F4;
+  --color-pw-raised-2: #DADDE0;
+  --color-pw-hover: #DADDE0;
+  --color-pw-chip-hover: #CDD1D5;
+  --color-pw-rule: #C3C8CD;
+  --color-pw-control-rule: #A3A9B0;
+  --color-pw-strong: #15171B;
+  --color-pw-text: #15171B;
+  --color-pw-secondary: #2E333A;
+  --color-pw-meta: #3A4048;
+  --color-pw-muted: #4A5058;
+  --color-pw-placeholder: #5E646C;
+  --color-pw-red-text: #B80018;
+}
+/* On the homepage the map runs behind the whole page, the top bar and the credit line included: it's laid over the
+   frame (app/layout.tsx), and the page's own parts sit on it. On a laptop the page is one window tall; never under
+   640px, so a phone held sideways still has room for the tracks over the words */
+html:has([data-home-map]) [data-frame] {
+  position: relative;
+}
+html:has([data-home-map]) #main {
+  display: flex;
+  flex-direction: column;
+}
+@media (min-width: 760px) {
+  html:has([data-home-map]) [data-frame] {
+    min-height: max(100svh, 640px);
+  }
+}
+/* The ask box on the homepage stays dark: the shell's own values again, and dark scrollbars and form parts on it (the
+   page is light) */
+html:has([data-home-map]) [data-home-map] [data-dark] {
+  color-scheme: dark;
+  --color-pw-ground: #0A0B0F;
+  --color-pw-panel: #13151B;
+  --color-pw-raised: #1A1D25;
+  --color-pw-raised-2: #1F232C;
+  --color-pw-hover: #181B22;
+  --color-pw-chip-hover: #2A2F3A;
+  --color-pw-rule: #272B35;
+  --color-pw-control-rule: #343946;
+  --color-pw-strong: #FFFFFF;
+  --color-pw-text: #F4F5F7;
+  --color-pw-secondary: #D5D8DE;
+  --color-pw-meta: #C9CDD5;
+  --color-pw-muted: #A1A7B3;
+  --color-pw-placeholder: #8A909C;
+  --color-pw-red-text: #FF5C6C;
+}
+
 /* The top bar's height with its 1px rule (components/site-header.tsx: the phone bar is 60px below 1100px, the full
    bar 64px from it), for a page that fills the window under it. shell.spec.ts checks the two agree. */
 :root {
@@ -125,6 +225,13 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-pw-muted);
 }
+/* The light homepage's own */
+html:has([data-home-map])::-webkit-scrollbar-track {
+  background: var(--color-map-chalk);
+}
+html:has([data-home-map])::-webkit-scrollbar-thumb {
+  background: var(--color-map-line);
+}
 
 /* ── Focus ring ── */
 /* 1. Strip browser-default blue rings globally */
@@ -144,6 +251,16 @@ body {
 /* 4. A browser counts a click into a text box as :focus-visible too, since typing goes there. The ring is for the
       keyboard, so a text box shows it only while Tab is moving focus (components/tab-focus.tsx marks the page) */
 :root:not([data-tab-focus]) :is(input, textarea):focus-visible {
+  outline: none;
+}
+/* 5. A dark surface on the light homepage (the ask box, the answer's scroller) draws the ring inside, on the dark:
+      outside, the white ring on the light page can't be seen. Outside every layer like the ring above, so it wins;
+      a Tailwind outline-offset class sits in a layer and loses to rule 3 */
+[data-ring-inside]:focus-visible {
+  outline-offset: -2px;
+}
+/* 6. A field whose form draws the ring round field and button together (the homepage's ask box) */
+[data-ring-frame]:focus-visible {
   outline: none;
 }
 

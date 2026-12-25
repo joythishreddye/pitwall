@@ -1,3 +1,7 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+
 const CREDITS = [
   { label: "Jolpica", href: "https://github.com/jolpica/jolpica-f1" },
   { label: "OpenF1", href: "https://openf1.org" },
@@ -5,10 +9,42 @@ const CREDITS = [
   { label: "CC BY-NC-SA 4.0", href: "https://creativecommons.org/licenses/by-nc-sa/4.0/" },
 ] as const;
 
-/** Disclaimer and data credits, required by the sources' licenses (DESIGN.md, The shell: Barlow 13px, muted). */
+/**
+ * Disclaimer and data credits, required by the sources' licenses (DESIGN.md, The shell: Barlow 13px, muted). The
+ * homepage says them in one line along the map's foot.
+ */
 export function SiteFooter() {
+  return usePathname() === "/" ? <HomeCredit /> : <SiteCredits />;
+}
+
+/**
+ * The homepage's data in one line. Its link is the page with every source, its licence and the map outlines' own, which
+ * the licences ask for; every other page spells them out.
+ */
+function HomeCredit() {
   return (
-    <footer className="border-t border-pw-rule font-body">
+    <footer
+      data-shell=""
+      className="relative z-3 px-[clamp(16px,3vw,44px)] pb-3.5 font-body text-[13px] text-map-soft [-webkit-text-stroke:5px_var(--color-map-chalk)] [paint-order:stroke_fill] max-[759.98px]:pt-3.5"
+    >
+      Unofficial fan project, not affiliated with Formula 1. Results:{" "}
+      <a
+        href="https://github.com/joythishreddye/pitwall/blob/main/DATA_LICENSE.md"
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Data sources and licences"
+        className="underline decoration-map-line underline-offset-2 hover:text-map-ink"
+      >
+        Jolpica F1
+      </a>
+      .
+    </footer>
+  );
+}
+
+function SiteCredits() {
+  return (
+    <footer data-shell="" className="border-t border-pw-rule font-body">
       <div className="mx-auto w-full max-w-[1440px] px-4 pt-[22px] pb-4 text-[13px] leading-relaxed text-pw-muted md:px-10">
         <p>
           Unofficial fan project. Not affiliated with Formula 1, the FIA or Formula One Management. F1 and related

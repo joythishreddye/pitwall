@@ -30,6 +30,14 @@ export default defineConfig({
     { name: "w1440", use: { viewport: { width: 1440, height: 900 } } },
     { name: "w768", use: { viewport: { width: 768, height: 900 } } },
     { name: "w390", use: { viewport: { width: 390, height: 900 } } },
+    // The narrowest phone the critic checks (Dec 16: a bug showed only at 360). Homepage only. Its screenshot
+    // assertions are skipped, since no baseline is approved at this width; every other assertion runs.
+    {
+      name: "w360",
+      testMatch: "home.spec.ts",
+      ignoreSnapshots: true,
+      use: { viewport: { width: 360, height: 780 } },
+    },
   ],
   ...(process.env.VERIFY_BASE_URL
     ? {}

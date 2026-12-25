@@ -77,3 +77,6 @@ screenshots/
 # Impeccable's own files (config, design sidecar, critique history), kept out of git while it's on trial:
 # DESIGN.md stays the one design source (.claude/rules/design-skills.md)
 .impeccable/
+
+# Charles Liu's design skills: their capture scripts' own installs (npm install --prefix <skill>/scripts)
+.claude/skills/*/scripts/node_modules/
