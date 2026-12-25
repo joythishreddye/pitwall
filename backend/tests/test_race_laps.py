@@ -4,6 +4,7 @@ answer model reads."""
 import importlib.util
 import itertools
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,7 @@ from app.replay.digest import (
 )
 from app.replay.facts import (
     MAX_CHARS,
+    _pair,
     last_lead_line,
     leaders_line,
     movers_line,
@@ -695,6 +697,65 @@ def test_each_change_between_two_drivers_is_told_with_both_places() -> None:
         "7th. On lap 33 Verstappen went past Norris: Verstappen 5th, Norris 6th. "
         "Verstappen stayed ahead to lap 53. " in text
     )
+
+
+@pytest.mark.parametrize(
+    ("season", "rnd", "question", "told"),
+    [
+        # Over the line in the pit lane while the leader was still on the track
+        (
+            2018,
+            18,
+            "How did Räikkönen beat Hamilton?",
+            "On lap 11 Hamilton was ahead of Räikkönen over the line, in the pit lane:",
+        ),
+        (
+            2026,
+            16,
+            "How did Verstappen beat Piastri?",
+            "On lap 2 Piastri was ahead of Verstappen over the line, in the pit lane:",
+        ),
+        # Through the pit lane on the tyres it came in on, which isn't a stop
+        (
+            2026,
+            15,
+            "How did Verstappen beat Piastri?",
+            "On lap 36 Verstappen got ahead of Piastri, who had gone through the pit "
+            "lane:",
+        ),
+        # Eight minutes in the garage that no list of stops has, and the other pitted
+        (
+            2018,
+            13,
+            "Bottas or Ricciardo?",
+            "On lap 2 Bottas was ahead of Ricciardo over the line, in the pit lane:",
+        ),
+    ],
+)
+def test_a_change_between_two_drivers_is_a_pass_only_when_the_data_shows_one(
+    season: int, rnd: int, question: str, told: str
+) -> None:
+    assert told in race_facts(load_race_laps(season, rnd), question)
+
+
+def test_no_car_near_the_pits_or_in_a_stopped_race_is_said_to_pass_or_be_passed() -> (
+    None
+):
+    said = re.compile(r"On lap (\d+) (\S+) went past (\S+):")
+    seen = 0
+    for path in STORED:
+        race = load_race_laps(int(path.parent.name), int(path.stem))
+        by = {d.last: d for d in race.drivers}
+        first = sorted(race.drivers, key=lambda d: d.finish)[:6]
+        for a, b in itertools.combinations(first, 2):
+            for lap, *names in said.findall(_pair(race, a, b)):
+                seen += 1
+                assert not any(x <= int(lap) <= y for x, y in race.red_flag), path
+                for d in (by[name] for name in names):
+                    assert d.stops_listed, (path, lap, d.last)
+                    near = [s for s in d.stops if s.lap in (int(lap) - 1, int(lap))]
+                    assert not near, (path, lap, d.last)
+    assert seen > 500
 
 
 def test_two_drivers_who_kept_swapping_are_listed_shortly() -> None:

@@ -366,12 +366,20 @@ def _told(race: RaceLaps, d: DriverLaps, step: int, jump: int) -> str:
 
 
 def _got_ahead(race: RaceLaps, d: DriverLaps, other: DriverLaps, lap: int) -> str:
-    """How one driver got ahead of another: by the other's stop, or past him."""
-    if _stop_that_cost_the_place(other, lap):
-        return f"got ahead of {other.last}, who had stopped"
-    if stops_known(race):
-        return f"went past {other.last}"
-    return f"got ahead of {other.last}"
+    """How one driver got ahead of another. "Went past" only where the data shows it:
+    neither car near the pits, both cars' stops known, and the race not stopped."""
+    ahead = f"got ahead of {other.last}"
+    if any(first <= lap <= last for first, last in race.red_flag):
+        return ahead
+    lost = _stop_that_cost_the_place(other, lap)
+    if lost and not lost.red_flag:
+        did = "gone through the pit lane" if _passed(lost) else "stopped"
+        return f"{ahead}, who had {did}"
+    if any(s.lap == lap and not s.red_flag and s.through != "field" for s in d.stops):
+        return f"was ahead of {other.last} over the line, in the pit lane"
+    near = any(s.lap in (lap - 1, lap) for x in (d, other) for s in x.stops)
+    known = stops_known(race) and d.stops_listed and other.stops_listed
+    return ahead if near or not known else f"went past {other.last}"
 
 
 def _pair(race: RaceLaps, a: DriverLaps, b: DriverLaps) -> str:
