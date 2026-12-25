@@ -62,6 +62,13 @@ describe("raceLaps", () => {
     expect(race.by.B).toMatchObject({ start: 3, places: [2, 3] });
   });
 
+  it("starts with the first car away when the one on pole never started", () => {
+    // Leclerc at Monaco in 2021
+    const race = raceLaps(replay(1, [car("B", 1, [91], { grid: 2 }), car("C", 2, [92], { grid: 3 }), car("A", 3, [], { grid: 1, status: "Did not start", raceTime: null })]));
+    expect(race.leaders).toEqual(["B", "B"]);
+    expect(race.by.B).toMatchObject({ start: 2 });
+  });
+
   it("keeps a car that never finished lap 1 at its place on the grid", () => {
     const race = raceLaps(replay(2, [car("A", 1, [90, 90]), car("X", 2, [], { status: "Retired" })]));
     expect(race.by.X).toMatchObject({ out: true, laps: 0, places: [2] });

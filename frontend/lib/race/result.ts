@@ -66,6 +66,9 @@ function timeOf(r: RaceResult, winner: RaceResult, ms: number | null): string {
   return `+${((ms - winner.time_millis) / 1000).toFixed(3)}`;
 }
 
+/** Whether a car never started: older results give its fault as its status ("Driveshaft"), so the place says so. */
+const noStart = (r: RaceResult) => r.position_text === "W" && !r.laps;
+
 /** The race with only its start and finish: two places a car, and the seconds between them at the flag. */
 function endsOnly(results: RaceResult[], keys: string[]): RaceLaps {
   const back = Math.max(0, ...results.map((r) => r.grid ?? 0));
@@ -82,7 +85,7 @@ function endsOnly(results: RaceResult[], keys: string[]): RaceLaps {
       start: r.grid ? r.grid : back + ++behind,
       fromPits: r.grid === 0,
       finish: i + 1,
-      status: r.status ?? "",
+      status: noStart(r) ? "Did not start" : (r.status ?? ""),
       laps: 1,
       out: false,
       disqualified: false,
@@ -104,7 +107,7 @@ function endsOnly(results: RaceResult[], keys: string[]): RaceLaps {
     laps: 1,
     cars,
     by: Object.fromEntries(cars.map((c) => [c.code, c])),
-    leaders: [cars.find((c) => c.places[0] === 1)?.code ?? cars[0].code, cars[0].code],
+    leaders: [cars.filter((_, i) => !noStart(results[i])).reduce((a, b) => (b.places[0] < a.places[0] ? b : a), cars[0]).code, cars[0].code],
     pauses: [],
     stops: false,
     control: false,
@@ -148,7 +151,7 @@ export function resultOf(results: RaceResult[], replay: Replay | null): Result |
       href: `/drivers/${r.driver.ref}`,
       team: r.constructor.name.replace(/ F1 Team$/, ""),
       // A car that withdrew before the start has a grid of 0 too
-      start: r.grid == null || (r.grid === 0 && r.position_text === "W" && !r.laps) ? "—" : r.grid === 0 ? "Pits" : String(r.grid),
+      start: r.grid == null || (r.grid === 0 && noStart(r)) ? "—" : r.grid === 0 ? "Pits" : String(r.grid),
       time: timeOf(r, winner, times[i]),
       points: formatPoints(r.points ?? 0),
       last: full ? (driven.length ? formatLapTime(Math.round(Math.min(...driven) * 1000)) : "None") : String(r.laps ?? "—"),

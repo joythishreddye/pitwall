@@ -390,7 +390,9 @@ export function raceLaps(replay: Replay): RaceLaps {
     c.places[0] = i + 1;
     if (c.fromPits) c.start = i + 1;
   });
-  const leaders = [cars.find((c) => c.places[0] === 1)?.code ?? cars[0].code];
+  // The first car away: the one on pole may never have started (Leclerc at Monaco in 2021)
+  const away = cars.filter((c) => !neverStarted(c.status, c.laps)).reduce((a, b) => (b.places[0] < a.places[0] ? b : a), cars[0]);
+  const leaders = [away.code];
   for (let lap = 1; lap <= n; lap++) {
     // Two cars can share a time to the thousandth: the one that was ahead a lap before stays ahead
     const order = cars

@@ -272,7 +272,9 @@ function raw(replay: Replay) {
     if (lap === 0) return by.get(who)!.grid || Infinity; // from the pit lane: behind them all
     return at(who, lap) === undefined ? undefined : 1 + replay.drivers.filter((d) => before(d.last, who, lap)).length;
   };
-  const leader = (lap: number) => replay.drivers.find((d) => place(d.last, lap) === 1)!.last;
+  /** Off the grid, the first car that took part: the one on pole may not have */
+  const away = replay.drivers.filter((d) => d.grid && !(["Did not start", "Withdrew"].includes(d.status) && !d.laptimes.length)).reduce((a, b) => (b.grid < a.grid ? b : a));
+  const leader = (lap: number) => (lap === 0 ? away : replay.drivers.find((d) => place(d.last, lap) === 1)!).last;
   /** Seconds from `a` back to `b`, by the official times at the flag when both drove every lap */
   const gap = (a: string, b: string, lap: number) => {
     const [x, y] = [by.get(a)!, by.get(b)!];
@@ -340,7 +342,7 @@ function checker(replay: Replay) {
   /** [shape, check]: `who` and `lap` are whose line it is, where the text has them */
   const rules: [string, (m: string[], who: string, lap: number) => boolean][] = [
     [`${N} started from the pit lane`, ([a]) => f.by.get(a)!.grid === 0 && f.by.get(a)!.status !== "Withdrew"],
-    [`${N} started first`, ([a]) => f.place(a, 0) === 1],
+    [`${N} started first`, ([a]) => f.leader(0) === a],
     [`${N} started ${P}`, ([a, p]) => f.by.get(a)!.grid === +p],
     [`${N} didn't start`, ([a]) => ["Did not start", "Withdrew"].includes(f.by.get(a)!.status) && !f.by.get(a)!.laptimes.length],
     [`${N} was disqualified after (\\d+) laps?`, ([a, l]) => f.by.get(a)!.status === "Disqualified" && f.by.get(a)!.laptimes.length === +l && !home(a)],

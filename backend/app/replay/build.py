@@ -18,6 +18,8 @@ from datetime import UTC, datetime
 from itertools import accumulate
 from typing import Any
 
+from app.race_status import DID_NOT_START, did_not_start
+
 SOURCES = "Jolpica (CC BY-NC-SA 4.0), OpenF1 (CC BY-NC-SA 4.0)"
 
 # OpenF1's first season. An older race's file has its lap times and stops, from Jolpica,
@@ -127,6 +129,20 @@ class RaceInput:
 _LAPS_DOWN = re.compile(r"\+\d+ Laps?")
 
 
+def _status(result: dict[str, Any]) -> str:
+    """How a car's race ended, in one word for a car laps down and one for a car that
+    never started: before 2023 its fault stood here instead (Leclerc, on pole at Monaco
+    in 2021: "Driveshaft")."""
+    status = result["status"]
+    if _LAPS_DOWN.fullmatch(status):
+        return "Lapped"
+    if did_not_start(
+        {**result, "laps": int(result["laps"]), "position_text": result["positionText"]}
+    ):
+        return status if status in DID_NOT_START else "Did not start"
+    return status
+
+
 def _drivers(inp: RaceInput) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for r in inp.results["Results"]:
@@ -140,7 +156,7 @@ def _drivers(inp: RaceInput) -> dict[str, dict[str, Any]]:
             "number": r["number"],
             "pos": int(r["position"]),
             "grid": int(r["grid"]),
-            "status": "Lapped" if _LAPS_DOWN.fullmatch(r["status"]) else r["status"],
+            "status": _status(r),
             "laps": int(r["laps"]),
             # The official race time in seconds over the car's own laps, penalties
             # included; None when Jolpica gives none (a car that didn't finish)

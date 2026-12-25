@@ -168,14 +168,12 @@ def _movers(race: RaceLaps, at_least: int = 5) -> list[DriverLaps]:
     """The drivers who finished that many places ahead of where they started, the most
     first; a tie keeps the finishing order. A start from the pit lane is behind every
     car on the grid."""
-    started = [d for d in race.drivers if d.place or d.status not in DID_NOT_START]
-    pits = [d for d in started if not d.grid]
-    behind = len(started) - len(pits)
-    start = {d.code: d.grid for d in started if d.grid}
-    start |= {d.code: behind + i for i, d in enumerate(pits, start=1)}
+    start = {d.code: d.grid for d in race.drivers if d.grid}
+    pits = [d.code for d in race.drivers if not d.grid]
+    start |= {code: i for i, code in enumerate(pits, start=len(start) + 1)}
     up = [
         d
-        for d in started
+        for d in race.drivers
         if d.took_flag
         and d.status in ("Finished", "Lapped")
         and start[d.code] - d.finish >= at_least

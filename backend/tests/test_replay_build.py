@@ -19,6 +19,7 @@ from app.replay.build import (
     ReplayDataError,
     _mend_laps,
     _mend_race_times,
+    _status,
     build_replay,
     classify,
     feed_frozen,
@@ -519,6 +520,26 @@ def test_a_disqualification_ahead_doesnt_hide_a_penalty() -> None:
         {"code": "AAA", "crossed": 1, "official": 3, "addedSecs": None},
         {"code": "BBB", "crossed": 2, "official": 2, "addedSecs": 5.0},
     ]
+
+
+@pytest.mark.parametrize(
+    ("status", "text", "laps", "told"),
+    [
+        # On pole at Monaco in 2021, and never on the grid
+        ("Driveshaft", "W", 0, "Did not start"),
+        ("Withdrew", "W", 0, "Withdrew"),
+        ("Did not start", "W", 0, "Did not start"),
+        ("Collision", "R", 0, "Collision"),
+        ("+1 Lap", "12", 52, "Lapped"),
+        # The source calls some cars that broke down withdrawn too
+        ("Withdrew", "W", 30, "Withdrew"),
+    ],
+)
+def test_a_car_that_never_started_is_told_as_one(
+    status: str, text: str, laps: int, told: str
+) -> None:
+    result = {"status": status, "positionText": text, "laps": str(laps)}
+    assert _status(result) == told
 
 
 def _finisher(code: str, pos: int, laps: list[float], time: float) -> dict[str, Any]:
@@ -1260,7 +1281,8 @@ def test_a_second_stoppage_the_builder_doesnt_read_is_missed_too() -> None:
 @pytest.mark.parametrize("status", ["+1 Lap", "+12 Laps", "Lapped"])
 def test_a_lapped_car_has_one_status(status: str) -> None:
     results = copy.deepcopy(_load("jolpica-results"))
-    results["Results"][-1]["status"] = status
+    last = results["Results"][-1]
+    last["status"], last["positionText"] = status, last["position"]
 
     cars = build_replay(_brazil(results=results))["drivers"]
     assert cars[-1]["status"] == "Lapped"

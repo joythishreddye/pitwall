@@ -324,7 +324,7 @@ export function driveLine(race: RaceLaps, car: Car, lap: number): string {
   const leader = race.by[race.leaders[n]];
   const status = pause ? ` ${TOLD[pause.kind]}.` : "";
   if (place === 1) {
-    if (car.places[n - 1] !== 1) {
+    if (race.leaders[n - 1] !== car.code) {
       const from = leadFrom(race, n);
       if (from?.how === "past") return `${car.last} took the lead from ${from.car.last}.${status}`;
       return `${car.last} took the lead${from ? ` when ${from.car.last} ${GAVE_WAY[from.how]}` : ""}.${status}`;
