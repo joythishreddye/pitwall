@@ -103,6 +103,8 @@ export interface RaceLaps {
   pauses: Pause[];
   /** Its stops are known. Nobody's means the source has none, so no car is said to have stopped or not */
   stops: boolean;
+  /** Race control's messages are known. Without them nobody can tell the laps behind a safety car from racing laps */
+  control: boolean;
   /** Only its start and finish are known, nothing between them (endsOnly) */
   ends: boolean;
 }
@@ -312,7 +314,7 @@ export function raceLaps(replay: Replay): RaceLaps {
       cars[i].gaps[n] = d.raceTime - winner.raceTime;
     }
   }
-  return { laps: n, cars, by: Object.fromEntries(cars.map((c) => [c.code, c])), leaders, pauses, stops: drivers.some((d) => d.stops.length > 0), ends: false };
+  return { laps: n, cars, by: Object.fromEntries(cars.map((c) => [c.code, c])), leaders, pauses, stops: drivers.some((d) => d.stops.length > 0), control: replay.rc.length > 0, ends: false };
 }
 
 /** How far `a` is behind `b` at the end of a lap, in seconds (negative when ahead), or null when it can't be said. */

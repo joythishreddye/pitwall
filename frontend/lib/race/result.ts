@@ -84,6 +84,7 @@ function endsOnly(results: RaceResult[], keys: string[]): RaceLaps {
     leaders: [cars.find((c) => c.places[0] === 1)?.code ?? cars[0].code, cars[0].code],
     pauses: [],
     stops: false,
+    control: false,
     ends: true,
   };
 }

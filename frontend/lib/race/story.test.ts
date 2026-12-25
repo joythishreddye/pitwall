@@ -204,6 +204,12 @@ describe("driveLine", () => {
     expect(answersOf(r).map((a) => a.answer).join(" ")).not.toContain("red flag");
   });
 
+  it("says who was faster only when the safety cars are known", () => {
+    const cars = [car("Ames", 1, 1, laps(20)), car("Bell", 2, 2, Array.from({ length: 20 }, () => 90.5))];
+    expect(answer(race(20, cars, [{ kind: "green" }]), "beat")).toContain("Ames was 0.50 seconds a lap faster.");
+    expect(answer(race(20, cars), "beat")).not.toContain("faster");
+  });
+
   it("says a car classified without taking the flag was out", () => {
     const r = race(20, [car("Ames", 1, 1, laps(20)), car("Bell", 2, 2, laps(18, { 1: 5 }), { status: "Lapped" })]);
     expect(r.by.Bell.out).toBe(true);
@@ -363,6 +369,7 @@ function checker(replay: Replay) {
     [`There was no stop`, () => f.winner.stops.length === 0],
     [`${N} didn't stop`, ([a]) => f.by.get(a)!.stops.length === 0],
     [`From lap (\\d+) to lap (\\d+), ${N} was ${S} a lap faster`, ([l, m, a, g]) => {
+      if (!replay.rc.length) return false;
       const b = a === W ? f.second.last : W;
       const clean = Array.from({ length: +m - +l + 1 }, (_, i) => +l + i).filter((x) => !slow(x, a) && !slow(x, b) && !paused(x));
       return near(g, sum(clean.map((x) => f.by.get(b)!.laptimes[x - 1] - f.by.get(a)!.laptimes[x - 1])) / clean.length);

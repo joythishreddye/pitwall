@@ -107,8 +107,12 @@ function lastRun(race: RaceLaps, a: Car, b: Car): number {
   return Math.max(1, Math.min(race.laps - FIGHT_LAPS, Math.max(1, ...stops, ...reds)));
 }
 
-/** How much faster `a` was than `b` a lap, over the clean laps they both ran, or null under five of them. */
+/**
+ * How much faster `a` was than `b` a lap, over the clean laps they both ran, or null under five of them. Null too when a
+ * safety car may have closed the gap and nobody logged it (Bahrain 2022: 1.33 seconds a lap, all of it behind one).
+ */
 export function pace(race: RaceLaps, a: Car, b: Car, from: number, to: number): { perLap: number; from: number; to: number } | null {
+  if (!race.control) return null;
   const clean: number[] = [];
   const took = (c: Car, n: number) => c.clock[n] - c.clock[n - 1];
   const usual = a.clock.slice(1).map((_, i) => took(a, i + 1)).sort((x, y) => x - y)[Math.floor(a.laps / 2)];
