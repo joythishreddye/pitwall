@@ -3,6 +3,7 @@ import { formatDay } from "@/lib/race/day";
 import type { CircuitPath } from "@/lib/constants/circuits";
 import { raceDay } from "@/lib/format";
 import type { RaceDetail } from "@/lib/schemas/races";
+import { cn } from "@/lib/utils";
 import { CircuitMark } from "./circuit-mark";
 
 /** Which race it is: its circuit's outline, its name, where and when, and the way down to the full result. */
@@ -20,7 +21,13 @@ export function RaceBar({ race, circuit, result }: { race: RaceDetail; circuit: 
         <div className="min-w-0">
           <p
             id="race-name"
-            className="truncate font-display text-[24px] leading-[1.05] font-semibold tracking-[-.012em] max-[760px]:text-[21px] max-[370px]:text-[19px]"
+            className={cn(
+              "truncate font-display text-[24px] leading-[1.05] font-semibold tracking-[-.012em]",
+              // "Barcelona-Catalunya Grand Prix" takes a size less to fit a phone whole
+              race.name.length > 26
+                ? "max-[760px]:text-[18px] max-[370px]:text-[17px]"
+                : "max-[760px]:text-[21px] max-[370px]:text-[19px]",
+            )}
           >
             {race.name}
           </p>

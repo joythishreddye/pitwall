@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 // The race page's own look at every width: which race it is, over the flag; no text too small to read; every control big
@@ -86,4 +88,21 @@ test.describe("on a 360 px phone", () => {
   test("every word can be read, every control pressed, and nothing runs past the screen", async ({ page }) => {
     await readable(page);
   });
+});
+
+test("the season's longest race name fits a phone whole", async ({ page }) => {
+  // The saved race under round 16's name. Filled from the file, never fetched: a page route wins over the context's
+  // host guard above, so a fetch here could leave the machine
+  const file = path.join(test.info().project.testDir, "fixtures/api/races-186.json");
+  const saved = JSON.parse(await readFile(file, "utf8"));
+  const json = { ...saved, name: "Bahrain Grand Prix in Malaysia" };
+  await page.route("**/api/v1/races/186", (route) => route.fulfill({ json }));
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/races/186");
+    const name = page.locator("#race-name");
+    await expect(name).toHaveText("Bahrain Grand Prix in Malaysia");
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    expect(await name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  }
 });
