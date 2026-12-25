@@ -126,6 +126,17 @@ describe("raceLaps", () => {
     expect(race.pauses).toMatchObject([{ kind: "red", from: 3, to: 5, minutes: null }]);
   });
 
+  it("doesn't stretch a stoppage over repairs begun after the restart", () => {
+    // Two cars are in for over five minutes on lap 5, once everyone is racing again
+    const raced = [90, 90, 100, 1500, 90, 90];
+    const mended = [90, 90, 100, 1500, 420, 90];
+    const cars = [car("A", 1, raced), car("B", 2, raced), car("C", 3, raced),
+      ...["D", "E"].map((code, i) => car(code, 4 + i, mended, { stops: [{ lap: 3, dur: 1400 }, { lap: 5, dur: 340 }] }))];
+    const race = raceLaps(replay(6, cars, [{ kind: "red", lap: 3, t: 250 }, { kind: "resume", lap: 4, t: 1700 }]));
+    expect(race.pauses).toMatchObject([{ kind: "red", from: 3, to: 5 }]);
+    expect(race.by.D.stops.map((s) => s.lap)).toEqual([5]);
+  });
+
   it("reads one stoppage when half the field waited on one lap and half on the next, and holds each car's gap", () => {
     // The leaders were over the line when the race stopped; the rest a lap down, as at Monaco in 2026
     const cars = [car("A", 1, [90, 90, 90, 1900, 90, 90]), car("B", 2, [91, 90, 90, 1899, 90, 90]), car("C", 3, [135, 136, 1905, 95, 90]), car("D", 4, [136, 136, 1905, 95, 90])];
@@ -287,6 +298,12 @@ describe("the 2026 files", () => {
     expect(race.by.A.stops.map((s) => s.lap)).toEqual([5]);
     expect(race.by.B.gaps.slice(2, 5)).toEqual([null, null, null]);
     expect(race.stops).toBe(true);
+  });
+
+  it("finds it too when the line split the winner's own wait in two", () => {
+    const others = [..."BCDEFGHIJ"].map((code, i) => car(code, i + 2, [91 + i, 800, 90, 90]));
+    const race = raceLaps(replay(4, [car("A", 1, [90, 400, 400, 90]), ...others]));
+    expect(race.pauses).toMatchObject([{ kind: "red", inferred: 2, from: 1, to: 3 }]);
   });
 
   it("says no stop is known when nobody has one", () => {

@@ -5,7 +5,7 @@
  * Canvas and transforms, no React state, like the flag. The markup is the caller's: a field with a "lines" canvas, one
  * [data-car] element per car and a "tag", beside a list whose rows carry data-code.
  */
-import type { Car, RaceLaps } from "./laps";
+import { startPlace, type Car, type RaceLaps } from "./laps";
 import { linePlaces, through } from "./flag";
 import { ordinal, pauseAt } from "./story";
 
@@ -379,7 +379,7 @@ export class Field {
     for (const r of runners) {
       if (small && this.pitch < 14 && r.places[0] % 2 === 0) continue;
       ctx.fillStyle = r.car.code === now ? INK : SOFT;
-      ctx.fillText(String(r.places[0]), 0, this.rowY(r.places[0]));
+      ctx.fillText(r.car.fromPits ? "Pit" : String(startPlace(r.car)), 0, this.rowY(r.places[0]));
     }
   }
 
@@ -426,6 +426,7 @@ export class Field {
     const at = Math.floor(lap);
     // As the lines draw them: at the flag, the official places
     const places = car ? rowPlaces(car) : [];
+    if (car) places[0] = startPlace(car);
     const front = this.runners.filter((r) => r.places[at] <= 3 && r.car.laps >= at).sort((a, b) => a.places[at] - b.places[at]);
     if (race.ends) return;
     this.field.setAttribute("aria-valuenow", String(at));
@@ -441,7 +442,7 @@ export class Field {
     const amount = out
       ? "Out"
       : n === 0
-        ? "On the grid"
+        ? car.fromPits ? "In the pit lane" : "On the grid"
         : car.disqualified && n === car.laps
           ? "Disqualified"
           : (red ?? (gap !== null && gap > 0 ? `+${gap.toFixed(1)} s` : n === race.laps && car.finish === 1 ? "Winner" : "Leading"));

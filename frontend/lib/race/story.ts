@@ -2,7 +2,7 @@
  * What the flag shows and says about a race, by rules on its lap data. Every sentence states what the laps show; none
  * gives a reason, because the data has none.
  */
-import { between, neverStarted, type Car, type Compound, type Pause, type RaceLaps } from "./laps";
+import { between, neverStarted, startPlace, type Car, type Compound, type Pause, type RaceLaps } from "./laps";
 
 /** What the flag draws: one car's place by lap (0 is the start), or the seconds between two cars. */
 export type View =
@@ -274,6 +274,12 @@ export function storyOf(race: RaceLaps): Story {
 
 const TOLD: Record<Pause["kind"], string> = { sc: "The safety car was out", vsc: "The virtual safety car was out", red: "The race was stopped" };
 
+/** With no race control the lap times show a stoppage to within a lap or so. */
+function stoppedHere({ inferred, minutes }: Pause): string {
+  const long = minutes ? ` for about ${minutes} minutes` : "";
+  return inferred ? `The race was stopped around this lap${long && `,${long}`}.` : `The race was stopped${long}.`;
+}
+
 /** One line for the lap under the reader's hand, on one car's race. */
 export function driveLine(race: RaceLaps, car: Car, lap: number): string {
   if (neverStarted(car.status, car.laps)) return `${car.last} didn't start.`;
@@ -288,12 +294,9 @@ export function driveLine(race: RaceLaps, car: Car, lap: number): string {
   if (car.disqualified && n === car.laps) return `${car.last} crossed the line ${ordinal(car.places[n])} and was disqualified.`;
   if (n === car.laps && n < race.laps) return `${car.last} finished ${ordinal(car.finish)}, ${laps(race.laps - n)} down.`;
   const place = car.places[n];
-  const was = car.places[n - 1];
+  const was = n === 1 ? startPlace(car) : car.places[n - 1];
   const pause = pauseAt(race, n, car);
-  if (pause?.kind === "red") {
-    const long = pause.minutes ? ` for about ${pause.minutes} minutes` : "";
-    return `The race was stopped${long}. ${car.last} was ${ordinal(place)}.`;
-  }
+  if (pause?.kind === "red") return `${stoppedHere(pause)} ${car.last} was ${ordinal(place)}.`;
   const stop = car.stops.find((s) => s.lap === n);
   if (stop) return `${car.last} stopped${stop.to ? ` for ${TYRES[stop.to]}` : ""} and was ${ordinal(place)} at the line.`;
   if (car.passes.includes(n)) return `${car.last} went through the pit lane on the same tyres and was ${ordinal(place)} at the line.`;
@@ -305,7 +308,7 @@ export function driveLine(race: RaceLaps, car: Car, lap: number): string {
   const leader = race.by[race.leaders[n]];
   const status = pause ? ` ${TOLD[pause.kind]}.` : "";
   if (place === 1) {
-    if (was !== 1) {
+    if (car.places[n - 1] !== 1) {
       const from = leadFrom(race, n);
       if (from?.how === "past") return `${car.last} took the lead from ${from.car.last}.${status}`;
       return `${car.last} took the lead${from ? ` when ${from.car.last} ${GAVE_WAY[from.how]}` : ""}.${status}`;
@@ -314,10 +317,12 @@ export function driveLine(race: RaceLaps, car: Car, lap: number): string {
     return `${car.last} led${next?.gaps[n] != null ? `, ${s1(next.gaps[n] as number)} ahead of ${next.last}` : ""}.${status}`;
   }
   const behind = gap !== null && leader ? `, ${s1(gap)} behind ${leader.last}` : "";
-  if (was !== undefined && place < was) {
-    const passed = race.cars.filter((c) => c !== car && c.places[n - 1] < was && c.places[n] > place).map((c) => c.last);
+  const pits = n === 1 && car.fromPits;
+  if (pits || (was !== undefined && place < was)) {
+    // Nobody knows the order of the cars in the pit lane
+    const passed = race.cars.filter((c) => c !== car && c.places[n - 1] < car.places[n - 1] && c.places[n] > place && !(pits && c.fromPits)).map((c) => c.last);
     const who = passed.length && passed.length <= 3 ? ` Ahead of ${list(passed)} now.` : "";
-    return `Up from ${ordinal(was)} to ${ordinal(place)}${behind}.${who}`;
+    return `${pits ? "From the pit lane" : `Up from ${ordinal(was)}`} to ${ordinal(place)}${behind}.${who}`;
   }
   if (was !== undefined && place > was) return `Down from ${ordinal(was)} to ${ordinal(place)}${behind}.${status}`;
   return `${car.last} was ${ordinal(place)}${behind}.${status}`;
@@ -326,7 +331,7 @@ export function driveLine(race: RaceLaps, car: Car, lap: number): string {
 /** One line for the lap under the reader's hand, on the gap between two cars. */
 export function gapLine(race: RaceLaps, a: Car, b: Car, lap: number): string {
   const pause = pauseAt(race, lap, a, b);
-  if (pause?.kind === "red") return `The race was stopped${pause.minutes ? ` for about ${pause.minutes} minutes` : ""}.`;
+  if (pause?.kind === "red") return stoppedHere(pause);
   const g = between(b, a, lap);
   if (g === null) return `Lap ${lap}.`;
   const [front, back] = g >= 0 ? [a, b] : [b, a];

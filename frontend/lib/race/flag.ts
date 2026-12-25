@@ -6,7 +6,7 @@
  * Plain canvas and transforms, no React state: the hand has to be followed on every frame. The markup is the caller's;
  * the parts are found by their data-f names (see FlagParts).
  */
-import { between, type Car, type RaceLaps } from "./laps";
+import { between, startPlace, type Car, type RaceLaps } from "./laps";
 import { ordinal, pauseAt, type Mark, type View } from "./story";
 
 export interface FlagOptions {
@@ -366,7 +366,7 @@ export class Flag {
       parts["right-caption"].textContent = "Lap";
     } else {
       const places = linePlaces(a);
-      writePlace(parts["left-number"], places[low]);
+      writePlace(parts["left-number"], low === 0 ? startPlace(a) : places[low]);
       writePlace(parts["right-number"], places[high]);
       parts["left-caption"].textContent = low === 0 ? "Start" : `Lap ${low}`;
       parts["right-caption"].textContent = race.ends ? "Finish" : a.out && high === a.laps ? `Out, lap ${high}` : high === a.laps ? (a.disqualified ? "Disqualified" : "Finish") : `Lap ${high}`;
@@ -384,7 +384,7 @@ export class Flag {
     const s = this.star;
     if (race.ends) {
       const places = linePlaces(a);
-      s.setAttribute("aria-label", `${a.last} started ${a.fromPits ? "from the pit lane" : ordinal(places[0])} and finished ${ordinal(places[1])}`);
+      s.setAttribute("aria-label", `${a.last} started ${a.fromPits ? "from the pit lane" : ordinal(startPlace(a))} and finished ${ordinal(places[1])}`);
       return;
     }
     s.setAttribute("aria-valuemin", String(low));
@@ -871,9 +871,10 @@ export class Flag {
         : a.out && n === a.laps ? "Out"
         : a.disqualified && n === a.laps ? "Disqualified"
         : red ?? (g !== null && g > 0 ? `+${g.toFixed(3)} s` : n === race.laps && a.finish === 1 ? "Winner" : "Leading");
-      parts["reading-value"].textContent = ordinal(places[n]);
+      const place = ordinal(n === 0 ? startPlace(a) : places[n]);
+      parts["reading-value"].textContent = place;
       parts["reading-amount"].textContent = amount;
-      spoken = `${n === 0 ? "Start" : `Lap ${n} of ${race.laps}`}. ${a.last} was ${ordinal(places[n])}${g !== null && g > 0 && !red ? `, ${g.toFixed(3)} seconds behind the leader` : red ? `. ${red}` : ""}.`;
+      spoken = `${n === 0 ? "Start" : `Lap ${n} of ${race.laps}`}. ${a.last} was ${place}${g !== null && g > 0 && !red ? `, ${g.toFixed(3)} seconds behind the leader` : red ? `. ${red}` : ""}.`;
     }
     if (!race.ends) {
       star.setAttribute("aria-valuenow", String(n));

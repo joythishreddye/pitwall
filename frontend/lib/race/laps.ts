@@ -148,8 +148,8 @@ const median = (v: number[]) => {
 };
 
 /**
- * When the race stood still, from the lap times alone: 2018 to 2022 have no race control messages. The winner was on a lap
- * of over ten minutes, and five minutes into it so was nearly every car, whichever lap that was for it: a leader over the
+ * When the race stood still, from the lap times alone: 2018 to 2022 have no race control messages. A car was on a lap of
+ * over ten minutes, and five minutes into it so was nearly every other, whichever lap that was for it: a leader over the
  * line can be a lap further on than the rest. All 13 red flags of 2023 to 2026 show like that, and nothing else does.
  */
 function stoodStill(replay: Replay): Pause[] {
@@ -158,15 +158,21 @@ function stoodStill(replay: Replay): Pause[] {
     return d.laptimes.map((t, i) => ({ lap: i + 1, start: at, end: (at += t), long: t > STOOD_STILL_S, stops: d.stops }));
   });
   const [winner = []] = runs.filter((r) => r.length >= replay.laps).sort((a, b) => a[a.length - 1].end - b[b.length - 1].end);
-  return winner.filter((x) => x.long).flatMap((x): Pause[] => {
+  // The winner's own laps first, then anyone's: the line crosses the pit lane, and can split one car's wait in two
+  const others = runs.filter((r) => r !== winner).flat().sort((a, b) => a.start - b.start);
+  const found: { start: number; end: number }[] = [];
+  return [...winner, ...others].filter((x) => x.long).flatMap((x): Pause[] => {
     const now = x.start + RED_STOP_S;
+    // Once the winner is home, a long lap is a car's own repair
+    if (found.some((f) => x.start < f.end && f.start < x.end) || now >= winner[winner.length - 1].end) return [];
     const running = runs.flatMap((r) => r.filter((y) => y.start <= now && now < y.end));
     const waiting = running.filter((y) => y.long);
     if (waiting.length < NEARLY_ALL * running.length) return [];
+    found.push(x);
     const lap = Math.max(...waiting.map((y) => y.lap)); // the leader's
     const stood = waiting.map((y) => Math.max(...y.stops.map((s) => (Math.abs(s.lap - y.lap) <= 1 ? (s.dur ?? 0) : 0)))).filter((s) => s > RED_STOP_S);
     return [{ kind: "red", inferred: lap, at: x.start, from: Math.max(1, lap - 1), to: Math.min(lap + 1, replay.laps), minutes: stood.length ? Math.round(median(stood) / 60) : null }];
-  });
+  }).sort((a, b) => a.from - b.from);
 }
 
 /** When the winner on the road finished, in seconds from lights out. */
@@ -190,8 +196,10 @@ function pausesOf(replay: Replay): Pause[] {
       const lap = lapOf(e);
       if (e.kind === "red") {
         // The restart comes the lap after the last one that cars stood still on: the leaders can be a lap further on than
-        // the rest (Zandvoort 2023). One car alone was in for a repair
-        const waited = (n: number) => replay.drivers.filter((d) => d.laptimes[n - 1] > RED_STOP_S).length > 1;
+        // the rest (Zandvoort 2023). One car alone was in for a repair, and so was any that began its lap after the restart
+        const again = replay.rc.find((x) => x.kind === "resume" && x.t > e.t)?.t ?? Infinity;
+        const began = (d: ReplayDriver, n: number) => d.laptimes.slice(0, n - 1).reduce((a, b) => a + b, 0);
+        const waited = (n: number) => replay.drivers.filter((d) => d.laptimes[n - 1] > RED_STOP_S && began(d, n) < again).length > 1;
         // Australia 2023 was stopped on lap 55 and again on 57: the second one's laps are its own
         const next = replay.rc.find((x) => x.kind === "red" && x.t > e.t && lapOf(x) > lap);
         const long = [lap + 2, lap + 1].find((n) => n <= replay.laps && (!next || n < lapOf(next)) && waited(n)) ?? lap;
@@ -234,6 +242,12 @@ function pausesOf(replay: Replay): Pause[] {
 
 /** Whether a car was entered and took no part in the race. The results call some cars that broke down "Withdrew" too. */
 export const neverStarted = (status: string, laps: number) => laps === 0 && (status === "Did not start" || status === "Withdrew");
+
+/**
+ * Where a car started, as it's told: its official place on the grid. That has gaps when cars start from the pit lane
+ * (Verstappen was 14th of 19 at Spa in 2022), while its line starts on the places without them.
+ */
+export const startPlace = (car: Car) => (car.fromPits ? car.places[0] : car.start);
 
 /** 0 when the file counts a new set of tyres from the lap of the stop itself, 1 when from the lap after. */
 function tyresFrom(replay: Replay): 0 | 1 {

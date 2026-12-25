@@ -225,6 +225,42 @@ def _stints(inp: RaceInput, drivers: dict[str, dict[str, Any]]) -> None:
         )
 
 
+# A finisher's penalties add up to less than this
+_MAX_PENALTY_S = 600
+
+
+def _whole_hours(drivers: list[dict[str, Any]]) -> None:
+    """Put back the hours the source drops from a lap that took longer than one: at
+    Suzuka in 2022 the field waited two hours on lap 3, stored as 9:13. The official
+    race time has them, so every finisher's laps add up to whole hours less than it.
+    They go on each car's lap at that moment, the winner's longest, and on its stay in
+    the pits.
+    """
+    short = [
+        d["raceTime"] - sum(d["laptimes"])
+        for d in drivers
+        if d["raceTime"] and len(d["laptimes"]) == d["laps"]
+    ]
+    hours = round(min(short, default=0) / 3600)
+    if hours < 1 or any(not -1 < s - hours * 3600 < _MAX_PENALTY_S for s in short):
+        return
+    winner = min(drivers, key=lambda d: d["pos"])["laptimes"]
+    n = winner.index(max(winner))
+    waiting = sum(winner[:n]) + winner[n] / 2
+    for d in drivers:
+        end = 0.0
+        for i, lap in enumerate(d["laptimes"]):
+            start, end = end, end + lap
+            if start <= waiting < end:
+                d["laptimes"][i] = round(lap + hours * 3600, 3)
+                # A stop's lap is the one the car came in on: the line can come after it
+                stays = [s for s in d["stops"] if s["dur"] and s["lap"] in (i, i + 1)]
+                if stays:
+                    stay = max(stays, key=lambda s: s["dur"])
+                    stay["dur"] = round(stay["dur"] + hours * 3600, 3)
+                break
+
+
 # A stop longer than this happened under a red flag, with the cars stopped
 _MAX_STOP_S = 60
 
@@ -567,6 +603,7 @@ def build_replay(inp: RaceInput) -> dict[str, Any]:
     drivers = _drivers(inp)
     laps = _lap_times(inp, drivers)
     _stops(inp, drivers)
+    _whole_hours(list(drivers.values()))
     _stints(inp, drivers)
     t0, how = lights_out(inp, drivers)
     ordered = sorted(drivers.values(), key=lambda d: d["pos"])

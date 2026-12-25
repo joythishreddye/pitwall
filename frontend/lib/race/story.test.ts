@@ -204,6 +204,16 @@ describe("driveLine", () => {
     expect(answersOf(r).map((a) => a.answer).join(" ")).not.toContain("red flag");
   });
 
+  it("tells a start by the official grid, gaps and all, and one from the pit lane as that", () => {
+    // Third on the grid's empty: two cars start from the pit lane
+    const r = race(20, [car("Ames", 1, 4, laps(20)), car("Bell", 2, 1, laps(20, { 1: 1 })), car("Cole", 3, 0, laps(20, { 1: 2 })), car("Dunn", 4, 2, laps(20, { 1: 3 })), car("Eady", 5, 0, laps(20, { 1: 4 }))]);
+    expect(r.by.Ames.places[0]).toBe(3);
+    expect(driveLine(r, r.by.Ames, 0)).toBe("Ames started 4th. Bell started first.");
+    expect(driveLine(r, r.by.Dunn, 1)).toBe("Down from 2nd to 4th, 3.0 seconds behind Ames.");
+    expect(driveLine(r, r.by.Cole, 1)).toBe("From the pit lane to 3rd, 2.0 seconds behind Ames. Ahead of Dunn now.");
+    expect(driveLine(r, r.by.Eady, 1)).toBe("From the pit lane to 5th, 4.0 seconds behind Ames.");
+  });
+
   it("says a race that ended under a red flag didn't start again", () => {
     const cars = [car("Ames", 1, 1, laps(20)), car("Bell", 2, 2, laps(20, { 1: 1 }))];
     // Stopped a lap after the last one that counts, 20 laps of 90 seconds in
@@ -252,12 +262,12 @@ function raw(replay: Replay) {
   const at = (who: string, lap: number) => (lap < (clock.get(who)?.length ?? 0) ? clock.get(who)![lap] : undefined);
   /** Is `a` ahead of `b` after this lap? With the same time to the thousandth, whoever was ahead before still is. */
   const before = (a: string, b: string, lap: number): boolean => {
-    if (lap === 0) return by.get(a)!.grid < by.get(b)!.grid;
+    if (lap === 0) return (by.get(a)!.grid || Infinity) < (by.get(b)!.grid || Infinity);
     const ms = Math.round(((at(a, lap) ?? Infinity) - at(b, lap)!) * 1000);
     return ms === 0 ? a !== b && before(a, b, lap - 1) : ms < 0;
   };
   const place = (who: string, lap: number) => {
-    if (lap === 0) return by.get(who)!.grid;
+    if (lap === 0) return by.get(who)!.grid || Infinity; // from the pit lane: behind them all
     return at(who, lap) === undefined ? undefined : 1 + replay.drivers.filter((d) => before(d.last, who, lap)).length;
   };
   const leader = (lap: number) => replay.drivers.find((d) => place(d.last, lap) === 1)!.last;
@@ -303,6 +313,8 @@ function checker(replay: Replay) {
   const home = (who: string) => f.by.get(who)!.laptimes.length > 0 && at_(who) >= Math.min(...[...f.by.values()].filter((d) => d.laptimes.length === n).map((d) => at_(d.last))) - 1e-3;
   const at_ = (who: string) => f.at(who, f.by.get(who)!.laptimes.length)!;
   const redLap = (lap: number) => replay.rc.some((e) => e.kind === "red" && lap >= e.lap! && lap <= e.lap! + 3);
+  /** With no race control: the winner took over ten minutes on this lap, or on one beside it */
+  const stoodOn = (lap: number) => !replay.rc.length && [lap - 1, lap, lap + 1].some((l) => f.winner.laptimes[l - 1] > 600);
   const lost = (who: string, lap: number, how: string) => (how === "was out" ? f.by.get(who)!.laptimes.length < lap : how === "went through the pit lane" ? through(who, lap) || through(who, lap - 1) : f.stopped(who, lap) || f.stopped(who, lap - 1));
   const W = f.winner.last;
   const onlyUnderRed = (who: string) => {
@@ -322,8 +334,11 @@ function checker(replay: Replay) {
     [`${N} won by ${S} from ${N}`, ([a, g, b]) => a === W && b === f.second.last && near(g, f.gap(W, b, n))],
     [`${N} was out after (\\d+) laps?`, ([a, l]) => f.by.get(a)!.status !== "Disqualified" && f.by.get(a)!.laptimes.length === +l && !home(a)],
     [`${N} crossed the line ${P} and was disqualified`, ([a, p]) => f.by.get(a)!.status === "Disqualified" && f.place(a, f.by.get(a)!.laptimes.length) === +p && home(a)],
-    [`${N} was out on the first lap`, ([a]) => f.by.get(a)!.status === "Retired" && f.by.get(a)!.laptimes.length === 0],
+    [`${N} was out on the first lap`, ([a]) => !["Did not start", "Withdrew", "Disqualified", "Finished", "Lapped"].includes(f.by.get(a)!.status) && f.by.get(a)!.laptimes.length === 0],
     [`The race was stopped for about (\\d+) minutes`, ([m], who, lap) => (redLap(lap) || who.split("/").some((x) => f.by.get(x)!.laptimes[lap - 1] > 300)) && f.by.get(W)!.stops.some((s) => Math.abs((s.dur ?? 0) / 60 - +m) < 1)],
+    [`The race was stopped around this lap(?:, for about (\\d+) minutes)?`, ([m], _, lap) => stoodOn(lap) && (!m || f.by.get(W)!.stops.some((s) => Math.abs((s.dur ?? 0) / 60 - +m) < 1.5))],
+    [`Around laps? ([\\d, and]+), when nearly every car took over ten minutes for a lap`, ([v]) => v.split(/, | and /).every((l) => stoodOn(+l))],
+    [`From the pit lane to ${P}(?:, ${S} behind ${N})?`, ([p, g, b], who, lap) => lap === 1 && f.by.get(who)!.grid === 0 && f.place(who, 1) === +p && (!g || (f.leader(1) === b && near(g, f.gap(b, who, 1))))],
     [`${N} finished ${P}(?:, (\\d+) laps? down)?`, ([a, p, d]) => f.by.get(a)!.pos === +p && n - f.by.get(a)!.laptimes.length === +(d ?? 0) && home(a)],
     [`${N} won by ${S}`, ([a, g]) => a === W && near(g, f.gap(W, f.second.last, n))],
     [`${N} went through the pit lane on the same tyres(?: and was ${P} at the line)?`, ([a, p], _, lap) => through(a, lap) && (!p || f.place(a, lap) === +p)],
@@ -370,8 +385,8 @@ function checker(replay: Replay) {
     [`The stop on lap (\\d+) cost places, down to ${P}`, ([l, p], who) => f.stopped(who, +l) && f.place(who, +l - 1)! < +p && [0, 1, 2].some((i) => f.place(who, +l + i) === +p)],
     [`The best place on the way was ${P}, on lap (\\d+)`, ([p, l], who) => f.place(who, +l) === +p && f.by.get(who)!.laptimes.every((_, i) => f.place(who, i + 1)! >= +p)],
     [`The finish was ${P}`, ([p], who) => f.by.get(who)!.pos === +p],
-    [`Both last stopped on lap (\\d+)(, before the red flag)?(?:, and ${N} was ${S} (ahead of|behind) ${N} a lap later)?`, ([l, red, a, g, how, b]) => [W, f.second.last].every((x) => isLast(x, +l, !!red)) && (!a || near(g, how === "behind" ? f.gap(b, a, +l + 1) : f.gap(a, b, +l + 1)))],
-    [`${N} last stopped on lap (\\d+)(, before the red flag)?(?:, for (\\w+) tyres)?(?:, and was ${S} (ahead of|behind) ${N} a lap later)?`, ([a, l, red, t, g, how, b]) => isLast(a, +l, !!red) && changed(a, +l, t) && (!g || near(g, how === "behind" ? f.gap(b, a, +l + 1) : f.gap(a, b, +l + 1)))],
+    [`Both last stopped on lap (\\d+)(, before (?:the red flag|the race was stopped))?(?:, and ${N} was ${S} (ahead of|behind) ${N} a lap later)?`, ([l, red, a, g, how, b]) => [W, f.second.last].every((x) => isLast(x, +l, !!red)) && (!a || near(g, how === "behind" ? f.gap(b, a, +l + 1) : f.gap(a, b, +l + 1)))],
+    [`${N} last stopped on lap (\\d+)(, before (?:the red flag|the race was stopped))?(?:, for (\\w+) tyres)?(?:, and was ${S} (ahead of|behind) ${N} a lap later)?`, ([a, l, red, t, g, how, b]) => isLast(a, +l, !!red) && changed(a, +l, t) && (!g || near(g, how === "behind" ? f.gap(b, a, +l + 1) : f.gap(a, b, +l + 1)))],
     [`${N} changed tyres only under the red flag`, ([a]) => onlyUnderRed(a)],
     [`The tyres were changed only under the red flag`, () => onlyUnderRed(W)],
     [`There was no stop`, () => f.winner.stops.length === 0],
@@ -409,7 +424,7 @@ function checker(replay: Replay) {
   }
   function isLast(who: string, lap: number, beforeRed: boolean) {
     const later = f.by.get(who)!.stops.filter((s) => s.lap > lap);
-    return f.stopped(who, lap) && later.every((s) => redLap(s.lap) || through(who, s.lap)) && beforeRed === replay.rc.some((e) => e.kind === "red" && e.lap! >= lap);
+    return f.stopped(who, lap) && later.every((s) => redLap(s.lap) || stoodOn(s.lap) || through(who, s.lap)) && beforeRed === (replay.rc.length ? replay.rc.some((e) => e.kind === "red" && e.lap! >= lap) : f.winner.laptimes.some((s, i) => s > 600 && i + 1 >= lap));
   }
   const shapes = rules.map(([shape, ok]) => [new RegExp(`^(?:${shape})$`, "u"), ok] as const);
 

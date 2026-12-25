@@ -711,6 +711,20 @@ def test_lap_times_alone_show_when_the_race_was_stopped() -> None:
     )
 
 
+def test_a_stoppage_shows_when_the_line_split_the_winners_wait_in_two() -> None:
+    others = [
+        _car(code * 3, i, [89.0 + i, 800.0, 90.0, 90.0])
+        for i, code in enumerate("BCDEFGHIJ", start=2)
+    ]
+    race = digest(_race([_car("AAA", 1, [90.0, 400.0, 400.0, 90.0]), *others]))
+    assert race.red_flag == [(1, 3)]
+
+
+def test_long_repairs_after_the_winner_is_home_are_no_stoppage() -> None:
+    cars = [_car("AAA", 1, [90.0] * 3), _car("BBB", 2, [91.0, 900.0])]
+    assert digest(_race([*cars, _car("CCC", 3, [92.0, 950.0])])).red_flag == []
+
+
 @pytest.mark.parametrize("rc", [[], [_rc("red", 3), _rc("resume", 5)]])
 def test_a_quick_stop_right_after_the_restart_is_a_pit_stop(rc: list) -> None:
     stops = [{"lap": 3, "dur": 1800.0}, {"lap": 5, "dur": 22.0}]

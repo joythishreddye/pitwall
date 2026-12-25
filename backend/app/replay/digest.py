@@ -12,6 +12,7 @@ import statistics
 from collections.abc import Callable
 from functools import lru_cache, partial
 from itertools import accumulate, pairwise
+from operator import itemgetter
 from pathlib import Path
 from typing import Any
 
@@ -186,26 +187,32 @@ _NEARLY_ALL = 0.9
 
 def _stood_still(drivers: list[dict[str, Any]], laps: int) -> list[tuple[int, int]]:
     """The stoppages of a race whose race control nobody kept, as its lap times show
-    them: the winner was on a lap of over ten minutes, and five minutes into it so was
-    nearly every car, whichever lap that was for it. The laps around the leader's, since
-    when the race was stopped and when it ran again isn't known closer than that. All 13
-    red flags of 2023 to 2026 show like that, and nothing else does."""
+    them: a car was on a lap of over ten minutes, and five minutes into it so was nearly
+    every other, whichever lap that was for it. The laps around the leader's, since when
+    the race was stopped and when it ran again isn't known closer than that. All 13 red
+    flags of 2023 to 2026 show like that, and nothing else does."""
     runs = []  # each car's laps: (lap, its start, its end), in seconds from lights out
     for d in drivers:
         ends = [0.0, *accumulate(d["laptimes"])]
         runs.append([(n, *ab) for n, ab in enumerate(pairwise(ends), start=1)])
     winner = min((r for r in runs if len(r) >= laps), key=lambda r: r[-1][2])
-    out = []
-    for _, start, end in winner:
-        if end - start <= _STOOD_STILL_S:
-            continue
+    # The winner's own laps first, then anyone's: the line crosses the pit lane, and can
+    # split one car's wait in two
+    rest = (lap for r in runs if r is not winner for lap in r)
+    out, found = [], []
+    for _, start, end in [*winner, *sorted(rest, key=itemgetter(1))]:
         now = start + _RED_FLAG_STOP_S
+        seen = any(start < b and a < end for a, b in found)
+        # Once the winner is home, a long lap is a car's own repair
+        if seen or end - start <= _STOOD_STILL_S or now >= winner[-1][2]:
+            continue
         running = [lap for r in runs for lap in r if lap[1] <= now < lap[2]]
         waiting = [n for n, a, b in running if b - a > _STOOD_STILL_S]
         if len(waiting) >= _NEARLY_ALL * len(running):
             lead = max(waiting)
+            found.append((start, end))
             out.append((max(1, lead - 1), min(lead + 1, laps)))
-    return out
+    return sorted(out)
 
 
 def _laps_without_gaps(
