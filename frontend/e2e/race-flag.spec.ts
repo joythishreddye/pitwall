@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // The race page's flag: it opens on the race's story, worked out from its lap file, and a pointer, a finger or the arrow
@@ -59,6 +61,25 @@ test("the arrow keys drive the car a lap at a time, and the lap is told in words
   await expect(line(page)).toHaveText("Antonelli started 19th. Gasly started first.");
   await page.keyboard.press("End");
   await expect(flag(page)).toHaveAttribute("aria-valuenow", "53");
+});
+
+test("a stoppage reads as a red flag and then a restart, and one that ended the race never as a restart", async ({ page }) => {
+  // Monza was stopped on lap 3; here it's also stopped for good a lap after the last one that counts
+  const file = path.join(test.info().project.testDir, "../public/replays/2026/13.json");
+  const laps = JSON.parse(await readFile(file, "utf8"));
+  const end = laps.rc.findIndex((e: { kind: string }) => e.kind === "chequered");
+  const { t } = laps.rc[end];
+  const rc = [...laps.rc.slice(0, end), { kind: "red", lap: 54, t: t + 60, msg: "" }, { ...laps.rc[end], t: t + 900 }];
+  await page.route("**/replays/2026/13.json", (route) => route.fulfill({ json: { ...laps, rc } }));
+  await monza(page);
+  await flag(page).focus();
+  const says = (words: RegExp) => expect(flag(page)).toHaveAttribute("aria-valuetext", words);
+  await says(/^Lap 53 of 53\..* Red flag\.$/);
+  await page.keyboard.press("Home");
+  for (const word of [/^Start/, /^Lap 1 /, /^Lap 2 /, /^Lap 3 of 53\..* Red flag\.$/, /^Lap 4 of 53\..* Red flag\.$/, /^Lap 5 of 53\..* Restart\.$/]) {
+    await says(word);
+    await page.keyboard.press("ArrowRight");
+  }
 });
 
 test("the car goes where the pointer is", async ({ page }) => {
