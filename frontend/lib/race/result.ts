@@ -67,6 +67,7 @@ function endsOnly(results: RaceResult[], keys: string[]): RaceLaps {
       status: r.status ?? "",
       laps: 1,
       out: false,
+      disqualified: false,
       places: [],
       gaps: [null, ms != null && winner.time_millis != null && level ? (ms - winner.time_millis) / 1000 : null],
       clock: [0, ms == null ? 0 : ms / 1000],

@@ -1,10 +1,15 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { raceLaps, type Replay, type ReplayDriver, type ReplayEvent } from "./laps";
 import { answersOf, driveLine, gapLine, ordinal, storyOf, tookLead } from "./story";
 
-const file = (round: number) =>
-  JSON.parse(readFileSync(new URL(`../../public/replays/2026/${String(round).padStart(2, "0")}.json`, import.meta.url), "utf8")) as Replay;
+const replays = new URL("../../public/replays/", import.meta.url);
+const read = (name: string) => JSON.parse(readFileSync(new URL(name, replays), "utf8"));
+const file = (round: number, season = 2026) => read(`${season}/${String(round).padStart(2, "0")}.json`) as Replay;
+/** Every race with a lap file: its season and round. */
+const RACES = readdirSync(replays)
+  .filter((name) => /^\d{4}$/.test(name))
+  .flatMap((season) => (read(`${season}/index.json`).rounds as number[]).map((round) => [Number(season), round] as const));
 
 /** `n` laps of 90 seconds, with the seconds added on some of them. */
 const laps = (n: number, added: Record<number, number> = {}) => Array.from({ length: n }, (_, i) => 90 + (added[i + 1] ?? 0));
@@ -247,8 +252,11 @@ function checker(replay: Replay) {
   const through = (who: string, lap: number) => {
     const { stops, stints } = f.by.get(who)!;
     const i = stops.findIndex((s) => s.lap === lap);
-    if (i < 0 || stints.length !== stops.length + 1) return false;
-    const [a, b] = [stints[i], stints[i + 1]];
+    if (i < 0) return false;
+    // Without that extra set, the one whose first lap is this stop's
+    const k = stints.length === stops.length + 1 ? i + 1 : stints.findIndex((x) => x[0] === lap);
+    if (k < 1) return false;
+    const [a, b] = [stints[k - 1], stints[k]];
     return a[2] === b[2] && b[3] > 0 && Math.abs(b[3] - a[3] - (a[1] - a[0] + 1)) <= 1;
   };
   const forGood = (who: string, lap: number) => {
@@ -266,6 +274,7 @@ function checker(replay: Replay) {
     [`${N} started ${P}`, ([a, p]) => f.by.get(a)!.grid === +p],
     [`${N} didn't start`, ([a]) => f.by.get(a)!.status === "Did not start"],
     [`${N} was out after (\\d+) laps?`, ([a, l]) => f.by.get(a)!.status === "Retired" && f.by.get(a)!.laptimes.length === +l],
+    [`${N} crossed the line ${P} and was disqualified`, ([a, p]) => f.by.get(a)!.status === "Disqualified" && f.place(a, f.by.get(a)!.laptimes.length) === +p && f.by.get(a)!.laptimes.length >= n - 5],
     [`${N} was out on the first lap`, ([a]) => f.by.get(a)!.status === "Retired" && f.by.get(a)!.laptimes.length === 0],
     [`The race was stopped for about (\\d+) minutes`, ([m], _, lap) => redLap(lap) && f.by.get(W)!.stops.some((s) => Math.abs((s.dur ?? 0) / 60 - +m) < 1)],
     [`${N} finished ${P}(?:, (\\d+) laps? down)?`, ([a, p, d]) => f.by.get(a)!.pos === +p && n - f.by.get(a)!.laptimes.length === +(d ?? 0)],
@@ -354,12 +363,11 @@ function checker(replay: Replay) {
     });
 }
 
-describe("every sentence about the 2026 races", () => {
-  const rounds = Array.from({ length: 23 }, (_, i) => i + 1);
+describe("every sentence about every race with a lap file", () => {
   const BAD = /undefined|NaN|null|--|-0\.0|Infinity|\b(he|she|his|her|him)\b| {2}|\.\./;
 
-  it.each(rounds)("round %i holds up against the file's own lap times", (round) => {
-    const replay = file(round);
+  it.each(RACES)("%i, round %i holds up against the file's own lap times", (season, round) => {
+    const replay = file(round, season);
     const r = raceLaps(replay);
     const check = checker(replay);
     const wrong: string[] = [];

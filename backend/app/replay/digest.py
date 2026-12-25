@@ -201,7 +201,10 @@ def _stops(driver: dict[str, Any], reds: list[tuple[int, int]]) -> list[Stop]:
             old, new = stints[i], stints[i + 1]
         else:
             # A stint may be stored as starting on the stop's lap or the one after
-            old = next((s for s in stints if s[0] <= max(1, lap - 1) <= s[1]), None)
+            # A lap may be in two stints: the later one is what the car came in on
+            old = next(
+                (s for s in reversed(stints) if s[0] <= max(1, lap - 1) <= s[1]), None
+            )
             new = next((s for s in stints if s[0] <= lap + 1 <= s[1]), None)
         long = (stop["dur"] or 0) > _RED_FLAG_STOP_S
         out.append(

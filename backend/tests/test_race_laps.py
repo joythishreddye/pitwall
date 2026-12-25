@@ -27,7 +27,11 @@ from app.replay.facts import (
 
 FIXTURES = Path(__file__).parent / "fixtures" / "replay"
 SCRIPT = Path(__file__).parents[1] / "scripts" / "write_race_laps.py"
-STORED = sorted((DATA_DIR / "2026").glob("*.json"))
+STORED = sorted(DATA_DIR.glob("*/*.json"))
+
+
+def _which(path: Path) -> str:
+    return f"{path.parent.name}-{path.stem}"
 
 
 @pytest.fixture(scope="module")
@@ -306,12 +310,12 @@ def test_a_file_that_cant_be_read_gives_none(tmp_path: Path) -> None:
     assert load_race_laps(2026, 1, tmp_path) is None
 
 
-@pytest.mark.parametrize("path", STORED, ids=lambda p: p.stem)
+@pytest.mark.parametrize("path", STORED, ids=_which)
 def test_every_stored_race_reads_and_its_facts_fit(path: Path) -> None:
-    race = load_race_laps(2026, int(path.stem))
+    race = load_race_laps(int(path.parent.name), int(path.stem))
 
     assert race is not None
-    assert (race.season, race.round) == (2026, int(path.stem))
+    assert _which(path) == f"{race.season}-{race.round}"
     # The longest: three drivers in words, the last of them the furthest back
     for question in ("", " ".join(d.code for d in race.drivers[-3:])):
         text = race_facts(race, question)
@@ -319,8 +323,15 @@ def test_every_stored_race_reads_and_its_facts_fit(path: Path) -> None:
         assert all(d.last in text for d in race.drivers)
 
 
-def test_the_2026_season_is_stored() -> None:
-    assert len(STORED) == 23
+def test_every_race_with_a_replay_file_has_its_lap_facts() -> None:
+    replays = Path(__file__).parents[2] / "frontend" / "public" / "replays"
+    published = {
+        f"{season.parent.name}-{n}"
+        for season in replays.glob("*/index.json")
+        for n in json.loads(season.read_text())["rounds"]
+    }
+
+    assert published == {_which(p) for p in STORED}
 
 
 # ── The facts as text ────────────────────────────────────────────────────────
@@ -366,6 +377,16 @@ def test_a_named_drivers_race_is_told_in_words() -> None:
     assert "5th on lap 10, 4.1 s off the lead;" in told
     assert _line(text, "- Russell").endswith("3.9 s behind the winner; no pit stop")
     assert "George Russell's race" not in text
+
+
+def test_a_disqualified_car_is_told_where_it_crossed_the_line() -> None:
+    # China 2025: the official result credits Leclerc with no laps at all
+    text = race_facts(load_race_laps(2025, 2), "What happened to Leclerc?")
+
+    assert (
+        "Charles Leclerc's race: started 6th, crossed the line 5th, then was "
+        "disqualified." in text
+    )
 
 
 def test_a_lead_lost_for_good_is_said() -> None:
@@ -439,9 +460,9 @@ def test_the_same_set_of_tyres(old: list | None, new: list, same: bool) -> None:
     assert _same_set(old, new) is same
 
 
-@pytest.mark.parametrize("path", STORED, ids=lambda p: p.stem)
+@pytest.mark.parametrize("path", STORED, ids=_which)
 def test_a_stop_is_a_red_flags_only_when_the_race_was_stopped(path: Path) -> None:
-    race = load_race_laps(2026, int(path.stem))
+    race = load_race_laps(int(path.parent.name), int(path.stem))
 
     for d in race.drivers:
         for s in d.stops:

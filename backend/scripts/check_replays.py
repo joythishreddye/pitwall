@@ -65,6 +65,8 @@ def check(base: str, season: int, client: httpx.Client | None = None) -> list[st
         return problems
     if index["season"] != season:
         problems.append(f"index.json: season {index['season']} isn't {season}")
+    # Empty for a season whose schedule the app doesn't ship (before 2026): its files
+    # are then checked against its own outlines alone
     calendar = {r.round: r.circuit_ref for r in load_schedule(season)}
     missing = sorted(set(calendar.values()) - set(index["outlines"]))
     if missing:
@@ -95,7 +97,7 @@ def check(base: str, season: int, client: httpx.Client | None = None) -> list[st
                 f"{name}: holds round {replay.get('round')} of {replay.get('season')}"
             )
         circuit_id = replay.get("circuitId")
-        if circuit_id != calendar.get(n):
+        if calendar and circuit_id != calendar.get(n):
             problems.append(
                 f"{name}: circuit {circuit_id!r}, but the calendar has "
                 f"{calendar.get(n)!r} for round {n}"

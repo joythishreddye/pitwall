@@ -25,6 +25,13 @@ const PER_LAP = 8;
 const DRIVE_MS = 3600;
 /** How quickly the cars catch the hand: about a tenth of a second */
 const CATCH_MS = 85;
+/** Its places as its line draws them here, where every line runs into its car's own row: a disqualified car's too. */
+function rowPlaces(car: Car): number[] {
+  const p = linePlaces(car);
+  if (car.disqualified) p[p.length - 1] = car.finish;
+  return p;
+}
+
 /** The drive home when the hand leaves: over the line, then into the rows */
 const HOME_MS = 640;
 
@@ -91,7 +98,7 @@ export class Field {
       car,
       el: field.querySelector(`[data-car="${car.code}"]`) as HTMLElement,
       row: options.rows.querySelector(`[data-code="${car.code}"]`) as HTMLElement,
-      places: linePlaces(car),
+      places: rowPlaces(car),
       path: new Path2D(),
     }));
     this.at = this.target = this.race.laps + 1;
@@ -431,7 +438,7 @@ export class Field {
     place.textContent = ordinal(car.places[n]);
     more.textContent = amount;
     const x = this.x(Math.min(lap, car.laps));
-    const y = this.rowY(through(linePlaces(car), Math.min(lap, car.laps)));
+    const y = this.rowY(through(rowPlaces(car), Math.min(lap, car.laps)));
     const room = this.carWidth / 2 + (this.small ? 4 : 9);
     const right = x + room + tag.offsetWidth < this.W;
     tag.style.transform = `translate3d(${right ? x + room : x - room}px,${y}px,0) translate(${right ? "0" : "-100%"},-50%)`;

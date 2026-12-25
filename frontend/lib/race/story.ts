@@ -271,6 +271,7 @@ export function driveLine(race: RaceLaps, car: Car, lap: number): string {
   }
   const n = Math.min(lap, car.laps);
   if (car.out && n === car.laps) return car.laps ? `${car.last} was out after ${laps(car.laps)}.` : `${car.last} was out on the first lap.`;
+  if (car.disqualified && n === car.laps) return `${car.last} crossed the line ${ordinal(car.places[n])} and was disqualified.`;
   if (n === car.laps && n < race.laps) return `${car.last} finished ${ordinal(car.finish)}, ${laps(race.laps - n)} down.`;
   const place = car.places[n];
   const was = car.places[n - 1];
@@ -429,7 +430,7 @@ export function answersOf(race: RaceLaps): Answer[] {
       view: { ...drive(race, winner), stop: red.from } as View,
     });
   }
-  const climber = race.cars.filter((c) => !c.out).reduce<Car | null>((a, b) => (!a || b.start - b.finish > a.start - a.finish ? b : a), null);
+  const climber = race.cars.filter((c) => !c.out && !c.disqualified).reduce<Car | null>((a, b) => (!a || b.start - b.finish > a.start - a.finish ? b : a), null);
   if (climber && climber !== winner && climber.start - climber.finish >= 2) {
     out.push({
       key: "climb",

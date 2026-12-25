@@ -37,6 +37,7 @@ describe("linePlaces", () => {
 
   it("leaves a car that stopped at the last place it held, and one that never ran at its grid place", () => {
     expect(linePlaces(car({ out: true }))).toEqual([3, 2, 4]);
+    expect(linePlaces(car({ disqualified: true }))).toEqual([3, 2, 4]);
     expect(linePlaces(car({ places: [3] }))).toEqual([3]);
   });
 });

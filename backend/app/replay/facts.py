@@ -179,6 +179,8 @@ def _start(d: DriverLaps) -> str:
 def _result(race: RaceLaps, d: DriverLaps) -> str:
     if d.status == "Did not start":
         return "did not start"
+    if d.status == "Disqualified" and len(d.place) > race.laps / 2:
+        return f"crossed the line {_ordinal(d.place[-1])}, then was disqualified"
     if d.status == "Finished":
         text = f"finished {_ordinal(d.finish)}"
         behind = d.gap[-1] if d.gap else None
@@ -192,7 +194,8 @@ def _result(race: RaceLaps, d: DriverLaps) -> str:
         down = race.laps - d.laps
         text = f"finished {_ordinal(d.finish)}, {down} lap{'s' * (down != 1)} down"
     else:
-        text = f"{d.status.lower()} after {d.laps} lap{'s' * (d.laps != 1)}"
+        drove = len(d.place)  # a disqualified car is credited with none
+        text = f"{d.status.lower()} after {drove} lap{'s' * (drove != 1)}"
     if d.added and d.place:
         text += f" ({_ordinal(d.place[-1])} on the road, then {d.added:g} s added)"
     return text

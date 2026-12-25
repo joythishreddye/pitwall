@@ -90,10 +90,13 @@ function filled(values: (number | null)[]): number[] {
   });
 }
 
-/** Its places as its line draws them: the last one is the official finish, stewards' changes included. */
+/**
+ * Its places as its line draws them: the last one is the official finish, stewards' changes included. A disqualified car
+ * has none, so its line ends where it crossed the line.
+ */
 export function linePlaces(car: Car): number[] {
   const p = [...car.places];
-  if (!car.out && p.length > 1) p[p.length - 1] = car.finish;
+  if (!car.out && !car.disqualified && p.length > 1) p[p.length - 1] = car.finish;
   return p;
 }
 
@@ -366,7 +369,7 @@ export class Flag {
       writePlace(parts["left-number"], places[low]);
       writePlace(parts["right-number"], places[high]);
       parts["left-caption"].textContent = low === 0 ? "Start" : `Lap ${low}`;
-      parts["right-caption"].textContent = race.ends ? "Finish" : a.out && high === a.laps ? `Out, lap ${high}` : high === a.laps ? "Finish" : `Lap ${high}`;
+      parts["right-caption"].textContent = race.ends ? "Finish" : a.out && high === a.laps ? `Out, lap ${high}` : high === a.laps ? (a.disqualified ? "Disqualified" : "Finish") : `Lap ${high}`;
     }
     parts["name-a"].lastChild!.textContent = a.last;
     parts["name-b"].lastChild!.textContent = b?.last ?? "";
@@ -866,6 +869,7 @@ export class Flag {
       const amount =
         n === 0 ? (a.fromPits ? "In the pit lane" : "On the grid")
         : a.out && n === a.laps ? "Out"
+        : a.disqualified && n === a.laps ? "Disqualified"
         : red ?? (g !== null && g > 0 ? `+${g.toFixed(3)} s` : n === race.laps && a.finish === 1 ? "Winner" : "Leading");
       parts["reading-value"].textContent = ordinal(places[n]);
       parts["reading-amount"].textContent = amount;

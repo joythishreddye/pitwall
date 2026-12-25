@@ -62,6 +62,8 @@ export interface Car {
   laps: number;
   /** Stopped before the end, or never started */
   out: boolean;
+  /** Drove to the end, and lost its place in the result to a disqualification */
+  disqualified: boolean;
   /** Its place at the end of each lap it completed; index 0 is the start */
   places: number[];
   /** Seconds behind the leader at the end of each lap; null on the grid and while a stoppage bunches the field */
@@ -97,6 +99,9 @@ export interface RaceLaps {
   ends: boolean;
 }
 
+/** A disqualified car this many laps short of the race's or fewer drove to the end */
+const LAPS_DOWN = 5;
+
 /** A stop around a red flag longer than this was the stoppage itself */
 const RED_STOP_S = 600;
 
@@ -126,6 +131,7 @@ function pausesOf(replay: Replay): Pause[] {
   const open: Partial<Record<Pause["kind"], Pause>> = {};
   const lapOf = (e: ReplayEvent) => Math.min(Math.max(e.lap ?? 1, 1), replay.laps);
   for (const e of replay.rc) {
+    if (e.t < 0) continue; // a delayed start isn't a stoppage of the race (Belgium 2025)
     if (e.kind === "sc" || e.kind === "vsc" || e.kind === "red") {
       const lap = lapOf(e);
       if (e.kind === "red") {
@@ -200,12 +206,14 @@ export function raceLaps(replay: Replay): RaceLaps {
     const clock = [0];
     for (const t of d.laptimes) clock.push(clock[clock.length - 1] + t);
     const fromPits = !(d.grid > 0);
-    const early = d.status !== "Finished" && d.status !== "Lapped";
+    const disqualified = d.status === "Disqualified" && d.laptimes.length >= n - LAPS_DOWN;
+    const early = d.status !== "Finished" && d.status !== "Lapped" && !disqualified;
     const visits = d.stops
       .filter((s) => !underRed(s))
       .map((s) => ({
         lap: s.lap,
-        old: d.stints.find((x) => x[1] === s.lap - 1 + fresh),
+        // The last one to end there: a set can be listed twice for one lap
+        old: d.stints.findLast((x) => x[1] === s.lap - 1 + fresh),
         next: d.stints.find((x) => x[0] === s.lap + fresh),
       }));
     return {
@@ -219,6 +227,7 @@ export function raceLaps(replay: Replay): RaceLaps {
       status: d.status,
       laps: d.laptimes.length,
       out: early,
+      disqualified,
       places: [],
       gaps: [null],
       clock,

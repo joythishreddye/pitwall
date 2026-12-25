@@ -143,4 +143,21 @@ describe("the 2026 files", () => {
   it("says no stop is known when nobody has one", () => {
     expect(raceLaps(replay(1, [car("A", 1, [90])])).stops).toBe(false);
   });
+
+  it("lets a disqualified car drive to the end, unless it stopped long before", () => {
+    const race = raceLaps(replay(8, [
+      car("A", 1, Array(8).fill(90)),
+      car("D", 2, Array(8).fill(89), { status: "Disqualified" }),
+      car("B", 3, Array(2).fill(91), { status: "Disqualified" }),
+    ]));
+    expect(race.by.D).toMatchObject({ out: false, disqualified: true });
+    expect(race.by.D.places[8]).toBe(1);
+    expect(race.by.B).toMatchObject({ out: true, disqualified: false });
+  });
+
+  it("doesn't take a delayed start for a stoppage", () => {
+    const drivers = [car("A", 1, [90, 90, 90])];
+    expect(raceLaps(replay(3, drivers, [{ kind: "red", lap: 1, t: -4000 }])).pauses).toEqual([]);
+    expect(raceLaps(replay(3, drivers, [{ kind: "red", lap: 1, t: 40 }])).pauses).toHaveLength(1);
+  });
 });
