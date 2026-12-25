@@ -91,7 +91,7 @@ interface Lens {
   track: number | null;
   /**
    * It stays on a track: "picked" by a click, until the page lets go of it (`picked`), or for the "mouse", until that
-   * next moves over the map (the keyboard's track, and a picked one once its question is asked or its answer closed).
+   * next moves over the map (the track that has the keyboard's focus).
    */
   held: "picked" | "mouse" | null;
   /** The tour's place in the season. */
@@ -437,7 +437,11 @@ export const SeasonMap = memo(function SeasonMap({
   const start = startIndex(tracks);
 
   useEffect(() => {
-    if (!picked && lens.current.held === "picked") lens.current.held = "mouse";
+    const st = lens.current;
+    if (picked || st.held !== "picked") return;
+    // Its answer is closed, or something is asked: the lens waits there as it does for a still mouse, then moves on
+    st.held = null;
+    st.idleAt = performance.now();
   }, [picked]);
 
   useEffect(() => {

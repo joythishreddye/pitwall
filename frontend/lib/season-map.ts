@@ -236,11 +236,13 @@ const SET_OFF = 0.04;
 /** The tallest rows that keep the lens off the headline when it's on a track in the last of them. */
 function rowHeight(rows: number, cw: number, free: number): number {
   const room = free + LENS_DIP;
-  // Down to the last row's tracks, then the lens's radius: a share of the row's height, or of a narrower cell's width
+  // Down to the last row's tracks, then the lens's radius: a share of the row's height, or of a narrower cell's width,
+  // and in a short window its smallest (but never so little room that the tracks vanish)
   const down = rows - 0.5 + SET_OFF;
-  const square = room / (down + LENS_SHARE);
+  const over = (r: number) => (room - r) / down;
+  const square = Math.min(room / (down + LENS_SHARE), Math.max(over(LENS_MIN), free / rows / 2));
   if (square <= cw) return square;
-  return Math.max(cw, Math.min((room - LENS_SHARE * cw) / down, free / rows));
+  return Math.max(cw, Math.min(over(Math.max(LENS_MIN, LENS_SHARE * cw)), free / rows));
 }
 
 /**

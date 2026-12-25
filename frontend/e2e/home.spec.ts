@@ -953,9 +953,11 @@ test.describe("with motion", () => {
       expect(held.apart).toBeLessThan(1);
     }
     await hide(page).click();
-    await wait(page, 5000);
-    // It waits there for the mouse, which is still in the box
+    await wait(page, 3300);
     expect((await lens(page)).named).toBe(3);
+    // The mouse is still in the box, so nothing on the map frees the lens: it goes home on its own
+    await wait(page, 2500);
+    expect((await lens(page)).named).toBe(23);
     await page.mouse.move(other.x, other.y);
     await wait(page, 1500);
     expect((await lens(page)).named).toBe(12);
@@ -1015,6 +1017,21 @@ test.describe("with motion", () => {
     await page.mouse.move(x + 1, y);
     await wait(page, 1500);
     expect((await lens(page)).named).toBe(2);
+  });
+
+  test("with no mouse at all, putting an answer away sends the lens home", async ({ page }) => {
+    if (phone(page)) return;
+    await openPaused(page, RACE_WEEK);
+    await track(page, 5).focus();
+    await wait(page, 2500);
+    await page.keyboard.press("Enter");
+    await wait(page, 6000);
+    expect((await lens(page)).named).toBe(5);
+    await page.keyboard.press("Escape");
+    await wait(page, 3300);
+    expect((await lens(page)).named).toBe(5);
+    await wait(page, 2500);
+    expect((await lens(page)).named).toBe(23);
   });
 
   test("a resize keeps the lens on its track and doesn't draw the map again", async ({ page }) => {

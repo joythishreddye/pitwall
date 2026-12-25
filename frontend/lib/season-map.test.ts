@@ -346,6 +346,21 @@ describe("laptopLayout in a very short window", () => {
   it("keeps the lens big enough for its longest label", () => {
     expect(laptopLayout(SQUARISH, { ...ROOM, width: 1280, height: 640 }).r).toBe(84);
   });
+
+  // The page is never under 640px tall; a tablet's headline can take four lines
+  it.each([
+    [1366, 640, 274],
+    [1280, 640, 262],
+    [1024, 640, 250],
+    [768, 640, 356],
+  ])("keeps that lens off the headline's letters at %i x %i", (width, height, words) => {
+    const { cells, r } = laptopLayout(SQUARISH, { width, height, top: TOP, words });
+    expect(r).toBe(84);
+    cells.forEach((c) => {
+      expect(c.s).toBeGreaterThan(0);
+      expect(c.y + r + 5).toBeLessThanOrEqual(height - words + 11);
+    });
+  });
 });
 
 describe("laptopLayout on a big screen", () => {
