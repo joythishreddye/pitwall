@@ -39,10 +39,14 @@ export function useRoom(box: RefObject<HTMLElement | null>): Room | null {
 /** A headline's width at 100px, in its own weight and letter spacing (-.035em). */
 const wide = (text: string) => Math.max(1, widthOf(text, `800 100px ${displayFont()}`) - 3.5 * text.length);
 
-/** The title takes the width it's given on one line; a phone has it on two, the first beside the two cars when they're there. */
-function titleSize([a, b]: [string, string], { width, height, window }: Room, cars: boolean): number {
+/**
+ * The title takes the width it's given on one line; a phone has it on two, the first beside the two cars when they're there,
+ * and leaves the lines under it their room.
+ */
+function titleSize([a, b]: [string, string], under: string, { width, height, window }: Room, cars: boolean): number {
   if (window > 760) return Math.min(window * 0.069, height * 0.635, (width * 0.705 * 100) / wide(`${a} ${b}`.trim()));
-  return Math.min(55, height * 0.303, (width * 98.5) / Math.max(wide(a), wide(b)), cars ? (width * 57) / wide(a) : Infinity);
+  const lines = linesOf(under, width, `500 15px ${bodyFont()}`);
+  return Math.min(55, height * 0.303, (height - 8 - lines * 19.5) / 1.96, (width * 98.5) / Math.max(wide(a), wide(b)), cars ? (width * 57) / wide(a) : Infinity);
 }
 
 function headlineSize(text: string, { width, height, window }: Room): number {
@@ -65,12 +69,15 @@ const SUPPORT =
 /** The season in a line: its races and changes of leader, what a loop is, and how to move. Or why it can't be shown. */
 export function RestWords({
   title,
+  under = "",
   room,
   hidden = false,
   cars = false,
   children,
 }: {
   title: [string, string];
+  /** The words of the lines under it, for the room they take */
+  under?: string;
   room: Room | null;
   hidden?: boolean;
   /** Two cars crossing at the right */
@@ -81,7 +88,7 @@ export function RestWords({
   return (
     <div hidden={hidden} className={`${VIEW} flex items-center justify-between [&[hidden]]:hidden`}>
       <div className="w-[71%] min-w-0 max-[760px]:w-full">
-        <h1 className={BIG} style={room ? { fontSize: titleSize(title, room, cars) } : { visibility: "hidden" }}>
+        <h1 className={BIG} style={room ? { fontSize: titleSize(title, under, room, cars) } : { visibility: "hidden" }}>
           <span className="max-[760px]:block">{title[0]}</span> <span className="max-[760px]:block">{title[1]}</span>
         </h1>
         <div className={SUPPORT}>{children}</div>

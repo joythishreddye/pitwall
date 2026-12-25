@@ -27,14 +27,17 @@ export function SeasonYears({ years, season }: { years: number[]; season: number
             if (year !== season) window.history.pushState(null, "", `/races?season=${year}`);
           }}
           aria-current={year === season ? "page" : undefined}
-          className={cn(
-            "relative isolate grid h-11 w-[clamp(48px,3.4vw,65px)] min-w-11 place-items-center font-display text-[clamp(18px,1.18vw,23px)] leading-none font-semibold text-map-soft tabular-nums hover:text-map-ink max-[1080px]:w-[46px] max-[760px]:w-full max-[450px]:text-[19px]",
-            // The slanted plate behind the season shown; the link itself keeps its focus ring
-            "before:absolute before:inset-x-0 before:inset-y-1 before:-z-1 before:[clip-path:polygon(7px_0,100%_0,calc(100%-7px)_100%,0_100%)] before:content-[''] hover:before:bg-[#d6d9da] max-[760px]:before:inset-x-0.5 max-[760px]:before:inset-y-[5px]",
-            "aria-[current=page]:text-white aria-[current=page]:before:bg-map-ink",
-          )}
+          className="group h-11 w-[clamp(48px,3.4vw,65px)] min-w-11 py-1 max-[1080px]:w-[46px] max-[760px]:w-full max-[760px]:px-0.5 max-[760px]:py-[5px]"
         >
-          {year}
+          {/* The plate carries the slant, so the link keeps its focus ring */}
+          <span
+            className={cn(
+              "slant grid h-full place-items-center font-display text-[clamp(18px,1.18vw,23px)] leading-none font-semibold tabular-nums [--slant:7px] max-[450px]:text-[19px]",
+              year === season ? "bg-map-ink text-white" : "text-map-soft group-hover:bg-[#d6d9da] group-hover:text-map-ink",
+            )}
+          >
+            {year}
+          </span>
         </Link>
       ))}
     </nav>

@@ -97,19 +97,24 @@ const NO_LAPS = {
 
 /** The words at rest. The title has two parts, a line each on a phone; the lines under it say what the drawing is. */
 export function atRest(season: SeasonRace[], lines: Lines): { title: [string, string]; under: string[]; loops: boolean } {
-  const run = season.filter((r) => r.state === "run");
-  const next = season.find((r) => r.state === "ahead");
+  const of = (state: SeasonRace["state"]) => season.filter((r) => r.state === state);
+  const [run, waiting, ahead] = [of("run"), of("waiting"), of("ahead")];
+  const over = run.length + waiting.length;
   const changes = run.reduce((n, r) => n + (r.line ? r.line.led.length - 1 : 0), 0);
   const loops = lines !== "failed" && run.some((r) => r.line);
-  const races = (n: number) => `${n} race${n === 1 ? "" : "s"}`;
-  let title: [string, string] = [`${races(season.length)}.`, loops ? `${changes} lead change${changes === 1 ? "" : "s"}.` : ""];
-  if (!run.length) title = [races(season.length), "to come."];
-  else if (run.length < season.length) title = [`${races(run.length)} run,`, `${season.length - run.length} to go.`];
+  const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
+  // A race that's over is never still to go, whether its result is in or not
+  let title: [string, string] = [`${count(season.length, "race")}.`, loops ? `${count(changes, "lead change")}.` : ""];
+  if (!over) title = [count(season.length, "race"), "to come."];
+  else if (ahead.length) title = [`${count(over, "race")} run,`, `${ahead.length} to go.`];
+  else if (waiting.length) title = [`${count(over, "race")} run,`, `${count(waiting.length, "result")} to come.`];
   const under = [
     loops ? "One loop means one lead change." : "",
     lines === "failed" ? "How the lead changed didn't load." : "",
-    next ? `${run.length ? "Next" : "First"}: ${next.label}, ${next.day}.` : mostWins(run),
-    run.length ? "" : "The line is inked in as they're run.",
+    mostWins(run),
+    ahead.length && waiting.length ? (waiting.length === 1 ? `${waiting[0].label}'s result isn't in yet.` : `${waiting.length} results aren't in yet.`) : "",
+    ahead.length ? `${over ? "Next" : "First"}: ${ahead[0].label}, ${ahead[0].day}.` : "",
+    over ? "" : "The line is inked in as they're run.",
   ];
   return { title, under: under.filter(Boolean), loops };
 }

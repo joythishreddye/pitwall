@@ -85,9 +85,21 @@ describe("atRest", () => {
     const now = Date.parse("2026-11-25T18:00:00Z");
     const { title, under } = atRest(seasonOf(PART, LINES, now), LINES);
     expect(title).toEqual(["21 races run,", "2 to go."]);
-    expect(under).toEqual(["One loop means one lead change.", "Next: Qatar, Nov 29."]);
+    expect(under).toEqual(["One loop means one lead change.", expect.stringMatching(/^Antonelli won \d+, the most\.$/), "Next: Qatar, Nov 29."]);
     const none = seasonOf(PART.map((r) => ({ ...r, winner: null })), [], Date.parse("2026-01-01T00:00:00Z"));
     expect(atRest(none, [])).toEqual({ title: ["23 races", "to come."], under: ["First: Australia, Mar 8.", "The line is inked in as they're run."], loops: false });
+  });
+
+  it("never counts a race that's over as still to go, though its result isn't in", () => {
+    const rest = (now: string) => atRest(seasonOf(PART, LINES, Date.parse(now)), LINES);
+    // Qatar's evening, then the last race's
+    expect(rest("2026-11-29T20:00:00Z").title).toEqual(["22 races run,", "1 to go."]);
+    expect(rest("2026-11-29T20:00:00Z").under.slice(-2)).toEqual(["Qatar's result isn't in yet.", "Next: Abu Dhabi, Dec 6."]);
+    expect(rest("2026-12-06T20:00:00Z").title).toEqual(["23 races run,", "2 results to come."]);
+    expect(rest("2026-12-06T20:00:00Z").under.join(" ")).not.toMatch(/Next|isn't in/);
+    const opener = PART.map((r) => ({ ...r, winner: null }));
+    expect(atRest(seasonOf(opener, [], Date.parse("2026-03-08T12:00:00Z")), []).title).toEqual(["1 race run,", "22 to go."]);
+    expect(atRest(seasonOf(opener, [], Date.parse("2026-03-15T12:00:00Z")), []).under[0]).toBe("2 results aren't in yet.");
   });
 
   it("counts no changes it doesn't know", () => {

@@ -67,7 +67,7 @@ function Season({ season }: { season: number }) {
         <Line key={season} label={`${season}: ${rest?.title.join(" ").trim()}`} races={shown} words={words} onHand={onHand} />
         <div ref={words} className="relative mx-[clamp(16px,3vw,44px)] min-w-0">
           {rest ? (
-            <RestWords title={rest.title} room={room} hidden={Boolean(at)} cars>
+            <RestWords title={rest.title} under={`${rest.under.join(" ")}${rest.loops ? " Slide along the line to explore every lap." : ""}`} room={room} hidden={Boolean(at)} cars>
               <p>
                 {rest.under.join(" ")}{" "}
                 {rest.loops ? (

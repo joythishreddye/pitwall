@@ -175,7 +175,7 @@ test("every lap of a race is under the mouse, from its first to its last", async
   const seen: number[] = [];
   // On a row that runs right to left, its first lap is at the right
   const back = (await onLine(page, MONZA).getAttribute("data-back")) !== null;
-  for (let along = 1; along < box.width; along += 4) {
+  for (let along = 0.5; along < box.width; along += box.width / 60) {
     await page.mouse.move(back ? box.x + box.width - along : box.x + along, box.y + box.height * 0.4);
     seen.push(Number(/lap (\d+)/.exec((await lap.textContent()) ?? "")?.[1]));
   }
@@ -251,7 +251,7 @@ test("part-way through a season: what's run, what's next, and nothing drawn befo
   await page.clock.setFixedTime(PART_WAY);
   await page.goto("/races");
   await expect(headline(page)).toHaveText("21 races run, 2 to go.");
-  await expect(page.getByText(/ Next: Qatar, Nov 29\. /)).toBeVisible();
+  await expect(page.getByText(/ Antonelli won 9, the most\. Next: Qatar, Nov 29\. /)).toBeVisible();
   await expect(rows(page).nth(21)).toHaveAccessibleName("Round 22. Qatar Grand Prix, Lusail, Qatar, Nov 29. Not run yet.");
   await onLine(page, 21).focus();
   await expect(won(page)).toHaveText("Lusail, Nov 29.");
@@ -277,7 +277,7 @@ test("a season not begun, and a race run whose result or laps aren't in", async 
   });
   await page.clock.setFixedTime(new Date("2026-12-06T16:00:00Z"));
   await page.goto("/races");
-  await expect(headline(page)).toHaveText("22 races run, 1 to go.");
+  await expect(headline(page)).toHaveText("23 races run, 1 result to come.");
   await expect(rows(page).nth(22)).toContainText("The result isn't in yet");
   await expect(rows(page).nth(21)).toContainText("Not in yet");
   await onLine(page, 21).focus();
