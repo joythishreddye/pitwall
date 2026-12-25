@@ -297,11 +297,18 @@ function checker(replay: Replay) {
   const near = (said: string, true_: number) => Math.abs(Number(said) - true_) <= 0.5 * 10 ** -(said.split(".")[1]?.length ?? 0) + 1e-6;
   const changed = (who: string, lap: number, tyres: string | undefined) =>
     f.stopped(who, lap) && !through(who, lap) && (!tyres || f.by.get(who)!.stints.some((x) => (x[0] === lap || x[0] === lap + 1) && TYRE[x[2]] === tyres));
+  // Every car that finished the lap was in the pit lane on it; one there over 4 seconds longer than the middle one stopped too
+  const withField = (lap: number, dur = 0) => {
+    const on = replay.drivers.filter((d) => d.laptimes[lap - 1] !== undefined).map((d) => d.stops.find((s) => s.lap === lap && (s.dur ?? 99) <= 60)?.dur ?? 0);
+    const sorted = [...on].sort((a, b) => a - b);
+    return on.length >= 5 && sorted[0] > 0 && dur <= sorted[Math.floor((on.length - 1) / 2)] + 4;
+  };
   // Out on tyres as old as the ones it came in on: stop by stop, since a car has one more set of tyres than stops
   const through = (who: string, lap: number) => {
     const { stops, stints } = f.by.get(who)!;
     const i = stops.findIndex((s) => s.lap === lap);
     if (i < 0) return false;
+    if (withField(lap, stops[i].dur ?? 99)) return true;
     // Tyres not known: much shorter than the middle one of the race's quick visits
     if (!stints.length) {
       const all = replay.drivers.flatMap((d) => d.stops.map((s) => s.dur ?? 99)).filter((s) => s <= 60).sort((a, b) => a - b);
@@ -322,10 +329,10 @@ function checker(replay: Replay) {
   const home = (who: string) => f.by.get(who)!.laptimes.length > 0 && at_(who) >= Math.min(...[...f.by.values()].filter((d) => d.laptimes.length === n).map((d) => at_(d.last))) - 1e-3;
   const at_ = (who: string) => f.at(who, f.by.get(who)!.laptimes.length)!;
   const redLap = (lap: number) => replay.rc.some((e) => e.kind === "red" && lap >= e.lap! && lap <= e.lap! + 3);
-  /** With no race control: the winner took over ten minutes on this lap, or on one beside it */
   /** A car laps down waited on a lap of its own, a few before the winner's */
   const stoodWith = (who: string, lap: number) => !replay.rc.length && f.by.get(who)!.laptimes[lap - 1] > 600 && [1, 2, 3, 4, 5].some((n) => f.winner.laptimes[lap - 1 + n] > 600);
-  const stoodOn = (lap: number) => !replay.rc.length && [lap - 1, lap, lap + 1].some((l) => f.winner.laptimes[l - 1] > 600);
+  /** With no race control: the winner or the leader took over ten minutes on this lap, or on one beside it (Mugello 2020: Bottas led, a lap later than the rest) */
+  const stoodOn = (lap: number) => !replay.rc.length && [lap - 1, lap, lap + 1].some((l) => l >= 1 && l <= n && (f.winner.laptimes[l - 1] > 600 || f.by.get(f.leader(l))!.laptimes[l - 1] > 600));
   /** With no race control: how long the cars' waits around this lap were, in minutes, the middle one */
   const wait = (lap: number) => {
     const stood = replay.drivers.flatMap((d) => d.stops.filter((s) => Math.abs(s.lap - lap) <= 3 && s.dur! > 300).map((s) => s.dur!)).sort((a, b) => a - b);
@@ -343,6 +350,7 @@ function checker(replay: Replay) {
   const rules: [string, (m: string[], who: string, lap: number) => boolean][] = [
     [`${N} started from the pit lane`, ([a]) => f.by.get(a)!.grid === 0 && f.by.get(a)!.status !== "Withdrew"],
     [`${N} started first`, ([a]) => f.leader(0) === a],
+    [`${N} started ${P}, first of the cars that took part`, ([a, p]) => f.leader(0) === a && f.by.get(a)!.grid === +p && +p > 1],
     [`${N} started ${P}`, ([a, p]) => f.by.get(a)!.grid === +p],
     [`${N} didn't start`, ([a]) => ["Did not start", "Withdrew"].includes(f.by.get(a)!.status) && !f.by.get(a)!.laptimes.length],
     [`${N} was disqualified after (\\d+) laps?`, ([a, l]) => f.by.get(a)!.status === "Disqualified" && f.by.get(a)!.laptimes.length === +l && !home(a)],
@@ -361,7 +369,7 @@ function checker(replay: Replay) {
     [`From the pit lane to ${P}(?:, ${S} behind ${N})?`, ([p, g, b], who, lap) => lap === 1 && f.by.get(who)!.grid === 0 && f.place(who, 1) === +p && (!g || (f.leader(1) === b && near(g, f.gap(b, who, 1))))],
     [`${N} finished ${P}(?:, (\\d+) laps? down)?`, ([a, p, d]) => f.by.get(a)!.pos === +p && n - f.by.get(a)!.laptimes.length === +(d ?? 0) && home(a)],
     [`${N} won by ${S}`, ([a, g]) => a === W && near(g, f.gap(W, f.second.last, n))],
-    [`${N} went through the pit lane (on the same tyres|quicker than a stop takes)(?: and was ${P} at the line)?`, ([a, how, p], _, lap) => (how === "on the same tyres") === f.by.get(a)!.stints.length > 0 && through(a, lap) && (!p || f.place(a, lap) === +p)],
+    [`${N} went through the pit lane (on the same tyres|quicker than a stop takes|with the whole field)(?: and was ${P} at the line)?`, ([a, how, p], _, lap) => how === (withField(lap) ? "with the whole field" : f.by.get(a)!.stints.length ? "on the same tyres" : "quicker than a stop takes") && through(a, lap) && (!p || f.place(a, lap) === +p)],
     [`${N} stopped(?: for (\\w+) tyres)? and was ${P} at the line`, ([a, t, p], _, lap) => changed(a, lap, t) && f.place(a, lap) === +p],
     [`${N} stopped(?: for (\\w+) tyres)?`, ([a, t], _, lap) => changed(a, lap, t)],
     [`${N} took the lead from ${N}`, ([a, b], _, lap) => f.leader(lap) === a && f.leader(lap - 1) === b && !lost(b, lap, "was out") && !lost(b, lap, "stopped")],

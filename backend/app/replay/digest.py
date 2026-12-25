@@ -14,7 +14,7 @@ from functools import lru_cache, partial
 from itertools import accumulate, pairwise
 from operator import itemgetter
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -37,9 +37,10 @@ class Stop(_Frozen):
     # Out again on the tyres it came in on: a penalty, or the whole field led through
     # the pit lane (Azerbaijan 2026, lap 36)
     same_tyres: bool
-    # Where nobody logged the tyres: out again well before the race's usual stop would
-    # be, so not told as one (the field led through at Azerbaijan 2021, lap 47)
-    quick: bool
+    # Not a stop, whatever the tyres: "field" when every car came through on that lap,
+    # led by the safety car (Portugal 2021, laps 2 and 3), and "quick" where nobody
+    # logged the tyres and it was out again well before a stop would be
+    through: Literal["field", "quick"] | None
     # Whole minutes in the pit lane, when that was over a minute and no red flag's wait:
     # a repair (Alonso, Australia 2026, 16 minutes on the tyres he came in on)
     minutes: int | None
@@ -133,6 +134,12 @@ _LONG_STOP_S = 60
 # never stood still: a drive-through, or the field led through behind the safety car (91
 # of 94 such visits in the 2023 to 2026 races kept their tyres)
 _DROVE_THROUGH_S = 3
+
+# On a lap every running car came through the pit lane, one within this many seconds of
+# the middle visit only drove through: in the 2023 to 2026 races, with the tyres known,
+# the cars that changed them took 4.7 or more
+_WITH_FIELD_S = 4
+_FIELD = 5  # fewer cars than this aren't a field
 
 # A car's second visit in a stoppage, out and in again before the restart, takes this
 # many times the race's usual stop or more (1.4 to 4 in the 2023 to 2026 races); a
@@ -286,12 +293,35 @@ def _first_lap_on(drivers: list[dict[str, Any]]) -> int:
     return 0 if fits[0] > fits[1] else 1
 
 
+def _led_through(drivers: list[dict[str, Any]], laps: int) -> dict[int, float]:
+    """The laps on which every running car came through the pit lane, each with the
+    middle visit's seconds: the safety car led them through, past a blocked straight."""
+    led = {}
+    for lap in range(1, laps + 1):
+        running = [d for d in drivers if len(d["laptimes"]) >= lap]
+        visits = [
+            next(
+                (
+                    s["dur"]
+                    for s in d["stops"]
+                    if s["lap"] == lap and 0 < (s["dur"] or 0) <= _LONG_STOP_S
+                ),
+                None,
+            )
+            for d in running
+        ]
+        if len(running) >= _FIELD and None not in visits:
+            led[lap] = statistics.median_low([v for v in visits if v])
+    return led
+
+
 def _stops(
     driver: dict[str, Any],
     reds: list[tuple[int, int]],
     first_lap_on: int,
     laps_known: bool,
     usual: float,
+    led: dict[int, float],
     waited: Callable[[int, int], bool],
 ) -> list[Stop]:
     """A driver's stops with the tyres before and after each, unknown where no set of
@@ -301,7 +331,8 @@ def _stops(
     before the car's wait is a pit stop, however long, and so is a long repair in a race
     that ran on. When race control isn't known, and so neither are the flag's own laps
     (`laps_known`), a car with no wait on record has no stop under the flag. `waited`
-    says whether the car was there to wait out the flag of those laps."""
+    says whether the car was there to wait out the flag of those laps. `led` has the
+    laps the whole field came through on, and their middle visit."""
     stints, stops = driver["stints"], driver["stops"]
     second_visit = _SECOND_VISIT * (usual or _LONG_STOP_S)
 
@@ -335,6 +366,11 @@ def _stops(
             )
             for (a, b), wait in waits.items()
         )
+        through: Literal["field", "quick"] | None = None
+        if 0 < seconds <= led.get(lap, -_WITH_FIELD_S) + _WITH_FIELD_S:
+            through = "field"
+        elif not stints and 0 < seconds < usual - _DROVE_THROUGH_S:
+            through = "quick"
         out.append(
             Stop(
                 lap=lap,
@@ -342,7 +378,7 @@ def _stops(
                 after=_tyre(new),
                 red_flag=red,
                 same_tyres=_same_set(old, new, red),
-                quick=not stints and 0 < seconds < usual - _DROVE_THROUGH_S,
+                through=through,
                 minutes=round(seconds / 60)
                 if not red and seconds > _LONG_STOP_S
                 else None,
@@ -374,6 +410,7 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
     first_lap_on = _first_lap_on(drivers)
     quick = [s["dur"] for d in drivers for s in d["stops"] if 0 < (s["dur"] or 0) <= 60]
     usual = statistics.median_low(quick or [0])
+    led = _led_through(drivers, laps)
 
     def waited(driver: dict[str, Any], a: int, b: int) -> bool:
         """Nobody waits out a flag that ends the race, or one shown after the car was
@@ -423,6 +460,7 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
                     first_lap_on,
                     bool(replay["rc"]),
                     usual,
+                    led,
                     partial(waited, d),
                 ),
             )

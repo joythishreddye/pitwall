@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { replayPath } from "./files";
+import { driveLine } from "./story";
 import { between, placeAt, raceLaps, type Replay, type ReplayDriver, type ReplayEvent } from "./laps";
 
 const file = (round: number, season = 2026) =>
@@ -356,6 +357,23 @@ describe("the 2026 files", () => {
     const others = [..."BCDEFGHIJ"].map((code, i) => car(code, i + 2, [91 + i, 699, 800, 90, 90]));
     const race = raceLaps(replay(5, [car("A", 1, [90, 710, 400, 400, 90]), ...others]));
     expect(race.pauses.map((p) => p.inferred)).toEqual([2, 3]);
+  });
+
+  it("counts no stop on a lap the whole field came through the pit lane, but for a car that took longer", () => {
+    // Portugal 2021: every car on laps 2 and 3, as slow as the race's stops; and one that changed tyres on the way
+    const visits = (...stops: [number, number][]) => ({ stints: [], stops: stops.map(([lap, dur]) => ({ lap, dur })) });
+    const race = raceLaps(replay(8, [
+      car("A", 1, Array(8).fill(90), visits([2, 22.0], [5, 22.4])),
+      car("B", 2, Array(8).fill(91), visits([2, 21.9])),
+      car("C", 3, Array(8).fill(92), visits([2, 23.5], [6, 22.6])),
+      car("D", 4, Array(8).fill(93), visits([2, 26.8])),
+      car("E", 5, Array(8).fill(94), visits([2, 22.1])),
+    ]));
+    expect(race.led).toEqual([2]);
+    expect(race.by.A).toMatchObject({ passes: [2], stops: [{ lap: 5 }] });
+    expect(race.by.C).toMatchObject({ passes: [2], stops: [{ lap: 6 }] });
+    expect(race.by.D).toMatchObject({ passes: [], stops: [{ lap: 2 }] });
+    expect(driveLine(race, race.by.B, 2)).toBe("B went through the pit lane with the whole field and was 2nd at the line.");
   });
 
   it("counts no stop for a car led through the pit lane, where the tyres aren't known", () => {

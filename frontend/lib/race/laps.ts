@@ -78,7 +78,7 @@ export interface Car {
   stops: { lap: number; from: Compound | null; to: Compound | null }[];
   /** Laps it went through the pit lane with no real stop: a penalty, a quick repair, or the whole field led that way */
   passes: number[];
-  /** Nobody logged its tyres, so a pass is only known to be quicker than the race's usual stop */
+  /** Nobody logged its tyres, so a pass of its own is only known to be quicker than the race's usual stop */
   noTyres: boolean;
   /** Laps before a stoppage's own on which it waited that stoppage out, being laps down */
   held: { lap: number; pause: Pause }[];
@@ -111,6 +111,8 @@ export interface RaceLaps {
   /** Who led at the end of each lap; index 0 is whoever started first */
   leaders: string[];
   pauses: Pause[];
+  /** Laps on which every running car came through the pit lane, led by the safety car */
+  led: number[];
   /** Its stops are known. Nobody's means the source has none, so no car is said to have stopped or not */
   stops: boolean;
   /** Race control's messages are known. Without them nobody can tell the laps behind a safety car from racing laps */
@@ -130,6 +132,14 @@ const LONG_STOP_S = 60;
  * the field led through behind the safety car (91 of 94 such visits in the 2023 to 2026 races kept their tyres).
  */
 const DROVE_THROUGH_S = 3;
+
+/**
+ * On a lap every running car came through the pit lane, one within this many seconds of the middle visit only drove through:
+ * in the 2023 to 2026 races, with the tyres known, the cars that changed them took 4.7 or more.
+ */
+const WITH_FIELD_S = 4;
+/** Fewer cars than this aren't a field */
+const FIELD = 5;
 
 /**
  * A car's second visit in a stoppage, out and in again before the restart, takes this many times the race's usual stop or
@@ -279,6 +289,17 @@ export const neverStarted = (status: string, laps: number) => laps === 0 && (sta
  */
 export const startPlace = (car: Car) => (car.fromPits ? null : car.start);
 
+/** The laps on which every running car came through the pit lane, each with the middle visit's seconds: the safety car led them past a blocked straight. */
+function ledThrough({ drivers, laps }: Replay): Map<number, number> {
+  const led = new Map<number, number>();
+  for (let lap = 1; lap <= laps; lap++) {
+    const running = drivers.filter((d) => d.laptimes.length >= lap);
+    const visits = running.flatMap((d) => d.stops.find((s) => s.lap === lap && s.dur && s.dur <= LONG_STOP_S)?.dur ?? []);
+    if (running.length >= FIELD && visits.length === running.length) led.set(lap, median(visits));
+  }
+  return led;
+}
+
 /** 0 when the file counts a new set of tyres from the lap of the stop itself, 1 when from the lap after. */
 function tyresFrom(replay: Replay): 0 | 1 {
   const starts = (add: number) =>
@@ -316,6 +337,7 @@ export function raceLaps(replay: Replay): RaceLaps {
   const quick = replay.drivers.flatMap((d) => d.stops.flatMap((s) => (s.dur && s.dur <= LONG_STOP_S ? [s.dur] : [])));
   const usual = median(quick);
   const secondVisit = SECOND_VISIT * (usual || LONG_STOP_S);
+  const led = ledThrough(replay);
   // A red flag's own stops are the car's wait, the longest of its long stays in reach, and on the flag's laps a second visit
   // after it. One before the wait is a stop like any other, however long, and so is a quick one after it. When nobody
   // logged the stoppage, a car with no wait on record has no stop under it
@@ -353,7 +375,7 @@ export function raceLaps(replay: Replay): RaceLaps {
       lap: s.lap,
       red: underRed(s, i, waits),
       long: (s.dur ?? 0) > LONG_STOP_S,
-      through: !d.stints.length && s.dur != null && s.dur < usual - DROVE_THROUGH_S,
+      through: s.dur != null && (s.dur <= (led.get(s.lap) ?? -WITH_FIELD_S) + WITH_FIELD_S || (!d.stints.length && s.dur < usual - DROVE_THROUGH_S)),
       // The last one to end there: a set can be listed twice for one lap
       old: d.stints.findLast((x) => x[1] === s.lap - 1 + fresh),
       next: d.stints.find((x) => x[0] === s.lap + fresh),
@@ -411,7 +433,7 @@ export function raceLaps(replay: Replay): RaceLaps {
       cars[i].gaps[n] = d.raceTime - winner.raceTime;
     }
   }
-  return { laps: n, cars, by: Object.fromEntries(cars.map((c) => [c.code, c])), leaders, pauses, stops: drivers.some((d) => d.stops.length > 0), control: replay.rc.length > 0, ends: false };
+  return { laps: n, cars, by: Object.fromEntries(cars.map((c) => [c.code, c])), leaders, pauses, led: [...led.keys()], stops: drivers.some((d) => d.stops.length > 0), control: replay.rc.length > 0, ends: false };
 }
 
 /** How far `a` is behind `b` at the end of a lap, in seconds (negative when ahead), or null when it can't be said. */

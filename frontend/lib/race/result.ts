@@ -111,6 +111,7 @@ function endsOnly(results: RaceResult[], keys: string[]): RaceLaps {
     pauses: [],
     stops: false,
     control: false,
+    led: [],
     ends: true,
   };
 }

@@ -293,8 +293,9 @@ function stoppedHere({ inferred, minutes }: Pause): string {
   return inferred ? `The race was stopped around this lap${long && `,${long}`}.` : `The race was stopped${long}.`;
 }
 
-/** "Gasly went through the pit lane on the same tyres", or only how quickly where nobody logged the tyres. */
-const passedThrough = (car: Car) => `${car.last} went through the pit lane ${car.noTyres ? "quicker than a stop takes" : "on the same tyres"}`;
+/** "Gasly went through the pit lane on the same tyres", or with the whole field, or only how quickly where nobody logged the tyres. */
+const passedThrough = (race: RaceLaps, car: Car, lap: number) =>
+  `${car.last} went through the pit lane ${race.led.includes(lap) ? "with the whole field" : car.noTyres ? "quicker than a stop takes" : "on the same tyres"}`;
 
 /** One line for the lap under the reader's hand, on one car's race. */
 export function driveLine(race: RaceLaps, car: Car, lap: number): string {
@@ -302,7 +303,7 @@ export function driveLine(race: RaceLaps, car: Car, lap: number): string {
   if (lap <= 0) {
     const first = race.by[race.leaders[0]];
     const where = car.fromPits ? "from the pit lane" : ordinal(car.start);
-    return first && first !== car ? `${car.last} started ${where}. ${first.last} started first.` : `${car.last} started first.`;
+    return first && first !== car ? `${car.last} started ${where}. ${first.last} started first.` : car.start === 1 || car.fromPits ? `${car.last} started first.` : `${car.last} started ${where}, first of the cars that took part.`;
   }
   const n = Math.min(lap, car.laps);
   if (car.out && n === car.laps && car.status === "Disqualified") return `${car.last} was disqualified after ${laps(car.laps)}.`;
@@ -315,7 +316,7 @@ export function driveLine(race: RaceLaps, car: Car, lap: number): string {
   if (pause?.kind === "red") return `${stoppedHere(pause)} ${car.last} was ${ordinal(place)}.`;
   const stop = car.stops.find((s) => s.lap === n);
   if (stop) return `${car.last} stopped${stop.to ? ` for ${TYRES[stop.to]}` : ""} and was ${ordinal(place)} at the line.`;
-  if (car.passes.includes(n)) return `${passedThrough(car)} and was ${ordinal(place)} at the line.`;
+  if (car.passes.includes(n)) return `${passedThrough(race, car, n)} and was ${ordinal(place)} at the line.`;
   if (n === race.laps) {
     if (car.finish === 1) return `${car.last} won${race.cars[1]?.gaps[n] != null ? ` by ${s3(race.cars[1].gaps[n] as number)}` : ""}.`;
     return `${car.last} finished ${ordinal(car.finish)}.`;
@@ -354,7 +355,7 @@ export function gapLine(race: RaceLaps, a: Car, b: Car, lap: number): string {
   for (const car of [back, front]) {
     const stop = car.stops.find((s) => s.lap === lap);
     if (stop) return `${car.last} stopped${stop.to ? ` for ${TYRES[stop.to]}` : ""}. ${front.last} was ${s1(g)} ahead at the line.`;
-    if (car.passes.includes(lap)) return `${passedThrough(car)}. ${front.last} was ${s1(g)} ahead at the line.`;
+    if (car.passes.includes(lap)) return `${passedThrough(race, car, lap)}. ${front.last} was ${s1(g)} ahead at the line.`;
   }
   if (lap === race.laps && front.places[lap] > back.places[lap]) {
     return `${back.last} crossed the line first. The official result puts ${front.last} ahead by ${s1(g)}.`;

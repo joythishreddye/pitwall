@@ -23,6 +23,7 @@ from app.replay.facts import (
     last_lead_line,
     movers_line,
     named_drivers,
+    pit_stops,
     race_facts,
 )
 
@@ -259,7 +260,7 @@ def test_stops_say_the_tyres_before_and_after() -> None:
             after="H",
             red_flag=True,
             same_tyres=False,
-            quick=False,
+            through=None,
             minutes=None,
         )
     ]
@@ -270,7 +271,7 @@ def test_stops_say_the_tyres_before_and_after() -> None:
             after=None,
             red_flag=True,
             same_tyres=False,
-            quick=False,
+            through=None,
             minutes=None,
         )
     ]
@@ -292,7 +293,7 @@ def test_a_stop_without_new_tyres_has_none_after() -> None:
             after=None,
             red_flag=False,
             same_tyres=False,
-            quick=False,
+            through=None,
             minutes=None,
         ),
         Stop(
@@ -301,7 +302,7 @@ def test_a_stop_without_new_tyres_has_none_after() -> None:
             after=None,
             red_flag=False,
             same_tyres=False,
-            quick=False,
+            through=None,
             minutes=None,
         ),
     ]
@@ -724,6 +725,35 @@ def test_lap_times_alone_show_when_the_race_was_stopped() -> None:
     )
 
 
+def test_no_stop_on_a_lap_the_whole_field_came_through_the_pit_lane() -> None:
+    # Portugal 2021, laps 2 and 3: as slow as the race's stops, and every car
+    def visits(*stops: tuple[int, float]) -> list[dict[str, Any]]:
+        return [{"lap": lap, "dur": dur} for lap, dur in stops]
+
+    cars = [
+        _car("AAA", 1, [90.0] * 8, stops=visits((2, 22.0), (5, 22.4)), stints=[]),
+        _car("BBB", 2, [91.0] * 8, stops=visits((2, 21.9)), stints=[]),
+        _car("CCC", 3, [92.0] * 8, stops=visits((2, 23.5), (6, 22.6)), stints=[]),
+        # Tyres changed on the way through
+        _car("DDD", 4, [93.0] * 8, stops=visits((2, 26.8)), stints=[]),
+        _car("EEE", 5, [94.0] * 8, stops=visits((2, 22.1)), stints=[]),
+    ]
+    race = digest(_race(cars))
+    told = {d.code: [s.through for s in d.stops] for d in race.drivers}
+    assert told == {
+        "AAA": ["field", None],
+        "BBB": ["field"],
+        "CCC": ["field", None],
+        "DDD": [None],
+        "EEE": ["field"],
+    }
+    assert [s.lap for s in pit_stops(race.drivers[0])] == [5]
+    line = "Went through the pit lane on lap 2, led through with the whole field."
+    assert line in race_facts(race)
+    # Four cars aren't a field
+    assert digest(_race(cars[:4])).drivers[1].stops[0].through is None
+
+
 def test_a_car_led_through_the_pit_lane_made_no_stop() -> None:
     # Baku 2021: 15 s on lap 47, behind the safety car, where a stop took 20
     def visits(*stops: tuple[int, float]) -> list[dict[str, Any]]:
@@ -736,8 +766,8 @@ def test_a_car_led_through_the_pit_lane_made_no_stop() -> None:
         _car("DDD", 4, [93.0] * 8, stops=visits((4, 20.2)), stints=[]),
     ]
     race = digest(_race(cars))
-    assert [s.quick for s in race.drivers[0].stops] == [False, True]
-    assert [s.quick for s in race.drivers[2].stops] == [False, False]
+    assert [s.through for s in race.drivers[0].stops] == [None, "quick"]
+    assert [s.through for s in race.drivers[2].stops] == [None, None]
     # Nobody logged the tyres, so nothing is said about them
     assert "Went through the pit lane on lap 6, quicker than a stop takes." in (
         race_facts(race)

@@ -42,7 +42,7 @@ def _driver(code: str, finish: int, laps: int) -> DriverLaps:
                 after="H",
                 red_flag=False,
                 same_tyres=False,
-                quick=False,
+                through=None,
                 minutes=None,
             )
         ]
