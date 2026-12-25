@@ -1,8 +1,9 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { replayPath } from "./files";
-import { driveLine } from "./story";
+import { driveLine, gapLine } from "./story";
 import { between, placeAt, raceLaps, type Replay, type ReplayDriver, type ReplayEvent } from "./laps";
+import { viewOf } from "./picture";
 
 const file = (round: number, season = 2026) =>
   JSON.parse(readFileSync(new URL(`../../public/replays/${season}/${String(round).padStart(2, "0")}.json`, import.meta.url), "utf8")) as Replay;
@@ -374,6 +375,18 @@ describe("the 2026 files", () => {
     expect(race.by.C).toMatchObject({ passes: [2], stops: [{ lap: 6 }] });
     expect(race.by.D).toMatchObject({ passes: [], stops: [{ lap: 2 }] });
     expect(driveLine(race, race.by.B, 2)).toBe("B went through the pit lane with the whole field and was 2nd at the line.");
+  });
+
+  it("gives a car with an estimated lap its places, and no gaps from that lap on", () => {
+    const cars = [car("A", 1, [90, 90, 90, 90]), car("B", 2, [91, 91, 91, 91])];
+    const race = raceLaps({ ...replay(4, cars), checks: { estimatedLaps: [{ code: "B", lap: 3 }] } });
+    expect(race.by.B.places.slice(1)).toEqual([2, 2, 2, 2]);
+    expect(race.by.B.gaps.slice(1, 4)).toEqual([1, 2, null]);
+    expect(driveLine(race, race.by.B, 3)).toBe("B was 2nd.");
+    expect(gapLine(race, race.by.B, race.by.A, 3)).toBe("A was ahead of B.");
+    // Nor a picture of the gap between them, past what's known
+    expect(viewOf({ kind: "gap", drivers: ["A", "B"], from: 1, to: 2 }, race)).toMatchObject({ kind: "gap", to: 2 });
+    expect(viewOf({ kind: "gap", drivers: ["A", "B"], from: 1, to: 3 }, race)).toBeNull();
   });
 
   it("still sees the field led through when one car went to its garage, unlisted", () => {

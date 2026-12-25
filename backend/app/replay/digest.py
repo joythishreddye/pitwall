@@ -310,8 +310,8 @@ def _led_through(
     """The laps on which every running car came through the pit lane, each with the
     middle visit's seconds: the safety car led them through, past a blocked straight.
     Not a lap on which half of them or more are known to have changed tyres. One car in
-    ten may have come in and stayed for a minute or more, on the source's list or not
-    (Ricciardo at Spa in 2018)."""
+    ten may have gone to its garage unlisted: its next lap took over five minutes more
+    than theirs, which no car on the track does (Ricciardo at Spa in 2018)."""
 
     def changed(driver: dict[str, Any], lap: int) -> bool:
         old, new = _sets(driver, lap, first_lap_on)
@@ -327,7 +327,7 @@ def _led_through(
     for lap in range(1, laps + 1):
         running = [d for d in drivers if len(d["laptimes"]) >= lap]
         after = [d["laptimes"][lap] for d in running if len(d["laptimes"]) > lap]
-        most = (statistics.median_low(after) if after else 0) + _LONG_STOP_S
+        most = (statistics.median_low(after) if after else 0) + _RED_FLAG_STOP_S
         visits = [visit(d, lap) for d in running]
         field = [
             d
@@ -443,12 +443,19 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
         began = min(t[a - 2] for t in times.values() if len(t) >= a - 1) if a > 1 else 0
         return not a == b == laps and bool(mine) and mine[-1] > began
 
+    # From a lap whose time is an estimate on, a car's place is known but not its gap
+    guessed = {
+        e["code"]: e["lap"] for e in replay.get("checks", {}).get("estimatedLaps", [])
+    }
+
     def gap(driver: dict[str, Any], lap: int) -> float | None:
         if lap == laps:
             if driver["raceTime"] is None or winner["raceTime"] is None:
                 return None
             return round(driver["raceTime"] - winner["raceTime"], 1)
         mine = times[driver["code"]][lap - 1]
+        if lap >= guessed.get(driver["code"], laps + 1):
+            return None
         if lap in no_gap or mine >= times[orders[lap][0]][lap]:
             return None  # stopped, or the leader had already done another lap
         behind = mine - times[orders[lap - 1][0]][lap - 1]

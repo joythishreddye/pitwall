@@ -447,7 +447,7 @@ export class Field {
         ? start === null ? "" : "On the grid"
         : car.disqualified && n === car.laps
           ? "Disqualified"
-          : (red ?? (gap !== null && gap > 0 ? `+${gap.toFixed(1)} s` : n === race.laps && car.finish === 1 ? "Winner" : "Leading"));
+          : (red ?? (gap !== null && gap > 0 ? `+${gap.toFixed(1)} s` : start !== 1 ? "" : n === race.laps && car.finish === 1 ? "Winner" : "Leading"));
     const [name, place, more] = tag.children;
     name.textContent = car.last;
     // Out on its first lap, a car that started there is only out

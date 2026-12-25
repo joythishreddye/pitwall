@@ -779,6 +779,16 @@ def test_the_field_is_led_through_though_one_car_went_to_its_garage() -> None:
     assert told(520.0, 520.0) == {None}
 
 
+def test_a_car_with_an_estimated_lap_has_places_and_no_gaps_from_it_on() -> None:
+    cars = [_car("AAA", 1, [90.0] * 4), _car("BBB", 2, [91.0] * 4)]
+    replay = _race(cars) | {
+        "checks": {"estimatedLaps": [{"code": "BBB", "lap": 3, "secs": 91.0}]}
+    }
+    bbb = digest(replay).drivers[1]
+    assert bbb.place == [2, 2, 2, 2]
+    assert bbb.gap == [1.0, 2.0, None, 4.0]  # the last is the official one
+
+
 def test_a_lead_taken_as_the_field_came_through_the_pits_was_taken_on_the_road() -> (
     None
 ):

@@ -12,6 +12,11 @@ request time.
 OpenF1 starts in 2023. A race before that has its lap times, stops and result (Jolpica)
 and nothing else: no tyres, race control, weather, outline or lights-out time.
 
+`checks.estimatedLaps` in a race's file lists lap times that are estimates: the source has
+another car's time there (six laps at Bahrain in 2018), and the estimate is one that keeps
+every place the source gives. The site tells those cars' places, not their gaps, from there
+on.
+
 ## Sources and licence
 
 The data comes from [OpenF1](https://openf1.org) and the

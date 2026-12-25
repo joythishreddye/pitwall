@@ -870,7 +870,7 @@ export class Flag {
         n === 0 ? (a.fromPits ? "" : "On the grid")
         : a.out && n === a.laps ? "Out"
         : a.disqualified && n === a.laps ? "Disqualified"
-        : red ?? (g !== null && g > 0 ? `+${g.toFixed(3)} s` : n === race.laps && a.finish === 1 ? "Winner" : "Leading");
+        : red ?? (g !== null && g > 0 ? `+${g.toFixed(3)} s` : places[n] !== 1 ? "" : n === race.laps && a.finish === 1 ? "Winner" : "Leading");
       const start = n === 0 ? startPlace(a) : places[n];
       const place = start === null ? "in the pit lane" : ordinal(start);
       parts["reading-value"].textContent = start === null ? "Pit lane" : place;

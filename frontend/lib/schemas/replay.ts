@@ -30,4 +30,5 @@ export const ReplaySchema = z.object({
     )
     .min(1),
   rc: z.array(z.object({ t: z.number(), lap: z.number().nullable(), kind: z.string(), msg: z.string() })),
+  checks: z.object({ estimatedLaps: z.array(z.object({ code: z.string(), lap: z.number() })).optional() }).optional(),
 });

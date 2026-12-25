@@ -353,7 +353,11 @@ export function gapLine(race: RaceLaps, a: Car, b: Car, lap: number): string {
   const pause = pauseAt(race, lap, a, b);
   if (pause?.kind === "red") return stoppedHere(pause);
   const g = between(b, a, lap);
-  if (g === null) return `Lap ${lap}.`;
+  if (g === null) {
+    // The order without the seconds, where a lap time is only an estimate
+    const [x, y] = [a.places[lap], b.places[lap]];
+    return x && y ? `${(x < y ? a : b).last} was ahead of ${(x < y ? b : a).last}.` : `Lap ${lap}.`;
+  }
   const [front, back] = g >= 0 ? [a, b] : [b, a];
   for (const car of [back, front]) {
     const stop = car.stops.find((s) => s.lap === lap);

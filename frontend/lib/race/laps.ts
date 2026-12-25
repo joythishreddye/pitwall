@@ -48,6 +48,8 @@ export interface Replay {
   laps: number;
   drivers: ReplayDriver[];
   rc: ReplayEvent[];
+  /** Laps whose time is an estimate, since the source has another car's (Bahrain 2018) */
+  checks?: { estimatedLaps?: { code: string; lap: number }[] };
 }
 
 export interface Car {
@@ -301,7 +303,8 @@ const setsAt = (d: ReplayDriver, lap: number, fresh: 0 | 1) => ({
 /**
  * The laps on which every running car came through the pit lane, each with the middle visit's seconds: the safety car led
  * them past a blocked straight. Not a lap on which half of them or more are known to have changed tyres. One car
- * in ten may have come in and stayed for a minute or more, on the source's list or not (Ricciardo at Spa in 2018).
+ * in ten may have gone to its garage unlisted: its next lap took over five minutes more than theirs, which no car on the
+ * track does (Ricciardo at Spa in 2018).
  */
 function ledThrough({ drivers, laps }: Replay, fresh: 0 | 1): Map<number, number> {
   const changed = (d: ReplayDriver, lap: number) => {
@@ -313,7 +316,7 @@ function ledThrough({ drivers, laps }: Replay, fresh: 0 | 1): Map<number, number
     const visit = (d: ReplayDriver) => d.stops.find((s) => s.lap === lap && s.dur && s.dur <= LONG_STOP_S)?.dur;
     const lapped = drivers.filter((d) => d.laptimes.length >= lap);
     const next = median(lapped.flatMap((d) => d.laptimes[lap] ?? []));
-    const running = lapped.filter((d) => visit(d) || (d.laptimes[lap] ?? 0) <= next + LONG_STOP_S);
+    const running = lapped.filter((d) => visit(d) || (d.laptimes[lap] ?? 0) <= next + RED_STOP_S);
     const visits = running.flatMap((d) => visit(d) ?? []);
     const all = visits.length >= Math.max(FIELD, NEARLY_ALL * lapped.length) && visits.length === running.length;
     if (all && 2 * running.filter((d) => changed(d, lap)).length < running.length) led.set(lap, median(visits));
@@ -434,6 +437,8 @@ export function raceLaps(replay: Replay): RaceLaps {
   // The first car away: the one on pole may never have started (Leclerc at Monaco in 2021)
   const away = cars.filter((c) => !neverStarted(c.status, c.laps)).reduce((a, b) => (b.places[0] < a.places[0] ? b : a), cars[0]);
   const leaders = [away.code];
+  // From a lap whose time is an estimate on, a car's place is known but not its gap
+  const guessed = new Map(replay.checks?.estimatedLaps?.map((e) => [e.code, e.lap]));
   for (let lap = 1; lap <= n; lap++) {
     // Two cars can share a time to the thousandth: the one that was ahead a lap before stays ahead
     const order = cars
@@ -441,7 +446,7 @@ export function raceLaps(replay: Replay): RaceLaps {
       .sort((a, b) => Math.round((a.clock[lap] - b.clock[lap]) * 1000) || a.places[lap - 1] - b.places[lap - 1]);
     order.forEach((c, i) => {
       c.places[lap] = i + 1;
-      c.gaps[lap] = stopped(lap) || c.held.some((h) => h.lap === lap) ? null : c.clock[lap] - order[0].clock[lap];
+      c.gaps[lap] = stopped(lap) || lap >= (guessed.get(c.code) ?? Infinity) || c.held.some((h) => h.lap === lap) ? null : c.clock[lap] - order[0].clock[lap];
     });
     leaders.push(order[0]?.code ?? leaders[lap - 1]);
   }

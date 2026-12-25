@@ -283,10 +283,12 @@ function raw(replay: Replay) {
   const gap = (a: string, b: string, lap: number) => {
     const [x, y] = [by.get(a)!, by.get(b)!];
     if (lap === replay.laps && x.laps === lap && y.laps === lap && x.raceTime != null && y.raceTime != null) return y.raceTime - x.raceTime;
-    return (at(b, lap) ?? NaN) - (at(a, lap) ?? NaN);
+    // A lap time that's an estimate gives no gap to tell from there on
+    return guessed(a, lap) || guessed(b, lap) ? NaN : (at(b, lap) ?? NaN) - (at(a, lap) ?? NaN);
   };
+  const guessed = (who: string, lap: number) => (replay.checks?.estimatedLaps ?? []).some((e) => e.code === by.get(who)!.code && e.lap <= lap);
   const stopped = (who: string, lap: number) => by.get(who)!.stops.some((s) => s.lap === lap);
-  return { by, at, place, leader, gap, stopped, winner: replay.drivers.find((d) => d.pos === 1)!, second: replay.drivers.find((d) => d.pos === 2)! };
+  return { by, at, place, leader, gap, guessed, stopped, winner: replay.drivers.find((d) => d.pos === 1)!, second: replay.drivers.find((d) => d.pos === 2)! };
 }
 
 const S = "(\\d+\\.\\d+) seconds";
@@ -389,6 +391,7 @@ function checker(replay: Replay) {
     [`${N} stopped(?: for (\\w+) tyres)?`, ([a, t], _, lap) => changed(a, lap, t)],
     [`${N} took the lead from ${N}`, ([a, b], _, lap) => f.leader(lap) === a && f.leader(lap - 1) === b && !lost(b, lap, "was out") && !lost(b, lap, "stopped")],
     [`${N} took the lead when ${N} (was out|stopped|went through the pit lane)`, ([a, b, how], _, lap) => f.leader(lap) === a && f.leader(lap - 1) === b && lost(b, lap, how)],
+    [`${N} was ahead of ${N}`, ([a, b], _, lap) => f.place(a, lap)! < f.place(b, lap)! && (f.guessed(a, lap) || f.guessed(b, lap))],
     [`${N} led(?:, ${S} ahead of ${N})?`, ([a, g, b], _, lap) => f.leader(lap) === a && (!g || (f.place(b, lap) === 2 && near(g, f.gap(a, b, lap))))],
     [`(Up|Down) from ${P} to ${P}(?:, ${S} behind ${N})?`, ([d, p, q, g, b], who, lap) => (d === "Up" ? +q < +p : +q > +p) && f.place(who, lap - 1) === +p && f.place(who, lap) === +q && (!g || (f.leader(lap) === b && near(g, f.gap(b, who, lap))))],
     [`Ahead of (.+) now`, ([v], who, lap) => v.split(/, | and /).every((b) => f.place(b, lap - 1)! < f.place(who, lap - 1)! && f.place(b, lap)! > f.place(who, lap)!)],
