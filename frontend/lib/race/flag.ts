@@ -8,6 +8,7 @@
  */
 import { clamp, clothAt, courseOf, ease, edgeAt, linePlaces, mix, SAMPLES, sizesOf, type Point, type Shape } from "./cloth";
 import { between, startPlace, type Car, type RaceLaps } from "./laps";
+import { nameHeights, namesCovered, nameSpot, type NameSpot } from "./names";
 import { behindAt, ordinal, pauseAt, type Mark, type View } from "./story";
 
 export interface FlagOptions {
@@ -70,7 +71,8 @@ export class Flag {
   private paper: HTMLCanvasElement | null = null;
   private pencil: HTMLCanvasElement | null = null;
   private fabricKey = "";
-  private names: { x: number; d: number; sign: number; width: number } | null = null;
+  /** Where the two names stand in the split, or null when they're in the key under the flag */
+  private names: NameSpot | null = null;
 
   private playhead = 0;
   private manual = false;
@@ -314,34 +316,15 @@ export class Flag {
     return path;
   }
 
-  /** Where the two names fit inside the split: the widest stretch, a little away from the ends. */
   private placeNames() {
-    this.names = null;
-    if (!this.split) return;
-    const { mobile, W, x0, x1, span, low, high } = this;
-    const longest = Math.max(this.a.last.length, this.b?.last.length ?? 0);
-    const letter = mobile ? 6.6 : W < 1120 ? 7.8 : 9.4;
-    const width = Math.max(mobile ? 76 : W < 1120 ? 100 : 126, 40 + longest * letter);
-    const half = width / 2;
-    const clear = mobile ? 5 : 15;
-    const first = x0 + half + clear;
-    const last = x1 - half - clear;
-    if (last <= first) return;
-    let best = -1;
-    let chosen: Flag["names"] = null;
-    for (let k = 0; k <= 160; k++) {
-      const x = mix(first, last, k / 160);
-      const lap = (xx: number) => low + ((xx - x0) / span) * (high - low);
-      const sign = this.offsetAt(lap(x)) < 0 ? -1 : 1;
-      let least = Infinity;
-      for (let j = 0; j <= 12; j++) least = Math.min(least, this.offsetAt(lap(x - half + (width * j) / 12)) * sign);
-      const score = least + Math.min(x - x0, x1 - x, span * 0.16) * 0.027;
-      if (score > best) {
-        best = score;
-        chosen = { x, d: least, sign, width };
-      }
-    }
-    if (chosen && chosen.d > (mobile ? 23 : 35)) this.names = chosen;
+    const { a, b, low, high, x0, span } = this;
+    const longest = Math.max(a.last.length, b?.last.length ?? 0);
+    this.names = b && nameSpot(this.size, longest, (x) => this.offsetAt(low + ((x - x0) / span) * (high - low)));
+    this.star.classList.toggle("keyed", !!b && !this.names);
+  }
+  private get size() {
+    const { W, H, x0, span, carWidth, mobile } = this;
+    return { W, H, x0, span, carWidth, mobile };
   }
 
   // ── The cloth ──────────────────────────────────────────────────────────────
@@ -642,20 +625,16 @@ export class Flag {
     const elA = this.parts["name-a"];
     const elB = this.parts["name-b"];
     const at = this.names;
-    if (!this.split || !at || spread < 0.9) {
+    if (!this.split || spread < 0.9) {
       elA.hidden = elB.hidden = true;
       return;
     }
-    const { H, carWidth, mobile } = this;
-    const away = Math.max(mobile ? 11 : 17, at.d * spread * 0.51);
-    const ya = H * 0.5 + at.sign * away;
-    const yb = H * 0.5 - at.sign * away;
-    const near = Math.abs(a.x - at.x) < at.width * 0.54 + carWidth * 0.38;
-    elA.hidden = near && Math.abs(a.y - ya) < carWidth * 0.32;
-    elB.hidden = (near && Math.abs(a.y - yb) < carWidth * 0.32) || (Math.abs(b.x - at.x) < at.width * 0.52 && Math.abs(b.y - yb) < 12);
-    elA.style.left = elB.style.left = `${at.x}px`;
-    elA.style.top = `${ya}px`;
-    elB.style.top = `${yb}px`;
+    // In the key nothing passes over them, and its place is the stylesheet's
+    [elA.hidden, elB.hidden] = at ? namesCovered(at, this.size, spread, a, b) : [false, false];
+    elA.style.left = elB.style.left = at ? `${at.x}px` : "";
+    const [ya, yb] = at ? nameHeights(at, this.size, spread) : [];
+    elA.style.top = at ? `${ya}px` : "";
+    elB.style.top = at ? `${yb}px` : "";
   }
 
   private place(p: Point, spread: number) {

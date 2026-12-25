@@ -2,7 +2,9 @@
 answer model reads."""
 
 import importlib.util
+import itertools
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -21,6 +23,7 @@ from app.replay.digest import (
 )
 from app.replay.facts import (
     MAX_CHARS,
+    _pair,
     last_lead_line,
     leaders_line,
     movers_line,
@@ -386,8 +389,8 @@ def test_the_facts_say_who_led_the_stoppages_and_every_drivers_race() -> None:
 
     # BBB sat out the red flag on lap 3, and AAA led after it
     assert (
-        "10 laps. Bbb led laps 1-3. Aaa took the lead on lap 4, when Bbb stopped, and "
-        "led to the finish." in lines
+        "10 laps. Bbb led laps 1-3. Aaa took the lead from Bbb on lap 4 and led to the "
+        "finish." in lines
     )
     assert (
         "Safety car: lap 3. Red flag: race stopped on lap 3, running again after lap 4."
@@ -613,8 +616,10 @@ def test_two_named_drivers_are_compared() -> None:
     )
 
     assert (
-        "Which of Hamilton and Piastri was ahead: Piastri on laps 1-34; Hamilton on "
-        "laps 35-36; Piastri on laps 37-58. They were closest on lap 1, 0.4 s apart. "
+        "On lap 1 Piastri was ahead of Hamilton: Piastri 5th, Hamilton 6th. On lap 35 "
+        "Hamilton got ahead of Piastri, who had stopped: Hamilton 1st, Piastri 3rd. On "
+        "lap 37 Piastri got ahead of Hamilton, who had stopped: Piastri 2nd, Hamilton "
+        "7th. Piastri stayed ahead to lap 58. They were closest on lap 1, 0.4 s apart. "
         "In the second half they were closest on lap 36: 1.8 s. On lap 58 they were "
         "14.1 s apart." in text.splitlines()
     )
@@ -680,10 +685,125 @@ def test_two_drivers_gap_at_the_flag_is_the_results() -> None:
     assert "On lap 53 they were 4.3 s apart." in text
 
 
+def test_each_change_between_two_drivers_is_told_with_both_places() -> None:
+    # From "Norris on laps 29-32; Verstappen on laps 33-53" the chat said Verstappen
+    # took the lead back, and with one place each that they never swapped
+    text = race_facts(load_race_laps(2026, 13), "How did Verstappen pass Norris?")
+
+    assert "Only 1st is the lead." in text
+    assert (
+        "On lap 1 Verstappen was ahead of Norris: Verstappen 4th, Norris 7th. On lap "
+        "29 Norris got ahead of Verstappen, who had stopped: Norris 4th, Verstappen "
+        "7th. On lap 33 Verstappen went past Norris: Verstappen 5th, Norris 6th. "
+        "Verstappen stayed ahead to lap 53. " in text
+    )
+
+
+@pytest.mark.parametrize(
+    ("season", "rnd", "question", "told"),
+    [
+        # Over the line in the pit lane while the leader was still on the track
+        (
+            2018,
+            18,
+            "How did Räikkönen beat Hamilton?",
+            "On lap 11 Hamilton was ahead of Räikkönen over the line, in the pit lane:",
+        ),
+        (
+            2026,
+            16,
+            "How did Verstappen beat Piastri?",
+            "On lap 2 Piastri was ahead of Verstappen over the line, in the pit lane:",
+        ),
+        # Both cars came through the pit lane on that lap, so it cost neither a place
+        (
+            2026,
+            15,
+            "How did Verstappen beat Piastri?",
+            "On lap 36 Verstappen got ahead of Piastri: Verstappen 2nd,",
+        ),
+        # Eight minutes in the garage that no list of stops has, and the other pitted
+        (
+            2018,
+            13,
+            "Bottas or Ricciardo?",
+            "On lap 2 Bottas was ahead of Ricciardo over the line, in the pit lane:",
+        ),
+    ],
+)
+def test_a_change_between_two_drivers_is_a_pass_only_when_the_data_shows_one(
+    season: int, rnd: int, question: str, told: str
+) -> None:
+    assert told in race_facts(load_race_laps(season, rnd), question)
+
+
+def test_no_car_near_the_pits_or_in_a_stopped_race_is_said_to_pass_or_be_passed() -> (
+    None
+):
+    said = re.compile(r"On lap (\d+) (\S+) went past (\S+):")
+    seen = 0
+    for path in STORED:
+        race = load_race_laps(int(path.parent.name), int(path.stem))
+        by = {d.last: d for d in race.drivers}
+        first = sorted(race.drivers, key=lambda d: d.finish)[:6]
+        for a, b in itertools.combinations(first, 2):
+            for lap, *names in said.findall(_pair(race, a, b)):
+                seen += 1
+                assert not any(x <= int(lap) <= y for x, y in race.red_flag), path
+                for d in (by[name] for name in names):
+                    assert d.stops_listed, (path, lap, d.last)
+                    near = [s for s in d.stops if s.lap in (int(lap) - 1, int(lap))]
+                    assert not near, (path, lap, d.last)
+    assert seen > 500
+
+
+@pytest.mark.parametrize(
+    ("season", "rnd", "told"),
+    [
+        # The race was stopped on laps 8 to 10
+        (2020, 9, "Hamilton took the lead from Bottas on lap 10"),
+        # Verstappen's only wait in the pits was the red flag's
+        (2021, 21, "Ocon took the lead from Verstappen on lap 16"),
+    ],
+)
+def test_a_lead_that_changed_while_the_race_was_stopped_isnt_a_pass_or_a_stop(
+    season: int, rnd: int, told: str
+) -> None:
+    assert told in leaders_line(load_race_laps(season, rnd))
+
+
+def test_two_drivers_who_kept_swapping_are_listed_shortly() -> None:
+    race = load_race_laps(2023, 13)
+    pairs = itertools.combinations([d.last for d in race.drivers], 2)
+    lines = [
+        line
+        for a, b in pairs
+        for line in race_facts(race, f"{a} or {b}?").splitlines()
+        if line.startswith("Which of")
+    ]
+
+    assert lines
+    for line in lines:
+        assert line.count(" from lap ") > 7
+
+
+def test_any_two_drivers_facts_fit_in_a_race_of_many_stops() -> None:
+    # Zandvoort 2023, wet at both ends: the longest facts of any race. Some of its
+    # 190 pairs run over, with every stop told, still a small part of a question
+    race = load_race_laps(2023, 13)
+    pairs = itertools.combinations([d.last for d in race.drivers], 2)
+    longest = max(len(race_facts(race, f"{a} or {b}?")) for a, b in pairs)
+
+    assert longest <= MAX_CHARS + 350
+
+
 def test_a_driver_ahead_on_every_lap() -> None:
     text = race_facts(load_race_laps(2026, 17), "Leclerc or Verstappen?")
 
-    assert "Verstappen was ahead of Leclerc on every lap both ran." in text
+    assert (
+        "Verstappen was ahead of Leclerc on every lap both ran (1st on lap 1, 1st on "
+        "lap 62)." in text
+    )
 
 
 @pytest.mark.parametrize(

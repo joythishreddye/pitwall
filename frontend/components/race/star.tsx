@@ -8,7 +8,8 @@ import { CarArt } from "./cars";
 const END = "absolute z-2 flex flex-col items-start gap-1.5 whitespace-nowrap -translate-y-1/2 max-[760px]:translate-y-0 max-[760px]:flex-row max-[760px]:items-baseline max-[760px]:gap-[7px] group-[.gap]/star:flex-col-reverse group-[.gap]/star:gap-[5px] max-[760px]:group-[.gap]/star:flex-row-reverse group-[.bare]/star:hidden";
 const END_NUMBER = "block font-display text-[clamp(38px,min(3.8vw,7.2vh),76px)] leading-[.86] font-extrabold tracking-[-.04em] tabular-nums group-[.gap]/star:text-[clamp(35px,3.25vw,63px)] max-[920px]:text-[42px] max-[760px]:text-[37px] max-[760px]:group-[.gap]/star:text-[37px] [&_sup]:relative [&_sup]:top-[.04em] [&_sup]:align-top [&_sup]:text-[.44em] [&_sup]:leading-none [&_sup]:tracking-[-.01em]";
 const END_CAPTION = "text-[15px] leading-[1.18] font-semibold text-map-soft max-[920px]:text-[14px] max-[760px]:text-[13px]";
-const NAME = "absolute z-3 flex -translate-1/2 items-center gap-[7px] text-[18px] leading-[1.1] font-semibold whitespace-nowrap max-[1120px]:gap-[5px] max-[1120px]:text-[15px] max-[760px]:gap-1 max-[760px]:text-[13px]";
+// A name stands in the split, or with "keyed" in the key under the flag
+const NAME = "absolute z-3 flex -translate-1/2 items-center gap-[7px] text-[18px] leading-[1.1] font-semibold whitespace-nowrap max-[1120px]:gap-[5px] max-[1120px]:text-[15px] max-[760px]:gap-1 max-[760px]:text-[13px] group-[.keyed]/star:static group-[.keyed]/star:translate-0";
 const SWATCH = "relative block h-2 w-[29px] flex-none rounded-[6px] bg-map-ink before:absolute before:rounded-[4px] before:content-[''] max-[1120px]:w-6 max-[760px]:h-1.5 max-[760px]:w-[18px]";
 
 /**
@@ -122,16 +123,19 @@ export function Star({
         />
       </div>
 
-      <div data-f="name-b" aria-hidden="true" hidden className={NAME}>
-        <i
-          className={cn(
-            SWATCH,
-            "before:inset-x-0.5 before:inset-y-[3px] before:bg-[repeating-linear-gradient(90deg,var(--color-map-chalk)_0_5px,transparent_5px_9px)] max-[760px]:before:inset-0.5",
-          )}
-        />{" "}
-      </div>
-      <div data-f="name-a" aria-hidden="true" hidden className={NAME}>
-        <i className={cn(SWATCH, "before:inset-0.5 before:bg-(--team) max-[760px]:before:inset-[1.5px]")} />{" "}
+      {/* Under a split too thin for them, the names are one line below the cloth, the first car's on the left */}
+      <div className="contents group-[.keyed]/star:absolute group-[.keyed]/star:inset-x-0 group-[.keyed]/star:bottom-[2.5%] group-[.keyed]/star:flex group-[.keyed]/star:h-[22px] group-[.keyed]/star:flex-row-reverse group-[.keyed]/star:items-center group-[.keyed]/star:justify-center group-[.keyed]/star:gap-[22px] max-[760px]:group-[.keyed]/star:bottom-[1.8%] max-[760px]:group-[.keyed]/star:h-auto max-[760px]:group-[.keyed]/star:gap-3.5">
+        <div data-f="name-b" aria-hidden="true" hidden className={NAME}>
+          <i
+            className={cn(
+              SWATCH,
+              "before:inset-x-0.5 before:inset-y-[3px] before:bg-[repeating-linear-gradient(90deg,var(--color-map-chalk)_0_5px,transparent_5px_9px)] max-[760px]:before:inset-0.5",
+            )}
+          />{" "}
+        </div>
+        <div data-f="name-a" aria-hidden="true" hidden className={NAME}>
+          <i className={cn(SWATCH, "before:inset-0.5 before:bg-(--team) max-[760px]:before:inset-[1.5px]")} />{" "}
+        </div>
       </div>
 
       {hand ? (
