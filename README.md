@@ -14,7 +14,7 @@ In F1, the pit wall is where race engineers read the data and make the calls. Pi
 
 - **Ask the engineer.** It reads the race data first, then answers.
 - **Follow the title.** Both championships since 2018, charted round by round.
-- **Open any race.** The winner's race drawn on the flag, lap by lap, for all 196 since 2018. Move across it, or ask about it.
+- **Open any race.** Its story drawn on the flag, lap by lap, for all 196 since 2018. Move across it, or ask about it.
 
 <img src="docs/pictures/race-page.png" width="100%" alt="The Italian Grand Prix 2026's page. A turquoise line crosses a chequered flag from 19th at the start to first at the finish, with the first lead on lap 18, sixth after the stop on lap 29, and past Russell on lap 50. Under it: Antonelli wins from 19th.">
 
