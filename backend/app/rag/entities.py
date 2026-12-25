@@ -232,26 +232,24 @@ _SINCE_LAST = re.compile(
 # "Since I missed the 2021 race, who won it?": because, and its year is the one asked
 # about
 _BECAUSE = re.compile(
-    r"\bsince(?=\s+(?:i|we|you|it|there)\s+(?:\w+\s+)?(?:miss(?:ed)?|skipped|slept"
-    r"|forgot|never|cannot|rained|(?:did|do|could|ca|was|were|have|had)n['\u2019]?t"
-    r"|(?:was|were|is)\s+(?:not|no|away|busy|asleep|too|raining|wet|a|the|at|on))\b)",
+    r"\bsince(?=\s+(?:i|we|you|it|there)\s+(?:just\s+)?(?:miss(?:ed)?|skipped|slept"
+    r"|forgot|never|cannot|(?:did|do|could|ca|was|were|have|had)n['\u2019]?t"
+    r"|(?:was|were|is)\s+(?:not|no|away|busy|asleep))\b)",
     re.IGNORECASE,
 )
-# Where the years since then stop, right after them ("since 2018 until 2022", "since the
-# 2018 season and up to 2022"): part of the range, not the year asked about
-_UNTIL = re.compile(
-    r",?(?:\s+(?!who|what|how|did)\w+){0,2}?,?\s+(?:until|till?|to|through|before)\s+"
-    rf"(?:and\s+including\s+)?(?:{_WORD}){{0,3}}?(?:[a-z]+-)?{_A_YEAR}\b",
+# Where a range stops, or the years left out of it, anywhere beside its "since": "up to
+# 2022", "apart from 2019 and 2020". Part of the range, not the year asked about
+_YEARS_MORE = (
+    rf"{_A_YEAR}\b(?:(?:\s*[,&/\u2013-]\s*|\s+)(?:(?:and|or|to)\s+)?{_A_YEAR}\b)*"
+)
+_RANGE_REST = re.compile(
+    r"\b(?:until|till?|up to|through|apart from|aside from|except(?: for)?|excluding"
+    r"|besides|other than|not counting|not including|ignoring|leaving out|without"
+    rf"|but not)\s+(?:and\s+including\s+)?(?:{_WORD}){{0,3}}?(?:[a-z]+-)?{_YEARS_MORE}",
     re.IGNORECASE,
 )
-# The years left out of it, anywhere: "since 2018, apart from 2019 and 2020"
-_LEFT_OUT = re.compile(
-    r"\b(?:apart from|aside from|except(?: for)?|excluding|besides|other than"
-    r"|not counting|not including|ignoring|leaving out|without|but not)\s+"
-    rf"(?:{_WORD}){{0,3}}?{_A_YEAR}\b"
-    rf"(?:(?:\s*,\s*|\s+)(?:(?:and|or)\s+)?{_A_YEAR}\b)*",
-    re.IGNORECASE,
-)
+# "Since 2018 to 2022": a bare "to" is one only right after its "since"
+_TO = re.compile(rf"\s+(?:season\s+)?to\s+(?:the\s+)?{_A_YEAR}\b", re.IGNORECASE)
 # A range that runs up to now, or to last year, in normalized text
 _UP_TO_NOW = re.compile(
     r"\b(?:until|till?|to|through|including|and|even) (?:the end of )?"
@@ -291,16 +289,18 @@ _HISTORY = re.compile(
     r"|usually|normally|typically|generally|tends? to"
     r"|how often (?:do|does|is|are|has|have)"
     r"|is it (?:\w+ ){0,2}(?:hard|difficult|easy|tough|possible) to (?:pass|overtake)"
-    r"|how (?:hard|difficult|easy|tough) is it to (?:pass|overtake)"
+    r"|how (?:hard|difficult|easy|tough) is"
+    r" (?:it to (?:pass|overtake)|passing|overtaking)"
     r"|can (?:you|they|anyone|cars|drivers) (?:\w+ )?(?:pass|overtake)"
-    r"|is (?:passing|overtaking) (?:\w+ )?(?:hard|difficult|easy|tough|possible)"
+    r"|is (?:passing|overtaking)(?: \w+){0,6} (?:hard|difficult|easy|tough|possible)"
     r"|(?:past|previous)" + _GAP + r" " + _PAST_RUNNINGS + r")\b"
     r"|\bfirst(?: \w+){0,3} (?:grand prix|gp)\b"
 )
 # How a race usually goes, asked with "do" or "does": "does pole win", "what does it
 # take to win". Not "what did he do to win", which is one race's
 _HABIT = re.compile(
-    r"^(?!.* did ).*\b(?:does|do)(?! to\b)(?: \w+){1,5}"
+    r"^(?!.* did ).*\b(?:does|do)"
+    r"(?! (?:to|you (?:think|know|believe|reckon)|we know)\b)(?: \w+){1,5}"
     r" (?:win|matter|help|count|decide)\b"
 )
 
@@ -546,6 +546,10 @@ class EntityLinker:
             since |= relative_years
             relative_years = set()
         question_years = stated_years | relative_years
+        if since:
+            # Beside "since 2018", another year is the one asked about only when the
+            # classifier picked it too: wordings for the end of a range never run out
+            question_years &= {season}
         years_on = bool(since) and not question_years
         if isinstance(season, int) and season in since - question_years:
             season = None
@@ -687,11 +691,11 @@ def _years_in(question: str) -> tuple[set[int], set[int], bool]:
     for found in _SINCE.finditer(text):
         since.add(int(found[1]))
         rest += text[at : found.start()] + " "
-        until = _UNTIL.match(text, found.end())
-        at = until.end() if until else found.end()
+        to = _TO.match(text, found.end())
+        at = to.end() if to else found.end()
     rest += text[at:]
     if since:
-        rest = _LEFT_OUT.sub(" ", rest)
+        rest = _RANGE_REST.sub(" ", rest)
     others = {int(y) for y in _YEAR.findall(rest)}
     return since, others, bool(_SINCE_LAST.search(text))
 

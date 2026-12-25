@@ -448,6 +448,15 @@ def test_two_different_years_leave_the_season_out() -> None:
         "Since I started watching in 2018, who has won the most at Barcelona?",
         "Who has won the most at Barcelona since we met in 2018?",
         "Since it came back in 2018, who has won the most at Barcelona?",
+        "Who has won the most at Barcelona since I was at the 2018 race?",
+        "Who has won at Barcelona since it last rained there in 2018?",
+        "Since 2018, who has won the most at Barcelona up to 2022?",
+        "Who won the most at Barcelona since the 2018 season and up to 2022?",
+        "Who won the most at Barcelona since the 2018 season, up to 2022?",
+        "Who has won the most at Barcelona since 2018, excluding 2020-2021?",
+        "Who has won the most at Barcelona since 2018, leaving out 2020 & 2021?",
+        # A wording no rule knows: the classifier didn't pick the other year either
+        "Who has won the most at Barcelona since 2018, with 2020 taken away?",
         "Who has won at Barcelona since the cars with the halo came along in 2018?",
         "Who won the most at Barcelona since 2018 up to and including 2022?",
         "Who won the most at Barcelona since 2018 until June 2022?",
@@ -491,26 +500,34 @@ def test_since_a_year_before_the_knowledge_base_searches_the_history_too() -> No
     assert linked["metadata_filter"] == {}
 
 
-@pytest.mark.parametrize("guessed", [None, "since", 2024])
-@pytest.mark.parametrize(
-    ("question", "since"),
-    [
-        ("Was the 2024 race at Barcelona the closest there since 2018?", 2018),
-        ("How did he manage to win the 2024 Barcelona race, a first since 2021?", 2021),
-        ("What changed before the 2024 Barcelona race, the best since 2018?", 2018),
-        ("Was 2024 at Barcelona the closest finish there since 2010?", 2010),
-    ],
-)
-def test_since_a_year_beside_another_year_keeps_that_one(
-    guessed: str | int | None, question: str, since: int
-) -> None:
-    guess = {"season": since if guessed == "since" else guessed} if guessed else {}
-    linked = _linker().link(
-        _intent({"circuit_ref": "catalunya"} | guess),
-        question,
-    )
+BESIDE_SINCE = [
+    ("Was the 2024 race at Barcelona the closest there since 2018?", 2018),
+    ("How did he manage to win the 2024 Barcelona race, a first since 2021?", 2021),
+    ("What changed before the 2024 Barcelona race, the best since 2018?", 2018),
+    ("Was 2024 at Barcelona the closest finish there since 2010?", 2010),
+]
 
+
+@pytest.mark.parametrize(("question", "since"), BESIDE_SINCE)
+def test_beside_since_a_year_the_classifier_picks_too_is_the_one_asked_about(
+    question: str, since: int
+) -> None:
+    linked = _linker().link(
+        _intent({"circuit_ref": "catalunya", "season": 2024}), question
+    )
     assert linked["metadata_filter"] == {"circuit_ref": "catalunya", "season": 2024}
+
+
+@pytest.mark.parametrize("picked", [None, "since", 2023])
+@pytest.mark.parametrize(("question", "since"), BESIDE_SINCE)
+def test_beside_since_any_other_pick_searches_every_year(
+    picked: str | int | None, question: str, since: int
+) -> None:
+    guess = {"season": since if picked == "since" else picked} if picked else {}
+    linked = _linker().link(_intent({"circuit_ref": "catalunya"} | guess), question)
+    # Before the knowledge base's first year, the whole history is searched
+    whole = {} if since < 2018 else {"circuit_ref": "catalunya"}
+    assert linked["metadata_filter"] == whole
 
 
 def test_since_that_means_because_keeps_its_year() -> None:
@@ -519,7 +536,7 @@ def test_since_that_means_because_keeps_its_year() -> None:
     for question, season in (
         ("Since I missed the 2021 race at Barcelona, who won it?", 2021),
         ("Who won at Barcelona, since we didn't see the 2024 race?", 2024),
-        ("Since it rained at Barcelona in 2022, did anyone crash?", 2022),
+        ("Since it wasn't on TV in 2022, who won at Barcelona?", 2022),
         ("I was away. Since there was no TV in 2023, who won at Barcelona?", 2023),
         ("Since I missed last year's race at Barcelona, who won it?", 2025),
         ("Since I was away in 2021, who won at Barcelona?", 2021),
@@ -887,6 +904,8 @@ def test_how_a_race_usually_goes_is_every_running_of_it() -> None:
         "Can you overtake at the Monaco Grand Prix?",
         "Is overtaking possible at the Monaco GP?",
         "Do you need pole to win the Monaco Grand Prix?",
+        "How hard is overtaking at the Monaco GP?",
+        "Is overtaking at the Monaco Grand Prix hard?",
         "What does it take to win the Monaco Grand Prix?",
         "Do the leaders tend to stop once at the Monaco GP?",
     ):
@@ -905,6 +924,7 @@ def test_what_one_race_did_is_still_the_latest() -> None:
         "Did pole position matter at the Monaco GP?",
         "Why did Leclerc not win the Monaco Grand Prix?",
         "What did Norris do to win the Monaco Grand Prix?",
+        "Do you think Norris deserved to win the Monaco Grand Prix?",
     ):
         out = linker.link(_intent(), question)
         assert out["latest_race"] is True, question
