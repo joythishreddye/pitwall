@@ -158,7 +158,7 @@ export function Words({
               </button>
             </div>
             {said.answer || !said.busy ? (
-              <p className="mt-[9px] max-w-[98ch] transition-none text-[clamp(15px,1.04vw,19px)] leading-[1.42] font-medium break-words whitespace-pre-line text-pw-secondary max-[760px]:mt-[7px] max-[760px]:text-[14px] max-[760px]:leading-[1.32]">
+              <p className="mt-[9px] max-w-[98ch] transition-none text-[clamp(15px,1.04vw,19px)] leading-[1.42] font-medium text-pretty break-words whitespace-pre-line text-pw-secondary max-[760px]:mt-[7px] max-[760px]:text-[14px] max-[760px]:leading-[1.32]">
                 {said.answer || (said.error ? "" : "No answer came back. Try asking again.")}
               </p>
             ) : (

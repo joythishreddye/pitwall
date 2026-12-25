@@ -56,9 +56,9 @@ export function Star({
       aria-orientation={hand ? "horizontal" : undefined}
       aria-valuenow={hand ? 0 : undefined}
       aria-describedby={hand ? "flag-keys" : undefined}
-      data-ring-inside=""
+      // The ring sits against the box, not inside it, where it cut the words at both edges (globals.css has the 2px gap)
       className={cn(
-        "group/star relative isolate min-h-0 [&>*]:pointer-events-none",
+        "group/star relative isolate min-h-0 focus-visible:outline-offset-0! [&>*]:pointer-events-none",
         hand && "cursor-ew-resize touch-pan-y touch-pinch-zoom select-none [-webkit-tap-highlight-color:transparent]",
       )}
     >
