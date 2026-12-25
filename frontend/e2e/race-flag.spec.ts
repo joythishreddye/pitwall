@@ -211,3 +211,38 @@ test.describe("with motion", () => {
     await expect(flag(page)).toHaveAttribute("aria-valuenow", "53");
   });
 });
+
+for (const [from, list, link] of [
+  ["the races page", "/races", "/races/186"],
+  ["a driver's page", "/drivers/antonelli", "/races/186"],
+] as const)
+  test(`a race opened from ${from} starts at the top, on its flag`, async ({ page }) => {
+    // The API takes its time, as it does on the site: the page is short until it answers
+    await page.route("**/api/v1/races/186", async (route) => {
+      await new Promise((done) => setTimeout(done, 400));
+      await route.fallback();
+    });
+    await page.goto(list);
+    const race = page.locator(`a[href="${link}"]`).first();
+    await race.scrollIntoViewIfNeeded();
+    // Far enough down that staying there would show the full result
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+    await race.click();
+    await expect(headline(page)).toContainText("Antonelli wins from 19th.");
+    await expect(page.getByRole("table", { name: "Full result" })).toBeAttached();
+    await page.waitForLoadState("networkidle");
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    await expect(flag(page)).toBeInViewport({ ratio: 0.5 });
+  });
+
+test("going back to a race returns to where it was left", async ({ page }) => {
+  await monza(page);
+  await page.getByRole("link", { name: "Fernando Alonso" }).scrollIntoViewIfNeeded();
+  const left = await page.evaluate(() => scrollY);
+  expect(left).toBeGreaterThan(100);
+  await page.getByRole("link", { name: "George Russell" }).click();
+  await page.waitForURL("**/drivers/russell");
+  await page.goBack();
+  await expect(headline(page)).toContainText("Antonelli wins from 19th.");
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+});

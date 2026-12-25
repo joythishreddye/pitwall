@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { RefreshCw } from "lucide-react";
 import { ApiError } from "@/lib/api-client";
@@ -22,8 +22,15 @@ import { Words } from "./words";
 
 /** A race's page: the race on a chequered flag. Light top to bottom, the top bar and the credit included (data-light). */
 export function RacePage({ raceId }: { raceId: number }) {
+  // A race opens on its flag. Until its result is in, the page is hardly taller than the window, so a reader who clicked
+  // from far down a list lands a little way down it: Next leaves that, since the page's top is in view, and as the result
+  // arrives the browser holds on to the credit line and ends at the foot. At the very top it holds on to nothing.
+  const page = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (window.scrollY > 0 && page.current && page.current.getBoundingClientRect().top >= 0) window.scrollTo({ top: 0, behavior: "instant" });
+  }, []);
   return (
-    <div data-light="" id="top" className="font-body text-map-ink">
+    <div ref={page} data-light="" id="top" className="font-body text-map-ink">
       <CarSymbols />
       <Body raceId={raceId} />
     </div>
