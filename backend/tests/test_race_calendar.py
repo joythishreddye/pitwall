@@ -331,6 +331,16 @@ QATAR_AT_CIRCUIT = _weekend(
 )
 
 
+def test_over_the_winter_the_next_race_is_the_new_seasons_first() -> None:
+    for day in ("2026-12-25", "2027-01-05"):
+        note = race_calendar_note(_at(f"{day}T15:00:00Z"))
+
+        assert "Last race: Abu Dhabi Grand Prix (2026, round 23 of 23)" in note
+        assert "Next race weekend: Bahrain Grand Prix (2027, round 1 of 24)" in note
+        assert "- Race: Sun 14 Mar 2027" in note
+        assert "No later race" not in note
+
+
 def test_a_session_on_another_day_at_the_circuit_gives_that_day_too() -> None:
     # Las Vegas's Saturday night race starts on a UTC Sunday
     note = calendar_note(_at("2026-11-20T12:00:00Z"), [VEGAS_AT_CIRCUIT])

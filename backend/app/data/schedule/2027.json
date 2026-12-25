@@ -1,0 +1,318 @@
+{
+  "season": 2027,
+  "source": "Race days from Formula 1's published 2027 calendar (formula1.com/en/racing/2027, read 2026-12-25)",
+  "rounds": [
+    {
+      "round": 1,
+      "race_name": "Bahrain Grand Prix",
+      "circuit_ref": "bahrain",
+      "sprint": true,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-03-14",
+          "start": null
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "race_name": "Saudi Arabian Grand Prix",
+      "circuit_ref": "jeddah",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-03-21",
+          "start": null
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "race_name": "Australian Grand Prix",
+      "circuit_ref": "albert_park",
+      "sprint": true,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-04-04",
+          "start": null
+        }
+      ]
+    },
+    {
+      "round": 4,
+      "race_name": "Japanese Grand Prix",
+      "circuit_ref": "suzuka",
+      "sprint": true,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-04-11",
+          "start": null
+        }
+      ]
+    },
+    {
+      "round": 5,
+      "race_name": "Chinese Grand Prix",
+      "circuit_ref": "shanghai",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-04-18",
+          "start": null
+        }
+      ]
+    },
+    {
+      "round": 6,
+      "race_name": "Miami Grand Prix",
+      "circuit_ref": "miami",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-05-02",
+          "start": null
+        }
+      ]
+    },
+    {
+      "round": 7,
+      "race_name": "Canadian Grand Prix",
+      "circuit_ref": "villeneuve",
+      "sprint": true,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-05-23",
+          "start": null
+        }
+      ]
+    },
+    {
+      "round": 8,
+      "race_name": "Monaco Grand Prix",
+      "circuit_ref": "monaco",
+      "sprint": true,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-06-06",
+          "start": null
+        }
+      ]
+    },
+    {
+      "round": 9,
+      "race_name": "Portuguese Grand Prix",
+      "circuit_ref": "portimao",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-06-20",
+          "start": null
+        }
+      ]
+    },
+    {
+      "round": 10,
+      "race_name": "British Grand Prix",
+      "circuit_ref": "silverstone",
+      "sprint": true,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-07-04",
+          "start": null
+        }
+      ]
+    },
+    {
+      "round": 11,
+      "race_name": "Austrian Grand Prix",
+      "circuit_ref": "red_bull_ring",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-07-11",
+          "start": null
+        }
+      ]
+    },
+    {
+      "round": 12,
+      "race_name": "Belgian Grand Prix",
+      "circuit_ref": "spa",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-07-25",
+          "start": null
+        }
+      ]
+    },
+    {
+      "round": 13,
+      "race_name": "Hungarian Grand Prix",
+      "circuit_ref": "hungaroring",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-08-01",
+          "start": null
+        }
+      ]
+    },
+    {
+      "round": 14,
+      "race_name": "Italian Grand Prix",
+      "circuit_ref": "monza",
+      "sprint": true,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-09-05",
+          "start": null
+        }
+      ]
+    },
+    {
+      "round": 15,
+      "race_name": "Spanish Grand Prix",
+      "circuit_ref": "madring",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-09-12",
+          "start": null
+        }
+      ]
+    },
+    {
+      "round": 16,
+      "race_name": "Azerbaijan Grand Prix",
+      "circuit_ref": "baku",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-09-26",
+          "start": null
+        }
+      ]
+    },
+    {
+      "round": 17,
+      "race_name": "Turkish Grand Prix",
+      "circuit_ref": "istanbul",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-10-03",
+          "start": null
+        }
+      ]
+    },
+    {
+      "round": 18,
+      "race_name": "Singapore Grand Prix",
+      "circuit_ref": "marina_bay",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-10-10",
+          "start": null
+        }
+      ]
+    },
+    {
+      "round": 19,
+      "race_name": "United States Grand Prix",
+      "circuit_ref": "americas",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-10-24",
+          "start": null
+        }
+      ]
+    },
+    {
+      "round": 20,
+      "race_name": "Mexico City Grand Prix",
+      "circuit_ref": "rodriguez",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-10-31",
+          "start": null
+        }
+      ]
+    },
+    {
+      "round": 21,
+      "race_name": "Brazilian Grand Prix",
+      "circuit_ref": "interlagos",
+      "sprint": true,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-11-07",
+          "start": null
+        }
+      ]
+    },
+    {
+      "round": 22,
+      "race_name": "Las Vegas Grand Prix",
+      "circuit_ref": "vegas",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-11-20",
+          "start": null
+        }
+      ]
+    },
+    {
+      "round": 23,
+      "race_name": "Qatar Grand Prix",
+      "circuit_ref": "losail",
+      "sprint": true,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-12-05",
+          "start": null
+        }
+      ]
+    },
+    {
+      "round": 24,
+      "race_name": "Abu Dhabi Grand Prix",
+      "circuit_ref": "yas_marina",
+      "sprint": true,
+      "sessions": [
+        {
+          "name": "race",
+          "date": "2027-12-12",
+          "start": null
+        }
+      ]
+    }
+  ]
+}
