@@ -6,10 +6,12 @@ import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
 
+from app.race_days import CIRCUIT_ZONES
 from app.schedule import load_schedule, round_from_jolpica, schedule_from_jolpica
 
 # Two 2026 rounds as Jolpica serves them (its key order kept, Circuit trimmed)
@@ -139,6 +141,21 @@ def test_the_shipped_2026_file_matches_the_calendar() -> None:
         assert all(starts), f"round {r.round} has a session with no time"
         assert starts == sorted(starts)
         assert len(r.sessions) == 5  # three practices, or sprint qualifying + sprint
+
+
+def test_the_shipped_2027_file_holds_every_race_day() -> None:
+    rounds = load_schedule(2027)
+
+    assert [r.round for r in rounds] == list(range(1, 25))
+    assert sum(r.sprint for r in rounds) == 10
+    days = [r.race.date for r in rounds]
+    assert days == sorted(days)
+    for r in rounds:
+        assert r.circuit_ref in CIRCUIT_ZONES, r.circuit_ref
+        # The day at the circuit: Las Vegas races on a Saturday night
+        zone = ZoneInfo(CIRCUIT_ZONES[r.circuit_ref])
+        day = r.race.start.astimezone(zone).date() if r.race.start else r.race.date
+        assert day.weekday() == (5 if r.circuit_ref == "vegas" else 6), r.race_name
 
 
 def _fetch_schedule():

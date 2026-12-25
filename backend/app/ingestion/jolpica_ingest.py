@@ -412,6 +412,42 @@ _STANDINGS_KINDS = (
 )
 
 
+# Points the FIA took off a team that Jolpica still counts, by season and
+# Jolpica's id for the team: the first round without them, and how many.
+# 2018: Force India was sold before the Belgian Grand Prix and lost its 59
+# points. Its new owners' team, which Jolpica lists under the same id, started
+# from zero and finished 7th with 52, not 5th with 111
+# (formula1.com/en/results/2018/team).
+_POINTS_TAKEN_OFF = {(2018, "force_india"): (13, 59.0)}
+
+
+def _without_points_taken_off(
+    entries: list[dict], season: int, rnd: int, entity_key: str, id_key: str
+) -> list[dict]:
+    """One round's standings entries with ``_POINTS_TAKEN_OFF`` applied, and
+    everyone's place counted again when it was.
+
+    A team below the points it lost doesn't lose them again: Jolpica has put
+    its own list right (the new team never reached the 59 the old one lost).
+    """
+    corrected = []
+    changed = False
+    for entry in entries:
+        first, taken = _POINTS_TAKEN_OFF.get(
+            (season, entry[entity_key][id_key]), (0, 0.0)
+        )
+        points = safe_float(entry["points"], 0.0)
+        if taken and rnd >= first and points >= taken:
+            entry = {**entry, "points": str(points - taken)}
+            changed = True
+        corrected.append(entry)
+    if not changed:
+        return entries
+    # Level teams keep Jolpica's order
+    corrected.sort(key=lambda e: -safe_float(e["points"], 0.0))
+    return [{**e, "position": str(n)} for n, e in enumerate(corrected, start=1)]
+
+
 def _standings_rows(
     standings_list: dict,
     season: int,
@@ -428,8 +464,11 @@ def _standings_rows(
     list. The table needs a position, so they take their place in the list.
     """
     rnd = int(standings_list.get("round", 0))
+    entries = _without_points_taken_off(
+        standings_list.get(list_key, []), season, rnd, entity_key, id_key
+    )
     rows = []
-    for place, entry in enumerate(standings_list.get(list_key, []), start=1):
+    for place, entry in enumerate(entries, start=1):
         entity_id = lookup.get(entry[entity_key][id_key])
         if entity_id is None:
             continue

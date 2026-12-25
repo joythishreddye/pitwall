@@ -5,7 +5,12 @@ from unittest.mock import MagicMock
 import pytest
 
 from app.api.routes.standings import get_standings, get_standings_progression
-from app.ingestion.jolpica_ingest import BASE_URL, IngestReport, ingest_standings
+from app.ingestion.jolpica_ingest import (
+    BASE_URL,
+    IngestReport,
+    _standings_rows,
+    ingest_standings,
+)
 
 
 class _Query:
@@ -902,3 +907,79 @@ def test_a_failed_refetch_is_reported_and_an_every_round_run_repairs_it() -> Non
     http, _ = _jolpica(latest=3)
     _ingest(db, http, every_round=True)
     assert _points(db)[("driver", 2, ANT)] == 20
+
+
+# ── Points the FIA took off a team ───────────────────────────────
+
+# Jolpica's own team standings in 2018, before and after Force India was sold
+TEAMS_2018 = {
+    12: "mercedes 345 ferrari 335 red_bull 223 renault 82 haas 66 force_india 59 "
+    "mclaren 52 toro_rosso 28 sauber 18 williams 4",
+    13: "mercedes 375 ferrari 360 red_bull 238 renault 82 force_india 77 haas 76 "
+    "mclaren 52 toro_rosso 30 sauber 19 williams 4",
+    21: "mercedes 655 ferrari 571 red_bull 419 renault 122 force_india 111 haas 93 "
+    "mclaren 62 sauber 48 toro_rosso 33 williams 7",
+}
+
+
+def _teams_after(rnd: int, table: str, season: int = 2018) -> list[tuple]:
+    """(place, team, points) after a round, as they'd be stored."""
+    refs, points = table.split()[::2], table.split()[1::2]
+    lookup = {ref: n for n, ref in enumerate(refs, start=1)}
+    entries = [
+        {
+            "position": str(n),
+            "points": pts,
+            "wins": "0",
+            "Constructor": {"constructorId": ref},
+        }
+        for n, (ref, pts) in enumerate(zip(refs, points, strict=True), start=1)
+    ]
+    got, rows = _standings_rows(
+        {"round": str(rnd), "ConstructorStandings": entries},
+        season,
+        "constructor",
+        "ConstructorStandings",
+        "Constructor",
+        "constructorId",
+        lookup,
+    )
+    assert got == rnd
+    team = {n: ref for ref, n in lookup.items()}
+    return [(r["position"], team[r["entity_id"]], r["points"]) for r in rows]
+
+
+def test_force_india_keeps_its_points_until_the_team_was_sold() -> None:
+    assert _teams_after(12, TEAMS_2018[12])[5] == (6, "force_india", 59)
+
+
+def test_force_indias_new_team_starts_from_zero_at_the_belgian_grand_prix() -> None:
+    assert _teams_after(13, TEAMS_2018[13])[4:] == [
+        (5, "haas", 76),
+        (6, "mclaren", 52),
+        (7, "toro_rosso", 30),
+        (8, "sauber", 19),
+        (9, "force_india", 18),
+        (10, "williams", 4),
+    ]
+
+
+def test_2018s_final_team_table_is_formula_1s_own() -> None:
+    assert _teams_after(21, TEAMS_2018[21])[3:] == [
+        (4, "renault", 122),
+        (5, "haas", 93),
+        (6, "mclaren", 62),
+        (7, "force_india", 52),
+        (8, "sauber", 48),
+        (9, "toro_rosso", 33),
+        (10, "williams", 7),
+    ]
+
+
+def test_points_arent_taken_twice_once_jolpica_puts_its_list_right() -> None:
+    fixed = "haas 93 mclaren 62 force_india 52 sauber 48"
+    assert _teams_after(21, fixed)[2] == (3, "force_india", 52)
+
+
+def test_another_season_keeps_jolpicas_table() -> None:
+    assert _teams_after(21, TEAMS_2018[21], 2017)[4] == (5, "force_india", 111)

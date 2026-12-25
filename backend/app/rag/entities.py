@@ -48,7 +48,10 @@ question means without writing them:
   ("the most", "ever", "every winner", "the first Abu Dhabi GP") or about a
   race still to come ("when does", "will", "this weekend", "who's on pole");
 * "last year" and "last season" mean the calendar year before today's, "this
-  year" and "this season" today's (``today``, UTC);
+  year" and "this season" today's (``today``, UTC), or the newest season with a
+  race doc while the new year has none: in January, "who won the title this
+  season?" is about the one that just ended. A question about something still
+  to come keeps today's year, and one that names both means two seasons;
 * either beats a season the classifier gave, which can only be a guess, and
   names the circuit's profile for a slot, as a year read from the question
   does;
@@ -125,6 +128,8 @@ _CORNER_ALIASES = {
 
 def _norm(text: str) -> str:
     """Lowercase, strip accents, and collapse punctuation to single spaces."""
+    # Phones type curly apostrophes, and "what's" is "what s" with those too
+    text = text.replace("\u2019", "'").replace("\u2018", "'")
     ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", " ", ascii_text.lower()).strip()
 
@@ -242,6 +247,15 @@ _UPCOMING = re.compile(
     r"\b(?:when (?:is|s|does|will)|what time (?:is|s|does|will)|will|going to"
     r"|the next|next (?:year|season|week|weekend)|upcoming|this weekend"
     r"|tomorrow|tonight|starts|start time|(?:is|s|be) on pole)\b"
+)
+# What makes "this season" the one still to come in the winter. Its own list,
+# since _UPCOMING's "starts" and "the next" also tell of races already run ("how
+# many starts has he made this season?"). A wording it misses costs little: the
+# filter's season is one off, and with nothing stored it relaxes to the circuit.
+_STILL_TO_COME = re.compile(
+    r"\b(?:(?:when|what time|(?:what|which) (?:date|day)) (?:is|s|are|do|does|will)"
+    r"|(?:when|what time) the\b.* starts|start time|what (?:is|s) the date"
+    r"|will|ll|won t|going to|upcoming|this weekend|tomorrow|tonight)\b"
 )
 # A question about a season's titles or table, in normalized text
 _TITLE_WORDS = re.compile(
@@ -445,7 +459,8 @@ class EntityLinker:
 
         season = raw_filter.get("season")
         stated_years = {int(y) for y in _YEAR.findall(question)}
-        question_years = stated_years | _relative_years(question_text, self.today())
+        relative_years = self._relative_years(question_text)
+        question_years = stated_years | relative_years
         latest_race = bool(
             circuit_ref
             and not question_years
@@ -469,6 +484,10 @@ class EntityLinker:
             # A race still to come isn't stored yet, and a season the
             # classifier gave is a guess (2023, for Abu Dhabi): the circuit's
             # races and the race calendar answer it
+            season = None
+        elif len(relative_years) > 1:
+            # "This year" beside "last year" is two seasons: a single one the
+            # classifier gave is a guess, and would hide one of them
             season = None
         # The question's own years, else the season chosen so far: a season
         # the classifier guessed for "last year" (say 2017) mustn't drop the
@@ -522,6 +541,21 @@ class EntityLinker:
             },
         }
 
+    def _relative_years(self, padded: str) -> set[int]:
+        """Years that normalized text names relative to today: "last year" and
+        "last season" are the calendar year before, "this season" this one, or
+        the newest with a race doc until this one has its first. Side by side
+        they're two seasons, so "last" is then the one before "this"."""
+        this_year = self.today().year
+        newest = max(self.latest_races.values(), default=this_year)
+        to_come = _STILL_TO_COME.search(padded)
+        this_season = this_year if to_come else min(this_year, newest)
+        words = set(_RELATIVE_YEAR.findall(padded))
+        this, last = words & {"this", "current"}, words & {"last", "previous"}
+        if this and last:
+            return {this_season, this_season - 1}
+        return {this_season} if this else {this_year - 1} if last else set()
+
     def _season_page(
         self, padded: str, question_years: set[int], other_season: int | None
     ) -> int | None:
@@ -543,15 +577,6 @@ class EntityLinker:
         else:
             season = max(self.season_pages)
         return season if season in self.season_pages else None
-
-
-def _relative_years(padded: str, today: date) -> set[int]:
-    """Years that normalized text names relative to ``today``: "last year" and
-    "last season" are the calendar year before, "this season" this one."""
-    return {
-        today.year - 1 if word in ("last", "previous") else today.year
-        for word in _RELATIVE_YEAR.findall(padded)
-    }
 
 
 def _classifier_season(raw_filter: dict, raw_entities: dict) -> int | None:
