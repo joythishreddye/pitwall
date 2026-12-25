@@ -137,6 +137,13 @@ describe("raceLaps", () => {
     expect(race.by.D.stops.map((s) => s.lap)).toEqual([5]);
   });
 
+  it("leaves the next stoppage's wait out of the one before, when cars laps down wait on earlier laps", () => {
+    const down = [91, 400, 150, 600, 90, 90];
+    const cars = [car("A", 1, [90, 400, 90, 90, 400, 90]), car("B", 2, down), car("C", 3, down)];
+    const race = raceLaps(replay(6, cars, [{ kind: "red", lap: 2, t: 150 }, { kind: "resume", lap: 2, t: 400 }, { kind: "red", lap: 5, t: 700 }, { kind: "resume", lap: 5, t: 1000 }]));
+    expect(race.pauses).toMatchObject([{ kind: "red", from: 2, to: 3 }, { kind: "red", from: 5, to: 6 }]);
+  });
+
   it("keeps a wait that goes on over the line, after the restart was announced", () => {
     // Race control says when it will resume ten minutes before it does, as in Australia in 2023
     const cars = ["A", "B", "C"].map((code, i) => car(code, i + 1, [90, 90, 700, 900, 90, 90]));

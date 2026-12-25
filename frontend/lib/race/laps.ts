@@ -211,11 +211,15 @@ function pausesOf(replay: Replay): Pause[] {
     if (e.kind === "sc" || e.kind === "vsc" || e.kind === "red") {
       const lap = lapOf(e);
       if (e.kind === "red") {
-        // The restart comes the lap after the last one that cars stood still on: the leaders can be a lap further on than
-        // the rest (Zandvoort 2023). One car alone was in for a repair, and so was any whose long lap ran while most raced
-        const waited = (n: number) => runs.filter((r) => r[n - 1] && stood(r[n - 1]) && mostStood((r[n - 1].start + r[n - 1].end) / 2)).length > 1;
         // Australia 2023 was stopped on lap 55 and again on 57: the second one's laps are its own
         const next = replay.rc.find((x) => x.kind === "red" && x.t > e.t && lapOf(x) > lap);
+        // The restart comes the lap after the last one that cars stood still on: the leaders can be a lap further on than
+        // the rest (Zandvoort 2023). One car alone was in for a repair, and so was any whose long lap ran while most raced
+        const waited = (n: number) => runs.filter((r) => {
+          const x = r[n - 1];
+          const middle = x ? (x.start + x.end) / 2 : Infinity;
+          return middle < (next?.t ?? Infinity) && stood(x) && mostStood(middle);
+        }).length > 1;
         const long = [lap + 2, lap + 1].find((n) => n <= replay.laps && (!next || n < lapOf(next)) && waited(n)) ?? lap;
         const waits = replay.drivers.flatMap((d) =>
           d.stops.filter((s) => s.lap >= lap && s.lap <= long && (s.dur ?? 0) > RED_STOP_S).map((s) => s.dur as number),
