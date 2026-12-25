@@ -317,7 +317,7 @@ def _mend_laps(
     def wrong(did: str, n: int, shift: float = 0) -> int:
         """How many cars this one is on the wrong side of at the end of lap `n`."""
         row, mine = given[n], clocks[did][n - 1] + shift
-        behind = ((o, mine - clocks[o][n - 1]) for o in row)
+        behind = ((o, mine - clocks[o][n - 1]) for o in row if o != did)
         return sum(
             abs(by) > 0.0005 and (by > 0) != (row[did] > row[o]) for o, by in behind
         )
@@ -357,6 +357,8 @@ def _mend_laps(
     put = {
         did: (n, slips[did][0]) for did, (n, _) in fastest.items() if anothers(did, n)
     }
+    if len(put) < 2:  # a list that's out is out for several; one could be chance
+        put = {}
     for did, (n, secs) in put.items():
         clocks[did][n - 1 :] = [t + secs for t in clocks[did][n - 1 :]]
     for _ in range(3):  # what fits a car can change once its neighbours are right

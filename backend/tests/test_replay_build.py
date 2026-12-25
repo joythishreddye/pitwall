@@ -17,6 +17,7 @@ from app.replay.build import (
     DIRECTION,
     RaceInput,
     ReplayDataError,
+    _mend_laps,
     build_replay,
     classify,
     feed_frozen,
@@ -386,9 +387,8 @@ def _written_over(*pairs: tuple[str, str]) -> RaceInput:
 @pytest.mark.parametrize(
     "pairs",
     [
-        [("lawson", "norris")],
-        # A penalty of five seconds, told apart from what the lap lost
-        [("leclerc", "norris")],
+        # Leclerc's penalty of five seconds is told apart from what his lap lost
+        [("lawson", "norris"), ("leclerc", "norris")],
         # As it was at Austin in 2022: each car has the next one's
         [("lawson", "norris"), ("norris", "max_verstappen"), ("leclerc", "lawson")],
     ],
@@ -405,6 +405,53 @@ def test_a_lap_time_written_over_with_another_cars_is_put_right(
     for d in built["drivers"]:
         assert d["laptimes"] == _driver(replay, d["code"])["laptimes"], d["code"]
     assert built["resultChanges"] == replay["resultChanges"]
+
+
+def test_one_car_with_anothers_time_could_be_chance_and_is_left_alone() -> None:
+    inp = _written_over(("lawson", "norris"))
+    built = build_replay(inp)
+    assert "mendedLaps" not in built["checks"]
+    assert list(built["checks"]["unevenLaps"]) == ["LAW"]
+
+
+def test_a_lap_put_right_can_have_lost_more_than_five_seconds() -> None:
+    # Schumacher lost 6.569 s at Suzuka in 2022, with no penalty: his places say so
+    laps = {
+        "aaa": [90.0, 80.0, 90.0],  # lap 2 is ccc's: his own was 86.25
+        "bbb": [92.0, 82.0, 91.0],  # lap 2 is ddd's: his own was 82.5
+        "ccc": [97.0, 80.0, 91.0],
+        "ddd": [99.0, 82.0, 91.0],
+    }
+    official = {"aaa": 266.25, "bbb": 265.5, "ccc": 268.0, "ddd": 272.0}
+    order = [
+        ["aaa", "bbb", "ccc", "ddd"],
+        ["bbb", "aaa", "ccc", "ddd"],
+        ["bbb", "aaa", "ccc", "ddd"],
+    ]
+    drivers = {
+        did: {"code": did.upper(), "laps": 3, "raceTime": official[did], "laptimes": t}
+        for did, t in laps.items()
+    }
+
+    def result(did: str, time: str) -> dict[str, Any]:
+        fastest = {"lap": "2", "Time": {"time": time}}
+        return {"Driver": {"driverId": did}, "FastestLap": fastest}
+
+    def lap(n: int, row: list[str]) -> dict[str, Any]:
+        places = [{"driverId": d, "position": str(i)} for i, d in enumerate(row, 1)]
+        return {"number": str(n), "Timings": places}
+
+    inp = RaceInput(
+        results={"Results": [result("aaa", "1:20.000"), result("bbb", "1:22.000")]},
+        laps=[{"Laps": [lap(n, row) for n, row in enumerate(order, start=1)]}],
+        pitstops=[],
+    )
+    mended, off, uneven = _mend_laps(inp, drivers)
+    assert mended == [
+        {"code": "AAA", "lap": 2, "secs": 6.25},
+        {"code": "BBB", "lap": 2, "secs": 0.5},
+    ]
+    assert (off, uneven) == (0, {})
 
 
 def test_laps_that_miss_the_race_time_for_another_reason_are_left_alone() -> None:
