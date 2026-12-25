@@ -627,33 +627,37 @@ def missed_stoppages(rows: list[dict[str, Any]]) -> list[str]:
 
 def _race_control(rows: list[dict[str, Any]], t0: float) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
-    behind = False  # the race began behind the safety car, which hasn't come in yet
-    lit = None  # its lights went on before the race: it may only lead the formation lap
+    # The safety car that may lead the race's first laps, until the messages settle it:
+    # called for the race itself, or only seen with its lights on (a formation lap has
+    # that too)
+    ahead: dict[str, Any] | None = None
+    called = False
     for row in sorted(rows, key=lambda r: r.get("date") or ""):
         if not row.get("date"):
             continue
         kind, extra = classify(row)
         msg = (row.get("message") or "").strip()
         t = round(instant(row["date"]) - t0, 1)
-        if msg == _LIGHTS_ON and t < 0:
-            lit = {"t": 0.0, "lap": 1, "kind": "sc", "msg": msg}
-        elif msg in _AWAY:
-            # Away only on lap 2 or later, so the laps before it were behind the car
-            if lit and (row.get("lap_number") or 1) > 1:
-                out.append(lit)
-                behind = True
-            kind, behind, lit = "sc_end" if behind else None, False, None
-        elif msg == _STARTS_BEHIND:
-            behind, t = True, max(t, 0.0)  # called minutes before the lights
-        elif kind == "sc_end":
-            behind = False
-        elif kind == "red":
-            lit = None  # whatever starts after a stoppage isn't the race's own start
+        if msg == _STARTS_BEHIND or (msg == _LIGHTS_ON and t < 0 and not ahead):
+            # Called minutes before the lights
+            ahead = {"t": max(t, 0.0), "lap": 1, "kind": "sc", "msg": msg}
+            called = msg == _STARTS_BEHIND
+            kind = None
+        elif ahead and (msg in _AWAY or kind in ("sc_end", "red")):
+            # Away on lap 2 or later, the laps before it were behind the car; away
+            # before that, or stopped before the race began, it led none of them
+            away = msg in _AWAY and (row.get("lap_number") or 1) > 1
+            if away or (called and t > 0 and msg not in _AWAY):
+                out.append(ahead)
+                kind = kind or "sc_end"
+            ahead = None
         if kind is None:
             continue
         out.append(
             {"t": t, "lap": row.get("lap_number"), "kind": kind, "msg": msg, **extra}
         )
+    if ahead and called:
+        out.append(ahead)
     return sorted(out, key=lambda e: e["t"])
 
 

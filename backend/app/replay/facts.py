@@ -232,8 +232,9 @@ def _result(race: RaceLaps, d: DriverLaps) -> str:
             text += f", {behind:.1f} s behind the winner"
         elif d is race.drivers[0] and len(race.drivers) > 1:
             second = race.drivers[1]
-            if second.gap and second.gap[-1] and second.status == "Finished":
-                text += f", {second.gap[-1]:.1f} s ahead of {second.last}"
+            ahead = second.gap[-1] if second.gap else None
+            if ahead and ahead >= 0.05 and second.status == "Finished":
+                text += f", {ahead:.1f} s ahead of {second.last}"
     elif d.status == "Lapped":
         text = f"finished {_ordinal(d.finish)}, {_laps(race.laps - d.laps)} down"
     else:

@@ -15,6 +15,7 @@ from app.replay.digest import (
     RaceLaps,
     Stop,
     _same_set,
+    _start_held,
     digest,
     load_race_laps,
 )
@@ -630,6 +631,15 @@ def test_a_start_held_up_and_led_by_the_safety_car_is_told() -> None:
     stored = [load_race_laps(int(p.parent.name), int(p.stem)) for p in STORED]
     held = [(r.season, r.round) for r in stored if r.start_held is not None]
     assert held == [(2025, 13)]
+
+
+def test_a_red_flag_on_the_laps_to_the_grid_need_not_hold_up_the_start() -> None:
+    red = {"t": -2100.0, "lap": 1, "kind": "red", "msg": "RED FLAG"}
+    resume = {"t": -900.0, "lap": 1, "kind": "resume", "msg": "RACE WILL RESUME AT"}
+
+    assert _start_held([red]) is None
+    assert _start_held([resume, red]) is None
+    assert _start_held([red, resume]) == 35
 
 
 def test_laps_behind_the_safety_car_before_the_standing_start() -> None:

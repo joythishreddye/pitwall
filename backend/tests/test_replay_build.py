@@ -757,7 +757,7 @@ def _said(at: str, lap: int, message: str) -> dict[str, Any]:
     return {
         "date": f"2026-10-04T{at}+00:00",
         "lap_number": lap,
-        "category": "Other",
+        "category": "SafetyCar" if message.startswith("SAFETY CAR IN") else "Other",
         "message": message,
     }
 
@@ -805,6 +805,40 @@ _LIGHTS = "2026-10-04T14:20:00+00:00"
                 ("14:50:00", 2, "STANDING START"),
             ],
             [("red", 60.0, 1)],
+        ),
+        # Called, and then the race got away without it after all
+        (
+            [
+                ("14:15:01", 1, "RACE WILL START BEHIND THE SAFETY CAR"),
+                ("14:19:00", 1, "STANDING START"),
+            ],
+            [],
+        ),
+        # Called, then stopped before the race began
+        (
+            [
+                ("14:10:00", 1, "RACE WILL START BEHIND THE SAFETY CAR"),
+                ("14:12:00", 1, "RED FLAG - RACE SUSPENDED"),
+            ],
+            [("red", -480.0, 1)],
+        ),
+        # Called, and stopped on lap 2 with the safety car still out
+        (
+            [
+                ("14:15:01", 1, "RACE WILL START BEHIND THE SAFETY CAR"),
+                ("14:23:00", 2, "RED FLAG - RACE SUSPENDED"),
+            ],
+            [("sc", 0.0, 1), ("red", 180.0, 2)],
+        ),
+        # Its lights on for the formation lap, in before the start: a later standing
+        # start has nothing to do with it
+        (
+            [
+                ("14:10:02", 1, "SAFETY CAR LIGHTS ON"),
+                ("14:19:00", 1, "SAFETY CAR IN THIS LAP"),
+                ("14:48:47", 3, "STANDING START"),
+            ],
+            [("sc_end", -60.0, 1)],
         ),
         # After a red flag the same words end no safety car (São Paulo 2024)
         ([("15:02:36", 33, "ROLLING START")], []),

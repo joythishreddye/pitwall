@@ -426,6 +426,16 @@ def _stops(
     return out
 
 
+def _start_held(rc: list[dict[str, Any]]) -> int | None:
+    """Minutes from a red flag before the first lap to the start, when race control
+    then gave a new time for it; a flag on the laps to the grid needn't delay it."""
+    before = [e for e in rc if e["t"] < 0 and e["kind"] in ("red", "resume")]
+    kinds = [e["kind"] for e in before]
+    if "red" not in kinds or "resume" not in kinds[kinds.index("red") :]:
+        return None
+    return round(-before[kinds.index("red")]["t"] / 60)
+
+
 def digest(replay: dict[str, Any]) -> RaceLaps:
     """The lap facts of one replay file (app/replay/build.py makes those).
 
@@ -499,14 +509,7 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
         safety_car=stoppages["sc"],
         virtual_safety_car=stoppages["vsc"],
         red_flag=stoppages["red"],
-        start_held=next(
-            (
-                round(-e["t"] / 60)
-                for e in replay["rc"]
-                if e["kind"] == "red" and e["t"] < 0
-            ),
-            None,
-        ),
+        start_held=_start_held(replay["rc"]),
         drivers=[
             DriverLaps(
                 code=d["code"],
