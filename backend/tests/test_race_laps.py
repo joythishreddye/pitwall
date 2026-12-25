@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from app.replay.build import OPENF1_FROM
 from app.replay.digest import (
     DATA_DIR,
     RaceLaps,
@@ -737,13 +738,13 @@ def test_a_car_that_stopped_just_before_the_stoppage_doesnt_hide_it() -> None:
     assert digest(_race(cars)).red_flag == [(2, 4)]
 
 
-@pytest.mark.parametrize("path", STORED, ids=_which)
+@pytest.mark.parametrize(
+    "path", [p for p in STORED if int(p.parent.name) >= OPENF1_FROM], ids=_which
+)
 def test_lap_times_alone_find_each_real_red_flag_and_no_other(path: Path) -> None:
     replay = json.loads(
         (REPLAYS / path.parent.name / f"{int(path.stem):02}.json").read_text()
     )
-    if not replay["rc"]:
-        pytest.skip("no race control to hold it to")
     real, shown = digest(replay).red_flag, digest(replay | {"rc": []}).red_flag
 
     assert len(real) == len(shown)
