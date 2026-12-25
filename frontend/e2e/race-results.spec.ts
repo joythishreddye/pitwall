@@ -153,6 +153,28 @@ test("the arrow keys drive every car, and up and down pick one", async ({ page }
   await expect(lines).toHaveAttribute("aria-valuenow", "71");
 });
 
+test("a winner disqualified since the lap file was made is told so at the flag, and the new winner wins", async ({ page }) => {
+  const file = path.join(test.info().project.testDir, "fixtures/api/races-186.json");
+  const saved = JSON.parse(await readFile(file, "utf8"));
+  const [antonelli, ...rest] = saved.results;
+  const gone = { ...antonelli, status: "Disqualified", position_text: "D", time_millis: null, laps: 0, points: 0 };
+  const results = [...rest, gone].map((r, i) => ({ ...r, position: i + 1, position_text: r === gone || !/^\d+$/.test(r.position_text) ? r.position_text : String(i + 1) }));
+  await page.route("**/api/v1/races/186", (route) => route.fulfill({ json: { ...saved, results } }));
+  await page.goto("/races/186");
+  await expect(rows(page)).toHaveCount(22);
+  await expect(rows(page).last()).toContainText(/^DSQ/);
+  const lines = page.getByRole("slider", { name: "All the cars, lap by lap" });
+  const tag = page.locator("[data-f=tag]");
+  await lines.scrollIntoViewIfNeeded();
+  await lines.focus();
+  await page.keyboard.press("End");
+  await expect(tag).toHaveText(/^Russell\s*1st\s*Winner$/);
+  await expect(lines).toHaveAttribute("aria-valuetext", /^Lap 53\. Russell, \S+, \S+ in front\. Russell 1st\.$/);
+  // Down to the foot of the result, where the disqualified car is
+  for (let i = 0; i < 21; i++) await page.keyboard.press("ArrowDown");
+  await expect(tag).toHaveText(/^Antonelli\s*22nd\s*Disqualified$/);
+});
+
 // Where the list changes shape, and the widths between the three projects' own
 for (const width of [761, 820, 900, 901, 1121, 1280]) {
   test(`every name, team and number fits at ${width} px`, async ({ page }) => {

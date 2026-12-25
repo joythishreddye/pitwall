@@ -423,25 +423,34 @@ export class Field {
     const quiet = race.ends || parking > 0 || this.driving || this.waiting || !car || (this.lit === null && this.at >= race.laps);
     tag.hidden = quiet;
     const n = Math.min(Math.floor(lap + 1e-6), car?.laps ?? 0);
-    const front = race.cars.filter((c) => c.places[Math.floor(lap)] <= 3 && c.laps >= Math.floor(lap)).sort((a, b) => a.places[Math.floor(lap)] - b.places[Math.floor(lap)]);
+    const at = Math.floor(lap);
+    // As the lines draw them: at the flag, the official places
+    const places = car ? rowPlaces(car) : [];
+    const front = this.runners.filter((r) => r.places[at] <= 3 && r.car.laps >= at).sort((a, b) => a.places[at] - b.places[at]);
     if (race.ends) return;
-    this.field.setAttribute("aria-valuenow", String(Math.floor(lap)));
+    this.field.setAttribute("aria-valuenow", String(at));
     this.field.setAttribute(
       "aria-valuetext",
-      `${lap < 1 ? "Start" : `Lap ${Math.floor(lap)}`}. ${front.map((c) => c.last).join(", ")} in front.${car ? ` ${car.last} ${ordinal(car.places[n])}.` : ""}`,
+      `${lap < 1 ? "Start" : `Lap ${at}`}. ${front.map((r) => r.car.last).join(", ")} in front.${car ? ` ${car.last} ${ordinal(places[n])}.` : ""}`,
     );
     if (quiet || !car) return;
     const out = car.out && lap >= car.laps;
     const gap = car.gaps[n];
     const pause = pauseAt(race, n);
     const red = pause?.kind === "red" ? (pause.inferred ? "Race stopped" : "Red flag") : null;
-    const amount = out ? "Out" : n === 0 ? "On the grid" : red ? red : gap ? `+${gap.toFixed(1)} s` : "Leading";
+    const amount = out
+      ? "Out"
+      : n === 0
+        ? "On the grid"
+        : car.disqualified && n === car.laps
+          ? "Disqualified"
+          : (red ?? (gap !== null && gap > 0 ? `+${gap.toFixed(1)} s` : n === race.laps && car.finish === 1 ? "Winner" : "Leading"));
     const [name, place, more] = tag.children;
     name.textContent = car.last;
-    place.textContent = ordinal(car.places[n]);
+    place.textContent = ordinal(places[n]);
     more.textContent = amount;
     const x = this.x(Math.min(lap, car.laps));
-    const y = this.rowY(through(rowPlaces(car), Math.min(lap, car.laps)));
+    const y = this.rowY(through(places, Math.min(lap, car.laps)));
     const room = this.carWidth / 2 + (this.small ? 4 : 9);
     const right = x + room + tag.offsetWidth < this.W;
     tag.style.transform = `translate3d(${right ? x + room : x - room}px,${y}px,0) translate(${right ? "0" : "-100%"},-50%)`;
@@ -487,7 +496,8 @@ export class Field {
 
   private leave() {
     this.lit = null;
-    if (!this.driving && !this.waiting) this.seek(null);
+    if (this.driving || this.waiting) this.draw();
+    else this.seek(null);
   }
 
   private listen() {

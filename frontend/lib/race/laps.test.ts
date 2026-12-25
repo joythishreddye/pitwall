@@ -95,6 +95,34 @@ describe("raceLaps", () => {
     expect(race.by.B.stops).toEqual([]);
   });
 
+  it("keeps a repair before the wait, and a quick stop after the restart, as stops", () => {
+    const times = [90, 90, 1300, 120, 90, 90];
+    const stops = [{ lap: 2, dur: 90 }, { lap: 3, dur: 1200 }, { lap: 4, dur: 22 }];
+    const cars = [car("A", 1, times, { stops }), car("B", 2, times.map((t) => t + 1), { stops: [stops[1]] })];
+    for (const rc of [[{ kind: "red", lap: 2 }], []]) {
+      const race = raceLaps(replay(6, cars, rc));
+      expect(race.pauses).toHaveLength(1);
+      expect(race.by.A.stops.map((s) => s.lap)).toEqual([2, 4]);
+      expect(race.by.B.stops).toEqual([]);
+    }
+  });
+
+  it("reads no stoppage into long repairs", () => {
+    const race = raceLaps(replay(3, [car("A", 1, [90, 90, 90]), car("B", 2, [90, 700, 90]), car("C", 3, [90, 800, 90])]));
+    expect(race.pauses).toEqual([]);
+  });
+
+  it("finds every real red flag in the lap times alone, and no other", () => {
+    for (const season of [2024, 2025, 2026])
+      for (const name of readdirSync(new URL(`../../public/replays/${season}`, import.meta.url)).filter((f) => /^\d\d\.json$/.test(f))) {
+        const real = JSON.parse(readFileSync(new URL(`../../public/replays/${season}/${name}`, import.meta.url), "utf8")) as Replay;
+        const red = (r: Replay) => raceLaps(r).pauses.filter((p) => p.kind === "red");
+        const [told, shown] = [red(real), red({ ...real, rc: [] })];
+        expect(shown.length, `${season}/${name}`).toBe(told.length);
+        for (const [i, p] of told.entries()) expect(shown[i].from <= p.to && p.from <= shown[i].to, `${season}/${name}`).toBe(true);
+      }
+  });
+
   it("knows of tyres changed under a red flag only when the compound did", () => {
     const times = [90, 90, 1300, 120, 90];
     const stops = [{ lap: 2, dur: 1200 }];
@@ -166,7 +194,7 @@ describe("the 2026 files", () => {
       car("A", 1, stood, { stops: [{ lap: 3, dur: 1410 }, { lap: 5, dur: 22 }] }),
       car("B", 2, stood.map((t) => t + 1), { stops: [{ lap: 3, dur: 1400 }] }),
     ]));
-    expect(race.pauses).toEqual([{ kind: "red", inferred: true, from: 2, to: 4, minutes: 23 }]);
+    expect(race.pauses).toEqual([{ kind: "red", inferred: 3, from: 2, to: 4, minutes: 23 }]);
     // Waiting out the stoppage isn't a stop, and the field was bunched, so no gap is told
     expect(race.by.A.stops.map((s) => s.lap)).toEqual([5]);
     expect(race.by.B.gaps.slice(2, 5)).toEqual([null, null, null]);

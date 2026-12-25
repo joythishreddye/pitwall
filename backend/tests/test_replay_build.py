@@ -926,7 +926,11 @@ def test_a_season_before_openf1_has_lap_times_and_stops_alone(tmp_path: Path) ->
     assert "track in a season OpenF1 doesn't cover" in replay_problems(
         replay | {"track": [[0, 0], [1, 1], [2, 0]]}
     )
-    assert replay_problems(replay | {"season": 2026}) != []
+    assert "drivers missing" in replay_problems(replay | {"drivers": 7})
+    # The same file is refused for a season OpenF1 covers
+    problems = replay_problems(replay | {"season": 2026})
+    assert "track has 0 points" in problems
+    assert "lights out must come from the cars' timing" in problems
 
 
 def test_a_results_file_holding_one_race_on_its_own_builds(tmp_path: Path) -> None:

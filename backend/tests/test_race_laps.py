@@ -28,6 +28,7 @@ from app.replay.facts import (
 FIXTURES = Path(__file__).parent / "fixtures" / "replay"
 SCRIPT = Path(__file__).parents[1] / "scripts" / "write_race_laps.py"
 STORED = sorted(DATA_DIR.glob("*/*.json"))
+REPLAYS = Path(__file__).parents[2] / "frontend" / "public" / "replays"
 
 
 def _which(path: Path) -> str:
@@ -572,8 +573,7 @@ def test_a_wait_of_a_few_minutes_on_a_red_flags_laps_is_its_own() -> None:
 @pytest.mark.parametrize("path", STORED, ids=_which)
 def test_the_stored_facts_are_what_the_replay_file_gives_now(path: Path) -> None:
     season, rnd = path.parent.name, int(path.stem)
-    replays = Path(__file__).parents[2] / "frontend" / "public" / "replays"
-    replay = json.loads((replays / season / f"{rnd:02}.json").read_text())
+    replay = json.loads((REPLAYS / season / f"{rnd:02}.json").read_text())
 
     assert load_race_laps(int(season), rnd) == digest(replay)
 
@@ -703,6 +703,52 @@ def test_lap_times_alone_show_when_the_race_was_stopped() -> None:
     assert [s.red_flag for s in _driver(race, "AAA").stops] == [True]
     text = race_facts(race)
     assert (
-        "The race was stopped within laps 3-5, when a lap took the whole field over "
-        "ten minutes. Whether there was a safety car isn't known." in text
+        "The race was stopped within laps 3-5, when every car still running took over "
+        "ten minutes for a lap. Whether there was a safety car isn't known." in text
     )
+
+
+@pytest.mark.parametrize("rc", [[], [_rc("red", 3), _rc("resume", 5)]])
+def test_a_quick_stop_right_after_the_restart_is_a_pit_stop(rc: list) -> None:
+    stops = [{"lap": 3, "dur": 1800.0}, {"lap": 5, "dur": 22.0}]
+    times = [90.0, 90.0, 90.0, 1900.0, 110.0, 90.0, 90.0]
+    race = digest(_race([_car("AAA", 1, times, stops=stops)], rc))
+
+    assert race.red_flag == [(3, 5)]
+    assert [s.red_flag for s in race.drivers[0].stops] == [True, False]
+    assert "Pit stop on lap 5:" in race_facts(race)
+
+
+def test_two_long_repairs_are_no_stoppage() -> None:
+    cars = [
+        _car("AAA", 1, [90.0] * 6),
+        _car("BBB", 2, [90.0, 90.0, 700.0, 90.0, 90.0, 90.0]),
+        _car("CCC", 3, [90.0, 90.0, 800.0, 90.0, 90.0, 90.0]),
+    ]
+    assert digest(_race(cars)).red_flag == []
+
+
+@pytest.mark.parametrize("path", STORED, ids=_which)
+def test_lap_times_alone_find_each_real_red_flag_and_no_other(path: Path) -> None:
+    replay = json.loads(
+        (REPLAYS / path.parent.name / f"{int(path.stem):02}.json").read_text()
+    )
+    if not replay["rc"]:
+        pytest.skip("no race control to hold it to")
+    real, shown = digest(replay).red_flag, digest(replay | {"rc": []}).red_flag
+
+    assert len(real) == len(shown)
+    for (a, b), (first, last) in zip(real, shown, strict=True):
+        assert first <= b and a <= last
+
+
+def test_a_repair_before_the_red_flags_wait_is_a_pit_stop() -> None:
+    stops = [{"lap": 2, "dur": 90.0}, {"lap": 3, "dur": 1200.0}]
+    race = digest(
+        _race(
+            [_car("AAA", 1, [90.0] * 9, stops=stops)],
+            [_rc("red", 2), _rc("resume", 4)],
+        )
+    )
+    assert [s.red_flag for s in race.drivers[0].stops] == [False, True]
+    assert "Pit stop on lap 2, 2 minutes in the pit lane:" in race_facts(race)

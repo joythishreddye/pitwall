@@ -194,6 +194,16 @@ describe("driveLine", () => {
     expect(driveLine(r, r.by.Cole, 0)).toBe("Cole didn't start.");
   });
 
+  it("words a stoppage nobody logged as what the lap times show", () => {
+    const slow = { 1: 1500 };
+    const r = race(20, [car("Ames", 1, 1, laps(20, slow)), car("Bell", 2, 2, laps(20, { 1: 1501 }))]);
+    expect(r.pauses).toMatchObject([{ kind: "red", inferred: 1 }]);
+    expect(answer(r, "stopped")).toBe(
+      "Around lap 1, which took every car still running over ten minutes. The timing data doesn't say why it was stopped.",
+    );
+    expect(answersOf(r).map((a) => a.answer).join(" ")).not.toContain("red flag");
+  });
+
   it("says a car classified without taking the flag was out", () => {
     const r = race(20, [car("Ames", 1, 1, laps(20)), car("Bell", 2, 2, laps(18, { 1: 5 }), { status: "Lapped" })]);
     expect(r.by.Bell.out).toBe(true);

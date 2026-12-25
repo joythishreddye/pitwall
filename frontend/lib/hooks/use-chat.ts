@@ -98,7 +98,7 @@ export interface SendOptions {
   race?: { season: number; round: number };
   /**
    * What a race page should draw beside the answer, as the API sent it (the page checks it against its race), or null
-   * when the answer begins with nothing to draw.
+   * for nothing. Called once, as the answer's first words arrive: one that never begins changes no picture.
    */
   onPicture?: (picture: unknown) => void;
 }
@@ -176,7 +176,7 @@ export function useChat({ storageKey = SESSION_KEY }: UseChatOptions = {}) {
       let accumulatedContent = "";
       let sources: ChatSource[] | undefined;
       let knowledgeLevel: KnowledgeLevel | undefined;
-      let pictured = false;
+      let picture: unknown = null;
 
       try {
         const response = await fetch(`${API_BASE}/api/v1/chat`, {
@@ -228,11 +228,9 @@ export function useChat({ storageKey = SESSION_KEY }: UseChatOptions = {}) {
               sources = event.data as ChatSource[];
               knowledgeLevel = event.knowledge_level;
             } else if (event.type === "picture") {
-              pictured = true;
-              onPicture?.(event.data);
+              picture = event.data;
             } else if (event.type === "token") {
-              if (!pictured) onPicture?.(null);
-              pictured = true;
+              if (!accumulatedContent) onPicture?.(picture);
               accumulatedContent += event.data as string;
               setMessages((prev) =>
                 prev.map((m) =>

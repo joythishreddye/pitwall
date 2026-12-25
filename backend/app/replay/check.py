@@ -136,7 +136,10 @@ def _without_openf1(r: dict[str, Any]) -> list[str]:
     held = [
         k for k in ("lightsOutUtc", "sessionKey", "track", "rc", "weather") if r.get(k)
     ]
-    if any(d.get("stints") for d in r.get("drivers") or [] if isinstance(d, dict)):
+    drivers = r.get("drivers")
+    if isinstance(drivers, list) and any(
+        d.get("stints") for d in drivers if isinstance(d, dict)
+    ):
         held.append("stints")
     return [f"{k} in a season OpenF1 doesn't cover" for k in held]
 

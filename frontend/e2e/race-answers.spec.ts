@@ -194,6 +194,17 @@ test("a question on offer isn't lost while another's answer is still coming", as
   expect(asked[1]).toMatch(/^What makes the/);
 });
 
+test("an answer that never begins draws nothing", async ({ page }) => {
+  await chat(page, [
+    { type: "picture", data: { kind: "gap", drivers: ["VER", "NOR"], from: 30, to: 53 } },
+    { type: "error", data: "PitWall is busy right now." },
+  ]);
+  await monza(page);
+  await type(page, "Why did Verstappen finish ahead of Norris?");
+  await expect(reply(page).getByRole("alert")).toHaveText("PitWall is busy right now.");
+  await expect(flag(page)).toHaveAccessibleName(HOME);
+});
+
 test("a refused question says so, and Retry asks it again", async ({ page }) => {
   const asked = await chat(page, words("On lap 48."));
   refused = true;

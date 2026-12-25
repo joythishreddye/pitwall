@@ -337,8 +337,9 @@ export function gapLine(race: RaceLaps, a: Car, b: Car, lap: number): string {
 /** What a car with no stop did for tyres, or null when that isn't known. */
 function noStop(race: RaceLaps, car: Car): "none" | "red" | null {
   if (!race.stops || car.passes.length) return null;
-  if (car.redTyres) return "red";
-  return race.pauses.some((p) => p.kind === "red") ? null : "none";
+  const red = race.pauses.find((p) => p.kind === "red");
+  if (!red) return "none";
+  return car.redTyres && !red.inferred ? "red" : null;
 }
 
 /** The place a car held at the milestones of its race, in words. */
@@ -442,7 +443,7 @@ export function answersOf(race: RaceLaps): Answer[] {
       question: "When was the race stopped?",
       answer:
         (red.inferred
-          ? `Around lap ${Math.min(red.from + 1, race.laps)}, when a lap took the whole field over ten minutes.`
+          ? `Around lap ${red.inferred}, which took every car still running over ten minutes.`
           : `On lap ${red.from}, with a red flag${red.minutes ? ` that lasted about ${red.minutes} minutes` : ""}.` +
             (before.length && before.length < 4 ? ` ${list(before)} ${before.length > 1 ? "were" : "was"} already out.` : "") +
             " Everyone still running could change tyres while they waited.") + " The timing data doesn't say why it was stopped.",
