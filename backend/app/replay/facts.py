@@ -84,6 +84,11 @@ def _stop_that_cost_the_place(old: DriverLaps, lap: int) -> Stop | None:
     )
 
 
+def _stopped_on(race: RaceLaps, lap: int) -> bool:
+    """Whether a red flag had the race stopped: places change then without a pass."""
+    return any(first <= lap <= last for first, last in race.red_flag)
+
+
 def _led_from_the_pit_lane(race: RaceLaps, i: int) -> bool:
     """Whether the i-th leader was first over the line in the pit lane. The line runs
     across it too, and the leader was slowed on the track: by a safety car, or on the
@@ -121,12 +126,12 @@ def leaders_line(race: RaceLaps) -> str:
         old = by[race.leaders[i - 1].code]
         if len(old.place) < run.first:
             how = f"took the lead on lap {run.first}, when {old.last} was out,"
-        elif stop := _stop_that_cost_the_place(old, run.first):
+        elif (stop := _stop_that_cost_the_place(old, run.first)) and not stop.red_flag:
             did = "went through the pit lane" if _passed(stop) else "stopped"
             how = f"took the lead on lap {run.first}, when {old.last} {did},"
         elif _led_from_the_pit_lane(race, i):
             how = f"was first over the line on lap {run.first}, in the pit lane,"
-        elif stops_known(race):
+        elif stops_known(race) and not stop and not _stopped_on(race, run.first):
             how = f"went past {old.last} into the lead on lap {run.first}"
         else:
             how = f"took the lead from {old.last} on lap {run.first}"
@@ -369,10 +374,12 @@ def _got_ahead(race: RaceLaps, d: DriverLaps, other: DriverLaps, lap: int) -> st
     """How one driver got ahead of another. "Went past" only where the data shows it:
     neither car near the pits, both cars' stops known, and the race not stopped."""
     ahead = f"got ahead of {other.last}"
-    if any(first <= lap <= last for first, last in race.red_flag):
+    if _stopped_on(race, lap):
         return ahead
     lost = _stop_that_cost_the_place(other, lap)
-    if lost and not lost.red_flag:
+    if lost and (lost.red_flag or any(s.lap == lost.lap for s in d.stops)):
+        return ahead  # both were in the pits that lap, so it cost the other nothing
+    if lost:
         did = "gone through the pit lane" if _passed(lost) else "stopped"
         return f"{ahead}, who had {did}"
     if any(s.lap == lap and not s.red_flag and s.through != "field" for s in d.stops):

@@ -389,8 +389,8 @@ def test_the_facts_say_who_led_the_stoppages_and_every_drivers_race() -> None:
 
     # BBB sat out the red flag on lap 3, and AAA led after it
     assert (
-        "10 laps. Bbb led laps 1-3. Aaa took the lead on lap 4, when Bbb stopped, and "
-        "led to the finish." in lines
+        "10 laps. Bbb led laps 1-3. Aaa took the lead from Bbb on lap 4 and led to the "
+        "finish." in lines
     )
     assert (
         "Safety car: lap 3. Red flag: race stopped on lap 3, running again after lap 4."
@@ -715,13 +715,12 @@ def test_each_change_between_two_drivers_is_told_with_both_places() -> None:
             "How did Verstappen beat Piastri?",
             "On lap 2 Piastri was ahead of Verstappen over the line, in the pit lane:",
         ),
-        # Through the pit lane on the tyres it came in on, which isn't a stop
+        # Both cars came through the pit lane on that lap, so it cost neither a place
         (
             2026,
             15,
             "How did Verstappen beat Piastri?",
-            "On lap 36 Verstappen got ahead of Piastri, who had gone through the pit "
-            "lane:",
+            "On lap 36 Verstappen got ahead of Piastri: Verstappen 2nd,",
         ),
         # Eight minutes in the garage that no list of stops has, and the other pitted
         (
@@ -756,6 +755,21 @@ def test_no_car_near_the_pits_or_in_a_stopped_race_is_said_to_pass_or_be_passed(
                     near = [s for s in d.stops if s.lap in (int(lap) - 1, int(lap))]
                     assert not near, (path, lap, d.last)
     assert seen > 500
+
+
+@pytest.mark.parametrize(
+    ("season", "rnd", "told"),
+    [
+        # The race was stopped on laps 8 to 10
+        (2020, 9, "Hamilton took the lead from Bottas on lap 10"),
+        # Verstappen's only wait in the pits was the red flag's
+        (2021, 21, "Ocon took the lead from Verstappen on lap 16"),
+    ],
+)
+def test_a_lead_that_changed_while_the_race_was_stopped_isnt_a_pass_or_a_stop(
+    season: int, rnd: int, told: str
+) -> None:
+    assert told in leaders_line(load_race_laps(season, rnd))
 
 
 def test_two_drivers_who_kept_swapping_are_listed_shortly() -> None:
