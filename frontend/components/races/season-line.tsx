@@ -9,8 +9,7 @@ import { Car } from "./car";
 
 /** How the line draws a race: its laps' leaders once it has run, its place in pencil before. */
 function drawn({ race, state, line, label }: SeasonRace): DrawnRace {
-  const { location, country } = race.circuit;
-  const names = [label, location, country, race.name.replace(/ Grand Prix.*$/, "")].filter((name) => name !== null);
+  const names = [label, race.circuit.location, race.circuit.country].filter((name) => name !== null);
   return { round: race.round, laps: line?.laps ?? 1, led: line?.led ?? null, pencil: state !== "run", names };
 }
 

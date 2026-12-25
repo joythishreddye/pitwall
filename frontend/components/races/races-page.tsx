@@ -25,8 +25,7 @@ import { SeasonYears } from "./season-years";
 /** The Races page: a season as the line of its leaders, then its races in a list. */
 export function RacesPage() {
   const asked = useSearchParams().get("season");
-  const season = asked && /^\d{4}$/.test(asked) ? Number(asked) : CURRENT_SEASON;
-  return <Season key={season} season={season} />;
+  return <Season season={asked && /^\d{4}$/.test(asked) ? Number(asked) : CURRENT_SEASON} />;
 }
 
 /** The page before the address is read: everything in its place, and no season in it yet. */
@@ -42,6 +41,7 @@ export function RacesWaiting() {
 
 const nothing = () => {};
 
+/** One season, then the next in the same place: the links stay, so a keyboard keeps its focus on the one it pressed. */
 function Season({ season }: { season: number }) {
   const calendar = useRaceCalendar(season);
   const laps = useSeasonLines(season);
@@ -54,19 +54,17 @@ function Season({ season }: { season: number }) {
 
   const words = useRef<HTMLDivElement>(null);
   const room = useRoom(words);
-  const [hand, setHand] = useState<Hand | null>(null);
-  const [said, setSaid] = useState("");
-  const onHand = useCallback((at: Hand | null, aloud: boolean) => {
-    setHand(at);
-    setSaid(aloud && at?.spell ? `Lap ${at.lap}. ${at.spell.last} was in front.` : "");
-  }, []);
+  const [held, setHeld] = useState<{ season: number; hand: Hand | null; aloud: boolean } | null>(null);
+  const onHand = useCallback((hand: Hand | null, aloud: boolean) => setHeld({ season, hand, aloud }), [season]);
+  // A hand on another season's line isn't on this one's
+  const hand = held?.season === season ? held.hand : null;
   const at = hand && shown?.[hand.race];
   const next = races?.find((r) => r.state === "ahead");
 
   return (
     <>
       <Fold season={season} count={races?.length}>
-        <Line label={`${season}: ${rest?.title.join(" ").trim()}`} races={shown} words={words} onHand={onHand} />
+        <Line key={season} label={`${season}: ${rest?.title.join(" ").trim()}`} races={shown} words={words} onHand={onHand} />
         <div ref={words} className="relative mx-[clamp(16px,3vw,44px)] min-w-0">
           {rest ? (
             <RestWords title={rest.title} room={room} hidden={Boolean(at)} cars>
@@ -100,7 +98,7 @@ function Season({ season }: { season: number }) {
       </Fold>
       {races ? <SeasonList season={season} races={races} lines={lines} /> : null}
       <p role="status" className="sr-only">
-        {said}
+        {held?.aloud && hand?.spell ? `Lap ${hand.lap}. ${hand.spell.last} was in front.` : ""}
       </p>
     </>
   );

@@ -31,7 +31,7 @@ test("every 2026 race in the list draws its circuit, Sepang's (round 16) include
   await page.goto("/races");
   const rows = page.locator('#list a[href^="/races/"]');
   await expect(rows).toHaveCount(23);
-  const sepang = rows.filter({ hasText: "Sepang" });
+  const sepang = rows.filter({ hasText: "Kuala Lumpur" });
   await expect(sepang).toContainText("16");
   // Sepang's own drawing, not just any
   await expect(sepang.locator("svg path").first()).toHaveAttribute("d", circuitPaths.sepang.d);

@@ -125,6 +125,14 @@ test("a season is one click away, and the browser's back brings the last one", a
   await expect(page.getByRole("heading", { name: "2021 race list" })).toBeAttached();
   await page.goBack();
   await expect(headline(page)).toHaveText("23 races. 87 lead changes.");
+
+  // By the keyboard the focus stays on the season pressed, and no race of the last one is left under the words
+  await onLine(page, 3).focus();
+  const link = page.getByRole("link", { name: "2020", exact: true });
+  await link.focus();
+  await page.keyboard.press("Enter");
+  await expect(headline(page)).toHaveText(/^17 races\. \d+ lead changes\.$/);
+  await expect(link).toBeFocused();
 });
 
 test("a mouse on the line tells the race and the lap under it, in the leaders' colours", async ({ page }) => {
@@ -165,9 +173,10 @@ test("every lap of a race is under the mouse, from its first to its last", async
   if (!box) throw new Error("no Monza");
   const lap = page.getByText(/^On lap \d+ of 53,$/);
   const seen: number[] = [];
-  // Its row runs right to left, so its first lap is at the right
-  for (let x = box.x + box.width - 1; x > box.x; x -= 4) {
-    await page.mouse.move(x, box.y + box.height * 0.4);
+  // On a row that runs right to left, its first lap is at the right
+  const back = (await onLine(page, MONZA).getAttribute("data-back")) !== null;
+  for (let along = 1; along < box.width; along += 4) {
+    await page.mouse.move(back ? box.x + box.width - along : box.x + along, box.y + box.height * 0.4);
     seen.push(Number(/lap (\d+)/.exec((await lap.textContent()) ?? "")?.[1]));
   }
   expect([...seen].sort((a, b) => a - b)).toEqual(seen);

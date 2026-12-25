@@ -71,7 +71,7 @@ function RaceRow({ of: { race, state, line, day, place }, lines }: { of: SeasonR
   const margin = marginOf(line, lines);
   const label = [
     `Round ${race.round}. ${race.name}, ${place}, ${day}.`,
-    winner ? `Won by ${winnerName(race)}, ${winner.constructor_name}${from ? `, from ${from}` : ""}${line?.margin != null ? `, by ${line.margin.toFixed(3)} seconds` : ""}.` : NOT_RUN[state],
+    winner ? `Won by ${winnerName(race)}, ${winner.constructor_name}${from ? `, from ${from}` : ""}${line?.margin != null ? `, by ${line.margin.toFixed(3)} seconds` : ""}.` : `${NOT_RUN[state]}.`,
   ].join(" ");
   return (
     <Link
