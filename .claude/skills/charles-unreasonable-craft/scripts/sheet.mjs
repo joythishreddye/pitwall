@@ -35,6 +35,7 @@ const fps = Number(a.fps ?? 60);
 const frame = 1000 / fps;
 const duration = Number(a.for ?? 1000);
 const step = Number(a.step ?? frame);
+if (!(fps > 0 && step > 0 && duration >= 0)) fail("--fps and --step must be numbers over 0, and --for a number of ms");
 const crop = a.crop ? a.crop.split(",").map(Number) : null;
 let start = Number(a.from ?? 0);
 

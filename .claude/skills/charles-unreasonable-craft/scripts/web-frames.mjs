@@ -53,6 +53,8 @@ const motion = a.motion ? Number(a.motion) : 0;
 const fps = Number(a.fps ?? 60);
 const trigger = a.trigger ?? "load";
 const name = a.name ?? trigger.split(":")[0];
+// The frame folder is emptied before a capture, so it may only ever be one inside --out
+if (name !== path.basename(name)) fail(`--name must be a plain name, not a path: "${name}"`);
 const clip = a.clip ? a.clip.split(",").map(Number) : null;
 const wait = Number(a.wait ?? 500);
 fs.mkdirSync(out, { recursive: true });
@@ -60,12 +62,22 @@ fs.mkdirSync(out, { recursive: true });
 // A string of statements, run as an async function in the page.
 const run = (page, code) => page.evaluate(`(async () => { ${code} })()`);
 
-const settle = (page) =>
-  page.evaluate(async () => {
+// A lazy image far down the page only loads once it's scrolled to, so the wait has an end. The timer is out here
+// because the page's own clock can be stopped.
+const SETTLE_MS = 5000;
+async function settle(page, note) {
+  const loaded = page.evaluate(async () => {
     await document.fonts?.ready;
     const pending = [...document.images].filter((img) => !img.complete);
     await Promise.all(pending.map((img) => new Promise((done) => (img.onload = img.onerror = done))));
+    return true;
   });
+  let timer;
+  const late = new Promise((done) => (timer = setTimeout(done, SETTLE_MS, false)));
+  const settled = await Promise.race([loaded, late]);
+  clearTimeout(timer);
+  if (!settled) note(`fonts or images still loading after ${SETTLE_MS} ms (lazy ones below the screen?)`);
+}
 
 // Headless Chrome starts CSS animations lazily (on its next frame), so waiting
 // doesn't settle a page. Jump every finite animation to its end, the state a
@@ -114,7 +126,7 @@ async function start(page) {
   else fail(`unknown --trigger "${trigger}"`);
 }
 
-async function captureMotion(page, tag) {
+async function captureMotion(page, tag, note) {
   const dir = path.join(out, `${name}-${tag}`);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
@@ -124,7 +136,7 @@ async function captureMotion(page, tag) {
   await page.clock.install();
   await page.clock.pauseAt(Date.now() + 1000);
   await page.goto(url, { waitUntil: "load" });
-  await settle(page);
+  await settle(page, note);
   if (a.before) await run(page, a.before);
   if (!fromLoad) {
     await page.clock.runFor(wait);
@@ -176,10 +188,10 @@ for (const width of widths) {
     page.on("requestfailed", (r) => note(`request failed: ${r.url()} (${r.failure()?.errorText})`));
     page.on("response", (r) => r.status() >= 400 && note(`HTTP ${r.status()}: ${r.url()}`));
     if (motion) {
-      await captureMotion(page, tag);
+      await captureMotion(page, tag, note);
     } else {
       await page.goto(url, { waitUntil: "load" });
-      await settle(page);
+      await settle(page, note);
       if (a.before) await run(page, a.before);
       await page.waitForTimeout(wait);
       await finishFinite(page, (ms) => page.waitForTimeout(ms));
