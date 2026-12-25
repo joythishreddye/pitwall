@@ -614,9 +614,10 @@ def test_two_named_drivers_are_compared() -> None:
     )
 
     assert (
-        "Which of Hamilton and Piastri was ahead: Piastri on laps 1-34; Hamilton on "
-        "laps 35-36; Piastri on laps 37-58. They led the race only on laps "
-        "19-35 and 52-56. They were closest on lap 1, 0.4 s apart. "
+        "On lap 1 Piastri was ahead of Hamilton: Piastri 5th, Hamilton 6th. On lap 35 "
+        "Hamilton got ahead of Piastri, who had stopped: Hamilton 1st, Piastri 3rd. On "
+        "lap 37 Piastri got ahead of Hamilton, who had stopped: Piastri 2nd, Hamilton "
+        "7th. Piastri stayed ahead to lap 58. They were closest on lap 1, 0.4 s apart. "
         "In the second half they were closest on lap 36: 1.8 s. On lap 58 they were "
         "14.1 s apart." in text.splitlines()
     )
@@ -682,48 +683,52 @@ def test_two_drivers_gap_at_the_flag_is_the_results() -> None:
     assert "On lap 53 they were 4.3 s apart." in text
 
 
-@pytest.mark.parametrize(
-    ("rnd", "question", "told"),
-    [
-        # Third and fourth when they swapped, and Verstappen had led earlier
-        (13, "Verstappen or Norris?", "They led the race only on laps 12-14."),
-        (13, "Norris or Piastri?", "Neither led the race."),
-        # First by turns, until a third driver led lap 43
-        (
-            21,
-            "Verstappen or Russell?",
-            "They led the race only on laps 1-42 and 44-50.",
-        ),
-    ],
-)
-def test_ahead_of_another_driver_isnt_the_races_lead(
-    rnd: int, question: str, told: str
-) -> None:
-    text = race_facts(load_race_laps(2026, rnd), question)
+def test_each_change_between_two_drivers_is_told_with_both_places() -> None:
+    # From "Norris on laps 29-32; Verstappen on laps 33-53" the chat said Verstappen
+    # took the lead back, and with one place each that they never swapped
+    text = race_facts(load_race_laps(2026, 13), "How did Verstappen pass Norris?")
 
-    assert told in next(x for x in text.splitlines() if x.startswith("Which of"))
+    assert "Only 1st is the lead." in text
+    assert (
+        "On lap 1 Verstappen was ahead of Norris: Verstappen 4th, Norris 7th. On lap "
+        "29 Norris got ahead of Verstappen, who had stopped: Norris 4th, Verstappen "
+        "7th. On lap 33 Verstappen went past Norris: Verstappen 5th, Norris 6th. "
+        "Verstappen stayed ahead to lap 53. " in text
+    )
+
+
+def test_two_drivers_who_kept_swapping_are_listed_shortly() -> None:
+    race = load_race_laps(2023, 13)
+    pairs = itertools.combinations([d.last for d in race.drivers], 2)
+    lines = [
+        line
+        for a, b in pairs
+        for line in race_facts(race, f"{a} or {b}?").splitlines()
+        if line.startswith("Which of")
+    ]
+
+    assert lines
+    for line in lines:
+        assert line.count(" from lap ") > 7
 
 
 def test_any_two_drivers_facts_fit_in_a_race_of_many_stops() -> None:
-    # Zandvoort 2023, wet at both ends: the longest facts of any race. Two of its 190
-    # pairs run a few characters over, with every stop told
+    # Zandvoort 2023, wet at both ends: the longest facts of any race. Some of its
+    # 190 pairs run over, with every stop told, still a small part of a question
     race = load_race_laps(2023, 13)
     pairs = itertools.combinations([d.last for d in race.drivers], 2)
     longest = max(len(race_facts(race, f"{a} or {b}?")) for a, b in pairs)
 
-    assert longest <= MAX_CHARS + 10
-
-
-def test_ahead_on_laps_all_led_is_the_races_lead() -> None:
-    text = race_facts(load_race_laps(2026, 17), "Leclerc or Verstappen?")
-
-    assert "led the race" not in text
+    assert longest <= MAX_CHARS + 350
 
 
 def test_a_driver_ahead_on_every_lap() -> None:
     text = race_facts(load_race_laps(2026, 17), "Leclerc or Verstappen?")
 
-    assert "Verstappen was ahead of Leclerc on every lap both ran." in text
+    assert (
+        "Verstappen was ahead of Leclerc on every lap both ran (1st on lap 1, 1st on "
+        "lap 62)." in text
+    )
 
 
 @pytest.mark.parametrize(

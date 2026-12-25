@@ -23,11 +23,14 @@ _DETAIL = ((10, 3), (15, 4), (20, 6), (30, 9), (100, 30))
 # Drivers whose race is told in words, at most
 _TOLD = 3
 
+# Most times two drivers can swap places and have each told in words
+_SWAPS_TOLD = 7
+
 _INTRO = """\
 Lap facts of the {season} {race}, from its timing data. They show how the race \
 unfolded, so use them, beside the report, for who led, places, gaps, stops and \
 stoppages. Every place and gap is at the end of the lap it's given for. Between two \
-laps shown, a place may have changed."""
+laps shown, a place may have changed. Only 1st is the lead."""
 
 _LIMITS = """\
 How to answer from these facts:
@@ -72,8 +75,8 @@ def stops_known(race: RaceLaps) -> bool:
     return any(d.stops for d in race.drivers)
 
 
-def _stop_that_cost_the_lead(old: DriverLaps, lap: int) -> Stop | None:
-    """The stop that handed over a lead first held by another on ``lap``. The whole
+def _stop_that_cost_the_place(old: DriverLaps, lap: int) -> Stop | None:
+    """The stop that handed a place, or the lead, to another on ``lap``. The whole
     field through the pit lane cost nobody a place."""
     return next(
         (s for s in old.stops if s.lap in (lap - 1, lap) and s.through != "field"),
@@ -89,7 +92,7 @@ def _led_from_the_pit_lane(race: RaceLaps, i: int) -> bool:
         return False
     by = {d.code: d for d in race.drivers}
     run, old = race.leaders[i], by[race.leaders[i - 1].code]
-    if len(old.place) < run.first or _stop_that_cost_the_lead(old, run.first):
+    if len(old.place) < run.first or _stop_that_cost_the_place(old, run.first):
         return False
     return any(
         s.lap == run.first and not s.red_flag and s.through != "field"
@@ -118,7 +121,7 @@ def leaders_line(race: RaceLaps) -> str:
         old = by[race.leaders[i - 1].code]
         if len(old.place) < run.first:
             how = f"took the lead on lap {run.first}, when {old.last} was out,"
-        elif stop := _stop_that_cost_the_lead(old, run.first):
+        elif stop := _stop_that_cost_the_place(old, run.first):
             did = "went through the pit lane" if _passed(stop) else "stopped"
             how = f"took the lead on lap {run.first}, when {old.last} {did},"
         elif _led_from_the_pit_lane(race, i):
@@ -362,26 +365,13 @@ def _told(race: RaceLaps, d: DriverLaps, step: int, jump: int) -> str:
     return " ".join(out)
 
 
-def _led_between(race: RaceLaps, a: DriverLaps, b: DriverLaps, laps: int) -> str:
-    """When either of two drivers led the race, unless one did on every lap both ran:
-    without it, third ahead of fourth reads as the race's lead."""
-    held: list[list[int]] = []  # [first lap, last lap], whichever of them led
-    for run in race.leaders:
-        if run.code not in (a.code, b.code) or run.first > laps:
-            continue
-        if held and held[-1][1] == run.first - 1:
-            held[-1][1] = min(run.last, laps)
-        else:
-            held.append([run.first, min(run.last, laps)])
-    if held == [[1, laps]]:
-        return ""
-    if not held:
-        return " Neither led the race."
-    first, *more = [_span(x, y) for x, y in held]
-    if more:  # "laps 1-42, 44 and 46-50"
-        first = first.replace("lap ", "laps ")
-    spans = _and([first, *(m.split(" ")[1] for m in more)])
-    return f" They led the race only on {spans}."
+def _got_ahead(race: RaceLaps, d: DriverLaps, other: DriverLaps, lap: int) -> str:
+    """How one driver got ahead of another: by the other's stop, or past him."""
+    if _stop_that_cost_the_place(other, lap):
+        return f"got ahead of {other.last}, who had stopped"
+    if stops_known(race):
+        return f"went past {other.last}"
+    return f"got ahead of {other.last}"
 
 
 def _pair(race: RaceLaps, a: DriverLaps, b: DriverLaps) -> str:
@@ -389,20 +379,39 @@ def _pair(race: RaceLaps, a: DriverLaps, b: DriverLaps) -> str:
     both = range(1, min(len(a.place), len(b.place)) + 1)
     if not both:
         return ""
-    # Who was ahead, one spell after another: [the driver ahead, first lap, last lap]
-    spells: list[list] = []
+    # Who was ahead, one spell after another, and the lap each began
+    spells: list[tuple[DriverLaps, int]] = []
     for lap in both:
         first, other = (a, b) if a.place[lap - 1] < b.place[lap - 1] else (b, a)
-        if spells and spells[-1][0] is first:
-            spells[-1][2] = lap
-        else:
-            spells.append([first, lap, lap])
+        if not spells or spells[-1][0] is not first:
+            spells.append((first, lap))
+    began = spells[0][0]
+    behind = b if began is a else a
     if len(spells) == 1:
-        text = f"{first.last} was ahead of {other.last} on every lap both ran."
+        text = (
+            f"{began.last} was ahead of {behind.last} on every lap both ran "
+            f"({_place(began, 1)} on lap 1, {_place(began, len(both))} on "
+            f"lap {len(both)})."
+        )
+    elif len(spells) <= _SWAPS_TOLD:
+        # Each change as it happened, with both places: third ahead of fourth isn't the
+        # race's lead, and a list of laps was read as no change at all
+        out = [
+            f"On lap 1 {began.last} was ahead of {behind.last}: {began.last} "
+            f"{_place(began, 1)}, {behind.last} {_place(behind, 1)}."
+        ]
+        for d, lap in spells[1:]:
+            other = b if d is a else a
+            out.append(
+                f"On lap {lap} {d.last} {_got_ahead(race, d, other, lap)}: {d.last} "
+                f"{_place(d, lap)}, {other.last} {_place(other, lap)}."
+            )
+        text = " ".join(
+            [*out, f"{spells[-1][0].last} stayed ahead to lap {len(both)}."]
+        )
     else:
-        told = "; ".join(f"{d.last} on {_span(x, y)}" for d, x, y in spells)
-        text = f"Which of {a.last} and {b.last} was ahead: {told}."
-    text += _led_between(race, a, b, len(both))
+        told = "; ".join(f"{d.last} from lap {x}, in {_place(d, x)}" for d, x in spells)
+        text = f"Which of {a.last} and {b.last} was ahead: {told}, to lap {len(both)}."
     gaps = [
         (round(abs(x - y), 1), lap)
         for lap in both
