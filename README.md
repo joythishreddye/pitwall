@@ -50,7 +50,7 @@ A held-out set of 36 questions (`backend/evals/rag_heldout.json`), written in ph
 Standings, results, qualifying and driver profiles for 2018–2026, with lap times, tyre stints and pit stops from 2022. Ingested from Jolpica and FastF1 into Supabase Postgres and served by FastAPI.
 
 ### Pit-wall interface
-Next.js 16 and GSAP: circuit outlines that draw themselves, chat shown as radio transmissions, a homepage that maps the season: all 23 tracks, a night lens that lights each one in its winner's team color, and a click on any track opens the race engineer's answer about that race (race week parks the lens on the next race with a countdown, after a race on its podium), team-color accents throughout.
+Next.js 16 and GSAP: circuit outlines that draw themselves, chat shown as radio transmissions, a homepage that maps the season: all 23 tracks, a night lens that lights each one in its winner's team color, and a click on a track that's been raced opens the race engineer's answer about it (race week parks the lens on the next race with a countdown, after a race on its podium), team-color accents throughout.
 
 ## Engineering notes
 
