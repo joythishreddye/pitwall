@@ -25,6 +25,10 @@ export default defineConfig({
     video: "on",
     // GSAP entrances check prefers-reduced-motion, so screenshots catch the settled page.
     reducedMotion: "reduce",
+    // Chrome repaints only the part of a tile that changed, and at the join a soft edge can keep a trace of what was
+    // there before: 9 pixels, 4 shades off, in up to 1 tablet picture in 10. Repainting whole tiles gives the same
+    // picture every time (0 of 100 off, against 8 of 100 without).
+    launchOptions: { args: ["--disable-partial-raster"] },
   },
   projects: [
     { name: "w1440", use: { viewport: { width: 1440, height: 900 } } },
