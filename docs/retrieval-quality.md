@@ -26,15 +26,15 @@ The times are the search alone, on a laptop.
 
 ## What the numbers changed
 
-**The small model's filters weren't enough.** On their own they fixed eight of plain search's nine misses and made eight new ones:
+**The small model's filters aren't enough.** On their own they fix eight of plain search's nine misses and make eight new ones:
 
-- They filed five rules questions and one corner question ("Who are the Degner curves named after?") under explainers, which hides the regulations and Suzuka's page.
+- They file five rules questions and one corner question ("Who are the Degner curves named after?") under explainers, which hides the regulations and Suzuka's page.
 - They put Blanchimont in Monaco. It's at Spa.
-- The model doesn't know today's date, so it read "last year" as 2023, and an Abu Dhabi race with no year as 2023's.
+- The model doesn't know today's date, so it reads "last year" as 2023, and an Abu Dhabi race with no year as 2023's.
 
-**Linking went in.** It's plain code ([`entities.py`](../backend/app/rag/entities.py)). It never filters on a kind of page alone, it turns names into the ones the pages use ("singapore" becomes `marina_bay`), it knows 24 corner names, and it reads the years a question means but doesn't write. A corner the question names beats a different circuit the model guessed.
+**So linking went in.** On Nov 1, 2026 it took hits from [78%](../backend/evals/results/2026-11-01T1835Z-local-local-raw.json) to [100%](../backend/evals/results/2026-11-01T1853Z-local-local-linked.json) on the 55 questions there were then. It's plain code ([`entities.py`](../backend/app/rag/entities.py)). It never filters on a kind of page alone, it turns names into the ones the pages use ("singapore" becomes `marina_bay`), it knows 24 corner names, and it reads the years a question means but doesn't write. A corner the question names beats a different circuit the model guessed.
 
-**The reranker came out.** It lost a question ("How many points does a Grand Prix winner get?"), moved the right page up for 7 questions and down for 17, and took 2.88 seconds instead of 0.20. The code is still there, switched off (`RERANK_ENABLED`).
+**The reranker is switched off** (`RERANK_ENABLED`), and has been since those first runs. It moves the right page up for 7 questions and down for 17, one of them out of the five altogether ("How many points does a Grand Prix winner get?"), and takes 2.88 seconds instead of 0.20.
 
 **The biggest jump came from cutting pages up better.** The splitter used to drop any section under 20 words, which was every driver's overview and every race's pit stops. Joining those to the section next to them took search by meaning from 68% to 92% on the questions of the day (Nov 28, 2026).
 
@@ -48,7 +48,7 @@ Linking was built against that first set's misses, so another 36 ([`rag_heldout.
 
 Finding the right page doesn't make the sentence right. On Dec 11, 2026 the live engineer got three story questions wrong: it gave the champion points for fastest laps, which ended in 2025, told the 2023 Abu Dhabi race as 2026's, and called a one-two finish that didn't happen.
 
-So `backend/scripts/check_answers.py` puts six of the homepage's questions through the live setup's own steps and fails an answer that misses a fact it must have, makes a claim it mustn't, runs long or comes back empty ([`answer_checks.json`](../backend/evals/answer_checks.json)). It's run by hand after changes to the chat, since each run uses up part of the free model quota the live site shares.
+So `backend/scripts/check_answers.py` puts six questions through the live setup's own steps and fails an answer that misses a fact it must have, makes a claim it mustn't, runs long or comes back empty ([`answer_checks.json`](../backend/evals/answer_checks.json)). It's run by hand after changes to the chat, since each run uses up part of the free model quota the live site shares.
 
 ## What this can't tell
 
@@ -56,7 +56,7 @@ So `backend/scripts/check_answers.py` puts six of the homepage's questions throu
 - **It's strict.** Three of plain search's nine misses found the season's summary page, which has the answer too, and two of the small model's nine found an explainer that covers it. Counting those, plain search is at 92% and the small model's filters at 91%.
 - **It knows its own examples.** Three questions that matched the examples in the small model's prompt were reworded.
 - **It doesn't cover false alarms,** like "a stroll" turning into Lance Stroll. Unit tests do.
-- **Six checked answers aren't many.** They're the ones the homepage asks for people.
+- **Six checked answers aren't many.** They're the questions the homepage offered on Dec 11.
 
 ## When a change passes
 

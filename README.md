@@ -33,9 +33,9 @@ In F1, the pit wall is where race engineers read the data and make the calls. Pi
 |---|--:|--:|
 | Search by meaning alone | 88% | 0.80 |
 | **With linking, as it runs live** | **100%** | **0.86** |
-| 36 more questions, never tuned on | 100% | 0.91 |
+| 36 more it was never tuned on, first run | 100% | 0.91 |
 
-Linking went in because the small model's guesses missed the right page nine times. A reranker came out because it pushed that page down more often than up, and took 2.9 seconds instead of 0.2. Six questions are also checked end to end, for facts missed or wrong.
+Without linking, the small model's guesses miss the right page nine times. A reranker stays switched off: it pushes that page down more often than up, and takes 2.9 seconds instead of 0.2. Six questions are also checked end to end, for facts missed or wrong.
 
 [How it's measured, and what it can't tell](docs/retrieval-quality.md)
 
@@ -45,7 +45,7 @@ Next.js 16, React 19, TypeScript, Tailwind and GSAP on Vercel. Python, FastAPI a
 
 - **Tests:** 1,034 for the backend and 279 for the frontend on every pull request, plus 189 in a real browser before the look changes.
 - **Outages:** with the small model down, linking alone still hits all 74. With no embeddings, full-text search hits 91%.
-- **Spending:** paid calls, answers and bandwidth each have a cap, and a check twice a day emails me if something's off.
+- **Spending:** paid calls, answers and the data it serves each have a cap. Refused requests still use a little, so a check twice a day emails me if they spike.
 - **For everyone:** the keyboard and screen readers reach every track, and with reduced motion nothing glides.
 
 ## Run it locally
