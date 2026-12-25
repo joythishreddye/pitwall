@@ -754,6 +754,18 @@ def test_no_stop_on_a_lap_the_whole_field_came_through_the_pit_lane() -> None:
     assert digest(_race(cars[:4])).drivers[1].stops[0].through is None
 
 
+def test_a_lap_the_whole_field_changed_tyres_on_is_one_of_stops() -> None:
+    wet = [{"lap": 4, "dur": 22.0}]
+    stints = [[1, 4, "M", 1], [5, 8, "W", 0]]
+    cars = [
+        _car(code * 3, i, [89.0 + i] * 8, stops=wet, stints=stints)
+        for i, code in enumerate("ABCDE", start=1)
+    ]
+    race = digest(_race(cars))
+    assert [s.through for d in race.drivers for s in d.stops] == [None] * 5
+    assert "Pit stop on lap 4, mediums to wets" in race_facts(race)
+
+
 def test_a_car_led_through_the_pit_lane_made_no_stop() -> None:
     # Baku 2021: 15 s on lap 47, behind the safety car, where a stop took 20
     def visits(*stops: tuple[int, float]) -> list[dict[str, Any]]:

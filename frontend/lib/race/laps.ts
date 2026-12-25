@@ -135,7 +135,8 @@ const DROVE_THROUGH_S = 3;
 
 /**
  * On a lap every running car came through the pit lane, one within this many seconds of the middle visit only drove through:
- * in the 2023 to 2026 races, with the tyres known, the cars that changed them took 4.7 or more.
+ * in the 2023 to 2026 races, with the tyres known, the cars that changed them took 4.7 or more, but for a few the source
+ * slips on.
  */
 const WITH_FIELD_S = 4;
 /** Fewer cars than this aren't a field */
@@ -289,13 +290,28 @@ export const neverStarted = (status: string, laps: number) => laps === 0 && (sta
  */
 export const startPlace = (car: Car) => (car.fromPits ? null : car.start);
 
-/** The laps on which every running car came through the pit lane, each with the middle visit's seconds: the safety car led them past a blocked straight. */
-function ledThrough({ drivers, laps }: Replay): Map<number, number> {
+/** The set of tyres a car came in on at a stop on `lap` and the one it left on, where they're known. */
+const setsAt = (d: ReplayDriver, lap: number, fresh: 0 | 1) => ({
+  // The last one to end there: a set can be listed twice for one lap
+  old: d.stints.findLast((x) => x[1] === lap - 1 + fresh),
+  next: d.stints.find((x) => x[0] === lap + fresh),
+});
+
+/**
+ * The laps on which every running car came through the pit lane, each with the middle visit's seconds: the safety car led
+ * them past a blocked straight. Not a lap on which half of them or more are known to have changed tyres.
+ */
+function ledThrough({ drivers, laps }: Replay, fresh: 0 | 1): Map<number, number> {
+  const changed = (d: ReplayDriver, lap: number) => {
+    const { old, next } = setsAt(d, lap, fresh);
+    return next !== undefined && !sameSet(old, next);
+  };
   const led = new Map<number, number>();
   for (let lap = 1; lap <= laps; lap++) {
     const running = drivers.filter((d) => d.laptimes.length >= lap);
     const visits = running.flatMap((d) => d.stops.find((s) => s.lap === lap && s.dur && s.dur <= LONG_STOP_S)?.dur ?? []);
-    if (running.length >= FIELD && visits.length === running.length) led.set(lap, median(visits));
+    const all = running.length >= FIELD && visits.length === running.length;
+    if (all && 2 * running.filter((d) => changed(d, lap)).length < running.length) led.set(lap, median(visits));
   }
   return led;
 }
@@ -337,7 +353,8 @@ export function raceLaps(replay: Replay): RaceLaps {
   const quick = replay.drivers.flatMap((d) => d.stops.flatMap((s) => (s.dur && s.dur <= LONG_STOP_S ? [s.dur] : [])));
   const usual = median(quick);
   const secondVisit = SECOND_VISIT * (usual || LONG_STOP_S);
-  const led = ledThrough(replay);
+  const fresh = tyresFrom(replay);
+  const led = ledThrough(replay, fresh);
   // A red flag's own stops are the car's wait, the longest of its long stays in reach, and on the flag's laps a second visit
   // after it. One before the wait is a stop like any other, however long, and so is a quick one after it. When nobody
   // logged the stoppage, a car with no wait on record has no stop under it
@@ -358,7 +375,6 @@ export function raceLaps(replay: Replay): RaceLaps {
     });
   /** When the winner on the road finished: a car whose last lap ended before that never took the flag */
   const flag = firstHome(replay);
-  const fresh = tyresFrom(replay);
   const drivers = [...replay.drivers].sort((a, b) => a.pos - b.pos);
   const behind = Math.max(0, ...drivers.map((d) => d.grid));
   let pits = 0;
@@ -376,9 +392,7 @@ export function raceLaps(replay: Replay): RaceLaps {
       red: underRed(s, i, waits),
       long: (s.dur ?? 0) > LONG_STOP_S,
       through: s.dur != null && (s.dur <= (led.get(s.lap) ?? -WITH_FIELD_S) + WITH_FIELD_S || (!d.stints.length && s.dur < usual - DROVE_THROUGH_S)),
-      // The last one to end there: a set can be listed twice for one lap
-      old: d.stints.findLast((x) => x[1] === s.lap - 1 + fresh),
-      next: d.stints.find((x) => x[0] === s.lap + fresh),
+      ...setsAt(d, s.lap, fresh),
     }));
     const visits = all.filter((v) => !v.red);
     const kept = (v: (typeof all)[number]) => v.through || sameSet(v.old, v.next);

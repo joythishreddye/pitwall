@@ -137,7 +137,7 @@ _DROVE_THROUGH_S = 3
 
 # On a lap every running car came through the pit lane, one within this many seconds of
 # the middle visit only drove through: in the 2023 to 2026 races, with the tyres known,
-# the cars that changed them took 4.7 or more
+# the cars that changed them took 4.7 or more, but for a few the source slips on
 _WITH_FIELD_S = 4
 _FIELD = 5  # fewer cars than this aren't a field
 
@@ -293,9 +293,27 @@ def _first_lap_on(drivers: list[dict[str, Any]]) -> int:
     return 0 if fits[0] > fits[1] else 1
 
 
-def _led_through(drivers: list[dict[str, Any]], laps: int) -> dict[int, float]:
+def _sets(
+    driver: dict[str, Any], lap: int, first_lap_on: int
+) -> tuple[list[Any] | None, list[Any] | None]:
+    """The set of tyres a car came in on at a stop on `lap` and the one it left on,
+    None where no set begins there."""
+    stints = driver["stints"]
+    k = next((n for n, s in enumerate(stints) if n and s[0] == lap + first_lap_on), 0)
+    return (stints[k - 1], stints[k]) if k else (None, None)
+
+
+def _led_through(
+    drivers: list[dict[str, Any]], laps: int, first_lap_on: int
+) -> dict[int, float]:
     """The laps on which every running car came through the pit lane, each with the
-    middle visit's seconds: the safety car led them through, past a blocked straight."""
+    middle visit's seconds: the safety car led them through, past a blocked straight.
+    Not a lap on which half of them or more are known to have changed tyres."""
+
+    def changed(driver: dict[str, Any], lap: int) -> bool:
+        old, new = _sets(driver, lap, first_lap_on)
+        return new is not None and not _same_set(old, new)
+
     led = {}
     for lap in range(1, laps + 1):
         running = [d for d in drivers if len(d["laptimes"]) >= lap]
@@ -310,7 +328,9 @@ def _led_through(drivers: list[dict[str, Any]], laps: int) -> dict[int, float]:
             )
             for d in running
         ]
-        if len(running) >= _FIELD and None not in visits:
+        if len(running) < _FIELD or None in visits:
+            continue
+        if 2 * sum(changed(d, lap) for d in running) < len(running):
             led[lap] = statistics.median_low([v for v in visits if v])
     return led
 
@@ -353,10 +373,7 @@ def _stops(
     for i, stop in enumerate(stops):
         lap = stop["lap"]
         seconds = stop["dur"] or 0
-        k = next(
-            (n for n, s in enumerate(stints) if n and s[0] == lap + first_lap_on), None
-        )
-        old, new = (stints[k - 1], stints[k]) if k else (None, None)
+        old, new = _sets(driver, lap, first_lap_on)
         red = any(
             i == wait
             or (
@@ -410,7 +427,7 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
     first_lap_on = _first_lap_on(drivers)
     quick = [s["dur"] for d in drivers for s in d["stops"] if 0 < (s["dur"] or 0) <= 60]
     usual = statistics.median_low(quick or [0])
-    led = _led_through(drivers, laps)
+    led = _led_through(drivers, laps, first_lap_on)
 
     def waited(driver: dict[str, Any], a: int, b: int) -> bool:
         """Nobody waits out a flag that ends the race, or one shown after the car was

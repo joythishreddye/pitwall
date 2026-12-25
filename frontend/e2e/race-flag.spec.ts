@@ -127,8 +127,12 @@ test("the car goes where the pointer is", async ({ page }) => {
   const lap = Number(await flag(page).getAttribute("aria-valuenow"));
   expect(Math.abs(lap - 26.5)).toBeLessThanOrEqual(1);
   await expect(line(page)).toContainText("Antonelli");
-  const car = (await flag(page).locator('[data-f="car"]').boundingBox())!;
-  expect(Math.abs(car.x + car.width / 2 - (box.x + box.width / 2))).toBeLessThan(3);
+  // Drawn on the next frame, which a busy machine can hold back
+  const off = async () => {
+    const car = (await flag(page).locator('[data-f="car"]').boundingBox())!;
+    return Math.abs(car.x + car.width / 2 - (box.x + box.width / 2));
+  };
+  await expect.poll(off, { timeout: 2000 }).toBeLessThan(3);
 });
 
 /** A finger on the flag: down, a move and up, as the browser reports them. */

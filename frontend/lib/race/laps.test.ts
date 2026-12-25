@@ -376,6 +376,13 @@ describe("the 2026 files", () => {
     expect(driveLine(race, race.by.B, 2)).toBe("B went through the pit lane with the whole field and was 2nd at the line.");
   });
 
+  it("keeps the stops of a lap on which the whole field changed tyres", () => {
+    const wet = { stops: [{ lap: 4, dur: 22 }], stints: [[1, 4, "M", 1], [5, 8, "W", 0]] as ReplayDriver["stints"] };
+    const race = raceLaps(replay(8, [..."ABCDE"].map((code, i) => car(code, i + 1, Array(8).fill(90 + i), wet))));
+    expect(race.led).toEqual([]);
+    expect(race.by.C).toMatchObject({ passes: [], stops: [{ lap: 4, from: "M", to: "W" }] });
+  });
+
   it("counts no stop for a car led through the pit lane, where the tyres aren't known", () => {
     // Baku 2021: 15 seconds on lap 47, behind the safety car, where a stop took 20
     const visits = (...stops: [number, number][]) => ({ stints: [], stops: stops.map(([lap, dur]) => ({ lap, dur })) });
