@@ -1,0 +1,364 @@
+"""A race's lap facts: from its replay file to the stored digest, and to the text the
+answer model reads."""
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from app.replay.digest import DATA_DIR, RaceLaps, Stop, digest, load_race_laps
+from app.replay.facts import MAX_CHARS, race_facts
+
+FIXTURES = Path(__file__).parent / "fixtures" / "replay"
+SCRIPT = Path(__file__).parents[1] / "scripts" / "write_race_laps.py"
+STORED = sorted((DATA_DIR / "2026").glob("*.json"))
+
+
+@pytest.fixture(scope="module")
+def brazil_replay() -> dict[str, Any]:
+    return json.loads((FIXTURES / "brazil-2026-expected.json").read_text())
+
+
+@pytest.fixture(scope="module")
+def brazil(brazil_replay: dict[str, Any]) -> RaceLaps:
+    return digest(brazil_replay)
+
+
+def _car(code: str, pos: int, laptimes: list[float], **changes: Any) -> dict[str, Any]:
+    return {
+        "code": code,
+        "name": f"{code.title()} Driver",
+        "last": code.title(),
+        "pos": pos,
+        "grid": pos,
+        "status": "Finished",
+        "laps": len(laptimes),
+        "raceTime": sum(laptimes),
+        "laptimes": laptimes,
+        "stops": [],
+        "stints": [],
+        **changes,
+    }
+
+
+def _rc(kind: str, lap: int, t: float = 1.0) -> dict[str, Any]:
+    return {"kind": kind, "lap": lap, "t": t, "msg": ""}
+
+
+def _race(
+    drivers: list[dict[str, Any]], rc: list[dict[str, Any]] | None = None
+) -> dict[str, Any]:
+    return {
+        "season": 2030,
+        "round": 3,
+        "race": "Made-up Grand Prix",
+        "laps": max(len(d["laptimes"]) for d in drivers),
+        "drivers": drivers,
+        "resultChanges": [],
+        "rc": rc or [],
+    }
+
+
+def _red_flag_race() -> dict[str, Any]:
+    """Ten laps. The safety car comes out on lap 3 and the red flag on the same lap;
+    everyone waits half an hour in the pit lane on lap 4, and lap 5 leads to the
+    restart. CCC is a lap down by the end; DDD never gets going again."""
+    stop = [{"lap": 3, "dur": 1800.0}]
+    return _race(
+        [
+            _car(
+                "AAA",
+                1,
+                [92.0, 91.0, 120.0, 1900.0, 150.0, 90.0, 90.0, 90.0, 90.0, 90.0],
+                stops=stop,
+                stints=[[1, 3, "M", 0], [4, 10, "H", 0]],
+            ),
+            _car(
+                "BBB",
+                2,
+                [90.0, 90.0, 121.0, 1903.0, 150.0, 91.0, 91.0, 91.0, 91.0, 91.0],
+                stops=stop,
+                stints=[[1, 3, "S", 0], [4, 10, "M", 0]],
+            ),
+            _car(
+                "CCC",
+                3,
+                [95.0, 95.0, 125.0, 1890.0, 150.0, 110.0, 115.0, 115.0, 115.0],
+                status="Lapped",
+                raceTime=None,
+                stops=stop,
+            ),
+            _car("DDD", 4, [96.0, 96.0], status="Retired", raceTime=None),
+        ],
+        [_rc("green", 1, -2600), _rc("sc", 3), _rc("red", 3), _rc("resume", 4)],
+    )
+
+
+def _driver(race: RaceLaps, code: str):
+    return next(d for d in race.drivers if d.code == code)
+
+
+# ── The digest of the recorded race ──────────────────────────────────────────
+
+
+def test_the_recorded_race_keeps_its_result(
+    brazil: RaceLaps, brazil_replay: dict[str, Any]
+) -> None:
+    assert (brazil.season, brazil.round, brazil.laps) == (2026, 20, 71)
+    assert brazil.race == "Brazilian Grand Prix"
+    assert [d.finish for d in brazil.drivers] == [
+        d["pos"] for d in brazil_replay["drivers"]
+    ]
+    for d, raw in zip(brazil.drivers, brazil_replay["drivers"], strict=True):
+        assert (d.code, d.grid, d.laps) == (raw["code"], raw["grid"], raw["laps"])
+        assert len(d.place) == len(d.gap) == len(raw["laptimes"])
+    assert brazil.red_flag == []
+
+
+def test_places_match_the_ones_the_timing_source_gives() -> None:
+    # The fixture holds some of the field, so its places are read off the whole race
+    brazil = load_race_laps(2026, 20)
+    results = json.loads((FIXTURES / "brazil-2026/jolpica-results.json").read_text())
+    code = {r["Driver"]["driverId"]: r["Driver"]["code"] for r in results["Results"]}
+    place = {d.code: d.place for d in brazil.drivers}
+    checked = 0
+    for page in json.loads((FIXTURES / "brazil-2026/jolpica-laps.json").read_text()):
+        for lap in page["Laps"]:
+            for t in lap["Timings"]:
+                n = int(lap["number"])
+                assert place[code[t["driverId"]]][n - 1] == int(t["position"])
+                checked += 1
+    assert checked > 300
+
+
+def test_the_leaders_cover_every_lap_once(brazil: RaceLaps) -> None:
+    led = [(lap, r.code) for r in brazil.leaders for lap in range(r.first, r.last + 1)]
+    assert [lap for lap, _ in led] == list(range(1, 72))
+    for lap, code in led:
+        assert _driver(brazil, code).place[lap - 1] == 1
+        if lap < 71:
+            assert _driver(brazil, code).gap[lap - 1] == 0
+
+
+def test_the_last_gap_is_the_official_one(
+    brazil: RaceLaps, brazil_replay: dict[str, Any]
+) -> None:
+    # LEC had 5 s added after the flag, so his summed laps would say otherwise
+    winner = brazil_replay["drivers"][0]
+    raw = next(d for d in brazil_replay["drivers"] if d["code"] == "LEC")
+    lec = _driver(brazil, "LEC")
+    assert lec.gap[-1] == round(raw["raceTime"] - winner["raceTime"], 1)
+    assert (lec.place[-1], lec.finish, lec.added) == (
+        3,
+        8,
+        5.0,
+    )  # 3rd of the fixture's cars
+
+
+def test_a_car_that_never_started_has_no_laps(brazil: RaceLaps) -> None:
+    bot = _driver(brazil, "BOT")
+    assert (bot.status, bot.laps, bot.place, bot.gap) == ("Did not start", 0, [], [])
+
+
+# ── A race with a red flag ───────────────────────────────────────────────────
+
+
+def test_a_red_flag_ends_the_safety_car_and_runs_to_the_restart() -> None:
+    race = digest(_red_flag_race())
+
+    assert race.red_flag == [(3, 4)]
+    assert race.safety_car == [(3, 3)]
+    assert race.virtual_safety_car == []
+
+
+def test_no_gap_while_the_race_was_stopped_or_when_lapped() -> None:
+    race = digest(_red_flag_race())
+
+    assert _driver(race, "AAA").gap == [2.0, 3.0, None, None, None, 0, 0, 0, 0, 0]
+    assert _driver(race, "BBB").gap[5:] == [2.0, 3.0, 4.0, 5.0, 6.0]
+    # 107 s behind after lap 9, and the leader's lap 10 took 90
+    assert _driver(race, "CCC").gap == [
+        *(5.0, 10.0, None, None, None),
+        *(22.0, 47.0, 72.0, None),
+    ]
+
+
+def test_a_lapped_car_waiting_on_an_earlier_lap_has_no_gap() -> None:
+    # The leader is stopped on lap 5, the car a lap behind on its own lap 4
+    replay = _race(
+        [
+            _car("AAA", 1, [90.0, 90.0, 90.0, 90.0, 2000.0, 90.0]),
+            _car("BBB", 2, [120.0, 120.0, 120.0, 1900.0, 100.0]),
+        ],
+        [_rc("red", 5), _rc("resume", 5)],
+    )
+    assert _driver(digest(replay), "BBB").gap[3] is None
+
+
+def test_places_and_leaders_run_through_a_red_flag() -> None:
+    race = digest(_red_flag_race())
+
+    assert [(r.code, r.first, r.last) for r in race.leaders] == [
+        ("BBB", 1, 3),
+        ("AAA", 4, 10),
+    ]
+    assert _driver(race, "DDD").place == [4, 4]
+
+
+def test_a_race_that_ended_under_a_red_flag() -> None:
+    replay = _race([_car("AAA", 1, [90.0] * 6)], [_rc("vsc", 5), _rc("red", 6)])
+    race = digest(replay)
+
+    assert race.red_flag == [(6, 6)]
+    assert race.virtual_safety_car == [(5, 6)]
+
+
+def test_caution_periods_that_touch_are_one() -> None:
+    rc = [
+        _rc("sc", 2),
+        _rc("sc_end", 4),
+        _rc("sc", 4),
+        _rc("sc_end", 5),
+        _rc("sc", 8),
+        _rc("sc_end", 9),
+    ]
+    race = digest(_race([_car("AAA", 1, [90.0] * 10)], rc))
+    assert race.safety_car == [(2, 5), (8, 9)]
+
+
+def test_stops_say_the_tyres_before_and_after() -> None:
+    race = digest(_red_flag_race())
+    assert _driver(race, "AAA").stops == [
+        Stop(lap=3, before="M", after="H", red_flag=True)
+    ]
+    assert _driver(race, "CCC").stops == [
+        Stop(lap=3, before=None, after=None, red_flag=True)
+    ]
+
+
+def test_a_stop_without_new_tyres_has_none_after() -> None:
+    # e.g. a drive-through penalty: two stops, one tyre change
+    car = _car(
+        "AAA",
+        1,
+        [90.0] * 20,
+        stops=[{"lap": 5, "dur": 15.0}, {"lap": 12, "dur": 22.0}],
+        stints=[[1, 12, "M", 0], [13, 20, "U", 0]],
+    )
+    assert digest(_race([car])).drivers[0].stops == [
+        Stop(lap=5, before="M", after=None, red_flag=False),
+        Stop(lap=12, before="M", after=None, red_flag=False),
+    ]
+
+
+# ── The stored files ─────────────────────────────────────────────────────────
+
+
+def _script():
+    spec = importlib.util.spec_from_file_location("write_race_laps", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_script_writes_a_file_the_loader_reads(tmp_path: Path) -> None:
+    replays = tmp_path / "replays"
+    (replays / "2030").mkdir(parents=True)
+    (replays / "2030" / "03.json").write_text(json.dumps(_red_flag_race()))
+    (replays / "2030" / "index.json").write_text("{}")
+
+    assert _script().main(replays, 2030, tmp_path / "out") == 0
+    assert load_race_laps(2030, 3, tmp_path / "out") == digest(_red_flag_race())
+
+
+def test_the_script_writes_nothing_for_another_season(tmp_path: Path) -> None:
+    (tmp_path / "03.json").write_text(json.dumps(_red_flag_race()))
+
+    assert _script().main(tmp_path, 2026, tmp_path / "out") == 1
+    assert not (tmp_path / "out").exists()
+
+
+def test_a_race_with_no_file_has_no_lap_facts(tmp_path: Path) -> None:
+    assert load_race_laps(1950, 1) is None
+    assert load_race_laps(2026, 1, tmp_path) is None
+
+
+def test_a_file_that_cant_be_read_gives_none(tmp_path: Path) -> None:
+    (tmp_path / "2026").mkdir()
+    (tmp_path / "2026" / "1.json").write_text('{"season": 2026')
+    assert load_race_laps(2026, 1, tmp_path) is None
+
+
+@pytest.mark.parametrize("path", STORED, ids=lambda p: p.stem)
+def test_every_stored_race_reads_and_its_facts_fit(path: Path) -> None:
+    race = load_race_laps(2026, int(path.stem))
+
+    assert race is not None
+    assert (race.season, race.round) == (2026, int(path.stem))
+    text = race_facts(race)
+    assert len(text) <= MAX_CHARS
+    assert all(f"\n{d.code} {d.last}: " in text for d in race.drivers)
+
+
+def test_the_2026_season_is_stored() -> None:
+    assert len(STORED) == 23
+
+
+# ── The facts as text ────────────────────────────────────────────────────────
+
+
+def test_the_facts_say_who_led_the_stoppages_and_each_race() -> None:
+    lines = race_facts(digest(_red_flag_race())).splitlines()
+
+    assert "10 laps. Led: BBB laps 1-3, AAA laps 4-10." in lines
+    assert (
+        "Safety car: lap 3. Red flag (race stopped, then restarted): laps 3-4." in lines
+    )
+    assert (
+        "AAA Aaa: grid 1, finished 1st; stops 3 M>H (red flag); places 1:2(+2.0) 5-10:1"
+        in lines
+    )
+    assert (
+        "DDD Ddd: grid 4, retired after 2 laps; no stops; places 1:4(+6.0) 2:4(+12.0)"
+        in lines
+    )
+    assert any("finished 3rd, 1 lap down" in line for line in lines)
+
+
+def test_the_facts_say_they_hold_no_reasons(brazil: RaceLaps) -> None:
+    text = race_facts(brazil)
+
+    assert "They hold no reason" in text
+    assert "Give no reason unless the context states it" in text
+
+
+def test_a_penalty_after_the_flag_and_a_car_that_never_started(
+    brazil: RaceLaps,
+) -> None:
+    text = race_facts(brazil)
+
+    assert "finished 8th (3rd on the road, then 5 s added)" in text
+    assert "BOT Bottas: grid 17, did not start\n" in text
+
+
+def test_a_big_change_shows_even_between_the_usual_laps() -> None:
+    # AAA stops on lap 7: 1st to 5th, on laps no regular step shows
+    others = [_car(c * 3, i, [90.5] * 30) for i, c in enumerate("BCDE", start=2)]
+    first = _car("AAA", 1, [90.0] * 6 + [120.0] + [90.0] * 23)
+    text = race_facts(digest(_race([first, *others])))
+
+    line = next(x for x in text.splitlines() if x.startswith("AAA"))
+    assert " 1-6:1 " in line
+    assert " 7:5(+" in line
+
+
+def test_a_race_too_long_for_the_limit_shows_fewer_laps() -> None:
+    brazil = load_race_laps(2026, 20)
+    short = race_facts(brazil, max_chars=3100)
+
+    assert len(short) <= 3100 < len(race_facts(brazil))
+    assert all(f"\n{d.code} {d.last}: " in short for d in brazil.drivers)

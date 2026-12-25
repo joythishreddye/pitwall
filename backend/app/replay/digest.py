@@ -1,0 +1,264 @@
+"""A race's lap facts, small enough to ship with the backend: one file per race, made
+from its replay file by scripts/write_race_laps.py.
+
+`digest` is a pure function from a replay file to `RaceLaps`; `load_race_laps` reads a
+stored one. A race with no file has no lap facts, which is never an error.
+"""
+
+from __future__ import annotations
+
+import logging
+import statistics
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, ValidationError
+
+logger = logging.getLogger(__name__)
+
+DATA_DIR = Path(__file__).resolve().parents[1] / "data" / "race_laps"
+
+
+class _Frozen(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class Stop(_Frozen):
+    lap: int
+    # Tyre letters (S, M, H, I, W); None when unknown, and `after` is None too when the
+    # tyres weren't changed
+    before: str | None
+    after: str | None
+    # Made while the race was stopped. A lapped car's lap may be before the flag's
+    red_flag: bool
+
+
+class DriverLaps(_Frozen):
+    code: str
+    name: str
+    last: str
+    grid: int  # 0 is a start from the pit lane
+    finish: int  # the official place
+    status: str
+    laps: int  # the laps the official result credits
+    # Seconds the stewards added after the flag, when that cost the driver places
+    added: float | None
+    place: list[int]  # at the end of lap 1, 2, ...
+    # Seconds to the leader at the end of lap 1, 2, ...; None when lapped or stopped
+    gap: list[float | None]
+    stops: list[Stop]
+
+
+class Leader(_Frozen):
+    code: str
+    first: int
+    last: int
+
+
+class RaceLaps(_Frozen):
+    season: int
+    round: int
+    race: str
+    laps: int
+    leaders: list[Leader]
+    # First and last lap of each period
+    safety_car: list[tuple[int, int]]
+    virtual_safety_car: list[tuple[int, int]]
+    red_flag: list[tuple[int, int]]
+    drivers: list[DriverLaps]  # in finishing order
+
+
+def _line_times(drivers: list[dict[str, Any]]) -> dict[str, list[float]]:
+    """When each car finished each lap, in seconds from lights out."""
+    out = {}
+    for d in drivers:
+        total, times = 0.0, []
+        for lap in d["laptimes"]:
+            total += lap
+            times.append(round(total, 3))
+        out[d["code"]] = times
+    return out
+
+
+def _orders(times: dict[str, list[float]], laps: int) -> list[list[str]]:
+    """The codes in running order at the end of each lap, among the cars that did it."""
+    return [
+        sorted(
+            (c for c, t in times.items() if len(t) > n),
+            key=lambda c: times[c][n],
+        )
+        for n in range(laps)
+    ]
+
+
+def _leaders(orders: list[list[str]]) -> list[Leader]:
+    runs: list[list[Any]] = []
+    for lap, order in enumerate(orders, start=1):
+        if runs and runs[-1][0] == order[0]:
+            runs[-1][2] = lap
+        else:
+            runs.append([order[0], lap, lap])
+    return [Leader(code=c, first=a, last=b) for c, a, b in runs]
+
+
+# A stop this long was spent waiting out a red flag, not changing tyres
+_RED_FLAG_STOP_S = 300
+
+# Behind the safety car the leader's laps run up to about 1.45 times the race's usual
+# one; the crawl to a standing restart, about 1.8 and more
+_CRAWL = 1.5
+
+# What race control sends to end each kind of period
+_ENDS = {"sc": "sc_end", "vsc": "vsc_end", "red": "resume"}
+
+
+def _stoppages(rc: list[dict[str, Any]], laps: int) -> dict[str, list[tuple[int, int]]]:
+    """The first and last lap of each safety car (`sc`), virtual safety car (`vsc`) and
+    red flag (`red`) period. One that race control never ended ran until the next kind
+    took over, or to the end of the race."""
+    out: dict[str, list[tuple[int, int]]] = {kind: [] for kind in _ENDS}
+    kind, start = None, 0
+
+    def close(end: int) -> None:
+        periods = out[kind]
+        if periods and start <= periods[-1][1]:  # out again on the lap it came in
+            periods[-1] = (periods[-1][0], end)
+        else:
+            periods.append((start, end))
+
+    for row in rc:
+        if not row["lap"] or row["t"] < 0:
+            continue
+        lap = min(row["lap"], laps)
+        if row["kind"] in _ENDS and row["kind"] != kind:
+            if kind:
+                close(lap)
+            kind, start = row["kind"], lap
+        elif kind and row["kind"] == _ENDS[kind]:
+            close(lap)
+            kind = None
+    if kind:
+        close(laps)
+    return out
+
+
+def _laps_without_gaps(
+    drivers: list[dict[str, Any]], reds: list[tuple[int, int]], laps: int
+) -> set[int]:
+    """The laps whose gaps a red flag distorts: from the flag's to the restart's, and
+    on while the field crawls to its grid places."""
+    out = {lap for a, b in reds for lap in range(a, b + 1)}
+    if not out:
+        return out
+    usual = statistics.median(t for d in drivers for t in d["laptimes"])
+    for _, resumed in reds:
+        for lap in range(resumed + 1, laps + 1):
+            times = [
+                d["laptimes"][lap - 1] for d in drivers if len(d["laptimes"]) >= lap
+            ]
+            if min(times) <= _CRAWL * usual:
+                break
+            out.add(lap)
+    return out
+
+
+def _tyre(stint: list[Any] | None) -> str | None:
+    """A stint's tyre letter; OpenF1 stores some as unknown."""
+    return stint[2] if stint and stint[2] in "SMHIW" else None
+
+
+def _stops(driver: dict[str, Any]) -> list[Stop]:
+    """A driver's stops with the tyres before and after each."""
+    stints = driver["stints"]
+    stops = driver["stops"]
+    paired = len(stints) == len(stops) + 1
+    out = []
+    for i, stop in enumerate(stops):
+        lap = stop["lap"]
+        if paired:
+            old, new = stints[i], stints[i + 1]
+        else:
+            # A stint may be stored as starting on the stop's lap or the one after
+            old = next((s for s in stints if s[0] <= max(1, lap - 1) <= s[1]), None)
+            new = next((s for s in stints if s[0] <= lap + 1 <= s[1]), None)
+        out.append(
+            Stop(
+                lap=lap,
+                before=_tyre(old),
+                after=_tyre(new) if new is not old else None,
+                red_flag=(stop["dur"] or 0) > _RED_FLAG_STOP_S,
+            )
+        )
+    return out
+
+
+def digest(replay: dict[str, Any]) -> RaceLaps:
+    """The lap facts of one replay file (app/replay/build.py makes those).
+
+    A car's place at the end of a lap is the rank of its summed lap times among the cars
+    that completed it. The last lap's gap is the official one, so a winning margin never
+    has two values.
+    """
+    drivers = replay["drivers"]
+    laps = replay["laps"]
+    times = _line_times(drivers)
+    orders = _orders(times, laps)
+    places = [{c: i for i, c in enumerate(o, start=1)} for o in orders]
+    stoppages = _stoppages(replay["rc"], laps)
+    no_gap = _laps_without_gaps(drivers, stoppages["red"], laps)
+    winner = min(drivers, key=lambda d: d["pos"], default=None)
+    added = {r["code"]: r["addedSecs"] for r in replay["resultChanges"]}
+
+    def gap(driver: dict[str, Any], lap: int) -> float | None:
+        if lap == laps:
+            if driver["raceTime"] is None or winner["raceTime"] is None:
+                return None
+            return round(driver["raceTime"] - winner["raceTime"], 1)
+        mine = times[driver["code"]][lap - 1]
+        if lap in no_gap or mine >= times[orders[lap][0]][lap]:
+            return None  # stopped, or the leader had already done another lap
+        behind = mine - times[orders[lap - 1][0]][lap - 1]
+        # A lapped car waits out a red flag on an earlier lap of its own
+        return round(behind, 1) if behind < _RED_FLAG_STOP_S else None
+
+    return RaceLaps(
+        season=replay["season"],
+        round=replay["round"],
+        race=replay["race"],
+        laps=laps,
+        leaders=_leaders(orders),
+        safety_car=stoppages["sc"],
+        virtual_safety_car=stoppages["vsc"],
+        red_flag=stoppages["red"],
+        drivers=[
+            DriverLaps(
+                code=d["code"],
+                name=d["name"],
+                last=d["last"],
+                grid=d["grid"],
+                finish=d["pos"],
+                status=d["status"],
+                laps=d["laps"],
+                added=added.get(d["code"]),
+                place=[places[n][d["code"]] for n in range(len(d["laptimes"]))],
+                gap=[gap(d, n) for n in range(1, len(d["laptimes"]) + 1)],
+                stops=_stops(d),
+            )
+            for d in sorted(drivers, key=lambda d: d["pos"])
+        ],
+    )
+
+
+@lru_cache(maxsize=64)
+def load_race_laps(season: int, rnd: int, data_dir: Path = DATA_DIR) -> RaceLaps | None:
+    """A race's stored lap facts, or None when it has no file (or one that can't be
+    read, which is logged)."""
+    file = data_dir / str(season) / f"{rnd}.json"
+    if not file.is_file():
+        return None
+    try:
+        return RaceLaps.model_validate_json(file.read_text())
+    except (OSError, ValidationError, UnicodeDecodeError):
+        logger.exception("Couldn't read the lap facts in %s", file)
+        return None
