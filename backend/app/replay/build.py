@@ -228,13 +228,17 @@ def _stints(inp: RaceInput, drivers: dict[str, dict[str, Any]]) -> None:
 # A finisher's penalties add up to less than this
 _MAX_PENALTY_S = 600
 
+# A lap longer than this, for nearly every car at once, was a stoppage
+_STOOD_S = 300
+_NEARLY_ALL = 0.9
+
 
 def _whole_hours(drivers: list[dict[str, Any]]) -> None:
     """Put back the hours the source drops from a lap that took longer than one: at
     Suzuka in 2022 the field waited two hours on lap 3, stored as 9:13. The official
     race time has them, so every finisher's laps add up to whole hours less than it.
-    They go on each car's lap at that moment, the winner's longest, and on its stay in
-    the pits.
+    They go on each car's lap at that moment and on its stay in the pits, and only when
+    the lap times still show one stoppage, so it's sure which lap lost them.
     """
     short = [
         d["raceTime"] - sum(d["laptimes"])
@@ -245,20 +249,36 @@ def _whole_hours(drivers: list[dict[str, Any]]) -> None:
     if hours < 1 or any(not -1 < s - hours * 3600 < _MAX_PENALTY_S for s in short):
         return
     winner = min(drivers, key=lambda d: d["pos"])["laptimes"]
-    n = winner.index(max(winner))
-    waiting = sum(winner[:n]) + winner[n] / 2
+    stopped = []
+    for n, lap in enumerate(winner):
+        now = sum(winner[:n]) + lap / 2
+        running = [at for d in drivers if (at := _lap_at(d["laptimes"], now))]
+        waiting = [secs for _, secs in running if secs > _STOOD_S]
+        if lap > _STOOD_S and len(waiting) >= _NEARLY_ALL * len(running):
+            stopped.append(now)
+    if len(stopped) != 1:
+        return
     for d in drivers:
-        end = 0.0
-        for i, lap in enumerate(d["laptimes"]):
-            start, end = end, end + lap
-            if start <= waiting < end:
-                d["laptimes"][i] = round(lap + hours * 3600, 3)
-                # A stop's lap is the one the car came in on: the line can come after it
-                stays = [s for s in d["stops"] if s["dur"] and s["lap"] in (i, i + 1)]
-                if stays:
-                    stay = max(stays, key=lambda s: s["dur"])
-                    stay["dur"] = round(stay["dur"] + hours * 3600, 3)
-                break
+        at = _lap_at(d["laptimes"], stopped[0])
+        if at is None:
+            continue
+        n, secs = at
+        d["laptimes"][n - 1] = round(secs + hours * 3600, 3)
+        # A stop's lap is the one the car came in on: the line can come after it
+        stays = [s for s in d["stops"] if s["dur"] and s["lap"] in (n - 1, n)]
+        if stays:
+            stay = max(stays, key=lambda s: s["dur"])
+            stay["dur"] = round(stay["dur"] + hours * 3600, 3)
+
+
+def _lap_at(laptimes: list[float], now: float) -> tuple[int, float] | None:
+    """The lap a car was on `now` seconds into the race, and how long it took."""
+    end = 0.0
+    for n, secs in enumerate(laptimes, start=1):
+        end += secs
+        if end > now:
+            return n, secs
+    return None
 
 
 # A stop longer than this happened under a red flag, with the cars stopped

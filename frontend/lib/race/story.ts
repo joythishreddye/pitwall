@@ -294,7 +294,7 @@ export function driveLine(race: RaceLaps, car: Car, lap: number): string {
   if (car.disqualified && n === car.laps) return `${car.last} crossed the line ${ordinal(car.places[n])} and was disqualified.`;
   if (n === car.laps && n < race.laps) return `${car.last} finished ${ordinal(car.finish)}, ${laps(race.laps - n)} down.`;
   const place = car.places[n];
-  const was = n === 1 ? startPlace(car) : car.places[n - 1];
+  const was = (n === 1 && startPlace(car)) || car.places[n - 1];
   const pause = pauseAt(race, n, car);
   if (pause?.kind === "red") return `${stoppedHere(pause)} ${car.last} was ${ordinal(place)}.`;
   const stop = car.stops.find((s) => s.lap === n);

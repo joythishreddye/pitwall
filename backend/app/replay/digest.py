@@ -191,26 +191,29 @@ def _stood_still(drivers: list[dict[str, Any]], laps: int) -> list[tuple[int, in
     every other, whichever lap that was for it. The laps around the leader's, since when
     the race was stopped and when it ran again isn't known closer than that. All 13 red
     flags of 2023 to 2026 show like that, and nothing else does."""
-    runs = []  # each car's laps: (lap, its start, its end), in seconds from lights out
-    for d in drivers:
+    # Each car's laps: (its place in the list, the lap, its start, its end), in seconds
+    # from lights out
+    runs = []
+    for car, d in enumerate(drivers):
         ends = [0.0, *accumulate(d["laptimes"])]
-        runs.append([(n, *ab) for n, ab in enumerate(pairwise(ends), start=1)])
-    winner = min((r for r in runs if len(r) >= laps), key=lambda r: r[-1][2])
+        runs.append([(car, n, *ab) for n, ab in enumerate(pairwise(ends), start=1)])
+    winner = min((r for r in runs if len(r) >= laps), key=lambda r: r[-1][3])
     # The winner's own laps first, then anyone's: the line crosses the pit lane, and can
     # split one car's wait in two
     rest = (lap for r in runs if r is not winner for lap in r)
-    out, found = [], []
-    for _, start, end in [*winner, *sorted(rest, key=itemgetter(1))]:
+    out, told = [], set()
+    for _, _, start, end in [*winner, *sorted(rest, key=itemgetter(2))]:
         now = start + _RED_FLAG_STOP_S
-        seen = any(start < b and a < end for a, b in found)
         # Once the winner is home, a long lap is a car's own repair
-        if seen or end - start <= _STOOD_STILL_S or now >= winner[-1][2]:
+        if end - start <= _STOOD_STILL_S or now >= winner[-1][3]:
             continue
-        running = [lap for r in runs for lap in r if lap[1] <= now < lap[2]]
-        waiting = [n for n, a, b in running if b - a > _STOOD_STILL_S]
-        if len(waiting) >= _NEARLY_ALL * len(running):
-            lead = max(waiting)
-            found.append((start, end))
+        running = [lap for r in runs for lap in r if lap[2] <= now < lap[3]]
+        waiting = {(car, n) for car, n, a, b in running if b - a > _STOOD_STILL_S}
+        # Mostly the same laps make it the same stoppage, seen from another car
+        seen = 2 * len(waiting & told) > len(waiting)
+        if len(waiting) >= _NEARLY_ALL * len(running) and not seen:
+            told |= waiting
+            lead = max(n for _, n in waiting)
             out.append((max(1, lead - 1), min(lead + 1, laps)))
     return sorted(out)
 

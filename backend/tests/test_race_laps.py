@@ -720,6 +720,15 @@ def test_a_stoppage_shows_when_the_line_split_the_winners_wait_in_two() -> None:
     assert race.red_flag == [(1, 3)]
 
 
+def test_two_stoppages_stay_two_when_one_cars_lap_touches_both() -> None:
+    others = [
+        _car(code * 3, i, [89.0 + i, 699.0, 800.0, 90.0, 90.0])
+        for i, code in enumerate("BCDEFGHIJ", start=2)
+    ]
+    winner = _car("AAA", 1, [90.0, 710.0, 400.0, 400.0, 90.0])
+    assert digest(_race([winner, *others])).red_flag == [(1, 3), (2, 4)]
+
+
 def test_long_repairs_after_the_winner_is_home_are_no_stoppage() -> None:
     cars = [_car("AAA", 1, [90.0] * 3), _car("BBB", 2, [91.0, 900.0])]
     assert digest(_race([*cars, _car("CCC", 3, [92.0, 950.0])])).red_flag == []

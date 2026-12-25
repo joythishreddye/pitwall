@@ -132,9 +132,16 @@ describe("raceLaps", () => {
     const mended = [90, 90, 100, 1500, 420, 90];
     const cars = [car("A", 1, raced), car("B", 2, raced), car("C", 3, raced),
       ...["D", "E"].map((code, i) => car(code, 4 + i, mended, { stops: [{ lap: 3, dur: 1400 }, { lap: 5, dur: 340 }] }))];
-    const race = raceLaps(replay(6, cars, [{ kind: "red", lap: 3, t: 250 }, { kind: "resume", lap: 4, t: 1700 }]));
+    const race = raceLaps(replay(6, cars, [{ kind: "red", lap: 3, t: 250 }, { kind: "resume", lap: 4, t: 1000 }]));
     expect(race.pauses).toMatchObject([{ kind: "red", from: 3, to: 5 }]);
     expect(race.by.D.stops.map((s) => s.lap)).toEqual([5]);
+  });
+
+  it("keeps a wait that goes on over the line, after the restart was announced", () => {
+    // Race control says when it will resume ten minutes before it does, as in Australia in 2023
+    const cars = ["A", "B", "C"].map((code, i) => car(code, i + 1, [90, 90, 700, 900, 90, 90]));
+    const race = raceLaps(replay(6, cars, [{ kind: "red", lap: 3, t: 250 }, { kind: "resume", lap: 3, t: 800 }]));
+    expect(race.pauses).toMatchObject([{ kind: "red", from: 3, to: 5 }]);
   });
 
   it("reads one stoppage when half the field waited on one lap and half on the next, and holds each car's gap", () => {
@@ -304,6 +311,12 @@ describe("the 2026 files", () => {
     const others = [..."BCDEFGHIJ"].map((code, i) => car(code, i + 2, [91 + i, 800, 90, 90]));
     const race = raceLaps(replay(4, [car("A", 1, [90, 400, 400, 90]), ...others]));
     expect(race.pauses).toMatchObject([{ kind: "red", inferred: 2, from: 1, to: 3 }]);
+  });
+
+  it("tells two stoppages apart when one car's lap touches both", () => {
+    const others = [..."BCDEFGHIJ"].map((code, i) => car(code, i + 2, [91 + i, 699, 800, 90, 90]));
+    const race = raceLaps(replay(5, [car("A", 1, [90, 710, 400, 400, 90]), ...others]));
+    expect(race.pauses.map((p) => p.inferred)).toEqual([2, 3]);
   });
 
   it("says no stop is known when nobody has one", () => {

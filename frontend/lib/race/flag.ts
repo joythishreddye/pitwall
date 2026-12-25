@@ -384,7 +384,7 @@ export class Flag {
     const s = this.star;
     if (race.ends) {
       const places = linePlaces(a);
-      s.setAttribute("aria-label", `${a.last} started ${a.fromPits ? "from the pit lane" : ordinal(startPlace(a))} and finished ${ordinal(places[1])}`);
+      s.setAttribute("aria-label", `${a.last} started ${a.fromPits ? "from the pit lane" : ordinal(a.start)} and finished ${ordinal(places[1])}`);
       return;
     }
     s.setAttribute("aria-valuemin", String(low));
@@ -867,12 +867,13 @@ export class Flag {
       const places = linePlaces(a);
       const g = a.gaps[n];
       const amount =
-        n === 0 ? (a.fromPits ? "In the pit lane" : "On the grid")
+        n === 0 ? (a.fromPits ? "" : "On the grid")
         : a.out && n === a.laps ? "Out"
         : a.disqualified && n === a.laps ? "Disqualified"
         : red ?? (g !== null && g > 0 ? `+${g.toFixed(3)} s` : n === race.laps && a.finish === 1 ? "Winner" : "Leading");
-      const place = ordinal(n === 0 ? startPlace(a) : places[n]);
-      parts["reading-value"].textContent = place;
+      const start = n === 0 ? startPlace(a) : places[n];
+      const place = start === null ? "in the pit lane" : ordinal(start);
+      parts["reading-value"].textContent = start === null ? "Pit lane" : place;
       parts["reading-amount"].textContent = amount;
       spoken = `${n === 0 ? "Start" : `Lap ${n} of ${race.laps}`}. ${a.last} was ${place}${g !== null && g > 0 && !red ? `, ${g.toFixed(3)} seconds behind the leader` : red ? `. ${red}` : ""}.`;
     }
@@ -1012,7 +1013,8 @@ function node(tag: string, text: string) {
   return el;
 }
 
-function writePlace(el: HTMLElement, place: number) {
+function writePlace(el: HTMLElement, place: number | null) {
+  if (place === null) return el.replaceChildren("Pit");
   const text = ordinal(place);
   el.replaceChildren(String(place), node("sup", text.slice(String(place).length)));
 }

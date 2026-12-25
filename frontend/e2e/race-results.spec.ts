@@ -173,6 +173,33 @@ test("a winner disqualified since the lap file was made is told so at the flag, 
   await expect(tag).toHaveText(/^Antonelli\s*22nd\s*Disqualified$/);
 });
 
+test("a start behind an empty grid place is told by the grid, beside its own car", async ({ page }) => {
+  // One car starts from the pit lane, so Antonelli's 19th is the 18th line down, as Verstappen's 14th was at Spa in 2022
+  const saved = JSON.parse(await readFile(path.join(test.info().project.testDir, "../public/replays/2026/13.json"), "utf8"));
+  const drivers = saved.drivers.map((d: { grid: number }) => (d.grid === 5 ? { ...d, grid: 0 } : d));
+  const pits = drivers.find((d: { grid: number }) => d.grid === 0);
+  await page.route("**/replays/2026/13.json", (route) => route.fulfill({ json: { ...saved, drivers } }));
+  await page.goto("/races/186");
+  await expect(rows(page)).toHaveCount(22);
+  const lines = page.getByRole("slider", { name: "All the cars, lap by lap" });
+  const tag = page.locator("[data-f=tag]");
+  await lines.scrollIntoViewIfNeeded();
+  await lines.focus();
+  await page.keyboard.press("Home");
+  const middle = (box: { y: number; height: number } | null) => (box ? box.y + box.height / 2 : NaN);
+  const besideItsCar = async (code: string) => {
+    const car = page.locator(`[data-car=${code}]`);
+    await expect.poll(async () => Math.abs(middle(await tag.boundingBox()) - middle(await car.boundingBox()))).toBeLessThan(6);
+  };
+  await expect(tag).toHaveText(/^Antonelli\s*19th\s*On the grid$/);
+  await besideItsCar("ANT");
+  // At the start the arrows step down the grid, and the pit lane is behind it
+  for (let i = 18; i < 22; i++) await page.keyboard.press("ArrowDown");
+  await expect(tag).toHaveText(new RegExp(`^${pits.last}\\s*Pit lane\\s*$`));
+  await expect(lines).toHaveAttribute("aria-valuetext", new RegExp(`${pits.last} in the pit lane\\.$`));
+  await besideItsCar(pits.code);
+});
+
 // Where the list changes shape, and the widths between the three projects' own
 for (const width of [761, 820, 900, 901, 1121, 1280]) {
   test(`every name, team and number fits at ${width} px`, async ({ page }) => {

@@ -63,6 +63,19 @@ test("the arrow keys drive the car a lap at a time, and the lap is told in words
   await expect(flag(page)).toHaveAttribute("aria-valuenow", "53");
 });
 
+test("a start from the pit lane is told as one, with no place on the grid", async ({ page }) => {
+  const laps = JSON.parse(await readFile(path.join(test.info().project.testDir, "../public/replays/2026/13.json"), "utf8"));
+  const drivers = laps.drivers.map((d: { code: string }) => (d.code === "ANT" ? { ...d, grid: 0 } : d));
+  await page.route("**/replays/2026/13.json", (route) => route.fulfill({ json: { ...laps, drivers } }));
+  await page.goto("/races/186");
+  await expect(headline(page)).toContainText("Antonelli wins from the pit lane.");
+  await expect(page.locator("[data-f=left]")).toHaveText("PitStart");
+  await flag(page).focus();
+  await page.keyboard.press("Home");
+  await expect(flag(page)).toHaveAttribute("aria-valuetext", "Start. Antonelli was in the pit lane.");
+  await expect(line(page)).toHaveText("Antonelli started from the pit lane. Gasly started first.");
+});
+
 test("a stoppage reads as a red flag and then a restart, and one that ended the race never as a restart", async ({ page }) => {
   // Monza was stopped on lap 3; here it's also stopped for good a lap after the last one that counts
   const file = path.join(test.info().project.testDir, "../public/replays/2026/13.json");

@@ -29,6 +29,9 @@ RC_KINDS = {
     "green",
     "penalty",
 }
+# A finisher's penalties add up to less than this
+_MAX_PENALTY_S = 600
+
 _DATE = re.compile(r"^\d{4}-\d\d-\d\d$")
 _INSTANT = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$")
 _COMPOUNDS = {"S", "M", "H", "I", "W", "U", "T"}  # U/T: OpenF1's UNKNOWN and TEST
@@ -102,6 +105,22 @@ def _driver_problems(d: Any, race_laps: int) -> list[str]:
     ):
         out.append(f"{code}: stints must be [firstLap, lastLap, compound, tyreAge]")
     return out
+
+
+def _time_problems(winner: dict[str, Any]) -> list[str]:
+    """The winner's laps make the official race time, but for a penalty: the source
+    drops the hours from a lap that took longer than one."""
+    times, total = winner.get("laptimes"), winner.get("raceTime")
+    if (
+        not _number(total)
+        or not isinstance(times, list)
+        or not all(map(_number, times))
+    ):
+        return []
+    short = round(total - sum(times))
+    if -1 <= short < _MAX_PENALTY_S:
+        return []
+    return [f"the winner's laps add up to {short} s less than the official race time"]
 
 
 def _rc_entry(e: Any) -> bool:
@@ -185,6 +204,7 @@ def replay_problems(r: Any) -> list[str]:
         leader = drivers[0] if isinstance(drivers[0], dict) else {}
         if leader.get("laps") != laps:
             out.append("the winner must have completed every lap")
+        out += _time_problems(leader)
     changes = r.get("resultChanges")
     if not isinstance(changes, list) or not all(map(_result_change, changes)):
         out.append("resultChanges must be {code, crossed, official, addedSecs}")

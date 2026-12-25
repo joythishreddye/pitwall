@@ -264,45 +264,67 @@ def test_a_car_with_an_extra_lap_time_is_placed_on_its_credited_laps() -> None:
     assert line_order(replay["drivers"]) == ["NOR", "VER", "LEC", "LAW", "HAM", "STR"]
 
 
-def _hours_later(hours: int) -> dict[str, Any]:
-    results = copy.deepcopy(_load("jolpica-results"))
-    for r in results["Results"]:
+def _stopped_race(*laps: int, hours: int = 0) -> RaceInput:
+    """The recorded race with ten minutes more on `laps` for every car, and `hours` that
+    only the official times have."""
+    inp = _brazil(
+        results=copy.deepcopy(_load("jolpica-results")),
+        laps=copy.deepcopy(_load("jolpica-laps")),
+    )
+    for lap in inp.laps[0]["Laps"]:
+        if int(lap["number"]) in laps:
+            for t in lap["Timings"]:
+                minutes, rest = t["time"].split(":")
+                t["time"] = f"{int(minutes) + 10}:{rest}"
+    more = (len(laps) * 10 + hours * 60) * 60_000
+    for r in inp.results["Results"]:
         if r.get("Time"):
-            r["Time"]["millis"] = str(int(r["Time"]["millis"]) + hours * 3_600_000)
-    return results
+            r["Time"]["millis"] = str(int(r["Time"]["millis"]) + more)
+    return inp
 
 
 def test_hours_the_source_drops_from_a_stopped_lap_are_put_back(
     replay: dict[str, Any],
 ) -> None:
     # Suzuka 2022: two hours under a red flag, and a lap of 2:09:13 stored as 9:13
-    built = build_replay(_brazil(results=_hours_later(2)))
-    before = _driver(replay, "NOR")["laptimes"]
-    lap = before.index(max(before)) + 1
+    before = build_replay(_stopped_race(17))
+    built = build_replay(_stopped_race(17, hours=2))
     for d in built["drivers"]:
-        was = _driver(replay, d["code"])["laptimes"]
-        added = [
-            (n, round(new - old))
-            for n, (new, old) in enumerate(zip(d["laptimes"], was, strict=True))
+        was = _driver(before, d["code"])["laptimes"]
+        added = {
+            n: round(new - old)
+            for n, (new, old) in enumerate(zip(d["laptimes"], was, strict=True), 1)
             if new != old
-        ]
+        }
         # One that was out by then waited for nothing
-        assert [secs for _, secs in added] == [7200] * (len(was) >= lap), d["code"]
+        assert added == ({17: 7200} if len(was) >= 17 else {}), d["code"]
     nor = _driver(built, "NOR")
     assert round(sum(nor["laptimes"]), 3) == nor["raceTime"]
-    assert nor["laptimes"][lap - 1] == round(max(before) + 7200, 3)
     # The stay in the pits had lost them too; a stop on any other lap didn't
-    for new, old in zip(nor["stops"], _driver(replay, "NOR")["stops"], strict=True):
-        assert (new["dur"] > 7200) == (old["lap"] in (lap - 1, lap))
+    assert [s["lap"] for s in nor["stops"] if s["dur"] > 7200] == [16]
     # Leclerc's five seconds are still five
     assert built["resultChanges"] == replay["resultChanges"]
 
 
-def test_an_hour_only_some_finishers_miss_is_left_alone(replay: dict[str, Any]) -> None:
-    results = _hours_later(1)
-    results["Results"][0]["Time"] = _load("jolpica-results")["Results"][0]["Time"]
-    built = build_replay(_brazil(results=results))
-    assert _driver(built, "NOR")["laptimes"] == _driver(replay, "NOR")["laptimes"]
+@pytest.mark.parametrize("laps", [(), (17, 40)])
+def test_hours_no_single_lap_can_have_lost_are_left_alone(laps: tuple) -> None:
+    built = build_replay(_stopped_race(*laps, hours=1))
+    before = build_replay(_stopped_race(*laps))
+    assert _driver(built, "NOR")["laptimes"] == _driver(before, "NOR")["laptimes"]
+    problem = "the winner's laps add up to 3600 s less than the official race time"
+    assert problem in replay_problems(built)
+    assert problem not in replay_problems(before)
+
+
+def test_an_hour_only_some_finishers_miss_is_left_alone() -> None:
+    inp = _stopped_race(17, hours=1)
+    first = inp.results["Results"][0]
+    first["Time"]["millis"] = str(int(first["Time"]["millis"]) - 3_600_000)
+    before = build_replay(_stopped_race(17))
+    assert (
+        _driver(build_replay(inp), "NOR")["laptimes"]
+        == (_driver(before, "NOR")["laptimes"])
+    )
 
 
 # ── The official result ──────────────────────────────────────────────────────

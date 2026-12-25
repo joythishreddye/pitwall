@@ -379,7 +379,7 @@ export class Field {
     for (const r of runners) {
       if (small && this.pitch < 14 && r.places[0] % 2 === 0) continue;
       ctx.fillStyle = r.car.code === now ? INK : SOFT;
-      ctx.fillText(r.car.fromPits ? "Pit" : String(startPlace(r.car)), 0, this.rowY(r.places[0]));
+      ctx.fillText(String(startPlace(r.car) ?? "Pit"), 0, this.rowY(r.places[0]));
     }
   }
 
@@ -426,13 +426,14 @@ export class Field {
     const at = Math.floor(lap);
     // As the lines draw them: at the flag, the official places
     const places = car ? rowPlaces(car) : [];
-    if (car) places[0] = startPlace(car);
+    // The start is told by the grid, and drawn where the lines begin
+    const start = car && n === 0 ? startPlace(car) : places[n];
     const front = this.runners.filter((r) => r.places[at] <= 3 && r.car.laps >= at).sort((a, b) => a.places[at] - b.places[at]);
     if (race.ends) return;
     this.field.setAttribute("aria-valuenow", String(at));
     this.field.setAttribute(
       "aria-valuetext",
-      `${lap < 1 ? "Start" : `Lap ${at}`}. ${front.map((r) => r.car.last).join(", ")} in front.${car ? ` ${car.last} ${ordinal(places[n])}.` : ""}`,
+      `${lap < 1 ? "Start" : `Lap ${at}`}. ${front.map((r) => r.car.last).join(", ")} in front.${car ? ` ${car.last} ${start === null ? "in the pit lane" : ordinal(start)}.` : ""}`,
     );
     if (quiet || !car) return;
     const out = car.out && lap >= car.laps;
@@ -442,13 +443,13 @@ export class Field {
     const amount = out
       ? "Out"
       : n === 0
-        ? car.fromPits ? "In the pit lane" : "On the grid"
+        ? start === null ? "" : "On the grid"
         : car.disqualified && n === car.laps
           ? "Disqualified"
           : (red ?? (gap !== null && gap > 0 ? `+${gap.toFixed(1)} s` : n === race.laps && car.finish === 1 ? "Winner" : "Leading"));
     const [name, place, more] = tag.children;
     name.textContent = car.last;
-    place.textContent = ordinal(places[n]);
+    place.textContent = start === null ? "Pit lane" : ordinal(start);
     more.textContent = amount;
     const x = this.x(Math.min(lap, car.laps));
     const y = this.rowY(through(places, Math.min(lap, car.laps)));
