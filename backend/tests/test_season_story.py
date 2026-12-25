@@ -165,8 +165,10 @@ def _two_round_schedule(sprint_in_round_2: bool) -> list[RoundSchedule]:
 def test_a_sprint_still_to_run_counts_in_the_points_left() -> None:
     # 26 ahead with one race left (25) is decided; with its sprint too (33) it isn't
     after_one = {1: [Entry("a", "A", 1, 26.0), Entry("b", "B", 2, 0.0)]}
-    assert decided_round("driver", after_one, _two_round_schedule(False)) == 1
-    assert decided_round("driver", after_one, _two_round_schedule(True)) is None
+    assert decided_round("driver", after_one, _two_round_schedule(False), 2026) == 1
+    assert decided_round("driver", after_one, _two_round_schedule(True), 2026) is None
+    # In 2023 the last race was worth 26 with its fastest lap, in 2021 a sprint 3
+    assert decided_round("driver", after_one, _two_round_schedule(False), 2023) is None
 
 
 def _sprint_finale(
@@ -387,3 +389,39 @@ def test_the_generator_reads_the_database_and_writes_the_page(
     )
     # A season with no schedule file gets no page
     assert generate_knowledge.generate_season_pages(db, lambda s: []) == 0
+
+
+@pytest.mark.parametrize(
+    ("season", "rounds", "sprints"),
+    [
+        (2018, 21, []),
+        (2019, 21, []),
+        (2020, 17, []),
+        (2021, 22, [10, 14, 19]),
+        (2022, 22, [4, 11, 21]),
+        (2023, 22, [4, 9, 12, 17, 18, 20]),
+        (2024, 24, [5, 6, 11, 19, 21, 23]),
+        (2025, 24, [2, 6, 13, 19, 21, 23]),
+    ],
+)
+def test_every_past_season_has_a_calendar_only_its_page_reads(
+    season: int, rounds: int, sprints: list[int]
+) -> None:
+    calendar = generate_knowledge._page_schedule(season)
+    assert [r.round for r in calendar] == list(range(1, rounds + 1))
+    assert [r.round for r in calendar if r.sprint] == sprints
+    # A file among the seasons run here would change how its titles are counted
+    assert load_schedule(season) == []
+
+
+def test_a_title_decided_on_a_sprint_weekend_isnt_given_to_the_race_alone() -> None:
+    # Verstappen settled 2023's in Qatar's sprint, the day before the Grand Prix
+    whole = _season_2026()
+    sprint = [replace(r, sprint=r.round == 19) for r in whole.schedule]
+    page = season_page(replace(whole, schedule=sprint))
+    assert page is not None
+    assert "round 19, the Mexico City Grand Prix weekend, its sprint included" in page
+
+
+def test_this_seasons_calendar_is_the_one_run_here() -> None:
+    assert generate_knowledge._page_schedule(2026) == load_schedule(2026)

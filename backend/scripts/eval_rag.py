@@ -7,6 +7,13 @@ Usage (from backend/):
     python scripts/eval_rag.py --limit 10         # quick smoke run
     python scripts/eval_rag.py --gold evals/rag_heldout.json \
         --intent-cache evals/intent_cache_heldout.json        # held-out set
+    python scripts/eval_rag.py --knowledge knowledge \
+        --intent-cache evals/intent_cache.json                # pages not live yet
+
+With --knowledge the vector modes search the pages in that folder, cut and embedded
+here as an ingest would, and nothing is written: run it on a refresh's new pages
+before they're swapped in, and again on the live pages to compare. The full-text
+modes still search the database's pages.
 
 Without --intent-cache every question asks Groq's intent model, whose free tier
 allows 100 requests a day from Dec 14, 2026, shared with production. Pass
@@ -56,6 +63,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from folder_knowledge import FolderKnowledge
 from intent_cache import IntentCache, PatientLLM
 
 from app.config import settings
@@ -325,6 +333,12 @@ async def main() -> None:
         help="Question file (default evals/rag_gold.json; evals/rag_heldout.json"
         " is the held-out set, reported only)",
     )
+    parser.add_argument(
+        "--knowledge",
+        type=Path,
+        help="Search the pages in this folder instead of the database's "
+        "(the full-text modes excepted); writes nothing to the database",
+    )
     args = parser.parse_args()
     gold_file = json.loads(args.gold.read_text())
     gold_version = gold_file.get("version")
@@ -354,6 +368,12 @@ async def main() -> None:
         from app.rag.query_embedder import QueryEmbedder
 
         embedder = QueryEmbedder(budget=ApiBudget(db, settings.hf_monthly_call_limit))
+
+    if args.knowledge:
+        from app.rag.embedder import Embedder
+
+        db = FolderKnowledge(db, args.knowledge, Embedder.get())
+        print(f"{len(db.rows)} chunks from {args.knowledge}, none written", flush=True)
 
     linker = None if args.no_linker else EntityLinker.from_db(db)
     if linker is not None and clock is not None:
@@ -398,6 +418,8 @@ async def main() -> None:
     tag = "raw" if args.no_linker else "linked"
     if args.gold.resolve() != GOLD_PATH.resolve():
         tag += f"-{args.gold.stem}"
+    if args.knowledge:
+        tag += "-folder"  # never the baseline: these pages aren't live
     out = RESULTS_DIR / f"{stamp}-{args.embedder}-{args.reranker}-{tag}.json"
     out.write_text(
         json.dumps(
@@ -407,6 +429,7 @@ async def main() -> None:
                 "reranker": args.reranker,
                 "intent_model": settings.llm_intent_model,
                 "linker": not args.no_linker,
+                "knowledge": str(args.knowledge) if args.knowledge else "live",
                 "intent_cache": (
                     {
                         "file": args.intent_cache.name,

@@ -5,6 +5,7 @@ Generates:
 - Team profiles for all constructors (teams/ directory)
 - Race summaries for all races (races/ directory)
 - Season pages: how each season's titles were won (seasons/ directory)
+- Circuit records: how the Grands Prix at each circuit went (records/ directory)
 """
 
 import logging
@@ -14,13 +15,14 @@ from pathlib import Path
 from supabase import Client
 
 from app.db.supabase import fetch_all as _fetch_all
+from app.ingestion.circuit_records import write_circuit_records
 from app.ingestion.season_story import Entry, Finish, SeasonData, season_page
 from app.poles import has_pole
 from app.race_days import local_date
 from app.race_status import DISQUALIFIED as _DISQUALIFIED
 from app.race_status import did_not_start as _did_not_start
 from app.race_status import is_dnf as _is_dnf
-from app.schedule import RoundSchedule, load_schedule
+from app.schedule import DATA_DIR, RoundSchedule, load_schedule
 
 logger = logging.getLogger(__name__)
 
@@ -922,9 +924,19 @@ def _season_data(
     )
 
 
+# The calendars of the seasons that ended before the site opened, for their pages only.
+# The files next to them are the seasons run here: other parts of the app count a
+# season with a file there by its rounds as they come in (app/api/routes/drivers.py)
+PAST_SCHEDULES = DATA_DIR / "past"
+
+
+def _page_schedule(season: int) -> list[RoundSchedule]:
+    return load_schedule(season) or load_schedule(season, PAST_SCHEDULES)
+
+
 def generate_season_pages(
     supabase: Client,
-    schedule_for: Callable[[int], list[RoundSchedule]] = load_schedule,
+    schedule_for: Callable[[int], list[RoundSchedule]] = _page_schedule,
 ) -> int:
     """Write seasons/<year>-season.md for each season the page can be told for:
     one with a schedule file (its sprints count in the points left) and the
@@ -965,13 +977,18 @@ def generate_all(supabase: Client) -> dict[str, int]:
     logger.info("Generating season pages...")
     results["seasons"] = generate_season_pages(supabase)
 
+    logger.info("Generating circuit records...")
+    results["records"] = write_circuit_records(KNOWLEDGE_DIR)
+
     total = sum(results.values())
     logger.info(
-        "Total generated: %d docs (%d drivers, %d teams, %d races, %d seasons)",
+        "Total generated: %d docs (%d drivers, %d teams, %d races, %d seasons, "
+        "%d circuits)",
         total,
         results["drivers"],
         results["teams"],
         results["races"],
         results["seasons"],
+        results["records"],
     )
     return results

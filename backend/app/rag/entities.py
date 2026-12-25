@@ -55,6 +55,9 @@ question means without writing them:
 * either beats a season the classifier gave, which can only be a guess, and
   names the circuit's profile for a slot, as a year read from the question
   does;
+* "since 2018" means every year from then on, never 2018 alone: it gives no
+  season, and a season the classifier took from it is dropped. "Since 1980"
+  starts before the race docs, so it filters no circuit either;
 * a question about a title, a championship, a champion or the standings names
   its season's page (``season_page``) for a slot: the year in the question,
   else a latest race's season, else the classifier's, else the newest page; a
@@ -208,6 +211,8 @@ class _AliasTable:
 
 
 _YEAR = re.compile(r"\b(19[5-9]\d|20[0-9]\d)\b")
+# "Since 2018" is every year from then on
+_SINCE = re.compile(r"\bsince (?:the )?(19[5-9]\d|20[0-9]\d)\b", re.IGNORECASE)
 # Years relative to today, in normalized text ("last year's" reads "last year s")
 _RELATIVE_YEAR = re.compile(r"\b(last|previous|this|current) (?:year|season)\b")
 # A question across a race's history keeps every season. Lap times are one
@@ -458,12 +463,17 @@ class EntityLinker:
         )
 
         season = raw_filter.get("season")
-        stated_years = {int(y) for y in _YEAR.findall(question)}
+        since = {int(y) for y in _SINCE.findall(question)}
+        stated_years = {int(y) for y in _YEAR.findall(_SINCE.sub(" ", question))}
         relative_years = self._relative_years(question_text)
         question_years = stated_years | relative_years
+        years_on = bool(since) and not question_years
+        if isinstance(season, int) and season in since - question_years:
+            season = None
         latest_race = bool(
             circuit_ref
             and not question_years
+            and not years_on
             and set(circuits) <= {circuit_ref}
             and _names_a_race(question_text)
             and not _HISTORY.search(question_text)
@@ -475,6 +485,8 @@ class EntityLinker:
             # classifier gave is a guess, however old: the question has no
             # year in it
             season = self.latest_races[circuit_ref]
+        elif years_on:
+            season = None
         elif (
             circuit_ref
             and not question_years
@@ -493,7 +505,7 @@ class EntityLinker:
         # the classifier guessed for "last year" (say 2017) mustn't drop the
         # circuit that year names
         years = question_years or ({season} if isinstance(season, int) else set())
-        if any(y < self.first_season for y in years):
+        if any(y < self.first_season for y in years | since):
             # No race docs that old: let unfiltered search find the history
             circuit_ref = None
         season_from_question = False
@@ -528,11 +540,9 @@ class EntityLinker:
             if (season_from_question or latest_race) and "season" in metadata_filter
             else None,
             "latest_race": latest_race,
-            "season_page": self._season_page(
-                question_text,
-                question_years,
-                page_season,
-            ),
+            "season_page": None
+            if years_on
+            else self._season_page(question_text, question_years, page_season),
             "entities": {
                 "drivers": drivers,
                 "teams": teams,

@@ -350,6 +350,12 @@ def test_malformed_classifier_output_is_tolerated() -> None:
     assert out["entities"]["drivers"] == ["norris"]
 
 
+def test_a_list_of_seasons_from_the_classifier_is_ignored() -> None:
+    guess = _intent({"circuit_ref": "catalunya", "season": [2023, 2024]})
+    out = _linker().link(guess, "Who has won at Barcelona?")
+    assert out["metadata_filter"] == {"circuit_ref": "catalunya"}
+
+
 def test_shared_aliases_are_dropped_as_ambiguous() -> None:
     linker = EntityLinker.from_rows(
         [{"driver_ref": "a_smith"}, {"driver_ref": "b_smith"}],
@@ -411,6 +417,39 @@ def test_the_same_year_twice_still_fills_the_season() -> None:
 def test_two_different_years_leave_the_season_out() -> None:
     out = _linker().link(_intent(), "Who won at Suzuka in 2025 and in 2026?")
     assert out["metadata_filter"] == {"circuit_ref": "suzuka"}
+
+
+@pytest.mark.parametrize("guess", [{}, {"season": 2018}])
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Who has won the most at Barcelona since 2018?",
+        "Who has won the Barcelona Grand Prix since the 2018 season?",
+    ],
+)
+def test_since_a_year_is_every_year_from_then_on(guess: dict, question: str) -> None:
+    linked = _linker().link(_intent({"circuit_ref": "catalunya"} | guess), question)
+
+    assert linked["metadata_filter"] == {"circuit_ref": "catalunya"}
+    assert not linked["latest_race"]
+
+
+def test_since_a_year_before_the_knowledge_base_searches_the_history_too() -> None:
+    linked = _linker().link(
+        _intent({"circuit_ref": "catalunya"}), "Who has won at Barcelona since 1990?"
+    )
+
+    assert linked["metadata_filter"] == {}
+
+
+@pytest.mark.parametrize("guess", [{}, {"season": 2018}])
+def test_since_a_year_beside_another_year_keeps_that_one(guess: dict) -> None:
+    linked = _linker().link(
+        _intent({"circuit_ref": "catalunya"} | guess),
+        "Was the 2024 race at Barcelona the closest there since 2018?",
+    )
+
+    assert linked["metadata_filter"] == {"circuit_ref": "catalunya", "season": 2024}
 
 
 def test_a_year_before_the_knowledge_base_still_skips_the_filter() -> None:
