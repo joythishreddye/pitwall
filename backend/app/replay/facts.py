@@ -57,6 +57,10 @@ def _span(first: int, last: int) -> str:
     return f"lap {first}" if first == last else f"laps {first}-{last}"
 
 
+def _laps(n: int) -> str:
+    return f"{n} lap{'s' * (n != 1)}"
+
+
 def _and(parts: list[str]) -> str:
     return " and ".join([", ".join(parts[:-1]), parts[-1]] if parts[1:] else parts)
 
@@ -159,7 +163,10 @@ def _movers(race: RaceLaps) -> list[DriverLaps]:
     up = [
         d
         for d in race.drivers
-        if d.grid and d.status in ("Finished", "Lapped") and d.grid - d.finish >= 5
+        if d.grid
+        and d.took_flag
+        and d.status in ("Finished", "Lapped")
+        and d.grid - d.finish >= 5
     ]
     return sorted(up, key=lambda d: d.finish - d.grid)
 
@@ -179,7 +186,13 @@ def _start(d: DriverLaps) -> str:
 def _result(race: RaceLaps, d: DriverLaps) -> str:
     if d.status == "Did not start":
         return "did not start"
-    if d.status == "Disqualified" and len(d.place) > race.laps / 2:
+    if d.status in ("Finished", "Lapped") and not d.took_flag:
+        # Classified for driving nine tenths of the race, but it never finished
+        return (
+            f"was out after {_laps(len(d.place))}, classified {_ordinal(d.finish)} for "
+            "the distance driven"
+        )
+    if d.status == "Disqualified" and d.took_flag:
         return f"crossed the line {_ordinal(d.place[-1])}, then was disqualified"
     if d.status == "Finished":
         text = f"finished {_ordinal(d.finish)}"
@@ -191,11 +204,10 @@ def _result(race: RaceLaps, d: DriverLaps) -> str:
             if second.gap and second.gap[-1] and second.status == "Finished":
                 text += f", {second.gap[-1]:.1f} s ahead of {second.last}"
     elif d.status == "Lapped":
-        down = race.laps - d.laps
-        text = f"finished {_ordinal(d.finish)}, {down} lap{'s' * (down != 1)} down"
+        text = f"finished {_ordinal(d.finish)}, {_laps(race.laps - d.laps)} down"
     else:
-        drove = len(d.place)  # a disqualified car is credited with none
-        text = f"{d.status.lower()} after {drove} lap{'s' * (drove != 1)}"
+        # The laps driven: a disqualified car is credited with none
+        text = f"{d.status.lower()} after {_laps(len(d.place))}"
     if d.added and d.place:
         text += f" ({_ordinal(d.place[-1])} on the road, then {d.added:g} s added)"
     return text
@@ -210,15 +222,22 @@ def _tyres(s: Stop) -> str:
 
 
 def pit_stops(d: DriverLaps) -> list[Stop]:
-    """The stops made while the race ran, for tyres or a repair."""
+    """The stops made while the race ran, without the ones that kept the tyres: the data
+    doesn't say if that was a repair, a penalty or the field led through."""
     return [s for s in d.stops if not s.red_flag and not s.same_tyres]
 
 
 def _stops(d: DriverLaps) -> str:
-    """The pit stops in a few words, without the tyres changed under a red flag or a
-    pass through the pit lane on the same tyres."""
+    """The pit stops in a few words, without the tyres changed under a red flag."""
     pits = [f"lap {s.lap}{f' ({t})' if (t := _tyres(s)) else ''}" for s in pit_stops(d)]
-    return f"pit stop{'s' * (len(pits) > 1)} on {_and(pits)}" if pits else "no pit stop"
+    if pits:
+        return f"pit stop{'s' * (len(pits) > 1)} on {_and(pits)}"
+    return "no change of tyres" if _kept(d) else "no pit stop"
+
+
+def _kept(d: DriverLaps) -> bool:
+    """Whether a driver came through the pit lane and kept the tyres."""
+    return any(s.same_tyres and not s.red_flag for s in d.stops)
 
 
 def _place(d: DriverLaps, lap: int) -> str:
@@ -242,10 +261,7 @@ def _told(race: RaceLaps, d: DriverLaps, step: int, jump: int) -> str:
                 )
             continue
         if s.same_tyres:
-            out.append(
-                f"Went through the pit lane on lap {s.lap} on the same tyres, which "
-                "isn't a pit stop."
-            )
+            out.append(f"Went through the pit lane on lap {s.lap} on the same tyres.")
             continue
         text = f"Pit stop on lap {s.lap}{f', {tyres}' if tyres else ''}"
         before, after = _place(d, s.lap - 1), _place(d, s.lap + 1)
@@ -253,7 +269,7 @@ def _told(race: RaceLaps, d: DriverLaps, step: int, jump: int) -> str:
             text += f": {before} on lap {s.lap - 1}, {after} on lap {s.lap + 1}"
         out.append(text + ".")
     if not pit_stops(d) and _stops_known(race):
-        out.append("No pit stop.")
+        out.append("No change of tyres." if _kept(d) else "No pit stop.")
 
     last = len(d.place)
     laps = {1, *range(step, last, step)}

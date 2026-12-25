@@ -432,16 +432,50 @@ def test_a_long_repair_is_a_pit_stop_and_not_a_red_flag() -> None:
     assert "Pit stop on lap 10" in race_facts(repaired)
 
 
+def test_a_quick_stop_before_the_red_flags_wait_is_a_pit_stop() -> None:
+    # In on lap 5 for tyres, the red flag comes out on the same lap, and the car waits
+    # it out on lap 6; then it's out and in again before the restart on lap 7
+    stops = [
+        {"lap": 5, "dur": 22.0},
+        {"lap": 6, "dur": 1300.0},
+        {"lap": 7, "dur": 61.0},
+    ]
+    rc = [_rc("red", 5), _rc("resume", 7)]
+    race = digest(_race([_car("AAA", 1, [90.0] * 12, stops=stops)], rc))
+
+    assert [s.red_flag for s in race.drivers[0].stops] == [False, True, True]
+    assert "Pit stop on lap 5:" in race_facts(race)
+
+
+def test_only_a_car_that_took_the_flag_finished() -> None:
+    # Norris broke down seven laps from the end in Austria 2024, and is classified 20th
+    text = race_facts(load_race_laps(2024, 11), "How was Verstappen's race?")
+    assert _line(text, "- Norris").startswith(
+        "- Norris started 2nd, was out after 64 laps, classified 20th for the distance "
+        "driven"
+    )
+    # Black-flagged and stopped past half distance: running 1st then isn't a finish
+    race = digest(
+        _race(
+            [
+                _car("AAA", 1, [91.0] * 10),
+                _car("BBB", 2, [90.0] * 7, status="Disqualified"),
+            ]
+        )
+    )
+    assert "Bbb Driver's race: started 2nd, disqualified after 7 laps." in race_facts(
+        race
+    )
+
+
 def test_a_pass_through_the_pit_lane_on_the_same_tyres_is_no_pit_stop() -> None:
     # The safety car led the whole field through it on lap 36
     race = load_race_laps(2026, 15)
     told = _line(race_facts(race, "How did Russell win?"), "George Russell's race")
 
     assert told.count("Pit stop on") == 1
-    assert (
-        "Went through the pit lane on lap 36 on the same tyres, which isn't a pit "
-        "stop." in told
-    )
+    # Said as it is: a repair or a penalty would look the same in the data
+    assert "Went through the pit lane on lap 36 on the same tyres." in told
 
 
 @pytest.mark.parametrize(

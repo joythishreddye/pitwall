@@ -30,6 +30,7 @@ def _driver(code: str, finish: int, laps: int) -> DriverLaps:
         grid=finish,
         finish=finish,
         status="Finished" if laps == 53 else "Retired",
+        took_flag=laps == 53,
         laps=laps,
         added=None,
         place=[finish] * laps,

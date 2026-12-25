@@ -44,6 +44,9 @@ class DriverLaps(_Frozen):
     grid: int  # 0 is a start from the pit lane
     finish: int  # the official place
     status: str
+    # Still driving when the winner finished. A car that broke down in the last tenth of
+    # the race is classified, and one disqualified may have stopped long before
+    took_flag: bool
     laps: int  # the laps the official result credits
     # Seconds the stewards added after the flag, when that cost the driver places
     added: float | None
@@ -190,13 +193,15 @@ def _same_set(old: list[Any] | None, new: list[Any] | None) -> bool:
 
 
 def _stops(driver: dict[str, Any], reds: list[tuple[int, int]]) -> list[Stop]:
-    """A driver's stops with the tyres before and after each. A red flag's are the ones
-    on its own laps, and a wait long enough to be its on the few laps before, where a
-    car laps down waits; a long repair in a race that ran on is a pit stop."""
+    """A driver's stops with the tyres before and after each. A red flag's are the wait
+    itself, on its own laps or the few before, where a car laps down waits, and any
+    later one on its laps (out and in again before the restart). A stop on the flag's
+    lap before the wait is a pit stop, and so is a long repair in a race that ran on."""
     stints = driver["stints"]
     stops = driver["stops"]
     paired = len(stints) == len(stops) + 1
     out = []
+    waited: set[tuple[int, int]] = set()  # the red flags this car has waited out
     for i, stop in enumerate(stops):
         lap = stop["lap"]
         if paired:
@@ -208,16 +213,21 @@ def _stops(driver: dict[str, Any], reds: list[tuple[int, int]]) -> list[Stop]:
                 (s for s in reversed(stints) if s[0] <= max(1, lap - 1) <= s[1]), None
             )
             new = next((s for s in stints if s[0] <= lap + 1 <= s[1]), None)
-        long = (stop["dur"] or 0) > _RED_FLAG_STOP_S
+        if (stop["dur"] or 0) > _RED_FLAG_STOP_S:
+            red = {(a, b) for a, b in reds if a - _LAPS_DOWN <= lap <= b}
+            waited |= red
+        else:
+            red = {
+                (a, b)
+                for a, b in reds
+                if a <= lap <= b and (stop["dur"] is None or (a, b) in waited)
+            }
         out.append(
             Stop(
                 lap=lap,
                 before=_tyre(old),
                 after=_tyre(new) if new is not old else None,
-                red_flag=any(
-                    a <= lap <= b or (long and a - _LAPS_DOWN <= lap < a)
-                    for a, b in reds
-                ),
+                red_flag=bool(red),
                 same_tyres=new is not old and _same_set(old, new),
             )
         )
@@ -240,6 +250,7 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
     no_gap = _laps_without_gaps(drivers, stoppages["red"], laps)
     winner = min(drivers, key=lambda d: d["pos"], default=None)
     added = {r["code"]: r["addedSecs"] for r in replay["resultChanges"]}
+    flag = min(t[laps - 1] for t in times.values() if len(t) >= laps)
 
     def gap(driver: dict[str, Any], lap: int) -> float | None:
         if lap == laps:
@@ -271,6 +282,7 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
                 grid=d["grid"],
                 finish=d["pos"],
                 status=d["status"],
+                took_flag=bool(d["laptimes"]) and times[d["code"]][-1] >= flag,
                 laps=d["laps"],
                 added=added.get(d["code"]),
                 place=[places[n][d["code"]] for n in range(len(d["laptimes"]))],

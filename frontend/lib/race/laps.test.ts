@@ -81,6 +81,14 @@ describe("raceLaps", () => {
     expect(race.by.B.stops).toEqual([]);
   });
 
+  it("keeps a quick stop on the red flag's lap, made before the car's wait, as a stop", () => {
+    const times = [90, 90, 1300, 120, 90];
+    const stops = [{ lap: 2, dur: 22 }, { lap: 3, dur: 1200 }];
+    const race = raceLaps(replay(5, [car("A", 1, times, { stops }), car("B", 2, times.map((t) => t + 1), { stops: [stops[1]] })], [{ kind: "red", lap: 2 }]));
+    expect(race.by.A.stops.map((s) => s.lap)).toEqual([2]);
+    expect(race.by.B.stops).toEqual([]);
+  });
+
   it("keeps a long repair in the pits as a stop when there was no red flag", () => {
     const race = raceLaps(replay(3, [car("A", 1, [90, 90, 90], { stops: [{ lap: 2, dur: 900 }] })]));
     expect(race.by.A.stops.map((s) => s.lap)).toEqual([2]);

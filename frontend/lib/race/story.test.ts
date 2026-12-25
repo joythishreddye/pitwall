@@ -153,7 +153,7 @@ describe("small races", () => {
   });
 
   it("offers no gap when nobody else finished on the lead lap", () => {
-    const r = race(20, [car("Ames", 1, 1, laps(20)), car("Bell", 2, 2, laps(19, { 1: 60 }), { status: "Lapped" })]);
+    const r = race(20, [car("Ames", 1, 1, laps(20)), car("Bell", 2, 2, laps(19, { 1: 100 }), { status: "Lapped" })]);
     expect(storyOf(r)).toMatchObject({ view: { kind: "drive", driver: "Ames" }, line: "All 20 laps from pole." });
     expect(answersOf(r).map((a) => a.key)).toEqual(["how"]);
     expect(driveLine(r, r.by.Bell, 19)).toBe("Bell finished 2nd, 1 lap down.");
@@ -194,8 +194,14 @@ describe("driveLine", () => {
     expect(driveLine(r, r.by.Cole, 0)).toBe("Cole didn't start.");
   });
 
+  it("says a car classified without taking the flag was out", () => {
+    const r = race(20, [car("Ames", 1, 1, laps(20)), car("Bell", 2, 2, laps(18, { 1: 5 }), { status: "Lapped" })]);
+    expect(r.by.Bell.out).toBe(true);
+    expect(driveLine(r, r.by.Bell, 20)).toBe("Bell was out after 18 laps.");
+  });
+
   it("gives a lapped car its official finish on its last lap", () => {
-    const r = race(6, [car("Ames", 1, 1, laps(6)), car("Bell", 2, 3, laps(4, { 1: 9 }), { status: "Lapped" }), car("Cole", 3, 2, laps(4, { 1: 4 }), { status: "Lapped" })]);
+    const r = race(6, [car("Ames", 1, 1, laps(6)), car("Bell", 2, 3, laps(4, { 1: 199 }), { status: "Lapped" }), car("Cole", 3, 2, laps(4, { 1: 194 }), { status: "Lapped" })]);
     expect(r.by.Bell.places[4]).toBe(3);
     expect(driveLine(r, r.by.Bell, 4)).toBe("Bell finished 2nd, 2 laps down.");
   });
@@ -268,6 +274,9 @@ function checker(replay: Replay) {
     for (let l = lap; l <= n; l++) if (f.leader(l) !== who) return false;
     return f.place(who, lap - 1) !== 1;
   };
+  /** Still driving when the first car home finished: a car can be classified, or disqualified, without having been */
+  const home = (who: string) => f.by.get(who)!.laptimes.length > 0 && at_(who) >= Math.min(...[...f.by.values()].filter((d) => d.laptimes.length === n).map((d) => at_(d.last))) - 1e-3;
+  const at_ = (who: string) => f.at(who, f.by.get(who)!.laptimes.length)!;
   const redLap = (lap: number) => replay.rc.some((e) => e.kind === "red" && lap >= e.lap! && lap <= e.lap! + 3);
   const lost = (who: string, lap: number, how: string) => (how === "was out" ? f.by.get(who)!.laptimes.length < lap : how === "went through the pit lane" ? through(who, lap) || through(who, lap - 1) : f.stopped(who, lap) || f.stopped(who, lap - 1));
   const W = f.winner.last;
@@ -278,14 +287,14 @@ function checker(replay: Replay) {
     [`${N} started first`, ([a]) => f.place(a, 0) === 1],
     [`${N} started ${P}`, ([a, p]) => f.by.get(a)!.grid === +p],
     [`${N} didn't start`, ([a]) => f.by.get(a)!.status === "Did not start"],
-    [`${N} was disqualified after (\\d+) laps?`, ([a, l]) => f.by.get(a)!.status === "Disqualified" && f.by.get(a)!.laptimes.length === +l && +l < n - 5],
+    [`${N} was disqualified after (\\d+) laps?`, ([a, l]) => f.by.get(a)!.status === "Disqualified" && f.by.get(a)!.laptimes.length === +l && !home(a)],
     [`${N} crossed the line first and was disqualified`, ([a]) => f.leader(n) === a && f.by.get(a)!.status === "Disqualified"],
     [`${N} won by ${S} from ${N}`, ([a, g, b]) => a === W && b === f.second.last && near(g, f.gap(W, b, n))],
-    [`${N} was out after (\\d+) laps?`, ([a, l]) => f.by.get(a)!.status === "Retired" && f.by.get(a)!.laptimes.length === +l],
-    [`${N} crossed the line ${P} and was disqualified`, ([a, p]) => f.by.get(a)!.status === "Disqualified" && f.place(a, f.by.get(a)!.laptimes.length) === +p && f.by.get(a)!.laptimes.length >= n - 5],
+    [`${N} was out after (\\d+) laps?`, ([a, l]) => f.by.get(a)!.status !== "Disqualified" && f.by.get(a)!.laptimes.length === +l && !home(a)],
+    [`${N} crossed the line ${P} and was disqualified`, ([a, p]) => f.by.get(a)!.status === "Disqualified" && f.place(a, f.by.get(a)!.laptimes.length) === +p && home(a)],
     [`${N} was out on the first lap`, ([a]) => f.by.get(a)!.status === "Retired" && f.by.get(a)!.laptimes.length === 0],
     [`The race was stopped for about (\\d+) minutes`, ([m], _, lap) => redLap(lap) && f.by.get(W)!.stops.some((s) => Math.abs((s.dur ?? 0) / 60 - +m) < 1)],
-    [`${N} finished ${P}(?:, (\\d+) laps? down)?`, ([a, p, d]) => f.by.get(a)!.pos === +p && n - f.by.get(a)!.laptimes.length === +(d ?? 0)],
+    [`${N} finished ${P}(?:, (\\d+) laps? down)?`, ([a, p, d]) => f.by.get(a)!.pos === +p && n - f.by.get(a)!.laptimes.length === +(d ?? 0) && home(a)],
     [`${N} won by ${S}`, ([a, g]) => a === W && near(g, f.gap(W, f.second.last, n))],
     [`${N} went through the pit lane on the same tyres(?: and was ${P} at the line)?`, ([a, p], _, lap) => through(a, lap) && (!p || f.place(a, lap) === +p)],
     [`${N} stopped(?: for (\\w+) tyres)? and was ${P} at the line`, ([a, t, p], _, lap) => changed(a, lap, t) && f.place(a, lap) === +p],

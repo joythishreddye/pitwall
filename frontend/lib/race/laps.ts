@@ -8,6 +8,9 @@ export type Compound = "S" | "M" | "H" | "I" | "W" | "U" | "T";
 /** One set of tyres: its first and last lap, the compound, and how many laps it had done before */
 type Stint = [number, number, Compound, number];
 
+/** A visit to the pit lane: the lap it came in, and the seconds it spent there when somebody timed them */
+type Stop = { lap: number; dur: number | null };
+
 export interface ReplayDriver {
   code: string;
   name: string;
@@ -23,7 +26,7 @@ export interface ReplayDriver {
   /** The official race time in seconds over the car's own laps, or null when it has none */
   raceTime: number | null;
   laptimes: number[];
-  stops: { lap: number; dur: number | null }[];
+  stops: Stop[];
   /** [first lap, last lap, compound, the tyres' age at the start] */
   stints: Stint[];
 }
@@ -99,11 +102,8 @@ export interface RaceLaps {
   ends: boolean;
 }
 
-/** A disqualified car this many laps short of the race's or fewer drove to the end */
-const LAPS_DOWN = 5;
-
 /** A stop around a red flag longer than this was the stoppage itself */
-const RED_STOP_S = 600;
+const RED_STOP_S = 300;
 
 /** With no race control to say so, a lap this long for the middle of the field was a stoppage: no safety car lap is */
 const STOOD_STILL_S = 600;
@@ -194,10 +194,16 @@ export function raceLaps(replay: Replay): RaceLaps {
   const n = replay.laps;
   const pauses = pausesOf(replay);
   const stopped = (lap: number) => pauses.some((p) => p.kind === "red" && lap >= p.from && lap <= p.to);
-  const underRed = (s: { lap: number; dur: number | null }) =>
-    pauses.some(
-      (p) => p.kind === "red" && ((s.lap >= p.from && s.lap < p.to) || (s.lap === p.from - 1 && (s.dur ?? 0) > RED_STOP_S)),
-    );
+  // A stop on the red flag's laps is its own once the car has waited it out, or when nobody timed it: one before the
+  // wait, on the flag's own lap, is a stop like any other
+  const underRed = (s: Stop, i: number, all: Stop[]) =>
+    pauses.some((p) => {
+      if (p.kind !== "red") return false;
+      const waited = (x: Stop) => (x.dur ?? 0) > RED_STOP_S && x.lap >= p.from - 1 && x.lap < p.to;
+      return waited(s) || (s.lap >= p.from && s.lap < p.to && (s.dur == null || all.slice(0, i).some(waited)));
+    });
+  /** When the winner on the road finished: a car whose last lap ended before that never took the flag */
+  const flag = Math.min(...replay.drivers.filter((d) => d.laptimes.length >= n).map((d) => d.laptimes.reduce((a, b) => a + b, 0)));
   const fresh = tyresFrom(replay);
   const drivers = [...replay.drivers].sort((a, b) => a.pos - b.pos);
   const behind = Math.max(0, ...drivers.map((d) => d.grid));
@@ -206,10 +212,12 @@ export function raceLaps(replay: Replay): RaceLaps {
     const clock = [0];
     for (const t of d.laptimes) clock.push(clock[clock.length - 1] + t);
     const fromPits = !(d.grid > 0);
-    const disqualified = d.status === "Disqualified" && d.laptimes.length >= n - LAPS_DOWN;
-    const early = d.status !== "Finished" && d.status !== "Lapped" && !disqualified;
+    // A car that broke down in the last tenth of the race is classified, but it was out (Norris, Austria 2024)
+    const finished = d.laptimes.length > 0 && clock[clock.length - 1] > flag - 0.0005;
+    const disqualified = d.status === "Disqualified" && finished;
+    const early = !finished || !["Finished", "Lapped", "Disqualified"].includes(d.status);
     const visits = d.stops
-      .filter((s) => !underRed(s))
+      .filter((s, i, all) => !underRed(s, i, all))
       .map((s) => ({
         lap: s.lap,
         // The last one to end there: a set can be listed twice for one lap
