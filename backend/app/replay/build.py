@@ -353,7 +353,7 @@ def _mend_laps(
             for secs in [times[o][n - 1], *(own if m == n else [])]
         )
 
-    # Each starts from its smallest miss, with no penalty hidden in it
+    # Each starts from the smallest miss that some penalty would leave
     put = {
         did: (n, slips[did][0]) for did, (n, _) in fastest.items() if anothers(did, n)
     }
@@ -369,11 +369,20 @@ def _mend_laps(
     for did, (n, secs) in put.items():
         times[did][n - 1] = round(times[did][n - 1] + secs, 3)
     codes = {did: d["code"] for did, d in drivers.items()}
-    mended = [
-        {"code": codes[d], "lap": n, "secs": secs} for d, (n, secs) in put.items()
-    ]
+    mended: list[dict[str, Any]] = []
+    for did, (n, secs) in put.items():
+        mended.append({"code": codes[did], "lap": n, "secs": secs})
+        # What fits the places as well: five seconds away, a penalty more or less
+        fits = {s: wrong_from(did, n, s - secs) for s in slips[did]}
+        if as_well := [s for s in fits if s != secs and fits[s] == fits[secs]]:
+            mended[-1]["or"] = as_well
     off = sum(wrong(did, n) > 0 for n, row in given.items() for did in row)
     uneven = {codes[did]: found[0] for did, found in slips.items() if did not in put}
+    # No car's race is shorter than its laps: Alonso's in Portugal in 2021 has a minute
+    # and three seconds missing from the time itself
+    for did, d in drivers.items():
+        if uneven.get(d["code"], 0) < -1:
+            d["raceTime"] = round(sum(times[did]), 3)
     return mended, off, uneven
 
 

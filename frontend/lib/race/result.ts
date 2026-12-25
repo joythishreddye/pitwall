@@ -39,13 +39,22 @@ const NO_PLACE: Record<string, string> = { R: "Out", W: "DNS", D: "DSQ", E: "DSQ
 
 const lapsBehind = (n: number) => `+${n} ${n === 1 ? "lap" : "laps"}`;
 
-function timeOf(r: RaceResult, winner: RaceResult): string {
+/**
+ * A car's race time in milliseconds. No race is shorter than its laps, so a time that says so is a slip in the source
+ * (Alonso in Portugal, 2021), and the lap file's stands.
+ */
+function raceMs(r: RaceResult, d?: ReplayDriver): number | null {
+  const driven = d ? d.laptimes.slice(0, d.laps).reduce((a, b) => a + b, 0) : 0;
+  return d?.raceTime != null && r.time_millis != null && r.time_millis / 1000 < driven - 1 ? Math.round(d.raceTime * 1000) : r.time_millis;
+}
+
+function timeOf(r: RaceResult, winner: RaceResult, ms: number | null): string {
   if (!isClassified(r.position_text)) return r.status ?? "Retired";
   if (r === winner) return formatRaceTime(r.time_millis);
   const down = (winner.laps ?? 0) - (r.laps ?? 0);
   if (r.laps != null && winner.laps != null && down > 0) return lapsBehind(down);
-  if (r.time_millis == null || winner.time_millis == null) return r.status ?? "—";
-  return `+${((r.time_millis - winner.time_millis) / 1000).toFixed(3)}`;
+  if (ms == null || winner.time_millis == null) return r.status ?? "—";
+  return `+${((ms - winner.time_millis) / 1000).toFixed(3)}`;
 }
 
 /** The race with only its start and finish: two places a car, and the seconds between them at the flag. */
@@ -77,7 +86,10 @@ function endsOnly(results: RaceResult[], keys: string[]): RaceLaps {
       redTyres: false,
     };
   });
-  [...cars].sort((a, b) => a.start - b.start).forEach((c, i) => (c.places = [i + 1, c.finish]));
+  [...cars].sort((a, b) => a.start - b.start).forEach((c, i) => {
+    c.places = [i + 1, c.finish];
+    if (c.fromPits) c.start = i + 1;
+  });
   return {
     laps: 1,
     cars,
@@ -97,7 +109,8 @@ function endsOnly(results: RaceResult[], keys: string[]): RaceLaps {
 function asItStands(d: ReplayDriver, r: RaceResult, pos: number, winner: RaceResult): ReplayDriver {
   const gone = NO_PLACE[r.position_text ?? ""] === "DSQ";
   const status = gone ? "Disqualified" : d.status !== "Disqualified" ? d.status : r.laps === winner.laps ? "Finished" : "Lapped";
-  return { ...d, pos, status, raceTime: r.time_millis == null ? d.raceTime : r.time_millis / 1000 };
+  const ms = raceMs(r, d);
+  return { ...d, pos, status, raceTime: ms == null ? d.raceTime : ms / 1000 };
 }
 
 /**
@@ -126,7 +139,7 @@ export function resultOf(results: RaceResult[], replay: Replay | null): Result |
       team: r.constructor.name.replace(/ F1 Team$/, ""),
       // A car that withdrew before the start has a grid of 0 too
       start: r.grid == null || (r.grid === 0 && r.position_text === "W" && !r.laps) ? "—" : r.grid === 0 ? "Pits" : String(r.grid),
-      time: timeOf(r, winner),
+      time: timeOf(r, winner, raceMs(r, full ? byCode.get(codes[i]) : undefined)),
       points: formatPoints(r.points ?? 0),
       last: full ? (times.length ? formatLapTime(Math.round(Math.min(...times) * 1000)) : "None") : String(r.laps ?? "—"),
       fastest: full && r.fastest_lap_rank === 1,

@@ -173,7 +173,11 @@ function marksOf(race: RaceLaps, car: Car): Mark[] {
 }
 
 const drive = (race: RaceLaps, car: Car): View => ({ kind: "drive", driver: car.code, from: 0, to: Math.max(1, Math.min(race.laps, car.laps)) });
-const fight = (race: RaceLaps, a: Car, b: Car, from: number): View => ({ kind: "gap", drivers: [a.code, b.code], from, to: Math.min(race.laps, a.laps, b.laps) });
+/** The gap between two cars to the flag; a race of one lap has no gap to follow, so it's the first car's race. */
+const fight = (race: RaceLaps, a: Car, b: Car, from: number): View => {
+  const to = Math.min(race.laps, a.laps, b.laps);
+  return from < to ? { kind: "gap", drivers: [a.code, b.code], from, to } : drive(race, a);
+};
 
 function fromWhere(car: Car): string {
   return car.fromPits ? "the pit lane" : car.start === 1 ? "pole" : ordinal(car.start);
@@ -206,6 +210,15 @@ export function storyOf(race: RaceLaps): Story {
   const tail = clear ? `, and ${clear}.` : ".";
   const result = byResult(race, winner);
 
+  // A race stopped for good before anybody raced (Belgium 2021)
+  if (race.laps === 1) {
+    return {
+      view: drive(race, winner),
+      headline: `${winner.last} wins from ${fromWhere(winner)}.`,
+      line: `Only one lap counted${second && margin !== null ? `, with ${second.last} ${s3(margin)} back` : ""}.`,
+      marks: [],
+    };
+  }
   // 1. The winner came from well down the grid
   if (winner.start - 1 >= WINNERS_CLIMB) {
     return {
@@ -368,7 +381,7 @@ function drivenIn(race: RaceLaps, car: Car): string {
     const second = race.cars[1];
     const gaps = (second?.gaps ?? []).slice(1).map((g, i) => ({ g: g ?? Infinity, lap: i + 1 }));
     const near = gaps.reduce((a, b) => (b.g < a.g ? b : a), { g: Infinity, lap: 0 });
-    parts.push(`${start} and led all ${race.laps} laps.`);
+    parts.push(`${start} and led ${race.laps === 1 ? "the one lap that counted" : `all ${race.laps} laps`}.`);
     const none = noStop(race, car);
     if (car.stops.length) parts.push(`${car.stops.length === 1 ? "The only stop was" : "The stops were"} on ${car.stops.length === 1 ? "lap" : "laps"} ${list(car.stops.map((s) => String(s.lap)))}, without losing the lead.`);
     else if (none) parts.push(none === "red" ? "The tyres were changed only under the red flag." : "There was no stop.");
@@ -376,7 +389,7 @@ function drivenIn(race: RaceLaps, car: Car): string {
     if (second?.gaps[race.laps] != null) parts.push(`It was ${s3(second.gaps[race.laps] as number)} at the flag.`);
     return parts.join(" ");
   }
-  parts.push(one === undefined ? `${start}.` : one === car.start ? `${start} and was still ${ordinal(one)} after the first lap.` : `${start} and was ${ordinal(one)} after the first lap.`);
+  parts.push(one === undefined ? `${start}.` : one === startPlace(car) ? `${start} and was still ${ordinal(one)} after the first lap.` : `${start} and was ${ordinal(one)} after the first lap.`);
   const mid = [Math.round(race.laps * 0.12), Math.round(race.laps * 0.25)].find((n) => car.places[n] < one - 2 && n < (first > 0 ? first : race.laps));
   if (mid) parts.push(`By lap ${mid} it was ${ordinal(car.places[mid])}.`);
   if (first > 1 && first !== took) parts.push(`The first lead came on lap ${first}.`);

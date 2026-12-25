@@ -55,6 +55,13 @@ describe("raceLaps", () => {
     expect(race.by.P).toMatchObject({ start: 3, fromPits: true, places: [3, 2] });
   });
 
+  it("starts it right behind the cars there are, when the grid has a gap", () => {
+    // Pérez at Bahrain in 2021: 20 cars, nobody 11th on the grid, and he came from 20th to 5th
+    const race = raceLaps(replay(1, [car("P", 1, [90], { grid: 0 }), car("A", 2, [91], { grid: 1 }), car("B", 3, [92], { grid: 3 })]));
+    expect(race.by.P).toMatchObject({ start: 3, places: [3, 1] });
+    expect(race.by.B).toMatchObject({ start: 3, places: [2, 3] });
+  });
+
   it("keeps a car that never finished lap 1 at its place on the grid", () => {
     const race = raceLaps(replay(2, [car("A", 1, [90, 90]), car("X", 2, [], { status: "Retired" })]));
     expect(race.by.X).toMatchObject({ out: true, laps: 0, places: [2] });
@@ -342,6 +349,20 @@ describe("the 2026 files", () => {
     const others = [..."BCDEFGHIJ"].map((code, i) => car(code, i + 2, [91 + i, 699, 800, 90, 90]));
     const race = raceLaps(replay(5, [car("A", 1, [90, 710, 400, 400, 90]), ...others]));
     expect(race.pauses.map((p) => p.inferred)).toEqual([2, 3]);
+  });
+
+  it("counts no stop for a car led through the pit lane, where the tyres aren't known", () => {
+    // Baku 2021: 15 seconds on lap 47, behind the safety car, where a stop took 20
+    const visits = (...stops: [number, number][]) => ({ stints: [], stops: stops.map(([lap, dur]) => ({ lap, dur })) });
+    const race = raceLaps(replay(8, [
+      car("A", 1, Array(8).fill(90), visits([2, 20.1], [6, 15.2])),
+      car("B", 2, Array(8).fill(91), visits([3, 19.8], [6, 15.1])),
+      car("C", 3, Array(8).fill(92), visits([3, 20.4], [5, 17.6])),
+      car("D", 4, Array(8).fill(93), visits([4, 20.2])),
+    ]));
+    expect(race.by.A.stops).toEqual([{ lap: 2, from: null, to: null }]);
+    expect(race.by.A.passes).toEqual([6]);
+    expect(race.by.C.stops.map((s) => s.lap)).toEqual([3, 5]);
   });
 
   it("says no stop is known when nobody has one", () => {

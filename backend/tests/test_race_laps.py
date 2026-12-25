@@ -638,6 +638,10 @@ def test_with_nobody_named_the_first_two_and_the_big_climb_are_told() -> None:
 
 
 def test_who_gained_the_most_places() -> None:
+    # Pérez came from the pit lane, behind the 19 on the grid
+    assert movers_line(load_race_laps(2021, 1)).startswith(
+        "Most places gained, grid to finish: Pérez pit lane to 5th"
+    )
     assert movers_line(load_race_laps(2026, 17)) == (
         "Most places gained, grid to finish: Hadjar 22nd to 10th, Russell 19th to 9th."
     )
@@ -709,6 +713,24 @@ def test_lap_times_alone_show_when_the_race_was_stopped() -> None:
         "The race was stopped within laps 3-5, when nearly every car took over ten "
         "minutes for a lap. Whether there was a safety car isn't known." in text
     )
+
+
+def test_a_car_led_through_the_pit_lane_made_no_stop() -> None:
+    # Baku 2021: 15 s on lap 47, behind the safety car, where a stop took 20
+    def visits(*stops: tuple[int, float]) -> list[dict[str, Any]]:
+        return [{"lap": lap, "dur": dur} for lap, dur in stops]
+
+    cars = [
+        _car("AAA", 1, [90.0] * 8, stops=visits((2, 20.1), (6, 15.2)), stints=[]),
+        _car("BBB", 2, [91.0] * 8, stops=visits((3, 19.8), (6, 15.1)), stints=[]),
+        _car("CCC", 3, [92.0] * 8, stops=visits((3, 20.4), (5, 17.6)), stints=[]),
+        _car("DDD", 4, [93.0] * 8, stops=visits((4, 20.2)), stints=[]),
+    ]
+    race = digest(_race(cars))
+    assert [s.same_tyres for s in race.drivers[0].stops] == [False, True]
+    assert [s.same_tyres for s in race.drivers[2].stops] == [False, False]
+    assert "Pit stop on lap 2:" in race_facts(race)
+    assert "Pit stop on lap 6:" not in race_facts(race)
 
 
 def test_a_stoppage_shows_when_the_line_split_the_winners_wait_in_two() -> None:

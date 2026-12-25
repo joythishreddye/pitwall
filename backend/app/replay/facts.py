@@ -164,23 +164,31 @@ def stoppages_line(race: RaceLaps) -> str:
     return " ".join(parts) or "No safety car and no red flag."
 
 
-def _movers(race: RaceLaps) -> list[DriverLaps]:
-    """The drivers who finished five or more places ahead of their grid places, the most
-    first; a tie keeps the finishing order."""
+def _movers(race: RaceLaps, at_least: int = 5) -> list[DriverLaps]:
+    """The drivers who finished that many places ahead of where they started, the most
+    first; a tie keeps the finishing order. A start from the pit lane is behind every
+    car on the grid."""
+    started = [d for d in race.drivers if d.place or d.status not in DID_NOT_START]
+    pits = [d for d in started if not d.grid]
+    behind = len(started) - len(pits)
+    start = {d.code: d.grid for d in started if d.grid}
+    start |= {d.code: behind + i for i, d in enumerate(pits, start=1)}
     up = [
         d
-        for d in race.drivers
-        if d.grid
-        and d.took_flag
+        for d in started
+        if d.took_flag
         and d.status in ("Finished", "Lapped")
-        and d.grid - d.finish >= 5
+        and start[d.code] - d.finish >= at_least
     ]
-    return sorted(up, key=lambda d: d.finish - d.grid)
+    return sorted(up, key=lambda d: d.finish - start[d.code])
 
 
 def movers_line(race: RaceLaps) -> str:
-    """The three who gained the most places from the grid to the finish."""
-    up = [f"{d.last} {_ordinal(d.grid)} to {_ordinal(d.finish)}" for d in _movers(race)]
+    """The three who gained the most places from the start to the finish."""
+    up = [
+        f"{d.last} {_ordinal(d.grid) if d.grid else 'pit lane'} to {_ordinal(d.finish)}"
+        for d in _movers(race)
+    ]
     if not up:
         return "Nobody finished five or more places up on the grid."
     return f"Most places gained, grid to finish: {', '.join(up[:3])}."
@@ -372,9 +380,7 @@ def _in_words(race: RaceLaps, question: str) -> list[DriverLaps]:
     top = race.drivers[:2]
     return (
         top
-        + [d for d in _movers(race) if d.grid - d.finish >= 10 and d not in top][
-            : _TOLD - len(top)
-        ]
+        + [d for d in _movers(race, at_least=10) if d not in top][: _TOLD - len(top)]
     )
 
 

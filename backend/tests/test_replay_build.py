@@ -389,6 +389,8 @@ def _written_over(*pairs: tuple[str, str]) -> RaceInput:
     [
         # Leclerc's penalty of five seconds is told apart from what his lap lost
         [("lawson", "norris"), ("leclerc", "norris")],
+        # Lawson's lap 48 was an in-lap, more than five seconds slower than this one
+        [("lawson", "max_verstappen"), ("leclerc", "norris")],
         # As it was at Austin in 2022: each car has the next one's
         [("lawson", "norris"), ("norris", "max_verstappen"), ("leclerc", "lawson")],
     ],
@@ -449,7 +451,8 @@ def test_a_lap_put_right_can_have_lost_more_than_five_seconds() -> None:
     mended, off, uneven = _mend_laps(inp, drivers)
     assert mended == [
         {"code": "AAA", "lap": 2, "secs": 6.25},
-        {"code": "BBB", "lap": 2, "secs": 0.5},
+        # With a penalty of five seconds this would fit as well, and the file says so
+        {"code": "BBB", "lap": 2, "secs": 0.5, "or": [-4.5]},
     ]
     assert (off, uneven) == (0, {})
 
@@ -468,6 +471,9 @@ def test_laps_that_miss_the_race_time_for_another_reason_are_left_alone() -> Non
     inp.laps[0]["Laps"][0]["Timings"].append(stranger)
     built = build_replay(inp)
     assert built["checks"]["unevenLaps"] == {"VER": -900.1, "LAW": 0.25}
+    # No race is shorter than its laps, so there the race time is the one that's out
+    was = _driver(build_replay(_brazil()), "VER")["raceTime"]
+    assert _driver(built, "VER")["raceTime"] == was
     assert "mendedLaps" not in built["checks"]
     before = build_replay(_brazil())
     for code in ("VER", "LAW"):

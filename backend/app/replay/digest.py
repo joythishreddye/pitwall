@@ -126,6 +126,11 @@ _RED_FLAG_STOP_S = 300
 # Longer than any pass through a pit lane or change of tyres: a repair
 _LONG_STOP_S = 60
 
+# Where nobody knows the tyres, a visit this much shorter than the race's usual stop
+# never stood still: a drive-through, or the field led through behind the safety car (91
+# of 94 such visits in the 2023 to 2026 races kept their tyres)
+_DROVE_THROUGH_S = 3
+
 # A car's second visit in a stoppage, out and in again before the restart, takes this
 # many times the race's usual stop or more (1.4 to 4 in the 2023 to 2026 races); a
 # change of tyres straight after the restart takes about one
@@ -283,18 +288,19 @@ def _stops(
     reds: list[tuple[int, int]],
     first_lap_on: int,
     laps_known: bool,
-    second_visit: float,
+    usual: float,
     waited: Callable[[int, int], bool],
 ) -> list[Stop]:
     """A driver's stops with the tyres before and after each, unknown where no set of
     tyres begins at the stop. A red flag's are the wait itself, on its own laps or the
     few before, where a car laps down waits, and a second visit after it on its laps
-    (out and in again before the restart: `second_visit` seconds or more). A stop before
-    the car's wait is a pit stop, however long, and so is a long repair in a race that
-    ran on. When race control isn't known, and so neither are the flag's own laps
+    (out and in again before the restart: longer than the race's `usual` stop). A stop
+    before the car's wait is a pit stop, however long, and so is a long repair in a race
+    that ran on. When race control isn't known, and so neither are the flag's own laps
     (`laps_known`), a car with no wait on record has no stop under the flag. `waited`
     says whether the car was there to wait out the flag of those laps."""
     stints, stops = driver["stints"], driver["stops"]
+    second_visit = _SECOND_VISIT * (usual or _LONG_STOP_S)
 
     # Each red flag and the car's wait in it: the longest of its long stays in reach,
     # but for one an earlier flag has taken
@@ -332,7 +338,8 @@ def _stops(
                 before=_tyre(old),
                 after=_tyre(new),
                 red_flag=red,
-                same_tyres=_same_set(old, new, red),
+                same_tyres=_same_set(old, new, red)
+                or (not stints and 0 < seconds < usual - _DROVE_THROUGH_S),
                 minutes=round(seconds / 60)
                 if not red and seconds > _LONG_STOP_S
                 else None,
@@ -363,7 +370,7 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
     added = {r["code"]: r["addedSecs"] for r in replay["resultChanges"]}
     first_lap_on = _first_lap_on(drivers)
     quick = [s["dur"] for d in drivers for s in d["stops"] if 0 < (s["dur"] or 0) <= 60]
-    second_visit = _SECOND_VISIT * statistics.median(quick or [_LONG_STOP_S])
+    usual = statistics.median_low(quick or [0])
 
     def waited(driver: dict[str, Any], a: int, b: int) -> bool:
         """Nobody waits out a flag that ends the race, or one shown after the car was
@@ -412,7 +419,7 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
                     stoppages["red"],
                     first_lap_on,
                     bool(replay["rc"]),
-                    second_visit,
+                    usual,
                     partial(waited, d),
                 ),
             )

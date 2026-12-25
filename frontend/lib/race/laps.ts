@@ -55,7 +55,7 @@ export interface Car {
   name: string;
   last: string;
   teamId: string;
-  /** Where it started, counted from 1: a car from the pit lane starts behind the grid */
+  /** Its official place on the grid, which can have gaps; a car from the pit lane starts behind every car on it */
   start: number;
   fromPits: boolean;
   /** Its official finishing place */
@@ -122,6 +122,12 @@ const RED_STOP_S = 300;
 
 /** Longer than any pass through a pit lane or change of tyres: a repair, a stop even on the tyres the car came in on */
 const LONG_STOP_S = 60;
+
+/**
+ * Where nobody knows the tyres, a visit this much shorter than the race's usual stop never stood still: a drive-through, or
+ * the field led through behind the safety car (91 of 94 such visits in the 2023 to 2026 races kept their tyres).
+ */
+const DROVE_THROUGH_S = 3;
 
 /**
  * A car's second visit in a stoppage, out and in again before the restart, takes this many times the race's usual stop or
@@ -306,7 +312,8 @@ export function raceLaps(replay: Replay): RaceLaps {
   const reds = pauses.filter((p) => p.kind === "red");
   const stopped = (lap: number) => reds.some((p) => lap >= p.from && lap <= p.to);
   const quick = replay.drivers.flatMap((d) => d.stops.flatMap((s) => (s.dur && s.dur <= LONG_STOP_S ? [s.dur] : [])));
-  const secondVisit = SECOND_VISIT * (median(quick) || LONG_STOP_S);
+  const usual = median(quick);
+  const secondVisit = SECOND_VISIT * (usual || LONG_STOP_S);
   // A red flag's own stops are the car's wait, the longest of its long stays in reach, and on the flag's laps a second visit
   // after it. One before the wait is a stop like any other, however long, and so is a quick one after it. When nobody
   // logged the stoppage, a car with no wait on record has no stop under it
@@ -344,11 +351,13 @@ export function raceLaps(replay: Replay): RaceLaps {
       lap: s.lap,
       red: underRed(s, i, waits),
       long: (s.dur ?? 0) > LONG_STOP_S,
+      through: !d.stints.length && s.dur != null && s.dur < usual - DROVE_THROUGH_S,
       // The last one to end there: a set can be listed twice for one lap
       old: d.stints.findLast((x) => x[1] === s.lap - 1 + fresh),
       next: d.stints.find((x) => x[0] === s.lap + fresh),
     }));
     const visits = all.filter((v) => !v.red);
+    const kept = (v: (typeof all)[number]) => v.through || sameSet(v.old, v.next);
     return {
       code: d.code,
       name: d.name,
@@ -365,16 +374,19 @@ export function raceLaps(replay: Replay): RaceLaps {
       gaps: [null],
       clock,
       stops: visits
-        .filter((v) => v.long || !sameSet(v.old, v.next))
-        .map((v) => ({ lap: v.lap, from: v.old?.[2] ?? null, to: sameSet(v.old, v.next) ? null : (v.next?.[2] ?? null) })),
+        .filter((v) => v.long || !kept(v))
+        .map((v) => ({ lap: v.lap, from: v.old?.[2] ?? null, to: kept(v) ? null : (v.next?.[2] ?? null) })),
       held: reds.flatMap((p) => heldOn(clock, p).map((lap) => ({ lap, pause: p }))),
-      passes: visits.filter((v) => !v.long && sameSet(v.old, v.next)).map((v) => v.lap),
+      passes: visits.filter((v) => !v.long && kept(v)).map((v) => v.lap),
       // The source's laps slip by one around a red flag, so a set of the same compound isn't surely another
       redTyres: all.some((v) => v.red && v.old && v.next && v.old[2] !== v.next[2]),
     };
   });
-  // Places on the grid run from 1 with no holes, so a line never starts off the picture
-  [...cars].sort((a, b) => a.start - b.start).forEach((c, i) => (c.places[0] = i + 1));
+  // Places on the grid run from 1 with no holes, so a line never starts off the picture, and the pit lane is behind them
+  [...cars].sort((a, b) => a.start - b.start).forEach((c, i) => {
+    c.places[0] = i + 1;
+    if (c.fromPits) c.start = i + 1;
+  });
   const leaders = [cars.find((c) => c.places[0] === 1)?.code ?? cars[0].code];
   for (let lap = 1; lap <= n; lap++) {
     // Two cars can share a time to the thousandth: the one that was ahead a lap before stays ahead
