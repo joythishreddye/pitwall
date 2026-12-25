@@ -37,7 +37,8 @@ for (const { name, example, at } of STATES) {
 }
 
 // A track clicked or tapped: its answer comes in and the lens stays on it while the mouse goes to the box. Then the ask
-// box in use, the answer put away, the lens past the tracks (empty) and over the headline, and an answer over its own track
+// box in use, the answer put away, the lens past the tracks (empty) and over the headline, an answer over its own track,
+// and the lens under the top bar: on a track beside its links, with the mouse on one of them, and by the wordmark
 test("home, asking", async ({ page }, info) => {
   const api = path.join(info.project.testDir, "..", "e2e", "fixtures", "api");
   const dir = shotsDir(OUT, runOf(process.env.LOOK_RUN), info.project.name);
@@ -90,4 +91,19 @@ test("home, asking", async ({ page }, info) => {
   await page.mouse.click(last.x, last.y);
   await page.waitForTimeout(3000);
   await shot("6-answer-over-its-track");
+  await page.getByRole("button", { name: "Hide the answer" }).click();
+  // The top row's last track is under the links, its first under the wordmark
+  const row = await page.locator("[data-track-list] button").evaluateAll((all) => {
+    const at = all.map((el) => ({ x: el.getBoundingClientRect().left, y: el.getBoundingClientRect().top }));
+    return at.filter((t) => Math.abs(t.y - at[0].y) < 40);
+  });
+  await page.mouse.move(row[row.length - 1].x, row[row.length - 1].y, { steps: 20 });
+  await page.waitForTimeout(1200);
+  await shot("7-under-the-links");
+  await page.getByRole("link", { name: "Races", exact: true }).hover();
+  await page.waitForTimeout(1200);
+  await shot("8-on-a-link");
+  await page.mouse.move(row[0].x, row[0].y, { steps: 20 });
+  await page.waitForTimeout(1200);
+  await shot("9-by-the-wordmark");
 });
