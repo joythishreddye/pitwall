@@ -186,7 +186,7 @@ def briefing_page(
 
     ``headshot`` gives a driver code's photo link (or None); ``title_fight``
     gives a season's points round by round for the off-season picture.
-    Raises ValueError when part 2 refuses the snapshot for the view.
+    Raises ValueError when lines.py refuses the snapshot for the view.
     """
     choice, snap = moment.choice, moment.snapshot
     briefing = build_briefing(choice.view, snap, zone)

@@ -485,7 +485,7 @@ describe("labelTop and lensMargin", () => {
   };
 
   it("sits where the mockup puts it when the lens has the room", () => {
-    // His window's lens, and the race it parks on there
+    // A large desktop window's lens, and the one parked on a race there
     for (const r of [138, 168]) expect(labelTop(label, r)).toBeCloseTo(Math.min(r * 0.36, r * 0.84 - 67), 5);
   });
 

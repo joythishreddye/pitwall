@@ -766,7 +766,7 @@ def test_a_race_with_no_start_time_gives_its_stored_date_and_no_time(
 def test_the_off_season_crowns_no_one_a_race_without_a_result_could_still_change() -> (
     None
 ):
-    # Part 1 leaves a race with no result 3 days after its start, so the off-season
+    # The clock leaves a race with no result 3 days after its start, so the off-season
     # can come with the finale still in the data. A cancelled race and a late
     # result look the same there, so the race still counts as left to run
     close = (replace(STANDINGS[0], points=299), *STANDINGS[1:])
@@ -1127,7 +1127,7 @@ def test_a_champion_alone_in_the_standings_is_clear_of_nobody() -> None:
 
 
 def test_after_the_finale_a_skipped_race_without_a_result_is_no_next_race() -> None:
-    # Qatar never got a result and the clock moved on (part 1): after Abu Dhabi,
+    # Qatar never got a result and the clock moved on: after Abu Dhabi,
     # with no 2027 dates, Qatar still counts for the title but isn't still to come
     finale = replace(
         AFTER_VEGAS,

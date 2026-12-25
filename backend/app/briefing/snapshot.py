@@ -302,7 +302,7 @@ class _Race:
 
 def race_start(row: Mapping, schedule: RoundSchedule | None) -> datetime | None:
     """A race's start in UTC: its date and time, else the session times file's
-    race start, else None: such a race is never a view's race, since part 1
+    race start, else None: such a race is never a view's race, since clock.py
     needs a start instant and midnight would be a made-up time."""
     if row.get("time"):
         clock = time.fromisoformat(str(row["time"]))

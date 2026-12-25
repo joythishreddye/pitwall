@@ -2,8 +2,8 @@
 the teams' title once it is.
 
 The chat's standings context lists the points; these add the sum a reader asks
-about ("Has Antonelli won the title?", "Who won the teams' title?"), from brief
-001's title maths (app/briefing/title.py) and the season's schedule
+about ("Has Antonelli won the title?", "Who won the teams' title?"), from the
+briefing's title maths (app/briefing/title.py) and the season's schedule
 (app/data/schedule).
 """
 

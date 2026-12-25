@@ -75,7 +75,7 @@ export function getTeamHexColor(constructorRef: string): string {
 }
 
 /**
- * A team's darker shade, for where its colour would fade into a light page: four picked by eye, the rest each
+ * A team's darker shade, for where its colour would fade into a light page: four set by hand, the rest each
  * channel at 48%. Same refs as the team colours; a team with none gets a grey.
  */
 const TEAM_DARK_HEX: Record<string, string> = {
