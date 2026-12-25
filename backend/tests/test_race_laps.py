@@ -26,6 +26,7 @@ from app.replay.facts import (
     named_drivers,
     pit_stops,
     race_facts,
+    stoppages_line,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures" / "replay"
@@ -171,7 +172,7 @@ def test_the_last_gap_is_the_official_one(
     winner = brazil_replay["drivers"][0]
     raw = next(d for d in brazil_replay["drivers"] if d["code"] == "LEC")
     lec = _driver(brazil, "LEC")
-    assert lec.gap[-1] == round(raw["raceTime"] - winner["raceTime"], 1)
+    assert lec.gap[-1] == round(raw["raceTime"] - winner["raceTime"], 3)
     assert (lec.place[-1], lec.finish, lec.added) == (
         3,
         8,
@@ -616,6 +617,47 @@ def test_two_named_drivers_are_compared() -> None:
         "In the second half they were closest on lap 36: 1.8 s. On lap 58 they were "
         "14.1 s apart." in text.splitlines()
     )
+
+
+def test_a_start_held_up_and_led_by_the_safety_car_is_told() -> None:
+    race = load_race_laps(2025, 13)
+
+    assert (race.safety_car, race.red_flag, race.start_held) == ([(1, 4)], [], 78)
+    assert stoppages_line(race) == (
+        "Safety car: laps 1-4. A red flag before the first lap held up the start for "
+        "78 minutes."
+    )
+    stored = [load_race_laps(int(p.parent.name), int(p.stem)) for p in STORED]
+    held = [(r.season, r.round) for r in stored if r.start_held is not None]
+    assert held == [(2025, 13)]
+
+
+def test_laps_behind_the_safety_car_before_the_standing_start() -> None:
+    assert load_race_laps(2026, 16).safety_car[0] == (1, 2)
+
+
+@pytest.mark.parametrize(
+    ("season", "rnd", "told"),
+    [
+        # Each came in to stop and crossed the line in the pit lane ahead of the leader
+        (2018, 18, "Hamilton was first over the line on lap 11, in the pit lane,"),
+        (2022, 10, "Sainz was first over the line on lap 39, in the pit lane,"),
+        (2022, 19, "Leclerc was first over the line on lap 18, in the pit lane,"),
+        # The others stood on the grid for the start
+        (2026, 16, "Piastri was first over the line on lap 2, in the pit lane,"),
+    ],
+)
+def test_a_lead_taken_in_the_pit_lane_isnt_a_pass(
+    season: int, rnd: int, told: str
+) -> None:
+    assert f"{told} and led only that lap." in leaders_line(load_race_laps(season, rnd))
+
+
+def test_two_drivers_gap_at_the_flag_is_the_results() -> None:
+    # +14.718 and +19.056: rounded to a tenth before they're subtracted, 4.4
+    text = race_facts(load_race_laps(2026, 13), "Why was Verstappen ahead of Norris?")
+
+    assert "On lap 53 they were 4.3 s apart." in text
 
 
 def test_a_driver_ahead_on_every_lap() -> None:

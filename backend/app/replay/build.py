@@ -538,6 +538,14 @@ def stored_start(results: dict[str, Any]) -> float | None:
 # ── Race control and weather ─────────────────────────────────────────────────
 
 
+# A race that starts behind the safety car gets no "SAFETY CAR DEPLOYED", and no word
+# that it's coming in but how the cars then get away (Belgium 2025). 2026's feed says
+# only that its lights are on, as it does for a formation lap (Malaysia, Zandvoort)
+_STARTS_BEHIND = "RACE WILL START BEHIND THE SAFETY CAR"
+_LIGHTS_ON = "SAFETY CAR LIGHTS ON"
+_AWAY = ("ROLLING START", "STANDING START")
+
+
 def classify(row: dict[str, Any]) -> tuple[str | None, dict[str, Any]]:
     """The kind of a race control message a race engineer would relay, or None to drop
     it."""
@@ -557,6 +565,8 @@ def classify(row: dict[str, Any]) -> tuple[str | None, dict[str, Any]]:
         return "red", {}
     if msg.startswith("RACE WILL RESUME AT"):
         return "resume", {}
+    if msg == _STARTS_BEHIND:
+        return "sc", {}
     if msg == "LOW GRIP CONDITIONS":
         return "lowgrip", {}
     if msg == "NORMAL GRIP CONDITIONS":
@@ -591,6 +601,8 @@ def classify(row: dict[str, Any]) -> tuple[str | None, dict[str, Any]]:
 _STOPPAGES = {
     "red": re.compile(r"\bRED FLAG\b"),
     "vsc": re.compile(r"\b(?:VSC|VIRTUAL SAFETY CAR) DEPLOYED\b"),
+    # Not "FORMATION LAP WILL BE STARTED BEHIND THE SAFETY CAR"
+    "sc": re.compile(r"\bRACE\b.*\bSTART\w*\b.*\bBEHIND\b.*\bSAFETY CAR\b"),
 }
 # A message with one of these is about a stoppage, not the call for one
 _ABOUT = ("INCIDENT", "STEWARDS", "INFRINGEMENT", "PENALTY")
@@ -614,21 +626,32 @@ def missed_stoppages(rows: list[dict[str, Any]]) -> list[str]:
 
 
 def _race_control(rows: list[dict[str, Any]], t0: float) -> list[dict[str, Any]]:
-    out = []
+    out: list[dict[str, Any]] = []
+    behind = False  # the race began behind the safety car, which hasn't come in yet
+    lit = None  # its lights went on before the race: it may only lead the formation lap
     for row in sorted(rows, key=lambda r: r.get("date") or ""):
+        if not row.get("date"):
+            continue
         kind, extra = classify(row)
-        if kind is None or not row.get("date"):
+        msg = (row.get("message") or "").strip()
+        t = round(instant(row["date"]) - t0, 1)
+        if msg == _LIGHTS_ON and t < 0:
+            lit = {"t": 0.0, "lap": 1, "kind": "sc", "msg": msg}
+        elif msg in _AWAY:
+            if lit and t > 0:  # the cars got away only after the first lap began
+                out.append(lit)
+                behind = True
+            kind, behind, lit = "sc_end" if behind else None, False, None
+        elif msg == _STARTS_BEHIND:
+            behind, t = True, max(t, 0.0)  # called minutes before the lights
+        elif kind == "sc_end":
+            behind = False
+        if kind is None:
             continue
         out.append(
-            {
-                "t": round(instant(row["date"]) - t0, 1),
-                "lap": row.get("lap_number"),
-                "kind": kind,
-                "msg": (row.get("message") or "").strip(),
-                **extra,
-            }
+            {"t": t, "lap": row.get("lap_number"), "kind": kind, "msg": msg, **extra}
         )
-    return out
+    return sorted(out, key=lambda e: e["t"])
 
 
 def _weather(rows: list[dict[str, Any]], t0: float) -> list[list[Any]]:

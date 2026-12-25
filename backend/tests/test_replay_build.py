@@ -14,11 +14,13 @@ from typing import Any
 import pytest
 
 from app.replay.build import (
+    _AWAY,
     DIRECTION,
     RaceInput,
     ReplayDataError,
     _mend_laps,
     _mend_race_times,
+    _race_control,
     _status,
     _stay,
     build_replay,
@@ -703,6 +705,8 @@ def test_race_control_keeps_what_an_engineer_relays_on_the_race_clock(
             },
             None,
         ),
+        ({"message": "RACE WILL START BEHIND THE SAFETY CAR"}, "sc"),
+        ({"message": "FORMATION LAP WILL BE STARTED BEHIND THE SAFETY CAR"}, None),
         ({"category": "Other", "message": "OVERTAKE ENABLED"}, "overtake_on"),
         ({"category": "Other", "message": "OVERTAKE DISABLED"}, "overtake_off"),
         ({"category": "SafetyCar", "message": "SAFETY CAR DEPLOYED"}, "sc"),
@@ -747,6 +751,60 @@ def test_race_control_keeps_what_an_engineer_relays_on_the_race_clock(
 )
 def test_classify(row: dict[str, Any], kind: str | None) -> None:
     assert classify(row)[0] == kind
+
+
+def _said(at: str, lap: int, message: str) -> dict[str, Any]:
+    return {
+        "date": f"2026-10-04T{at}+00:00",
+        "lap_number": lap,
+        "category": "Other",
+        "message": message,
+    }
+
+
+_LIGHTS = "2026-10-04T14:20:00+00:00"
+
+
+@pytest.mark.parametrize(
+    ("rows", "events"),
+    [
+        # Belgium 2025: called five minutes before, no word it came in but the last
+        (
+            [
+                ("14:15:01", 1, "RACE WILL START BEHIND THE SAFETY CAR"),
+                ("14:29:35", 4, "ROLLING START"),
+            ],
+            [("sc", 0.0, 1), ("sc_end", 575.0, 4)],
+        ),
+        # Malaysia 2026: its lights on is all that's said, and the standing start
+        # comes on lap 2
+        (
+            [
+                ("14:15:06", 1, "SAFETY CAR LIGHTS ON"),
+                ("14:20:00", 1, "RACE START"),
+                ("14:23:37", 2, "STANDING START"),
+            ],
+            [("start", 0.0, 1), ("sc", 0.0, 1), ("sc_end", 217.0, 2)],
+        ),
+        # Zandvoort 2026: it led only the formation lap
+        (
+            [
+                ("14:10:02", 1, "SAFETY CAR LIGHTS ON"),
+                ("14:16:10", 1, "STANDING START"),
+                ("14:48:47", 3, "STANDING START"),
+            ],
+            [],
+        ),
+        # After a red flag the same words end no safety car (São Paulo 2024)
+        ([("15:02:36", 33, "ROLLING START")], []),
+        ([("14:58:11", 3, "SAFETY CAR LIGHTS ON"), ("15:01:10", 3, _AWAY[1])], []),
+    ],
+)
+def test_a_race_begun_behind_the_safety_car(
+    rows: list[tuple[str, int, str]], events: list[tuple[str, float, int]]
+) -> None:
+    got = _race_control([_said(*r) for r in rows], instant(_LIGHTS))
+    assert [(e["kind"], e["t"], e["lap"]) for e in got] == events
 
 
 def test_a_penalty_without_a_reason_still_counts() -> None:
@@ -1293,6 +1351,16 @@ def test_a_second_stoppage_the_builder_doesnt_read_is_missed_too() -> None:
     assert missed_stoppages([read]) == []
     assert missed_stoppages([read, unread]) == ["red"]
     assert missed_stoppages([read, undated]) == ["red"]
+
+
+def test_a_start_behind_the_safety_car_in_other_words_is_missed() -> None:
+    at = "2026-11-08T17:00:00+00:00"
+    known = {"date": at, "message": "RACE WILL START BEHIND THE SAFETY CAR"}
+    other = {"date": at, "message": "RACE WILL BE STARTED BEHIND THE SAFETY CAR"}
+    lap = {"date": at, "message": "FORMATION LAP WILL BE STARTED BEHIND THE SAFETY CAR"}
+
+    assert missed_stoppages([known, lap]) == []
+    assert missed_stoppages([other]) == ["sc"]
 
 
 @pytest.mark.parametrize("status", ["+1 Lap", "+12 Laps", "Lapped"])

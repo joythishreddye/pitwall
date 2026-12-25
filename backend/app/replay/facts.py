@@ -103,6 +103,13 @@ def leaders_line(race: RaceLaps) -> str:
         ):
             did = "went through the pit lane" if _passed(stop) else "stopped"
             how = f"took the lead on lap {run.first}, when {old.last} {did},"
+        elif any(
+            s.lap == run.first and not s.red_flag and s.through != "field"
+            for s in by[run.code].stops
+        ):
+            # The line runs across the pit lane too, and the leader was slowed on the
+            # track: by a safety car, or on the grid (Malaysia 2026)
+            how = f"was first over the line on lap {run.first}, in the pit lane,"
         elif stops_known(race):
             how = f"went past {old.last} into the lead on lap {run.first}"
         else:
@@ -167,6 +174,11 @@ def stoppages_line(race: RaceLaps) -> str:
         + (f", running again after lap {b}." if b < race.laps else ".")
         for a, b in race.red_flag
     ]
+    if race.start_held is not None:
+        parts.append(
+            f"A red flag before the first lap held up the start for {race.start_held} "
+            "minutes."
+        )
     return " ".join(parts) or "No safety car and no red flag."
 
 
@@ -216,7 +228,7 @@ def _result(race: RaceLaps, d: DriverLaps) -> str:
     if d.status == "Finished":
         text = f"finished {_ordinal(d.finish)}"
         behind = d.gap[-1] if d.gap else None
-        if behind and behind > 0:
+        if behind and behind >= 0.05:
             text += f", {behind:.1f} s behind the winner"
         elif d is race.drivers[0] and len(race.drivers) > 1:
             second = race.drivers[1]
@@ -320,7 +332,7 @@ def _told(race: RaceLaps, d: DriverLaps, step: int, jump: int) -> str:
         if d.place[lap - 1] == 1:
             continue  # said by the laps led
         gap = d.gap[lap - 1]
-        behind = f", {gap:.1f} s off the lead" if gap else ""
+        behind = f", {gap:.1f} s off the lead" if gap and gap >= 0.05 else ""
         shown.append(f"{_place(d, lap)} on lap {lap}{behind}")
     if shown:
         out.append(f"On the way: {'; '.join(shown)}.")

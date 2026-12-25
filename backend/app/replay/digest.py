@@ -60,7 +60,8 @@ class DriverLaps(_Frozen):
     # Seconds the stewards added after the flag, when that cost the driver places
     added: float | None
     place: list[int]  # at the end of lap 1, 2, ...
-    # Seconds to the leader at the end of lap 1, 2, ...; None when lapped or stopped
+    # Seconds to the leader at the end of lap 1, 2, ...; None when lapped or stopped. To
+    # the millisecond, since two drivers' gap is told as the difference of theirs
     gap: list[float | None]
     stops: list[Stop]
     # False when no stop is listed, though one of its laps took a minute more than the
@@ -89,6 +90,9 @@ class RaceLaps(_Frozen):
     virtual_safety_car: list[tuple[int, int]]
     red_flag: list[tuple[int, int]]
     drivers: list[DriverLaps]  # in finishing order
+    # Minutes a red flag before the first lap held up the start (Belgium 2025). Stored
+    # only when there was one
+    start_held: int | None = None
 
 
 def _line_times(drivers: list[dict[str, Any]]) -> dict[str, list[float]]:
@@ -475,7 +479,7 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
         if lap == laps:
             if driver["raceTime"] is None or winner["raceTime"] is None:
                 return None
-            return round(driver["raceTime"] - winner["raceTime"], 1)
+            return round(driver["raceTime"] - winner["raceTime"], 3)
         mine = times[driver["code"]][lap - 1]
         if lap >= guessed.get(driver["code"], laps + 1):
             return None
@@ -483,7 +487,7 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
             return None  # stopped, or the leader had already done another lap
         behind = mine - times[orders[lap - 1][0]][lap - 1]
         # A lapped car waits out a red flag on an earlier lap of its own
-        return round(behind, 1) if behind < _RED_FLAG_STOP_S else None
+        return round(behind, 3) if behind < _RED_FLAG_STOP_S else None
 
     return RaceLaps(
         season=replay["season"],
@@ -495,6 +499,14 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
         safety_car=stoppages["sc"],
         virtual_safety_car=stoppages["vsc"],
         red_flag=stoppages["red"],
+        start_held=next(
+            (
+                round(-e["t"] / 60)
+                for e in replay["rc"]
+                if e["kind"] == "red" and e["t"] < 0
+            ),
+            None,
+        ),
         drivers=[
             DriverLaps(
                 code=d["code"],

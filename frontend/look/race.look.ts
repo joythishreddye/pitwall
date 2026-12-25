@@ -73,8 +73,8 @@ test("race, asking", async ({ page }, info) => {
     { type: "picture", data: { kind: "gap", drivers: ["VER", "NOR"], from: 30, to: 53 } },
     ...(
       "Verstappen stopped once, on lap 28, for hard tyres, and dropped from 3rd to 7th. Norris had already changed tyres " +
-      "under the red flag and never stopped again, so he was ahead for most of the second half. Verstappen was back in " +
-      "front of Norris by lap 40 and finished 3rd, 4.3 seconds ahead of him."
+      "under the red flag and never stopped again, so he went ahead. Verstappen was back in front of him by lap 33 and " +
+      "finished 3rd, 4.3 seconds ahead."
     )
       .split(/(?<= )/)
       .map((data) => ({ type: "token", data })),

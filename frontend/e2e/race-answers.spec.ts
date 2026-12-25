@@ -90,11 +90,11 @@ test("Next goes round the race's questions, and an empty Ask sends the one on of
 test("a typed question goes to the chat with this race, and its picture is drawn", async ({ page }) => {
   const asked = await chat(page, [
     { type: "picture", data: { kind: "gap", drivers: ["VER", "NOR"], from: 30, to: 53 } },
-    ...words("Verstappen was back in front of Norris by lap 40."),
+    ...words("Verstappen was back in front of Norris by lap 33."),
   ]);
   await monza(page);
   await type(page, "Why did Verstappen finish ahead of Norris?");
-  await expect(reply(page)).toContainText("Verstappen was back in front of Norris by lap 40.");
+  await expect(reply(page)).toContainText("Verstappen was back in front of Norris by lap 33.");
   await expect(flag(page)).toHaveAccessibleName("The time between Verstappen and Norris, lap by lap");
   await expect(flag(page)).toHaveAttribute("aria-valuemin", "30");
   expect(asked).toHaveLength(1);
