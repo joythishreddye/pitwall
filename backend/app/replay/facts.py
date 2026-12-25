@@ -284,7 +284,7 @@ def _told(race: RaceLaps, d: DriverLaps, step: int, jump: int) -> str:
             continue
         if _passed(s):
             how = (
-                "led through with the whole field"
+                "with the whole field"
                 if s.through == "field"
                 else "on the same tyres"
                 if s.same_tyres

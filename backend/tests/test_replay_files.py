@@ -52,7 +52,7 @@ def test_every_shipped_season_passes_the_check_script(season: str) -> None:
 UNEXPLAINED: dict[tuple[int, int], dict[str, Any]] = {
     (2019, 1): {"unevenLaps": {"LEC": -0.027}},
     (2019, 3): {"unevenLaps": {"VET": 0.03}},
-    # Their race time is the winner's, without the time they were behind him
+    # Their race time is the winner's plus the gap to the car ahead of them
     (2020, 17): {"unevenLaps": {"OCO": -89.718, "STR": -101.069}},
     (2021, 3): {"unevenLaps": {"ALO": -63.0}},  # his race time lost 1:03
     (2021, 6): {"unevenLaps": {"LAT": 1.0}},

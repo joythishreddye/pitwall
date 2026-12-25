@@ -748,7 +748,7 @@ def test_no_stop_on_a_lap_the_whole_field_came_through_the_pit_lane() -> None:
         "EEE": ["field"],
     }
     assert [s.lap for s in pit_stops(race.drivers[0])] == [5]
-    line = "Went through the pit lane on lap 2, led through with the whole field."
+    line = "Went through the pit lane on lap 2, with the whole field."
     assert line in race_facts(race)
     # Four cars aren't a field
     assert digest(_race(cars[:4])).drivers[1].stops[0].through is None

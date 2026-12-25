@@ -20,6 +20,7 @@ from app.replay.build import (
     _mend_laps,
     _mend_race_times,
     _status,
+    _stay,
     build_replay,
     classify,
     feed_frozen,
@@ -540,6 +541,22 @@ def test_a_car_that_never_started_is_told_as_one(
 ) -> None:
     result = {"status": status, "positionText": text, "laps": str(laps)}
     assert _status(result) == told
+
+
+@pytest.mark.parametrize(
+    ("text", "lap", "stay"),
+    [
+        ("24", 1580.159, 1440.0),  # Ricciardo, waiting out Mugello's red flag in 2020
+        ("23:56.402", 1618.0, 1436.402),
+        ("22.777", 105.0, 22.777),
+        ("24", 105.0, 24.0),
+        ("", 90.0, None),
+    ],
+)
+def test_a_wait_of_whole_minutes_isnt_read_as_seconds(
+    text: str, lap: float, stay: float | None
+) -> None:
+    assert _stay(text, lap) == stay
 
 
 def _finisher(code: str, pos: int, laps: list[float], time: float) -> dict[str, Any]:

@@ -135,8 +135,8 @@ const DROVE_THROUGH_S = 3;
 
 /**
  * On a lap every running car came through the pit lane, one within this many seconds of the middle visit only drove through:
- * in the 2023 to 2026 races, with the tyres known, the cars that changed them took 4.7 or more, but for a few the source
- * slips on.
+ * in the 2023 to 2026 races, with the tyres known, the cars that stood still took 4.7 or more. (Australia 2025 lists new
+ * sets for a few that came through as fast as the rest: the source's slip.)
  */
 const WITH_FIELD_S = 4;
 /** Fewer cars than this aren't a field */
@@ -391,7 +391,7 @@ export function raceLaps(replay: Replay): RaceLaps {
       lap: s.lap,
       red: underRed(s, i, waits),
       long: (s.dur ?? 0) > LONG_STOP_S,
-      through: s.dur != null && (s.dur <= (led.get(s.lap) ?? -WITH_FIELD_S) + WITH_FIELD_S || (!d.stints.length && s.dur < usual - DROVE_THROUGH_S)),
+      through: !!s.dur && (s.dur <= (led.get(s.lap) ?? -WITH_FIELD_S) + WITH_FIELD_S || (!d.stints.length && s.dur < usual - DROVE_THROUGH_S)),
       ...setsAt(d, s.lap, fresh),
     }));
     const visits = all.filter((v) => !v.red);

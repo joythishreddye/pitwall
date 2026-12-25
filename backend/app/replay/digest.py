@@ -137,7 +137,8 @@ _DROVE_THROUGH_S = 3
 
 # On a lap every running car came through the pit lane, one within this many seconds of
 # the middle visit only drove through: in the 2023 to 2026 races, with the tyres known,
-# the cars that changed them took 4.7 or more, but for a few the source slips on
+# the cars that stood still took 4.7 or more. (Australia 2025 lists new sets for a few
+# that came through as fast as the rest: the source's slip)
 _WITH_FIELD_S = 4
 _FIELD = 5  # fewer cars than this aren't a field
 

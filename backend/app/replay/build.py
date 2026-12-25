@@ -212,16 +212,25 @@ def extra_laps(drivers: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
+def _stay(text: str, lap: float) -> float | None:
+    """A pit visit's seconds. A whole number is minutes when the lap was that long: the
+    source drops the seconds of a stay of exactly 24 minutes ("24", Ricciardo's wait at
+    Mugello in 2020), and gives every other visit its thousandths."""
+    if not text:
+        return None
+    minutes = text.isdigit() and lap > int(text) * 60
+    return round(seconds(text) * (60 if minutes else 1), 3)
+
+
 def _stops(inp: RaceInput, drivers: dict[str, dict[str, Any]]) -> None:
     for race in inp.pitstops:
         for s in race.get("PitStops", []):
             d = drivers.get(s["driverId"])
             if d is None:
                 continue
-            dur = s.get("duration") or ""
-            d["stops"].append(
-                {"lap": int(s["lap"]), "dur": round(seconds(dur), 3) if dur else None}
-            )
+            lap = int(s["lap"])
+            took = d["laptimes"][lap - 1] if 0 < lap <= len(d["laptimes"]) else 0
+            d["stops"].append({"lap": lap, "dur": _stay(s.get("duration") or "", took)})
     for d in drivers.values():
         d["stops"].sort(key=lambda s: s["lap"])
 
