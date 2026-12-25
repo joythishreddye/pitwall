@@ -305,7 +305,7 @@ def _told(race: RaceLaps, d: DriverLaps, step: int, jump: int) -> str:
         if before and after:
             text += f": {before} on lap {s.lap - 1}, {after} on lap {s.lap + 1}"
         out.append(text + ".")
-    if not pit_stops(d) and stops_known(race):
+    if not pit_stops(d) and stops_known(race) and d.stops_listed:
         out.append("No change of tyres." if _kept(d) else "No pit stop.")
 
     last = len(d.place)
@@ -403,7 +403,7 @@ def race_facts(race: RaceLaps, question: str = "", max_chars: int = MAX_CHARS) -
     pair = _pair(race, *told) if len(told) == 2 else ""
     others = [
         f"- {d.last} {_start(d)}, {_result(race, d)}"
-        + (f"; {_stops(d)}" if stops_known(race) else "")
+        + (f"; {_stops(d)}" if stops_known(race) and d.stops_listed else "")
         if d.place
         else f"- {d.last} {_result(race, d)}"
         for d in race.drivers

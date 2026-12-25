@@ -92,6 +92,24 @@ def test_leclerc_at_bahrain_in_2018_stays_where_the_source_places_him() -> None:
     ]
 
 
+def test_an_estimated_lap_is_one_of_a_car_that_never_led_nor_came_second() -> None:
+    # Their gaps are unknown from it on, so a leader's would leave every car without one
+    races = [_json(p) for p in sorted(SHIPPED.glob("20*/[0-9][0-9].json"))]
+    found = [
+        (r, r["checks"]["estimatedLaps"])
+        for r in races
+        if "estimatedLaps" in r["checks"]
+    ]
+    assert [(r["season"], r["round"]) for r, _ in found] == [(2018, 2)]
+    for replay, laps in found:
+        codes = [x["code"] for x in laps]
+        assert len(set(codes)) == len(codes)  # one lap a car
+        race = load_race_laps(replay["season"], replay["round"])
+        assert race is not None
+        front = {x.code for x in race.leaders} | {d.code for d in race.drivers[:2]}
+        assert not front & set(codes)
+
+
 def test_vettel_leads_the_two_laps_at_austin_in_2022_that_he_led() -> None:
     # The source wrote Magnussen's lap 35 over his, which gave Hamilton one of them
     race = load_race_laps(2022, 19)

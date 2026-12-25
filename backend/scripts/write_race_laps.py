@@ -25,7 +25,7 @@ def main(replays: Path, season: int, out: Path = DATA_DIR) -> int:
         if race.season != season:
             print(f"NOTHING WRITTEN: {path} is a {race.season} race")
             return 1
-        texts[race.round] = race.model_dump_json()
+        texts[race.round] = race.model_dump_json(exclude_defaults=True)
         print(
             f"{race.round:02d} {race.race}: {len(texts[race.round]) / 1024:.1f} KB, "
             f"{race.laps} laps, safety car {race.safety_car}, "

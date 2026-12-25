@@ -63,6 +63,9 @@ class DriverLaps(_Frozen):
     # Seconds to the leader at the end of lap 1, 2, ...; None when lapped or stopped
     gap: list[float | None]
     stops: list[Stop]
+    # False when no stop is listed, though one of its laps took a minute more than the
+    # others' (Ricciardo at Spa in 2018, eight minutes in his garage). Stored only then
+    stops_listed: bool = True
 
 
 class Leader(_Frozen):
@@ -430,6 +433,7 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
         stoppages["red"] = _stood_still(drivers, laps)
     no_gap = _laps_without_gaps(drivers, stoppages["red"], laps)
     winner = min(drivers, key=lambda d: d["pos"], default=None)
+    lap_times = [d["laptimes"] for d in drivers]
     added = {r["code"]: r["addedSecs"] for r in replay["resultChanges"]}
     first_lap_on = _first_lap_on(drivers)
     quick = [s["dur"] for d in drivers for s in d["stops"] if 0 < (s["dur"] or 0) <= 60]
@@ -447,6 +451,17 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
     guessed = {
         e["code"]: e["lap"] for e in replay.get("checks", {}).get("estimatedLaps", [])
     }
+
+    def listed(driver: dict[str, Any]) -> bool:
+        """Whether the source's stops can be all a car made: it has some, or no lap of
+        its own that a stoppage doesn't explain ran far past the others'."""
+        red = {lap for a, b in stoppages["red"] for lap in range(a - _LAPS_DOWN, b + 2)}
+        return bool(driver["stops"]) or not any(
+            took > _LONG_STOP_S + statistics.median_low(on)
+            for lap, took in enumerate(driver["laptimes"], start=1)
+            if lap not in red
+            and (on := [t[lap - 1] for t in lap_times if len(t) >= lap])
+        )
 
     def gap(driver: dict[str, Any], lap: int) -> float | None:
         if lap == laps:
@@ -494,6 +509,7 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
                     led,
                     partial(waited, d),
                 ),
+                stops_listed=listed(d),
             )
             for d in sorted(drivers, key=lambda d: d["pos"])
         ],

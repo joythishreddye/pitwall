@@ -779,6 +779,30 @@ def test_the_field_is_led_through_though_one_car_went_to_its_garage() -> None:
     assert told(520.0, 520.0) == {None}
 
 
+def test_a_long_wait_the_source_lists_no_stop_for_isnt_told_as_no_stop() -> None:
+    # Spa 2018: Ricciardo stood in his garage for minutes, and lists no stop
+    stop = [{"lap": 2, "dur": 22.0}]
+    cars = [
+        _car("AAA", 1, [90.0] * 4, stops=stop),
+        _car("BBB", 2, [91.0] * 4),
+        _car("CCC", 3, [92.0, 440.0, 92.0], status="Retired"),
+    ]
+    race = digest(_race(cars))
+    assert [d.stops_listed for d in race.drivers] == [True, True, False]
+    assert "no pit stop" not in _line_on(race_facts(race, "AAA"), "Ccc")
+    assert "no pit stop" in _line_on(race_facts(race, "AAA"), "Bbb")
+    assert "No pit stop." not in race_facts(race, "CCC")
+    # Only what isn't so is stored
+    assert "stops_listed" in race.model_dump_json(exclude_defaults=True)
+    assert "stops_listed" not in digest(_race(cars[:2])).model_dump_json(
+        exclude_defaults=True
+    )
+
+
+def _line_on(facts: str, last: str) -> str:
+    return next(x for x in facts.splitlines() if x.startswith(f"- {last}"))
+
+
 def test_a_car_with_an_estimated_lap_has_places_and_no_gaps_from_it_on() -> None:
     cars = [_car("AAA", 1, [90.0] * 4), _car("BBB", 2, [91.0] * 4)]
     replay = _race(cars) | {
