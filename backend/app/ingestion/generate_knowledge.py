@@ -15,6 +15,7 @@ from supabase import Client
 
 from app.db.supabase import fetch_all as _fetch_all
 from app.ingestion.season_story import Entry, Finish, SeasonData, season_page
+from app.poles import has_pole
 from app.race_days import local_date
 from app.race_status import DISQUALIFIED as _DISQUALIFIED
 from app.race_status import did_not_start as _did_not_start
@@ -284,7 +285,7 @@ def generate_driver_profiles(supabase: Client) -> int:
 
     all_results = _fetch_all(
         lambda: supabase.table("race_results")
-        .select("id, driver_id, position, points, status")
+        .select("id, driver_id, position, points, status, grid, races(season, round)")
         .in_("driver_id", driver_ids)
         .order("id")
     )
@@ -296,6 +297,7 @@ def generate_driver_profiles(supabase: Client) -> int:
             "races": 0,
             "wins": 0,
             "podiums": 0,
+            "poles": 0,
             "points": 0.0,
         }
 
@@ -310,6 +312,10 @@ def generate_driver_profiles(supabase: Client) -> int:
             career[did]["wins"] += 1
         if pos and pos <= 3:
             career[did]["podiums"] += 1
+        race = row.get("races") or {}
+        ref = drivers[did]["info"]["ref"]
+        if has_pole(ref, row.get("grid"), race.get("season"), race.get("round")):
+            career[did]["poles"] += 1
 
     # Points since 2018 from each season's final standings, sprints included
     career_points = _final_points(
@@ -321,19 +327,6 @@ def generate_driver_profiles(supabase: Client) -> int:
             .order("id")
         )
     )
-
-    # Fetch qualifying poles
-    quali_poles = _fetch_all(
-        lambda: supabase.table("qualifying_results")
-        .select("id, driver_id")
-        .in_("driver_id", driver_ids)
-        .eq("position", 1)
-        .order("id")
-    )
-    poles: dict[int, int] = {}
-    for row in quali_poles:
-        did = row["driver_id"]
-        poles[did] = poles.get(did, 0) + 1
 
     # Championship titles: final-round P1 of completed seasons only. The
     # current season is complete once every scheduled race has results.
@@ -409,7 +402,7 @@ tags:
 - **Races:** {stats["races"]}
 - **Wins:** {stats["wins"]}
 - **Podiums:** {stats["podiums"]}
-- **Pole Positions:** {poles.get(did, 0)}
+- **Pole Positions:** {stats["poles"]}
 - **Points (including sprints):** {career_points.get(did, stats["points"]):.1f}
 - **World Championships since {FIRST_SEASON_IN_DB}:** {championships.get(did, 0)}
 

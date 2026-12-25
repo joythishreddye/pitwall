@@ -73,7 +73,7 @@ def test_season_points_come_from_the_latest_standings_with_sprints():
             "standings": [_standing(2026, 1, 25), _standing(2026, 2, 51)],
         }
     )
-    stats, seasons = _compute_career_stats(db, ANT)
+    stats, seasons = _compute_career_stats(db, ANT, "antonelli")
     assert [(s.season, s.points) for s in seasons] == [(2026, 51.0)]
     assert stats.points == 51.0
     assert stats.wins == 1 and stats.races == 2
@@ -90,7 +90,7 @@ def test_the_latest_round_wins_whatever_order_the_rows_come_in():
             ],
         }
     )
-    _, seasons = _compute_career_stats(db, ANT)
+    _, seasons = _compute_career_stats(db, ANT, "antonelli")
     assert seasons[0].points == 70.0
 
 
@@ -106,7 +106,7 @@ def test_a_season_with_no_standings_keeps_its_race_points():
             "standings": [_standing(2025, 24, 150.5)],
         }
     )
-    stats, seasons = _compute_career_stats(db, ANT)
+    stats, seasons = _compute_career_stats(db, ANT, "antonelli")
     assert [(s.season, s.points) for s in seasons] == [(2024, 16.0), (2025, 150.5)]
     assert stats.points == 166.5
 
@@ -124,7 +124,7 @@ def test_results_after_the_latest_standings_add_their_points():
             "standings": [_standing(2026, 1, 25), _standing(2026, 2, 51)],
         }
     )
-    stats, seasons = _compute_career_stats(db, ANT)
+    stats, seasons = _compute_career_stats(db, ANT, "antonelli")
     assert seasons[0].points == 66.0
     assert stats.points == 66.0
 
@@ -139,7 +139,7 @@ def test_another_drivers_standings_never_count():
             ],
         }
     )
-    stats, _ = _compute_career_stats(db, ANT)
+    stats, _ = _compute_career_stats(db, ANT, "antonelli")
     assert stats.points == 25.0
 
 
@@ -151,7 +151,7 @@ def test_a_standings_season_with_no_race_results_adds_no_season():
             "standings": [_standing(2026, 1, 25), _standing(2019, 21, 99)],
         }
     )
-    stats, seasons = _compute_career_stats(db, ANT)
+    stats, seasons = _compute_career_stats(db, ANT, "antonelli")
     assert [s.season for s in seasons] == [2026]
     assert stats.points == 25.0
 
@@ -163,7 +163,7 @@ def test_a_result_with_no_season_keeps_its_points_in_the_career_total():
             "standings": [_standing(2026, 1, 33)],
         }
     )
-    stats, seasons = _compute_career_stats(db, ANT)
+    stats, seasons = _compute_career_stats(db, ANT, "antonelli")
     assert [(s.season, s.points) for s in seasons] == [(2026, 33.0)]
     assert stats.points == 37.0
     assert stats.races == 2
@@ -179,7 +179,7 @@ def test_a_standings_row_missing_its_points_is_skipped():
             ],
         }
     )
-    _, seasons = _compute_career_stats(db, ANT)
+    _, seasons = _compute_career_stats(db, ANT, "antonelli")
     assert seasons[0].points == 25.0
 
 
@@ -199,5 +199,22 @@ def test_a_title_needs_the_lead_at_the_seasons_latest_round_from_any_driver():
             ],
         }
     )
-    stats, _ = _compute_career_stats(db, ANT)
+    stats, _ = _compute_career_stats(db, ANT, "antonelli")
     assert stats.championships == 1
+
+
+def test_poles_are_the_races_he_started_first() -> None:
+    first, sixth, pit_lane = (_result(2026, 0, 5, rnd) for rnd in (1, 2, 3))
+    first["grid"], sixth["grid"], pit_lane["grid"] = 1, 6, 0
+    db = _db(
+        {
+            "race_results": [first, sixth, pit_lane],
+            # Fastest in qualifying twice: once he had a penalty and started sixth
+            "qualifying_results": [
+                {"driver_id": ANT, "position": 1},
+                {"driver_id": ANT, "position": 1},
+            ],
+        }
+    )
+    stats, _ = _compute_career_stats(db, ANT, "antonelli")
+    assert stats.poles == 1

@@ -169,6 +169,8 @@ def test_a_driver_page_gives_the_season_and_the_last_results(
     assert "- **Points (including sprints):** 43\n" in doc
     assert "- **Wins:** 1\n" in doc
     assert "- **Races Entered:** 2\n" in doc
+    # He started the finale first
+    assert "- **Pole Positions:** 2\n" in doc
 
 
 def test_a_team_page_gives_its_position_after_the_last_round(

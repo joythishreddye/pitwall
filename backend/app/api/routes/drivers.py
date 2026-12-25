@@ -11,6 +11,7 @@ from supabase import Client
 
 from app.briefing.title import Standing, points_left, title_decided
 from app.db.supabase import fetch_all, get_supabase
+from app.poles import has_pole
 from app.race_days import local_date
 from app.schedule import RoundSchedule, load_schedule
 
@@ -276,18 +277,19 @@ def _season_won(
 
 
 def _compute_career_stats(
-    db: Client, driver_id: int
+    db: Client, driver_id: int, driver_ref: str
 ) -> tuple[CareerStats, list[SeasonStat]]:
     """Aggregate career stats and per-season breakdown for a driver.
 
     Fetches race_results once (with the race's season and round) for races,
-    wins and podiums, and the driver's standings rows for each season's points
-    (sprints included). Returns career totals and a chronological per-season
-    summary.
+    wins, podiums and poles (app/poles.py), and the driver's standings rows for
+    each season's points (sprints included). Returns career totals and a
+    chronological per-season summary.
 
     Args:
-        db:        Supabase client.
-        driver_id: Primary key of the driver.
+        db:         Supabase client.
+        driver_id:  Primary key of the driver.
+        driver_ref: The driver's ref, for the one pole that isn't on the grid.
 
     Returns:
         Tuple of (CareerStats, list[SeasonStat]) sorted by season ascending.
@@ -295,7 +297,7 @@ def _compute_career_stats(
     # Single query — join races to get season for per-season breakdown
     results = (
         db.table("race_results")
-        .select("position, points, races(season, round)")
+        .select("position, points, grid, races(season, round)")
         .eq("driver_id", driver_id)
         .execute()
     )
@@ -304,6 +306,7 @@ def _compute_career_stats(
     total_races = 0
     wins = 0
     podiums = 0
+    poles = 0
 
     # Per-season accumulators: {season: {points, wins, races}}
     season_agg: dict[int, dict[str, float | int]] = {}
@@ -311,9 +314,12 @@ def _compute_career_stats(
     for r in rows:
         pos = r.get("position")
         pts = float(r["points"]) if r.get("points") is not None else 0.0
-        season = (r.get("races") or {}).get("season")
+        race = r.get("races") or {}
+        season = race.get("season")
 
         total_races += 1
+        if has_pole(driver_ref, r.get("grid"), season, race.get("round")):
+            poles += 1
         if pos == 1:
             wins += 1
         if pos in (1, 2, 3):
@@ -377,16 +383,6 @@ def _compute_career_stats(
         )
         for s, d in sorted(season_agg.items())
     ]
-
-    # Poles come from qualifying_results where position = 1
-    poles_result = (
-        db.table("qualifying_results")
-        .select("id", count="exact")
-        .eq("driver_id", driver_id)
-        .eq("position", 1)
-        .execute()
-    )
-    poles = poles_result.count or 0
 
     # Championships: a season he leads after its latest stored round, once
     # that's his title (_season_won). Leading a season still running isn't.
@@ -486,7 +482,9 @@ def get_driver(driver_ref: str, db: DB) -> DriverProfile:
                 nationality=c.get("nationality"),
             )
 
-    career_stats, career_seasons = _compute_career_stats(db, driver_id)
+    career_stats, career_seasons = _compute_career_stats(
+        db, driver_id, driver_row["ref"]
+    )
 
     raw_number = driver_row.get("number")
     return DriverProfile(
