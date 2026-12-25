@@ -76,6 +76,28 @@ test("a start from the pit lane is told as one, with no place on the grid", asyn
   await expect(line(page)).toHaveText("Antonelli started from the pit lane. Gasly started first.");
 });
 
+test("a race of one lap is drawn from the grid to the flag, with no gap to follow", async ({ page }, info) => {
+  // Belgium 2021, stopped for good after a few laps behind the safety car
+  const root = info.project.testDir;
+  const laps = JSON.parse(await readFile(path.join(root, "../public/replays/2021/12.json"), "utf8"));
+  const saved = JSON.parse(await readFile(path.join(root, "fixtures/api/races-186.json"), "utf8"));
+  type Driver = { code: string; last: string; pos: number; grid: number; status: string; laps: number; team: string; teamId: string; raceTime: number };
+  const results = laps.drivers.map((d: Driver, i: number) => ({
+    ...saved.results[0],
+    driver: { ...saved.results[0].driver, id: i, ref: d.code, forename: "", surname: d.last, code: d.code },
+    constructor: { ...saved.results[0].constructor, ref: d.teamId, name: d.team },
+    grid: d.grid, position: d.pos, position_text: `${d.pos}`, laps: d.laps, status: d.status, time_millis: Math.round(d.raceTime * 1000),
+  }));
+  await page.route("**/api/v1/races/186", (route) => route.fulfill({ json: { ...saved, season: 2021, round: 12, name: laps.race, date: laps.date, local_date: laps.date, results } }));
+  await page.goto("/races/186");
+  await expect(headline(page)).toContainText("Verstappen wins from pole.");
+  await expect(line(page)).toHaveText("Only one lap counted, with Russell 1.995 seconds back.");
+  await expect(flag(page)).toHaveAttribute("aria-valuetext", "Lap 1 of 1. Verstappen was 1st.");
+  await flag(page).focus();
+  await page.keyboard.press("Home");
+  await expect(line(page)).toHaveText("Verstappen started first.");
+});
+
 test("a stoppage reads as a red flag and then a restart, and one that ended the race never as a restart", async ({ page }) => {
   // Monza was stopped on lap 3; here it's also stopped for good a lap after the last one that counts
   const file = path.join(test.info().project.testDir, "../public/replays/2026/13.json");
