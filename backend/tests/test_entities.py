@@ -905,7 +905,12 @@ def test_a_race_still_to_come_this_season_keeps_the_calendars_year() -> None:
     january = _year_linker(today=date(2027, 1, 5))
     for question in (
         "When does Abu Dhabi race this season?",
+        "When do they race in Abu Dhabi this season?",
+        "When are the Abu Dhabi sessions this year?",
         "What date is the Abu Dhabi GP this year?",
+        "What's the date of the Abu Dhabi GP this year?",
+        "Which day does Abu Dhabi race this season?",
+        "Will Verstappen win in Abu Dhabi this season?",
     ):
         assert january.link(_intent(), question)["metadata_filter"] == {
             "circuit_ref": "yas_marina",
@@ -913,11 +918,46 @@ def test_a_race_still_to_come_this_season_keeps_the_calendars_year() -> None:
         }, question
 
 
+def test_a_day_already_raced_this_season_is_the_season_just_over() -> None:
+    january = _year_linker(today=date(2027, 1, 5))
+    for question in (
+        "What day was the Abu Dhabi GP this year?",
+        "Which date did Abu Dhabi race on this season?",
+        "When did Verstappen win in Abu Dhabi this season?",
+    ):
+        assert january.link(_intent(), question)["metadata_filter"] == {
+            "circuit_ref": "yas_marina",
+            "season": 2026,
+        }, question
+
+
+def test_the_date_of_a_race_without_a_year_is_the_latest_ones() -> None:
+    # The race doc of the latest one run holds its date
+    for question in (
+        "What date is the Abu Dhabi GP?",
+        "What's the date of the Abu Dhabi GP?",
+        "Which day is the Abu Dhabi Grand Prix?",
+    ):
+        out = _year_linker().link(_intent(), question)
+        assert out["metadata_filter"] == {
+            "circuit_ref": "yas_marina",
+            "season": 2026,
+        }, question
+        assert out["latest_race"] is True, question
+
+
 def test_this_year_and_last_year_together_stay_two_seasons() -> None:
     question = "Was Abu Dhabi better this year than last year?"
     for today in (TODAY, date(2027, 1, 5)):
-        out = _year_linker(today=today).link(_intent(), question)
-        assert out["metadata_filter"] == {"circuit_ref": "yas_marina"}, today
+        # A season the classifier gave would hide one side of the comparison
+        for guess in ({}, {"season": 2026}, {"season": 2023}):
+            out = _year_linker(today=today).link(
+                _intent({"circuit_ref": "yas_marina", **guess}), question
+            )
+            assert out["metadata_filter"] == {"circuit_ref": "yas_marina"}, (
+                today,
+                guess,
+            )
 
 
 def test_last_year_beats_a_season_the_classifier_guessed() -> None:

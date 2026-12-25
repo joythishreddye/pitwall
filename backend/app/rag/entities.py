@@ -51,7 +51,7 @@ question means without writing them:
   year" and "this season" today's (``today``, UTC), or the newest season with a
   race doc while the new year has none: in January, "who won the title this
   season?" is about the one that just ended. A question about something still
-  to come keeps today's year;
+  to come keeps today's year, and one that names both means two seasons;
 * either beats a season the classifier gave, which can only be a guess, and
   names the circuit's profile for a slot, as a year read from the question
   does;
@@ -242,10 +242,16 @@ _HISTORY = re.compile(
 # doc yet: "the latest one run" would be last year's. In normalized text
 # ("who's" reads "who s"); a past-tense "who was on pole" stays the latest.
 _UPCOMING = re.compile(
-    r"\b(?:when (?:is|s|does|will)|what time (?:is|s|does|will)"
-    r"|(?:what|which) (?:date|day) (?:is|s|does|will)|will|going to"
+    r"\b(?:when (?:is|s|does|will)|what time (?:is|s|does|will)|will|going to"
     r"|the next|next (?:year|season|week|weekend)|upcoming|this weekend"
     r"|tomorrow|tonight|starts|start time|(?:is|s|be) on pole)\b"
+)
+# More ways to ask for a day still to come. They only settle which season "this
+# season" is in the winter: without those words, "what date is the Abu Dhabi
+# GP?" stays about the latest one run, whose race doc has its date.
+_DAY_TO_COME = re.compile(
+    r"\b(?:when (?:do|are)|(?:what|which) (?:date|day) (?:is|s|do|does|are|will)"
+    r"|what (?:is|s) the date)\b"
 )
 # A question about a season's titles or table, in normalized text
 _TITLE_WORDS = re.compile(
@@ -474,6 +480,10 @@ class EntityLinker:
             # classifier gave is a guess (2023, for Abu Dhabi): the circuit's
             # races and the race calendar answer it
             season = None
+        elif len(question_years) > 1 and not stated_years:
+            # "This year" beside "last year" is two seasons: a single one the
+            # classifier gave is a guess, and would hide one of them
+            season = None
         # The question's own years, else the season chosen so far: a season
         # the classifier guessed for "last year" (say 2017) mustn't drop the
         # circuit that year names
@@ -533,7 +543,8 @@ class EntityLinker:
         they're two seasons, so "last" is then the one before "this"."""
         this_year = self.today().year
         newest = max(self.latest_races.values(), default=this_year)
-        this_season = this_year if _UPCOMING.search(padded) else min(this_year, newest)
+        to_come = _UPCOMING.search(padded) or _DAY_TO_COME.search(padded)
+        this_season = this_year if to_come else min(this_year, newest)
         words = set(_RELATIVE_YEAR.findall(padded))
         this, last = words & {"this", "current"}, words & {"last", "previous"}
         if this and last:
