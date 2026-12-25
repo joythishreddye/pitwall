@@ -407,7 +407,7 @@ function labelRoom({ lines }: LabelBox, r: number, off: number): { low: number; 
 /**
  * Where the label starts, down from the lens's middle: over the track's lower part, as the mockup has it, and higher
  * when a line would run past the lens there (a long name in a small window, or a label kept off the window's side), or
- * when the lens sits `under` its track's middle (kept below the top bar's words): the label stays with the track.
+ * when the lens is drawn `under` its own place (kept below the top bar's words): the label stays with the track.
  */
 export function labelTop(label: LabelBox, r: number, off = 0, under = 0): number {
   const { low, high } = labelRoom(label, r, off);
@@ -457,13 +457,12 @@ export interface BarWords {
 }
 
 /**
- * The highest the lens's middle goes at `x`: level with the top row's tracks (`row`), however far up the mouse is. By
- * the wordmark or the links it stops lower, where its ring (`reach` from its middle) just clears them, and going along
- * it slides round their corners.
+ * The highest the lens's middle can be at `x` with its ring (`reach` from its middle) clear of the wordmark and the
+ * links: right under them their foot and the ring's reach, less round their corners, and no limit away from them.
  */
-export function lensCeiling(row: number, bar: BarWords, x: number, reach: number): number {
+export function lensCeiling(bar: BarWords, x: number, reach: number): number {
   const aside = Math.max(0, Math.min(x - bar.logo, bar.links - x));
-  return aside < reach ? Math.max(row, bar.foot + Math.sqrt(reach * reach - aside * aside)) : row;
+  return aside < reach ? bar.foot + Math.sqrt(reach * reach - aside * aside) : -Infinity;
 }
 
 /**

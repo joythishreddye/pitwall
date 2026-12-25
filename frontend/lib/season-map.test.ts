@@ -545,27 +545,24 @@ describe("labelTop and lensMargin", () => {
     }
   });
 
-  it("keeps the lens's ring off the top bar's words, and level with the top row where there are none", () => {
-    // The wordmark's box ends at 155 and the links' starts at 1083, both 57px down; the top row's highest track is at 166
+  it("keeps the lens's ring off the top bar's words, with no limit away from them", () => {
+    // The wordmark's box ends at 155 and the links' starts at 1083, both 57px down
     const bar = { logo: 155, links: 1083, foot: 57 };
     const reach = 126;
-    const at = (x: number) => lensCeiling(166, bar, x, reach);
-    expect(at(620)).toBe(166);
+    const at = (x: number) => lensCeiling(bar, x, reach);
+    expect(at(620)).toBe(-Infinity);
     // Right under them, its ring touches their foot
     expect(at(90)).toBe(57 + reach);
     expect(at(1240)).toBe(57 + reach);
+    // The top row's highest track: as high as the lens goes
+    const drawn = (x: number) => Math.max(166, at(x));
     for (let x = 0; x <= 1440; x += 3) {
       // How far the lens's middle is from each box, which runs to the window's side
-      const gap = (aside: number) => Math.hypot(Math.max(0, aside), at(x) - bar.foot);
+      const gap = (aside: number) => Math.hypot(Math.max(0, aside), drawn(x) - bar.foot);
       expect(Math.min(gap(x - bar.logo), gap(bar.links - x)), `at ${x}`).toBeGreaterThanOrEqual(reach - 1e-9);
-      // Going along, it slides round their corners: no step
-      expect(Math.abs(at(x + 1) - at(x)), `a step at ${x}`).toBeLessThan(2);
+      // Going along the top row, it slides round their corners: no step
+      expect(Math.abs(drawn(x + 1) - drawn(x)), `a step at ${x}`).toBeLessThan(2);
     }
-  });
-
-  it("leaves the lens on its track in a window whose top row is already clear of the bar", () => {
-    const bar = { logo: 155, links: 2203, foot: 57 };
-    for (const x of [90, 1280, 2400]) expect(lensCeiling(259, bar, x, 175)).toBe(259);
   });
 
   it("gives an answer even for a lens too small for the label", () => {

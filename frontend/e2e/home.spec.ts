@@ -937,12 +937,18 @@ test.describe("with motion", () => {
     expect((await lens(page)).named).toBe(23);
   });
 
-  // This width's own window, then at 1440 a big laptop's, where the lens reaches furthest over the top row, and a short one
-  for (const size of [null, { width: 1910, height: 950 }, { width: 1280, height: 640 }]) {
+  // This width's own window, then a big laptop's, where the lens reaches furthest over the top row, and two short ones,
+  // the tablet's with rows so low that a lens kept under the words is nearer the next row's tracks
+  for (const [from, size] of [
+    [null, null],
+    [1440, { width: 1910, height: 950 }],
+    [1440, { width: 1280, height: 640 }],
+    [768, { width: 768, height: 640 }],
+  ] as const) {
     test(`the lens never covers the top bar's words, on the tracks under them or with the mouse on its way to one${size ? `, at ${size.width}x${size.height}` : ""}`, async ({
       page,
     }) => {
-      if (phone(page) || (size && page.viewportSize()?.width !== 1440)) return;
+      if (phone(page) || (from && page.viewportSize()?.width !== from)) return;
       await openPaused(page, OFF_SEASON);
       if (size) await resize(page, size);
       await wait(page, 2500);
@@ -970,15 +976,15 @@ test.describe("with motion", () => {
         expect(foot - y, `round ${round}'s label, down from its track`).toBeLessThan(usual + 8);
       }
       // From the middle of the map to the wordmark and to a link, a frame at a time
-      const from = tracks[Math.floor(tracks.length / 2)];
+      const mid = tracks[Math.floor(tracks.length / 2)];
       for (const name of ["PitWall home", "Standings", "Academy"]) {
         const b = await page.locator("header").getByRole("link", { name }).boundingBox();
         if (!b) throw new Error(`no ${name} in the top bar`);
-        await page.mouse.move(from.x, from.y);
+        await page.mouse.move(mid.x, mid.y);
         await wait(page, 800);
         for (let i = 1; i <= 10; i++) {
           const part = i / 10;
-          await page.mouse.move(from.x + (b.x + b.width / 2 - from.x) * part, from.y + (b.y + b.height / 2 - from.y) * part);
+          await page.mouse.move(mid.x + (b.x + b.width / 2 - mid.x) * part, mid.y + (b.y + b.height / 2 - mid.y) * part);
           await page.clock.runFor(48);
           await check(`${i} of 10 steps to ${name}`);
         }
@@ -988,6 +994,49 @@ test.describe("with motion", () => {
       expect(covered).toEqual([]);
     });
   }
+
+  test("a lens shrinking to a smaller window's size stays off the top bar's words too", async ({ page }) => {
+    if (page.viewportSize()?.width !== 1440) return;
+    await openPaused(page, OFF_SEASON);
+    await resize(page, { width: 1910, height: 950 });
+    await track(page, 1).focus();
+    await wait(page, 2500);
+    const big = (await lens(page)).r;
+    await resize(page, { width: 1280, height: 640 });
+    const covered: string[] = [];
+    for (let i = 1; i <= 25; i++) {
+      await page.clock.runFor(32);
+      const what = await overTheBar(page);
+      if (what) covered.push(`${i * 2} frames on: ${what}`);
+    }
+    expect(covered).toEqual([]);
+    expect((await lens(page)).r).toBeLessThan(big - 40);
+  });
+
+  test("a click between two of the top row's tracks asks about the one the lens names, however high up the mouse is", async ({
+    page,
+  }) => {
+    if (phone(page)) return;
+    await openPaused(page, OFF_SEASON, { run: true });
+    await wait(page, 2500);
+    const tracks = await spots(page);
+    const row = tracks.filter((t) => Math.abs(t.y - tracks[0].y) < 40);
+    // The two neighbours furthest apart in height, where the mouse's own height would tell most
+    const pairs = row.slice(1).map((t, i) => [row[i], t]);
+    const [a, b] = pairs.sort((p, q) => Math.abs(q[0].y - q[1].y) - Math.abs(p[0].y - p[1].y))[0];
+    const top = Math.min(...row.map((t) => t.y));
+    for (const off of [-5, -2, 2, 5]) {
+      const [x, y] = [(a.x + b.x) / 2 + off, top - 45];
+      await page.mouse.move(x, y);
+      await wait(page, 1000);
+      const { named, shown } = await lens(page);
+      expect(shown).toBe(true);
+      await page.mouse.click(x, y);
+      await wait(page, 1000);
+      expect((await lens(page)).named, `${off}px from the middle`).toBe(named);
+      await hide(page).click();
+    }
+  });
 
   test("over the top bar's links the lens stays where it was; between them and the wordmark it goes with the mouse along the top row", async ({
     page,

@@ -101,7 +101,8 @@ test("home, asking", async ({ page }, info) => {
   await page.waitForTimeout(1200);
   await shot("7-under-the-links");
   await page.getByRole("link", { name: "Races", exact: true }).hover();
-  await page.waitForTimeout(1200);
+  // After a race the lens goes back to it a second later
+  await page.waitForTimeout(600);
   await shot("8-on-a-link");
   await page.mouse.move(row[0].x, row[0].y, { steps: 20 });
   await page.waitForTimeout(1200);

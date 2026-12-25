@@ -77,6 +77,8 @@ interface Drawing {
   geo: Geometry;
   height: number;
   r: number;
+  /** The highest track's middle: on a laptop the lens goes no higher, however far up the mouse is. */
+  highest: number;
   order: number[];
   cells: Cell[];
   boxes: Box[];
@@ -442,7 +444,8 @@ export const SeasonMap = memo(function SeasonMap({
     const order = geo.phone ? phoneOrder(tracks.length, parked) : tracks.map((_, i) => i);
     const boxes = measureBoxes(order.map((i) => tracks[i]));
     const { cells, r, height } = geo.phone ? phoneLayout(boxes, geo.width) : laptopLayout(boxes, geo);
-    return { geo, height, r, order, cells, boxes, ...lineWeights(medianScale(cells)) };
+    const highest = Math.min(...cells.map((c) => c.y));
+    return { geo, height, r, highest, order, cells, boxes, ...lineWeights(medianScale(cells)) };
   }, [geo, tracks, parked]);
 
   const start = startIndex(tracks);
@@ -461,9 +464,8 @@ export const SeasonMap = memo(function SeasonMap({
     const ring = rim.current;
     const label = tag.current;
     if (!drawing || !el || !dark || !ring || !label) return;
-    const { cells, order, r: R } = drawing;
+    const { cells, order, r: R, highest } = drawing;
     const { phone, width } = drawing.geo;
-    const topRow = Math.min(...cells.map((c) => c.y));
     const still = prefersStill();
     const st = lens.current;
     const home = phone ? 0 : (parked ?? start);
@@ -558,15 +560,15 @@ export const SeasonMap = memo(function SeasonMap({
       const pace = still ? 1 : phone ? FOLLOW_PHONE : FOLLOW;
       // By the window's side it stops where the label of the track it's going to still fits inside it
       st.x += (besideWindow(cells, margins, { x: st.tx, y: st.ty }, width) - st.x) * pace;
-      // It goes no higher than the top row, and never over the top bar's words
-      const ceiling = phone ? -Infinity : lensCeiling(topRow, drawing.geo, st.x, R + RING);
-      st.y = Math.max(ceiling, st.y + (st.ty - st.y) * pace);
-      const cell = nearestIndex(cells, st.x, st.y);
-      const near = order[cell];
+      st.y += (st.ty - st.y) * pace;
+      if (!phone) st.y = Math.max(st.y, highest);
+      const near = order[nearestIndex(cells, st.x, st.y)];
       st.r += ((t >= st.openAt ? R : 0) - st.r) * (still ? 1 : GROW);
 
+      // Never over the top bar's words: it's drawn under them, still on the track it's on
+      const low = phone ? st.y : Math.max(st.y, lensCeiling(drawing.geo, st.x, Math.max(R, st.r) + RING));
       const x = st.x.toFixed(1);
-      const y = st.y.toFixed(1);
+      const y = low.toFixed(1);
       dark.style.clipPath = `circle(${st.r.toFixed(1)}px at ${x}px ${y}px)`;
       ring.style.width = ring.style.height = `${((st.r + RING) * 2).toFixed(1)}px`;
       ring.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
@@ -576,9 +578,8 @@ export const SeasonMap = memo(function SeasonMap({
       const box = boxes[near];
       const aside = Math.max(0, ...box.lines.map((line) => line.half)) + LABEL_EDGE;
       const middle = Math.max(aside, Math.min(st.x, width - aside));
-      // Kept under those words the lens sits low on its track; its label stays with the track, clear of the next row
-      const under = Math.max(0, 2 * ceiling - cells[cell].y - st.y);
-      const top = st.y + labelTop(box, st.r, Math.abs(middle - st.x), under);
+      // Its label stays with the track, clear of the next row
+      const top = low + labelTop(box, st.r, Math.abs(middle - st.x), low - st.y);
       label.style.transform = `translate(${middle.toFixed(1)}px, ${top.toFixed(1)}px) translate(-50%, 0)`;
       // Past the tracks the lens is empty
       label.style.opacity = st.r > R * 0.8 && onTracks(cells, st.x, st.y) ? "1" : "0";
@@ -629,7 +630,8 @@ export const SeasonMap = memo(function SeasonMap({
     const box = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - box.left;
     const y = e.clientY - box.top;
-    const near = nearestIndex(drawing.cells, x, y);
+    // The track the lens names there: over the top row it's level with it
+    const near = nearestIndex(drawing.cells, x, drawing.geo.phone ? y : Math.max(y, drawing.highest));
     if (!onTracks(drawing.cells, x, y)) {
       // Past the tracks: nothing to ask, and a picked track lets go
       const st = lens.current;

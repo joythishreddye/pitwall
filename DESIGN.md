@@ -138,9 +138,9 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
   after-race phone board go up to 12px in the build.)
 - **No LIVE label or pulsing live dot outside a session.** "LIVE" means an F1 session is running now, from the session
   times (the LIVE nav item is a link to the Live page, not a status label). Outside one, show the next session or
-  nothing. The homepage's race week goes by its briefing, which holds until its `validUntil`: from then until a newer
-  one arrives, the headline says "Abu Dhabi: checking for the latest." and the lens "Checking for the latest…", from
-  the first paint too.
+  nothing. The homepage's race week goes by its briefing, which holds until its `validUntil`: past it with no newer
+  one, a race under way or a result coming in reads "Abu Dhabi: checking for the latest." (in the lens "Checking for
+  the latest…"), from the first paint too. Before the race its day and the countdown stay.
 - **No text still fading in or counting up 400ms after it appears.** Entrances (stagger included) finish within
   300ms; counters show the value on load and animate only when the value changes (150ms). The UI check reads
   contrast 400ms after load, and half-faded text fails it. (Lines may take longer to draw: a chart's, and the
