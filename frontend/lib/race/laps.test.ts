@@ -321,9 +321,10 @@ describe("the 2026 files", () => {
   });
 
   it("tells one stoppage once when the line split most cars' wait in two", () => {
-    const whole = [..."ABCD"].map((code, i) => car(code, i + 1, [90 + i, 1900, 120, 90]));
-    const split = [..."EFGHIJ"].map((code, i) => car(code, i + 5, [95 + i, 900, 1120, 92]));
-    expect(raceLaps(replay(4, [...whole, ...split])).pauses.map((p) => p.inferred)).toEqual([2]);
+    for (const wholes of [4, 1]) {
+      const cars = [..."ABCDEFGHIJ"].map((code, i) => car(code, i + 1, i < wholes ? [90 + i, 1900, 120, 90] : [95 + i, 900, 1120, 92]));
+      expect(raceLaps(replay(4, cars)).pauses.map((p) => p.inferred)).toEqual([2]);
+    }
   });
 
   it("tells two stoppages apart when one car in ten waited through both", () => {

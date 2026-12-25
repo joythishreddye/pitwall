@@ -720,12 +720,14 @@ def test_a_stoppage_shows_when_the_line_split_the_winners_wait_in_two() -> None:
     assert race.red_flag == [(1, 3)]
 
 
-def test_one_stoppage_is_told_once_when_the_line_split_most_cars_wait() -> None:
-    cars = [_car("AAA", 1, [90.0, 1900.0, 120.0, 90.0])]
-    for i, code in enumerate("BCD", start=2):
-        cars.append(_car(code * 3, i, [89.0 + i, 1900.0, 120.0, 90.0]))
-    for i, code in enumerate("EFGHIJ", start=5):
-        cars.append(_car(code * 3, i, [90.0 + i, 900.0, 1120.0, 92.0]))
+@pytest.mark.parametrize("whole", [4, 1])
+def test_one_stoppage_is_told_once_when_the_line_split_most_cars_wait(
+    whole: int,
+) -> None:
+    cars = []
+    for i, code in enumerate("ABCDEFGHIJ", start=1):
+        rest = [1900.0, 120.0, 90.0] if i <= whole else [900.0, 1120.0, 92.0]
+        cars.append(_car(code * 3, i, [(89.0 if i <= whole else 95.0) + i, *rest]))
     assert digest(_race(cars)).red_flag == [(1, 3)]
 
 

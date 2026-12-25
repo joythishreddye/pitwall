@@ -150,11 +150,12 @@ const median = (v: number[]) => {
 };
 
 /** One lap of one car: when it began and ended, in seconds from lights out, and the car's stops */
-type Lap = { lap: number; start: number; end: number; stops: Stop[] };
+type Lap = { lap: number; start: number; end: number; stops: Stop[]; before?: Lap };
 
 const lapsOf = (d: ReplayDriver): Lap[] => {
   let at = 0;
-  return d.laptimes.map((t, i) => ({ lap: i + 1, start: at, end: (at += t), stops: d.stops }));
+  let before: Lap | undefined;
+  return d.laptimes.map((t, i) => (before = { lap: i + 1, start: at, end: (at += t), stops: d.stops, before }));
 };
 
 /** The laps the cars were on at a moment of the race. */
@@ -178,8 +179,11 @@ function stoodStill(replay: Replay): Pause[] {
     if (now >= winner[winner.length - 1].end) return [];
     const running = runningAt(runs, now);
     const waiting = running.filter(long);
-    // Laps told of already make it the same stoppage, seen from another car: one car's lap can touch two of them
-    if (waiting.length < NEARLY_ALL * running.length || 10 * waiting.filter((y) => told.has(y)).length > waiting.length) return [];
+    if (waiting.length < NEARLY_ALL * running.length) return [];
+    // The same stoppage, seen from another car: some car's lap was told of already, and so was most cars', or the lap
+    // before it, since the line can split a wait. After a lap raced in between, it's another stoppage
+    const on = waiting.filter((y) => told.has(y) || (y.before && told.has(y.before)));
+    if (waiting.some((y) => told.has(y)) && 2 * on.length > waiting.length) return [];
     waiting.forEach((y) => told.add(y));
     const lap = Math.max(...waiting.map((y) => y.lap)); // the leader's
     const stood = waiting.map((y) => Math.max(...y.stops.map((s) => (Math.abs(s.lap - y.lap) <= 1 ? (s.dur ?? 0) : 0)))).filter((s) => s > RED_STOP_S);
