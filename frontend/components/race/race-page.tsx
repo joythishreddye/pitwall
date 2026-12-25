@@ -2,14 +2,13 @@
 
 import { useLayoutEffect, useMemo, useRef } from "react";
 import Link from "next/link";
-import { RefreshCw } from "lucide-react";
 import { ApiError } from "@/lib/api-client";
 import { raceDay } from "@/lib/format";
-import { useCountdown, raceStart, type Countdown } from "@/lib/hooks/use-countdown";
+import { useCountdown } from "@/lib/hooks/use-countdown";
 import { useRaceDetail } from "@/lib/hooks/use-races";
 import { useReplay } from "@/lib/hooks/use-replay";
 import { isRaceId } from "@/lib/race-id";
-import { formatDay } from "@/lib/race/day";
+import { clock, formatDay, told } from "@/lib/race/day";
 import { resultOf } from "@/lib/race/result";
 import type { RaceDetail } from "@/lib/schemas/races";
 import { CarSymbols } from "./cars";
@@ -17,6 +16,7 @@ import { Fold, LOWER } from "./fold";
 import { RaceAsk } from "./race-ask";
 import { RaceView } from "./race-view";
 import { Star } from "./star";
+import { TryAgain } from "./try-again";
 import { useEngineer } from "./use-engineer";
 import { Words } from "./words";
 
@@ -133,35 +133,6 @@ function NotRun({ race }: { race: RaceDetail }) {
         <RaceAsk {...box} />
       </div>
     </Fold>
-  );
-}
-
-/** "3 days and 4 hours", then "4 hours and 12 minutes", then "12 minutes". */
-function told({ days, hours, minutes }: Countdown): string {
-  const n = (v: number, what: string) => `${v} ${what}${v === 1 ? "" : "s"}`;
-  if (days) return hours ? `${n(days, "day")} and ${n(hours, "hour")}` : n(days, "day");
-  if (hours) return minutes ? `${n(hours, "hour")} and ${n(minutes, "minute")}` : n(hours, "hour");
-  return minutes ? n(minutes, "minute") : "less than a minute";
-}
-
-/** "Sunday at 5:00 AM", on the reader's clock. */
-function clock(date: string, time: string): string {
-  const start = new Date(raceStart(date, time));
-  const day = start.toLocaleDateString("en", { weekday: "long" });
-  return `${day} at ${start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
-}
-
-function TryAgain({ busy, onClick }: { busy: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-disabled={busy}
-      className="mt-1 inline-flex min-h-11 cursor-pointer items-center gap-2.5 text-[16px] font-semibold underline decoration-map-line underline-offset-4 hover:decoration-map-ink"
-    >
-      <RefreshCw className={busy ? "size-[18px] animate-spin" : "size-[18px]"} strokeWidth={2} aria-hidden="true" />
-      {busy ? "Trying again…" : "Try again"}
-    </button>
   );
 }
 

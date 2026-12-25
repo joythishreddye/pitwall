@@ -213,8 +213,8 @@ test.describe("with motion", () => {
 });
 
 for (const [from, list, link] of [
-  ["the races page", "/races", "/races/186"],
-  ["a driver's page", "/drivers/antonelli", "/races/186"],
+  ["the races page", "/races", '#list a[href="/races/186"]'],
+  ["a driver's page", "/drivers/antonelli", 'a[href="/races/186"]'],
 ] as const)
   test(`a race opened from ${from} starts at the top, on its flag`, async ({ page }) => {
     // The API takes its time, as it does on the site: the page is short until it answers
@@ -223,7 +223,7 @@ for (const [from, list, link] of [
       await route.fallback();
     });
     await page.goto(list);
-    const race = page.locator(`a[href="${link}"]`).first();
+    const race = page.locator(link).first();
     await race.scrollIntoViewIfNeeded();
     // Far enough down that staying there would show the full result
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);

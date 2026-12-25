@@ -1,2 +1,2 @@
-export { RaceCard } from "./RaceCard";
-export { RacesList } from "./RacesList";
+export { CarSymbol } from "./car";
+export { RacesPage, RacesWaiting } from "./races-page";

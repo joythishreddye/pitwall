@@ -4,7 +4,7 @@ import { expect, test, type Route } from "@playwright/test";
 
 // The message a page shows when its data doesn't load is readable: small red text is f1-red-text (#FF5C5C, 6.33:1
 // on the page's background), never the brand red #DC0000 (3.69:1). Before, the shared error message
-// on Standings, Races and Drivers used the brand red at 14 px. And a season picked with no connection shows that error,
+// on Standings and Drivers used the brand red at 14 px (the Races page says it in its headline: races.spec.ts). And a season picked with no connection shows that error,
 // where Drivers showed "NO DRIVERS MATCH FILTER" and Standings an empty table under "Loading...", and loads once the
 // connection is back; a season already loaded keeps its list offline. And a season list that failed to load is tried
 // again when the picker is opened.
@@ -32,7 +32,6 @@ test.afterEach(() => {
 
 const PAGES = [
   { path: "/standings", message: "Failed to load standings data" },
-  { path: "/races", message: "Failed to load race calendar" },
   { path: "/drivers", message: "Failed to load drivers" },
 ];
 
@@ -49,8 +48,8 @@ for (const { path, message } of PAGES) {
 
 // Picked offline, 2025 fails as a dropped connection does; back online, the page loads it by itself, with no Retry
 // tap. 2025's calls are answered from the saved 2026 data, since only the load's path is under test; the test answers
-// them itself, so the reload doesn't depend on when the browser's network comes back. The Races page isn't here: it
-// changes season through its address, so offline that step is Next's navigation, not this load.
+// them itself, so the reload doesn't depend on when the browser's network comes back. The Races page has its own
+// (races.spec.ts).
 const OFFLINE_PAGES = [
   { path: "/standings", message: "Failed to load standings data", loaded: /^Round \d+ · 2025 season$/ },
   { path: "/drivers", message: "Failed to load drivers", loaded: /DRIVERS \/\/ 2025 CHAMPIONSHIP$/ },
