@@ -15,6 +15,7 @@ import pytest
 
 from app.replay.build import DIRECTION, screen_area
 from app.replay.check import outline_problems, replay_problems
+from app.replay.digest import load_race_laps
 from app.schedule import load_schedule
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -44,6 +45,28 @@ def _script():
 @pytest.mark.parametrize("season", sorted(p.name for p in SHIPPED.glob("20*")))
 def test_every_shipped_season_passes_the_check_script(season: str) -> None:
     assert _script().check(str(SHIPPED), int(season)) == []
+
+
+# The races where the source's own numbers disagree: its lap times put a car in another
+# place than it lists, or miss a car's race time by more than a penalty
+UNEXPLAINED: dict[tuple[int, int], dict[str, Any]] = {}
+
+
+def test_every_shipped_lap_makes_the_race_times_and_places() -> None:
+    found = {}
+    for path in sorted(SHIPPED.glob("20*/[0-9][0-9].json")):
+        checks = _json(path)["checks"]
+        left = {k: checks[k] for k in ("placesOff", "unevenLaps") if k in checks}
+        if left:
+            found[int(path.parent.name), int(path.stem)] = left
+    assert found == UNEXPLAINED
+
+
+def test_vettel_leads_the_two_laps_at_austin_in_2022_that_he_led() -> None:
+    # The source wrote Magnussen's lap 35 over his, which gave Hamilton one of them
+    race = load_race_laps(2022, 19)
+    assert race is not None
+    assert ("VET", 39, 40) in [(x.code, x.first, x.last) for x in race.leaders]
 
 
 def test_every_raced_2026_round_has_a_replay_file() -> None:

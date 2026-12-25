@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { replayPath } from "./files";
 import { between, placeAt, raceLaps, type Replay, type ReplayDriver, type ReplayEvent } from "./laps";
 
-const file = (round: number) =>
-  JSON.parse(readFileSync(new URL(`../../public/replays/2026/${String(round).padStart(2, "0")}.json`, import.meta.url), "utf8")) as Replay;
+const file = (round: number, season = 2026) =>
+  JSON.parse(readFileSync(new URL(`../../public/replays/${season}/${String(round).padStart(2, "0")}.json`, import.meta.url), "utf8")) as Replay;
 
 /** A car that starts and finishes `pos`, unless told otherwise, on one set of hard tyres. */
 function car(code: string, pos: number, laptimes: number[], more: Partial<ReplayDriver> = {}): ReplayDriver {
@@ -43,6 +43,11 @@ describe("raceLaps", () => {
     const race = raceLaps(replay(3, [car("A", 1, [90.2, 90.1, 90]), car("B", 2, [90.1, 90.2, 91])]));
     expect(race.leaders.slice(1)).toEqual(["B", "B", "A"]);
     expect(race.by.A.places.slice(1)).toEqual([2, 2, 1]);
+  });
+
+  it("has Vettel lead the two laps at Austin in 2022 that he led", () => {
+    const { leaders } = raceLaps(file(19, 2022));
+    expect(leaders.slice(38, 42)).toEqual(["PER", "VET", "VET", "HAM"]);
   });
 
   it("starts a car from the pit lane behind the grid", () => {
