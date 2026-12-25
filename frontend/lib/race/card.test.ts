@@ -6,7 +6,9 @@ import { RaceCard } from "@/components/race/race-card";
 import { RaceDetailSchema } from "@/lib/schemas/races";
 import nextConfig from "@/next.config";
 import { CARD, HEADLINE, LINE, raceCard, sizeOf } from "./card";
+import { endsStory } from "./ends";
 import { raceLaps, type Replay } from "./laps";
+import { resultOf } from "./result";
 import { storyOf } from "./story";
 
 const monza = RaceDetailSchema.parse(JSON.parse(readFileSync("e2e/fixtures/api/races-186.json", "utf8")));
@@ -127,5 +129,18 @@ describe("every race's picture", () => {
     }
     // One car's race, and the gap between two on a split flag
     expect([...views].sort()).toEqual(["drive", "gap"]);
+  });
+
+  it("draws a race whose laps aren't in yet, from its result", () => {
+    const race = resultOf(monza.results, null)?.race;
+    if (!race) throw new Error("Monza has a result");
+    expect(race.ends).toBe(true);
+    const story = endsStory(race, "none");
+    expect(story.headline).toBe("Antonelli wins from 19th.");
+    expect(heavy(story.headline, HEADLINE.spacing) * sizeOf(story.headline, HEADLINE)).toBeLessThanOrEqual(room);
+    expect(text(story.line) * sizeOf(story.line, LINE), story.line).toBeLessThanOrEqual(room);
+    const drawn = renderToStaticMarkup(createElement(RaceCard, { name: "2026 Italian Grand Prix", race, story, colour: () => "#26F4D2" }));
+    expect(drawn).toContain(story.headline);
+    expect(drawn).not.toMatch(/NaN|undefined|Infinity/);
   });
 });

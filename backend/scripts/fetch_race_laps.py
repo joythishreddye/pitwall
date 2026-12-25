@@ -14,19 +14,22 @@ No keys and no database: GETs only, from Jolpica and OpenF1, slower than their f
 limits (500 an hour and 30 a minute), so a race takes about 3 minutes and a season an
 hour. A file already in the cache isn't asked for again, so a run that was cut off picks
 up where it stopped; --again asks for a round's files afresh, for a result the stewards
-changed, and keeps the file it has when the new answer is shorter. OpenF1 answers nobody
-without an account from 30 minutes before a session until 30 minutes after it: wait,
-then run it again.
+changed, and keeps the file it has when the new answer is shorter. A table a site says
+it doesn't have ("no ... yet") is asked for again by the next run. One run at a time
+fills a cache: a second one stops and says so. OpenF1 answers nobody without an account
+from 30 minutes before a session until 30 minutes after it: wait, then run it again.
 """
 
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import os
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -55,6 +58,24 @@ class Closed(RuntimeError):
     """OpenF1 is shut to everyone without an account while a session runs."""
 
 
+class Busy(RuntimeError):
+    """Another run is filling the same cache."""
+
+
+@contextmanager
+def _only_run(cache: Path) -> Iterator[None]:
+    """The cache to itself. Two runs at once could each find a file missing, and the one
+    with the shorter answer save last; they'd also go past the sites' limits together.
+    The system lets go of the lock when a run ends, however it ends."""
+    cache.mkdir(parents=True, exist_ok=True)
+    with (cache / ".lock").open("w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as e:
+            raise Busy(f"another run is filling {cache}: wait for it to end") from e
+        yield
+
+
 class Source:
     """Both sites' answers, one call at a time, spaced by each one's own gap."""
 
@@ -68,8 +89,8 @@ class Source:
         self._last: dict[str, float] = {}
 
     def get(self, host: str, path: str, params: dict[str, Any]) -> Any:
-        """One GET's JSON, None for a 404. A 429 or a server's error waits and tries
-        again."""
+        """One GET's JSON, None for a table the site says it doesn't have. A 429 or a
+        server's error waits and tries again."""
         url = f"{host}/{path}"
         for attempt in range(1, _ATTEMPTS + 1):
             since = self._clock() - self._last.get(host, float("-inf"))
@@ -82,7 +103,10 @@ class Source:
                 why = type(e).__name__
             else:
                 if response.status_code == 404:
-                    return None
+                    # OpenF1 says "No results found." of a table with no rows; Jolpica
+                    # gives one with a total of 0
+                    empty = host == OPENF1 and "No results found" in response.text
+                    return [] if empty else None
                 if host == OPENF1 and response.status_code == 401:
                     raise Closed("OpenF1 is closed while a session runs: try later")
                 if response.status_code != 429 and response.status_code < 500:
@@ -94,12 +118,13 @@ class Source:
                 self._sleep(_BACKOFF_S * attempt)
         raise RuntimeError(f"{url} kept failing ({why})")
 
-    def openf1(self, table: str, **params: Any) -> list[dict[str, Any]]:
-        return self.get(OPENF1, table, params) or []
+    def openf1(self, table: str, **params: Any) -> list[dict[str, Any]] | None:
+        return self.get(OPENF1, table, params)
 
     def race(self, path: str, key: str) -> dict[str, Any] | None:
-        """Every page of a race's Jolpica table, as one race. A lap's timings can run
-        on to the next page."""
+        """Every page of a race's Jolpica table, as one race: {} when it has no rows,
+        None when Jolpica doesn't have the table. A lap's timings can run on to the
+        next page."""
         race: dict[str, Any] | None = None
         offset = 0
         while True:
@@ -127,7 +152,7 @@ class Source:
                     raise RuntimeError(
                         f"{path} gave {got} of {total} rows: run it again"
                     )
-                return race
+                return race or {}
 
 
 def _join_laps(laps: list[dict[str, Any]], more: list[dict[str, Any]]) -> None:
@@ -153,7 +178,8 @@ def _outline_lap(
     source: Source, session: int, winner: str, laps: list[dict[str, Any]]
 ) -> dict[str, Any] | None:
     """The winner's quickest clean lap as positions, to draw the circuit from: not lap
-    1 nor one out of the pits, and with a next lap to say when it ended."""
+    1 nor one out of the pits, and with a next lap to say when it ended. {} when no lap
+    will do, None when OpenF1 doesn't have the positions."""
     mine = [
         lap
         for lap in laps
@@ -169,7 +195,7 @@ def _outline_lap(
         and not lap.get("is_pit_out_lap")
     ]
     if not clean:
-        return None
+        return {}
     best = min(clean, key=lambda lap: lap["lap_duration"])
     n = best["lap_number"]
     # OpenF1 filters on the time without its zone, and reads "date>" as the parameter
@@ -184,7 +210,7 @@ def _outline_lap(
         },
     )
     if not points:
-        return None
+        return None if points is None else {}
     return {
         "lap_number": n,
         "driver_number": winner,
@@ -220,13 +246,14 @@ def fetch_round(
     def kept(name: str, fetch: Callable[[], Any]) -> Any:
         """A file's content, asked for when it isn't there. An empty or shorter answer
         never replaces a fuller one, and an empty one is kept only once the race is
-        settled: until then the table may be on its way."""
+        settled: until then the table may be on its way. No answer (None) is never
+        kept, so the next run asks again."""
         path = folder / f"{name}.json"
         if again or not path.exists():
             body, held = fetch(), _held(path)
             if held and _rows(body or []) < _rows(held):
                 fuller.append(name)
-            elif body or settled:
+            elif body or (settled and body is not None):
                 _save(path, body)
             elif not path.exists():
                 return body
@@ -234,6 +261,17 @@ def fetch_round(
 
     def said(words: str) -> str:
         return words + (f", with the fuller {', '.join(fuller)} it had" * bool(fuller))
+
+    def lacks(*names: str) -> str:
+        """The tables with nothing in them, and those a later run asks for again."""
+        there = {n: (folder / f"{n}.json").exists() for n in names}
+        never = [n for n in names if there[n] and not _held(folder / f"{n}.json")]
+        later = [n for n in names if not there[n]]
+        return " and ".join(
+            f"no {', '.join(some)}{yet}"
+            for some, yet in ((never, ""), (later, " yet"))
+            if some
+        )
 
     result = kept(
         "jolpica-results", lambda: source.race(f"{season}/{rnd}/results", "Results")
@@ -244,16 +282,17 @@ def fetch_round(
     settled = age.days > _SETTLED_DAYS
     for name, key in (("laps", "Laps"), ("pitstops", "PitStops")):
 
-        def table(name: str = name, key: str = key) -> list[dict[str, Any]]:
+        def table(name: str = name, key: str = key) -> list[dict[str, Any]] | None:
             race = source.race(f"{season}/{rnd}/{name}", key)
-            return [race] if race else []
+            return race if race is None else [race] if race else []
 
         if not kept(f"jolpica-{name}", table) and not settled:
             return said(f"its result, but no {name} yet")
     session = race_session(sessions, result["date"])
+    jolpica = ("jolpica-laps", "jolpica-pitstops")
     if session is None:
         later = "" if season < OPENF1_FROM else ", but no OpenF1 session yet"
-        return said(f"lap times and stops{later}")
+        return said(f"{lacks(*jolpica) or 'lap times and stops'}{later}")
     key = session["session_key"]
     for name in ("laps", "stints", "race_control", "weather"):
         kept(f"openf1-{name}", lambda name=name: source.openf1(name, session_key=key))
@@ -261,17 +300,9 @@ def fetch_round(
     if laps.exists():
         winner = str(result["Results"][0]["number"])
         rows = json.loads(laps.read_text())
-        kept(
-            "openf1-location-lap", lambda: _outline_lap(source, key, winner, rows) or {}
-        )
-    missing = [
-        name
-        for name in ("laps", "stints", "race_control", "weather", "location-lap")
-        if not _held(folder / f"openf1-{name}.json")
-    ]
-    if not missing:
-        return said("all of it")
-    return said(f"no {', '.join(missing)}{'' if settled else ' yet'}")
+        kept("openf1-location-lap", lambda: _outline_lap(source, key, winner, rows))
+    openf1 = ("laps", "stints", "race_control", "weather", "location-lap")
+    return said(lacks(*jolpica, *(f"openf1-{n}" for n in openf1)) or "all of it")
 
 
 def main(
@@ -288,11 +319,14 @@ def main(
     args = parser.parse_args(argv)
 
     cache = args.cache / str(args.season)
-    with client or httpx.Client(timeout=90, follow_redirects=True) as http:
-        source = Source(http, sleep)
-        try:
+    try:
+        with (
+            _only_run(args.cache),
+            client or httpx.Client(timeout=90, follow_redirects=True) as http,
+        ):
+            source = Source(http, sleep)
             sessions = (
-                source.openf1("sessions", year=args.season, session_name="Race")
+                source.openf1("sessions", year=args.season, session_name="Race") or []
                 if args.season >= OPENF1_FROM
                 else []
             )
@@ -313,9 +347,9 @@ def main(
                         source, args.season, rnd, folder, sessions, args.again, today
                     )
                     print(f"{rnd:02d} {race['raceName']}: {has}", flush=True)
-        except Closed as e:
-            print(e)
-            return 1
+    except (Busy, Closed) as e:
+        print(e)
+        return 1
     if unknown := sorted(wanted - {int(r["round"]) for r in races}):
         print(f"{args.season} has no round {', '.join(map(str, unknown))}")
         return 1

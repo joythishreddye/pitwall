@@ -3,6 +3,7 @@ made-up answers: nothing here goes to the network."""
 
 from __future__ import annotations
 
+import fcntl
 import importlib.util
 import json
 from datetime import date
@@ -34,9 +35,9 @@ def _timings(*drivers: str) -> list[dict[str, str]]:
 
 class Sites:
     """Jolpica and OpenF1 with one race on them. ``empty`` tables answer with
-    nothing, a file named in ``short`` gets less than its whole table, ``fail``
-    lists the status of each next answer, and ``paging`` replaces what Jolpica
-    says of its pages."""
+    nothing, the way each site says so, files named in ``gone`` answer 404, a file
+    named in ``short`` gets less than its whole table, ``fail`` lists the status of
+    each next answer, and ``paging`` replaces what Jolpica says of its pages."""
 
     def __init__(
         self,
@@ -44,9 +45,10 @@ class Sites:
         fail: tuple[int, ...] = (),
         short: str = "",
         paging: dict[str, str] | None = None,
+        gone: tuple[str, ...] = (),
     ) -> None:
         self.empty, self.fail = set(empty), list(fail)
-        self.short, self.paging = short, paging or {}
+        self.short, self.paging, self.gone = short, paging or {}, gone
         self.asked: list[str] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -56,9 +58,15 @@ class Sites:
         path, q = request.url.path, request.url.params
         if request.url.host == "api.openf1.org":
             table = path.split("/")[-1]
+            if f"openf1-{table}" in self.gone:
+                return httpx.Response(404, json={"detail": "Not Found"})
             rows = self._openf1(table, q)
+            if not rows:  # what OpenF1 says of a table with no rows (Dec 25, 2026)
+                return httpx.Response(404, json={"detail": "No results found."})
             whole = self.short != f"openf1-{table}"
             return httpx.Response(200, json=rows if whole else rows[:-1])
+        if f"jolpica-{path.rstrip('/').split('/')[-1]}" in self.gone:
+            return httpx.Response(404, json={"detail": "Not found."})
         offset = int(q.get("offset", 0))
         return httpx.Response(200, json=self._jolpica(path, offset))
 
@@ -242,8 +250,54 @@ def test_a_settled_race_says_what_it_never_got(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _run(Sites(empty=("location",)), tmp_path, today=date(2027, 6, 1))
-    assert "01 Made-up GP: no location-lap\n" in capsys.readouterr().out
+    assert "01 Made-up GP: no openf1-location-lap\n" in capsys.readouterr().out
     assert _saved(tmp_path, "openf1-location-lap") == {}
+
+
+@pytest.mark.parametrize(
+    ("name", "table"),
+    [
+        ("jolpica-laps", "jolpica-laps"),
+        ("jolpica-pitstops", "jolpica-pitstops"),
+        ("openf1-weather", "openf1-weather"),
+        ("openf1-location-lap", "openf1-location"),
+    ],
+)
+def test_a_table_a_site_doesnt_have_is_asked_for_again(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], name: str, table: str
+) -> None:
+    # The race is settled, so a table with no rows would be kept empty for good
+    long_after = date(2027, 6, 1)
+    _run(Sites(gone=(table,)), tmp_path, today=long_after)
+    assert f"01 Made-up GP: no {name} yet\n" in capsys.readouterr().out
+    assert not (tmp_path / "2027" / "01" / f"{name}.json").exists()
+    _run(Sites(), tmp_path, today=long_after)
+    assert "01 Made-up GP: all of it\n" in capsys.readouterr().out
+    assert _saved(tmp_path, name)
+
+
+def test_a_race_says_apart_what_it_never_had_and_what_may_come(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sites = Sites(empty=("pitstops", "stints"), gone=("openf1-weather",))
+    _run(sites, tmp_path, today=date(2027, 6, 1))
+    said = "no jolpica-pitstops, openf1-stints and no openf1-weather yet\n"
+    assert f"01 Made-up GP: {said}" in capsys.readouterr().out
+
+
+def test_a_second_run_at_once_stops_and_asks_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sites = Sites()
+    with (tmp_path / ".lock").open("w") as other:
+        fcntl.flock(other, fcntl.LOCK_EX)
+        code, _ = _run(sites, tmp_path)
+    assert code == 1
+    assert "another run is filling" in capsys.readouterr().out
+    assert sites.asked == []
+    assert not (tmp_path / "2027").exists()
+    # Once the other run has ended, whichever way it did, the next one goes on
+    assert _run(sites, tmp_path)[0] == 0
 
 
 def test_nothing_half_written_is_left(tmp_path: Path) -> None:
@@ -269,7 +323,22 @@ def test_a_table_still_empty_is_kept_empty_only_once_the_race_is_settled(
     today = date.fromisoformat(RACE["date"]).replace(day=14 + days)
     said = fetch.fetch_round(source, 2027, 1, tmp_path, [SESSION], today=today)
     assert (tmp_path / "jolpica-pitstops.json").exists() is kept
-    assert said == ("all of it" if kept else "its result, but no pitstops yet")
+    kept_empty = "no jolpica-pitstops"
+    assert said == (kept_empty if kept else "its result, but no pitstops yet")
+
+
+@pytest.mark.parametrize(
+    ("empty", "said"),
+    [((), "lap times and stops"), (("pitstops",), "no jolpica-pitstops")],
+)
+def test_a_season_before_openf1_says_what_jolpica_gave(
+    tmp_path: Path, empty: tuple[str, ...], said: str
+) -> None:
+    client = httpx.Client(transport=httpx.MockTransport(Sites(empty=empty)))
+    source = fetch.Source(client, lambda _: None)
+    long_after = date(2027, 6, 1)
+    has = fetch.fetch_round(source, 2021, 1, tmp_path, [], today=long_after)
+    assert has == said
 
 
 def test_calls_to_a_host_are_spaced_and_a_refusal_waits(tmp_path: Path) -> None:
