@@ -129,10 +129,8 @@ test("the longest reasons a car has no time fit their column at every width", as
   const own = page.viewportSize()!.width;
   for (const width of [own, 360, 761, 901, 1121, 1280]) {
     await page.setViewportSize({ width, height: 900 });
-    // The new width's styles take a frame to arrive
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    const cut = await cutShort(rows(page).locator("[role=cell]:nth-child(2)"));
-    expect.soft(cut, `${width} px`).toEqual([]);
+    // The new width's styles take a few frames to arrive, so this waits for the settled page
+    await expect.poll(() => cutShort(rows(page).locator("[role=cell]:nth-child(2)")), { message: `${width} px`, timeout: 3000 }).toEqual([]);
   }
 });
 
