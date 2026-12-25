@@ -214,13 +214,18 @@ _A_YEAR = r"(?:19[5-9]\d|20[0-9]\d)"
 _YEAR = re.compile(rf"\b({_A_YEAR})\b")
 # "Since 2018" is every year from then on, and so it is with a few words between:
 # "since the start of 2018", "since mid-2018", "since June 2018", "since Hamilton's
-# 2018 win". More words, or a full stop, and the year is another part's own
-_SINCE = re.compile(
-    rf"\bsince\s+(?:(?!{_A_YEAR}\b)[^\s.;:?!]+\s+){{0,5}}?(?:[a-z]+-)?({_A_YEAR})\b",
-    re.IGNORECASE,
+# 2018 win". More words, a comma or a new clause, and the year is another part's own
+_FEW_WORDS = (
+    rf"(?:(?!{_A_YEAR}\b|(?:who|what|which|when|where|how|why|did|do|does|and|but)\b)"
+    r"[^\s.,;:?!]+\s+){0,5}?"
 )
-# "Since last year" is that year and this one, in normalized text
-_SINCE_LAST = re.compile(r"\bsince (?:\w+ ){0,5}?(?:last|previous) (?:year|season)\b")
+_SINCE = re.compile(
+    rf"\bsince\s+{_FEW_WORDS}(?:[a-z]+(?:-|,\s+))?({_A_YEAR})\b", re.IGNORECASE
+)
+# "Since last year" is that year and this one
+_SINCE_LAST = re.compile(
+    rf"\bsince\s+{_FEW_WORDS}(?:last|previous)\s+(?:year|season)\b", re.IGNORECASE
+)
 # "Since I missed the 2021 race, who won it?": because, and its year is the one asked
 # about. "It" and "there" only where a sentence starts: "since it joined in 2021" is
 # every year from then on
@@ -228,13 +233,18 @@ _BECAUSE = re.compile(
     r"\bsince(?=\s+(?:i|we|you)\b)|(?:^|(?<=[.!?]))\s*since(?=\s+(?:it|there)\b)",
     re.IGNORECASE,
 )
-# Where the years since then stop, and the ones left out ("since 2018 until 2022",
-# "since 2018, apart from 2019 and 2020"): part of the range, not the year asked about
-_RANGE_REST = re.compile(
-    r"\b(?:until|till?|to|through|before|apart from|aside from|except|excluding"
-    r"|besides|other than|not counting|not including|without|ignoring|but not)\s+"
-    rf"(?:(?!{_A_YEAR}\b)[^\s.,;:?!]+\s+){{0,3}}?{_A_YEAR}\b"
-    rf"(?:(?:\s*,\s*|\s+)(?:(?:and|or)\s+)?{_A_YEAR}\b)*",
+# Where the years since then stop, right after them ("since 2018 until 2022", "since the
+# 2018 season and up to 2022"): part of the range, not the year asked about
+_UNTIL = re.compile(
+    r",?(?:\s+(?!who|what|how|did)\w+){0,2}?,?\s+(?:until|till?|to|through|before)\s+"
+    rf"(?:the\s+)?(?:(?:start|end)\s+of\s+)?{_A_YEAR}\b",
+    re.IGNORECASE,
+)
+# The years left out of it, anywhere: "since 2018, apart from 2019 and 2020"
+_LEFT_OUT = re.compile(
+    r"\b(?:apart from|aside from|except(?: for)?|excluding|besides|other than"
+    r"|not counting|not including|ignoring|leaving out)\s+(?:the\s+)?"
+    rf"{_A_YEAR}\b(?:(?:\s*,\s*|\s+)(?:(?:and|or)\s+)?{_A_YEAR}\b)*",
     re.IGNORECASE,
 )
 # Years relative to today, in normalized text ("last year's" reads "last year s")
@@ -270,9 +280,11 @@ _HISTORY = re.compile(
     # past tense it's one race's ("how hard was it to pass")
     r"|usually|normally|typically|generally|tends? to"
     r"|how often (?:do|does|is|are|has|have)"
-    r"|(?:does|do)(?: \w+){1,5} (?:win|matter|help|count|decide)"
+    r"|(?:does|do)(?: (?!to\b)\w+){1,5} (?:win|matter|help|count|decide)"
     r"|is it (?:\w+ ){0,2}(?:hard|difficult|easy|tough|possible) to (?:pass|overtake)"
     r"|how (?:hard|difficult|easy|tough) is it to (?:pass|overtake)"
+    r"|can (?:you|they|anyone|cars|drivers) (?:\w+ )?(?:pass|overtake)"
+    r"|is (?:passing|overtaking) (?:\w+ )?(?:hard|difficult|easy|tough|possible)"
     r"|(?:past|previous)" + _GAP + r" " + _PAST_RUNNINGS + r")\b"
     r"|\bfirst(?: \w+){0,3} (?:grand prix|gp)\b"
 )
@@ -504,14 +516,9 @@ class EntityLinker:
         )
 
         season = raw_filter.get("season")
-        dated = _BECAUSE.sub(" because", question)
-        since = {int(y) for y in _SINCE.findall(dated)}
-        rest = _SINCE.sub(" ", dated)
-        if since:
-            rest = _RANGE_REST.sub(" ", rest)
-        stated_years = {int(y) for y in _YEAR.findall(rest)}
+        since, stated_years, since_last = _years_in(question)
         relative_years = self._relative_years(question_text)
-        if _SINCE_LAST.search(f" {_norm(dated)} ") and len(relative_years) == 1:
+        if since_last and len(relative_years) == 1:
             since |= relative_years
             relative_years = set()
         question_years = stated_years | relative_years
@@ -557,7 +564,7 @@ class EntityLinker:
         # the classifier guessed for "last year" (say 2017) mustn't drop the
         # circuit that year names
         years = question_years or ({season} if isinstance(season, int) else set())
-        if any(y < self.first_season for y in years | since):
+        if any(y < self.first_season for y in years | (since if years_on else set())):
             # No race docs that old: let unfiltered search find the history
             circuit_ref = None
         season_from_question = False
@@ -645,6 +652,24 @@ class EntityLinker:
         else:
             season = max(self.season_pages)
         return season if season in self.season_pages else None
+
+
+def _years_in(question: str) -> tuple[set[int], set[int], bool]:
+    """The years a question counts from ("since 2018"), the other years it names, and
+    whether it counts from last year."""
+    text = _BECAUSE.sub(" because", question)
+    since: set[int] = set()
+    rest, at = "", 0
+    for found in _SINCE.finditer(text):
+        since.add(int(found[1]))
+        rest += text[at : found.start()] + " "
+        until = _UNTIL.match(text, found.end())
+        at = until.end() if until else found.end()
+    rest += text[at:]
+    if since:
+        rest = _LEFT_OUT.sub(" ", rest)
+    others = {int(y) for y in _YEAR.findall(rest)}
+    return since, others, bool(_SINCE_LAST.search(text))
 
 
 def _classifier_season(raw_filter: dict, raw_entities: dict) -> int | None:

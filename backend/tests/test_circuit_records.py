@@ -202,6 +202,26 @@ def test_wins_from_the_same_place_are_all_named() -> None:
 
 
 @pytest.mark.parametrize("ref", sorted(CIRCUITS))
+def test_the_cars_that_dropped_out_counted_from_the_lap_files(ref: str) -> None:
+    # A car that never started or was disqualified didn't drop out of the race; one
+    # withdrawn after some laps did (Magnussen, Turkey 2020)
+    ran = ("Finished", "Lapped", "Did not start", "Disqualified")
+    out = [
+        sum(
+            d["status"] not in ran
+            and not d["status"].startswith("+")
+            and not (d["status"] == "Withdrew" and not d["laps"])
+            for d in race["drivers"]
+        )
+        # Crashed on the last lap, and still classified: Russell, then Norris
+        + ((race["season"], race["round"]) in ((2024, 3), (2025, 10)))
+        for race in _full(ref)
+    ]
+    said = f"{sum(out) / len(out):.1f} cars a race dropped out on average."
+    assert said in _page(ref)
+
+
+@pytest.mark.parametrize("ref", CIRCUITS)
 def test_the_cars_that_dropped_out_are_the_race_pages_own(ref: str) -> None:
     out = []
     for race in CIRCUITS[ref].races:
