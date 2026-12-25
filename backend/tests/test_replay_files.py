@@ -50,6 +50,8 @@ def test_every_shipped_season_passes_the_check_script(season: str) -> None:
 # The races where the source's own numbers disagree: its lap times put a car in another
 # place than it lists, or miss a car's race time by more than a penalty
 UNEXPLAINED: dict[tuple[int, int], dict[str, Any]] = {
+    # Their race time is the winner's, without the time they were behind him
+    (2020, 17): {"unevenLaps": {"OCO": -89.718, "STR": -101.069}},
     (2021, 3): {"unevenLaps": {"ALO": -63.0}},  # his race time lost 1:03
     (2021, 6): {"unevenLaps": {"LAT": 1.0}},
     # Räikkönen's lap 69 is another car's, and he crashed with no race time to mend it
