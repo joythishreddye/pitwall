@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 // The top bar: the wordmark, 7 items and the red ASK THE ENGINEER button, which replaces the
 // old Chat item. Where the full bar doesn't fit (phones and tablets, below 1100px: it needs 1080px with its gutters,
 // measured Dec 2), a phone bar takes its place: the wordmark, a Menu button holding the 7 items, and a red ASK button.
-// The homepage has a bar of its own (home-map/home-header.tsx).
+// The light pages have a bar of their own (home-map/home-header.tsx).
 const NAV_ITEMS = [
   { href: "/", label: "HOME" },
   { href: "/standings", label: "STANDINGS" },
@@ -75,9 +75,12 @@ function AskButton({ short }: { short?: boolean }) {
   );
 }
 
+/** The light pages: the homepage and a race's own page (/races/<id>). */
+const isLight = (pathname: string) => pathname === "/" || /^\/races\/[^/]+$/.test(pathname);
+
 export function SiteHeader() {
   const pathname = usePathname();
-  return pathname === "/" ? <HomeHeader /> : <SiteBar pathname={pathname} />;
+  return isLight(pathname) ? <HomeHeader pathname={pathname} /> : <SiteBar pathname={pathname} />;
 }
 
 function SiteBar({ pathname }: { pathname: string }) {

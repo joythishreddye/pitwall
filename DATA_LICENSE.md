@@ -15,6 +15,7 @@ PitWall's **source code** is MIT-licensed (see [LICENSE](LICENSE)). The **race d
 
 - **PitWall is non-commercial.** No ads, no paid tier, and no sale of data.
 - **Generated knowledge documents are shared alike.** The Markdown files in `backend/knowledge/` (driver, team and race summaries) are adaptations of CC BY-NC-SA data, so they are shared under CC BY-NC-SA 4.0.
+- **Race replay files are shared alike too.** The JSON files in `frontend/public/replays/` (lap times, stops, tyres, race control, weather and circuit outlines), and the lap facts made from them in `backend/app/data/race_laps/`, are adaptations of Jolpica and OpenF1 data, so they are shared under CC BY-NC-SA 4.0.
 - **Credit goes to the sources** in the app's footer and in the README.
 
 ## Third-party notices

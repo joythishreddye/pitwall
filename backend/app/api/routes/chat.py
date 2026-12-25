@@ -23,8 +23,11 @@ from app.rag.entities import EntityLinker
 from app.rag.prompt import build_rag_prompt
 from app.rag.query_embedder import QueryEmbedder
 from app.rag.race_calendar import race_calendar_note, reader_zone, season_rounds
+from app.rag.race_picture import choose_picture
 from app.rag.retriever import RaceRef, Retriever
 from app.rag.title_note import team_title_note, title_note
+from app.replay.digest import load_race_laps
+from app.replay.facts import race_facts
 from app.schedule import RoundSchedule
 
 logger = logging.getLogger(__name__)
@@ -637,6 +640,20 @@ async def chat(
         rerank_enabled=settings.rerank_enabled,
     )
 
+    # A question from a race page, when the race has lap facts: what to draw is
+    # asked beside retrieval, so it seldom adds a wait. The task never raises and
+    # ends on its own time limit.
+    race_laps = None
+    picture_task = None
+    if body.race is not None:
+        race_laps = await asyncio.to_thread(
+            load_race_laps, body.race.season, body.race.round
+        )
+    if race_laps is not None:
+        picture_task = asyncio.create_task(
+            choose_picture(intent_llm, body.message, race_laps)
+        )
+
     # 1. Retrieve relevant context via 3-stage RAG. The retriever already
     # degrades on its own (full-text fallback); this guard catches the rest.
     try:
@@ -678,6 +695,7 @@ async def chat(
         history=history_messages,
         race_note=race_note,
         calendar_context=calendar_context,
+        race_facts=race_facts(race_laps, body.message) if race_laps else None,
     )
 
     # 5. Detect knowledge level
@@ -698,6 +716,11 @@ async def chat(
                 "retrieval": retrieval_mode,
             }
         )
+
+        # What the race page should draw, when there's something to
+        picture = await picture_task if picture_task else None
+        if picture is not None:
+            yield _sse({"type": "picture", "data": picture})
 
         # Stream tokens from the LLM. Every failure ends with an error event,
         # so the reader never sees a silent, empty answer.

@@ -28,7 +28,7 @@ const ROUTES = new Map([
   // An empty driver list: the leader tile shows its no-photo state, as it does when OpenF1 refuses.
   ["/openf1/v1/drivers", "openf1/drivers.json"],
 ]);
-const RACE_IDS = new Set(["192", "193", "194", "195", "1388"]);
+const RACE_IDS = new Set(["186", "190", "192", "193", "194", "195", "1388"]);
 // Pit-stop strategy for a race page: the races not yet run (Qatar 195, Abu Dhabi 1388) have none, and the API
 // answered none for Brazil 193 too (checked 2026-11-27: 2026's stops aren't in the database yet), and for Las Vegas
 // 194 (checked 2026-11-28).
@@ -55,6 +55,8 @@ export function startFixtureApi({ port, host = "127.0.0.1" }) {
     }
     // Race details: the last three races and the two after them (ids 192–195 and 1388), so the homepage
     // finds its recent results whatever today's date is during the rest of the 2026 season.
+    // And two for the race page (saved 2026-12-25): Monza (186), won from 19th, and Singapore (190), led from pole on
+    // every lap. races-1388-run.json is Abu Dhabi once it was run; a test that wants it serves it itself.
     const race = /^\/api\/v1\/races\/(\d+)$/.exec(pathname);
     const strategy = /^\/api\/v1\/races\/(\d+)\/strategy$/.exec(pathname);
     const file =

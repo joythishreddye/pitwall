@@ -57,8 +57,8 @@ for (const timezoneId of ["America/Los_Angeles", "Asia/Tokyo"]) {
       // and 4 hours before the start
       await page.clock.setFixedTime(new Date("2026-11-29T12:00:00Z"));
       await page.goto("/races/195");
-      await expect(page.getByText("This race hasn't taken place yet.", { exact: false })).toBeVisible();
-      await expect(page.getByText("Results for this race are not yet available.")).toHaveCount(0);
+      await expect(page.getByText(/^Lights out in 4 hours, on /)).toBeVisible();
+      await expect(page.getByText("The result isn't in yet.")).toHaveCount(0);
       expect(errors).toEqual([]);
     });
 
@@ -70,8 +70,8 @@ for (const timezoneId of ["America/Los_Angeles", "Asia/Tokyo"]) {
       // Sun 29 Nov 17:00 UTC: an hour after lights out, with no results stored yet
       await page.clock.setFixedTime(new Date("2026-11-29T17:00:00Z"));
       await page.goto("/races/195");
-      await expect(page.getByText("Results for this race are not yet available.")).toBeVisible();
-      await expect(page.getByText("This race hasn't taken place yet.", { exact: false })).toHaveCount(0);
+      await expect(page.getByText("The result isn't in yet.")).toBeVisible();
+      await expect(page.getByText(/^Lights out in /)).toHaveCount(0);
       expect(errors).toEqual([]);
     });
   });

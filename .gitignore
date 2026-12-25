@@ -39,6 +39,9 @@ backend/models/
 # FastF1 cache
 fastf1_cache/
 
+# Raw data for the race page's lap files (backend/scripts/fetch_race_laps.py)
+backend/race_cache/
+
 # Jupyter
 .ipynb_checkpoints/
 

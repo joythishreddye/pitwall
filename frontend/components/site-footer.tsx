@@ -11,10 +11,12 @@ const CREDITS = [
 
 /**
  * Disclaimer and data credits, required by the sources' licenses (Barlow 13px, muted). The
- * homepage says them in one line along the map's foot.
+ * homepage says them in one line along the map's foot, a race's page in one under its result.
  */
 export function SiteFooter() {
-  return usePathname() === "/" ? <HomeCredit /> : <SiteCredits />;
+  const pathname = usePathname();
+  if (pathname === "/") return <HomeCredit />;
+  return /^\/races\/[^/]+$/.test(pathname) ? <RaceCredit /> : <SiteCredits />;
 }
 
 /**
@@ -36,6 +38,28 @@ function HomeCredit() {
         className="underline decoration-map-line underline-offset-2 hover:text-map-ink"
       >
         Jolpica F1
+      </a>
+      .
+    </footer>
+  );
+}
+
+/** A race's page: where its laps, its result and its track outline come from, with their licences. */
+function RaceCredit() {
+  return (
+    <footer
+      data-shell=""
+      className="px-[clamp(16px,3vw,44px)] pt-[18px] pb-[19px] font-body text-[13px] leading-[1.45] text-map-soft max-[760px]:px-4 max-[760px]:pt-[21px] max-[760px]:pb-6 max-[760px]:text-[12px]"
+    >
+      Unofficial fan project, not affiliated with Formula 1. Data: OpenF1 and Jolpica F1 (CC BY-NC-SA 4.0). Track
+      outline: julesr0y/f1-circuits-svg (CC BY 4.0).{" "}
+      <a
+        href="https://github.com/joythishreddye/pitwall/blob/main/DATA_LICENSE.md"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="underline decoration-map-line underline-offset-2 hover:text-map-ink"
+      >
+        Data licences
       </a>
       .
     </footer>

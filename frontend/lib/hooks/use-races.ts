@@ -4,11 +4,9 @@ import { isRaceId } from "@/lib/race-id";
 import {
   RaceCalendarSchema,
   RaceDetailSchema,
-  StrategyResponseSchema,
   SeasonsResponseSchema,
   type RaceCalendarItem,
   type RaceDetail,
-  type DriverStrategy,
   type Season,
 } from "@/lib/schemas/races";
 
@@ -43,16 +41,5 @@ export function useRaceDetail(raceId: number, fetch = true) {
       return RaceDetailSchema.parse(data);
     },
     enabled: fetch && isRaceId(raceId),
-  });
-}
-
-export function useRaceStrategy(raceId: number) {
-  return useQuery<DriverStrategy[]>({
-    queryKey: ["race-strategy", raceId],
-    queryFn: async () => {
-      const data = await api.get(`/api/v1/races/${raceId}/strategy`);
-      return StrategyResponseSchema.parse(data);
-    },
-    enabled: isRaceId(raceId),
   });
 }
