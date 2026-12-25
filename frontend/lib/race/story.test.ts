@@ -383,7 +383,7 @@ function checker(replay: Replay) {
     [`${N} was ${S} ahead of ${N}`, ([a, g, b], _, lap) => near(g, f.gap(a, b, lap))],
     [`${N} went ahead of ${N}, by ${S}`, ([a, b, g], _, lap) => f.place(a, lap - 1)! > f.place(b, lap - 1)! && f.place(a, lap)! < f.place(b, lap)! && near(g, f.gap(a, b, lap))],
     [`${N} crossed the line first`, ([a], who) => f.place(a, n)! < f.place(who.split("/").find((x) => x !== a)!, n)!],
-    [`The official result puts ${N} ahead by ${S}`, ([a, g], who) => near(g, f.gap(a, who.split("/").find((x) => x !== a)!, n))],
+    [`The official result puts ${N} ahead by ${S}`, ([a, g], who) => near(g, f.gap(a, who.split("/").find((x) => x !== a) ?? f.second.last, n))],
     // the words on the picture
     [`Past ${N}`, ([b], who, lap) => f.leader(lap) === who && f.leader(lap - 1) === b],
     [`(Back in front|Into the lead|First lead)`, ([t], who, lap) => f.leader(lap) === who && (t === "Back in front") === Array.from({ length: lap }, (_, i) => f.leader(i)).includes(who)],
