@@ -778,9 +778,12 @@ def test_the_field_is_led_through_though_one_car_went_to_its_garage() -> None:
     # So are more than one in ten: most likely a stoppage
     assert told(520.0, 520.0) == {None}
     # A repair on the source's list, a minute and a half long, is no different
-    repair = _car("XXX", 10, [160.0, 255.0, 90.0], stops=[{"lap": 1, "dur": 95.0}])
-    race = digest(_race([*field, repair]))
-    assert {s.through for d in race.drivers[:9] for s in d.stops} == {"field"}
+    # One with no time on the list could be a stop like any other
+    for seconds, through in ((95.0, "field"), (None, None)):
+        stop = [{"lap": 1, "dur": seconds}]
+        last = _car("XXX", 10, [160.0, 255.0, 90.0], stops=stop)
+        race = digest(_race([*field, last]))
+        assert {s.through for d in race.drivers[:9] for s in d.stops} == {through}
 
 
 def test_a_long_wait_the_source_lists_no_stop_for_isnt_told_as_no_stop() -> None:

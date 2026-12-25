@@ -316,7 +316,7 @@ function ledThrough({ drivers, laps }: Replay, fresh: 0 | 1): Map<number, number
     const visit = (d: ReplayDriver) => d.stops.find((s) => s.lap === lap && s.dur && s.dur <= LONG_STOP_S)?.dur;
     const lapped = drivers.filter((d) => d.laptimes.length >= lap);
     const next = median(lapped.flatMap((d) => d.laptimes[lap] ?? []));
-    const stayed = (d: ReplayDriver) => d.stops.some((s) => s.lap === lap) || (d.laptimes[lap] ?? 0) > next + RED_STOP_S;
+    const stayed = (d: ReplayDriver) => d.stops.some((s) => s.lap === lap && (s.dur ?? 0) > LONG_STOP_S) || (d.laptimes[lap] ?? 0) > next + RED_STOP_S;
     const running = lapped.filter((d) => visit(d) || !stayed(d));
     const visits = running.flatMap((d) => visit(d) ?? []);
     const all = visits.length >= Math.max(FIELD, NEARLY_ALL * lapped.length) && visits.length === running.length;

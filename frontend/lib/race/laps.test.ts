@@ -404,8 +404,10 @@ describe("the 2026 files", () => {
     // So are more than one in ten: most likely a stoppage
     expect(race(520, 520).led).toEqual([]);
     // A repair on the source's list, a minute and a half long, is no different
-    const repair = car("X", 10, [160, 255, 90], { stints: [], stops: [{ lap: 1, dur: 95 }] });
-    expect(raceLaps(replay(4, [...field, repair])).led).toEqual([1]);
+    const listed = (dur: number | null) => car("X", 10, [160, 255, 90], { stints: [], stops: [{ lap: 1, dur }] });
+    expect(raceLaps(replay(4, [...field, listed(95)])).led).toEqual([1]);
+    // One with no time on the list could be a stop like any other
+    expect(raceLaps(replay(4, [...field, listed(null)])).led).toEqual([]);
   });
 
   it("doesn't take the tyres a car started on for new ones, on a lap 1 through the pit lane", () => {

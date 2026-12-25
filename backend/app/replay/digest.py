@@ -329,7 +329,9 @@ def _led_through(
 
     def stayed(driver: dict[str, Any], lap: int, most: float) -> bool:
         after = driver["laptimes"][lap : lap + 1]
-        return any(s["lap"] == lap for s in driver["stops"]) or after > [most]
+        return after > [most] or any(
+            s["lap"] == lap and (s["dur"] or 0) > _LONG_STOP_S for s in driver["stops"]
+        )
 
     led = {}
     for lap in range(1, laps + 1):
