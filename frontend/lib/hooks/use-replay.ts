@@ -15,7 +15,9 @@ export function useReplay(race: { season: number; round: number } | undefined) {
   const query = useQuery<Replay>({
     queryKey: ["replay", path],
     queryFn: async ({ signal }) => {
-      const response = await fetch(path as string, { signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) });
+      const late = AbortSignal.timeout(TIMEOUT_MS);
+      // Safari before 17.4 can't join two signals: there a file still arriving when the page is left runs on
+      const response = await fetch(path as string, { signal: "any" in AbortSignal ? AbortSignal.any([signal, late]) : late });
       if (!response.ok) throw new Error(`${path} answered ${response.status}`);
       return ReplaySchema.parse(await response.json());
     },

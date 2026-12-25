@@ -78,6 +78,8 @@ export interface Car {
   stops: { lap: number; from: Compound | null; to: Compound | null }[];
   /** Laps it went through the pit lane and soon out on the same tyres: a penalty, a quick repair, or the whole field led that way */
   passes: number[];
+  /** It's known to have changed tyres while a red flag stopped the race */
+  redTyres: boolean;
 }
 
 export interface Pause {
@@ -85,8 +87,10 @@ export interface Pause {
   /** The laps it touched, the first and the last */
   from: number;
   to: number;
-  /** A red flag's length, to the minute */
+  /** A red flag's length, to the minute: null when nobody timed the wait */
   minutes: number | null;
+  /** Nobody kept race control's messages: a lap that took the whole field over ten minutes shows the race was stopped */
+  inferred?: true;
 }
 
 export interface RaceLaps {
@@ -124,7 +128,7 @@ function stoodStill(replay: Replay): Pause[] {
     const time = median(replay.drivers.map((d) => d.laptimes[lap - 1]).filter((t) => t > 0));
     if (time < STOOD_STILL_S) continue;
     const stood = replay.drivers.flatMap((d) => d.stops.filter((s) => Math.abs(s.lap - lap) <= 1 && (s.dur ?? 0) > RED_STOP_S).map((s) => s.dur as number));
-    out.push({ kind: "red", from: Math.max(1, lap - 1), to: Math.min(lap + 1, replay.laps), minutes: stood.length ? Math.round(median(stood) / 60) : null });
+    out.push({ kind: "red", inferred: true, from: Math.max(1, lap - 1), to: Math.min(lap + 1, replay.laps), minutes: stood.length ? Math.round(median(stood) / 60) : null });
   }
   return out;
 }
@@ -222,15 +226,15 @@ export function raceLaps(replay: Replay): RaceLaps {
     const finished = d.laptimes.length > 0 && clock[clock.length - 1] > flag - 0.0005;
     const disqualified = d.status === "Disqualified" && finished;
     const early = !finished || !["Finished", "Lapped", "Disqualified"].includes(d.status);
-    const visits = d.stops
-      .filter((s, i, all) => !underRed(s, i, all))
-      .map((s) => ({
-        lap: s.lap,
-        long: (s.dur ?? 0) > LONG_STOP_S,
-        // The last one to end there: a set can be listed twice for one lap
-        old: d.stints.findLast((x) => x[1] === s.lap - 1 + fresh),
-        next: d.stints.find((x) => x[0] === s.lap + fresh),
-      }));
+    const all = d.stops.map((s, i) => ({
+      lap: s.lap,
+      red: underRed(s, i, d.stops),
+      long: (s.dur ?? 0) > LONG_STOP_S,
+      // The last one to end there: a set can be listed twice for one lap
+      old: d.stints.findLast((x) => x[1] === s.lap - 1 + fresh),
+      next: d.stints.find((x) => x[0] === s.lap + fresh),
+    }));
+    const visits = all.filter((v) => !v.red);
     return {
       code: d.code,
       name: d.name,
@@ -250,6 +254,8 @@ export function raceLaps(replay: Replay): RaceLaps {
         .filter((v) => v.long || !sameSet(v.old, v.next))
         .map((v) => ({ lap: v.lap, from: v.old?.[2] ?? null, to: sameSet(v.old, v.next) ? null : (v.next?.[2] ?? null) })),
       passes: visits.filter((v) => !v.long && sameSet(v.old, v.next)).map((v) => v.lap),
+      // The source's laps slip by one around a red flag, so a set of the same compound isn't surely another
+      redTyres: all.some((v) => v.red && v.old && v.next && v.old[2] !== v.next[2]),
     };
   });
   // Places on the grid run from 1 with no holes, so a line never starts off the picture

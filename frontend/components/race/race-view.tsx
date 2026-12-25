@@ -45,15 +45,16 @@ export function RaceView({
   );
   const [drawing, setDrawing] = useState(() => draw(story.view, { marks: story.marks, play: "intro" }));
   const onView = useCallback(
+    // The race's own picture stays just as the reader's hand left it when that's what is there already
     (view: View | null) =>
-      setDrawing(view ? draw(view, { play: "answer" }) : draw(story.view, { marks: story.marks, play: "none" })),
+      setDrawing((now) =>
+        view ? draw(view, { play: "answer" }) : now.view === story.view ? now : draw(story.view, { marks: story.marks, play: "none" }),
+      ),
     [draw, story],
   );
   const onPicture = useCallback(
-    (picture: unknown) => {
-      const view = viewOf(picture, laps);
-      if (view) onView(view);
-    },
+    // An answer with no picture, or with one this race can't draw, gets the race's own
+    (picture: unknown) => onView(viewOf(picture, laps)),
     [laps, onView],
   );
   const { said, hide, box } = useEngineer({ race, offers, onView, onPicture });

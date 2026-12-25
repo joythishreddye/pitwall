@@ -26,7 +26,8 @@ const plain = (text: string) =>
 
 /**
  * The race page's engineer: the questions it offers, one at a time, and the answer on the page. `onView` draws a view
- * for an answer, or puts the race's own picture back for null. `onPicture` gets what the chat says to draw.
+ * for an answer, or puts the race's own picture back for null. `onPicture` gets what the chat says to draw as its answer
+ * begins, or null when that's nothing: until then the picture stays as it was.
  */
 export function useEngineer({
   race,
@@ -50,14 +51,15 @@ export function useEngineer({
   const send = (question: string) => {
     const after = open?.own ? { question: open.question, answer: open.own } : undefined;
     setOpen({ id: crypto.randomUUID(), question, own: null });
-    // The race's own picture again, until the answer says what to draw
-    onView(null);
     void sendMessage(question, { after, race: { season: race.season, round: race.round }, onPicture });
   };
+  /** Only an answer of the page's own can cut in on one that's still coming. */
   const askOffer = (offer: Offer) => {
+    if (!offer.own && isLoading) return;
     setTyped("");
+    if (offer === offers[pick]) next();
     if (!offer.own) {
-      if (!isLoading) send(offer.question);
+      send(offer.question);
       return;
     }
     stop();
@@ -74,10 +76,8 @@ export function useEngineer({
       return;
     }
     const offer = text ? offers.find((o) => plain(o.question) === plain(text)) : offers[pick];
-    if (offer) {
-      if (!text) next();
-      askOffer(offer);
-    } else if (text && !isLoading) {
+    if (offer) askOffer(offer);
+    else if (text && !isLoading) {
       setTyped("");
       send(text);
     }
@@ -126,10 +126,7 @@ export function useEngineer({
       suggestionRef,
       onType: setTyped,
       onAsk: ask,
-      onOffer: () => {
-        next();
-        askOffer(offers[pick]);
-      },
+      onOffer: () => askOffer(offers[pick]),
       onNext: next,
     },
   };

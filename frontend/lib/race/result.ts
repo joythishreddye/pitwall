@@ -5,7 +5,7 @@
 import { getTeamHexColor } from "@/lib/constants/teams";
 import { formatLapTime, formatPoints, formatRaceTime, isClassified } from "@/lib/format";
 import type { RaceResult } from "@/lib/schemas/races";
-import { raceLaps, type Car, type RaceLaps, type Replay } from "./laps";
+import { raceLaps, type Car, type RaceLaps, type Replay, type ReplayDriver } from "./laps";
 
 export interface Row {
   /** The car's key on both pictures */
@@ -73,6 +73,7 @@ function endsOnly(results: RaceResult[], keys: string[]): RaceLaps {
       clock: [0, ms == null ? 0 : ms / 1000],
       stops: [],
       passes: [],
+      redTyres: false,
     };
   });
   [...cars].sort((a, b) => a.start - b.start).forEach((c, i) => (c.places = [i + 1, c.finish]));
@@ -88,8 +89,18 @@ function endsOnly(results: RaceResult[], keys: string[]): RaceLaps {
 }
 
 /**
+ * A lap file's car with the result as it stands now: its place, and the time and disqualification the stewards may have
+ * changed since the file was built. Its laps are its own.
+ */
+function asItStands(d: ReplayDriver, r: RaceResult, pos: number, winner: RaceResult): ReplayDriver {
+  const gone = NO_PLACE[r.position_text ?? ""] === "DSQ";
+  const status = gone ? "Disqualified" : d.status !== "Disqualified" ? d.status : r.laps === winner.laps ? "Finished" : "Lapped";
+  return { ...d, pos, status, raceTime: r.time_millis == null ? d.raceTime : r.time_millis / 1000 };
+}
+
+/**
  * The page's race. `results` come in the official order. A lap file is used only when it holds the same cars; the API's
- * order wins over the file's, since the stewards can change a result after the file was built.
+ * result wins over the file's, since the stewards can change it after the file was built.
  */
 export function resultOf(results: RaceResult[], replay: Replay | null): Result | null {
   if (!results.length) return null;
@@ -100,7 +111,7 @@ export function resultOf(results: RaceResult[], replay: Replay | null): Result |
   const keys = full ? codes : results.map((r) => r.driver.ref);
   const byCode = new Map(replay?.drivers.map((d) => [d.code, d]));
   const race = full
-    ? raceLaps({ ...replay, drivers: replay.drivers.map((d) => ({ ...d, pos: codes.indexOf(d.code) + 1 })) })
+    ? raceLaps({ ...replay, drivers: results.map((r, i) => asItStands(byCode.get(codes[i]) as ReplayDriver, r, i + 1, winner)) })
     : endsOnly(results, keys);
   const rows = results.map((r, i): Row => {
     const times = full ? (byCode.get(codes[i])?.laptimes ?? []) : [];

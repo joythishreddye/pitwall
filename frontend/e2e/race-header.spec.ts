@@ -64,14 +64,14 @@ async function readable(page: Page) {
     return out;
   }, floor);
   expect(small).toEqual([]);
-  // The names in the result are as tall as their rows; everything else pressed is 44 by 44 px (the credit's link is
-  // words in a sentence)
+  // The names in the result are as tall as their rows (33 px or more), and 44 px on a phone; everything else pressed is
+  // 44 by 44 px (the credit's link is words in a sentence)
   const tight = await page.locator("main").evaluate((main) =>
     [...main.querySelectorAll<HTMLElement>("a, button")]
-      .filter((el) => !el.closest("[role=table]"))
       .flatMap((el) => {
         const box = el.getBoundingClientRect();
-        return box.width === 0 || (box.width >= 44 && box.height >= 44) ? [] : [`${el.textContent}: ${box.width}x${box.height}`];
+        const tall = el.closest("[role=table]") && innerWidth > 760 ? 33 : 44;
+        return box.width === 0 || (box.width >= 44 && box.height >= tall) ? [] : [`${el.textContent}: ${box.width}x${box.height}`];
       }),
   );
   expect(tight).toEqual([]);

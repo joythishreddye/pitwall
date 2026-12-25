@@ -17,7 +17,7 @@ import { Ribbon } from "./ribbon";
 const GRID =
   "grid grid-cols-[46px_minmax(0,1fr)_48%] items-center gap-x-2.5 min-[901px]:ml-[calc(var(--chart)+14px)] max-[900px]:grid-cols-[46px_68px_minmax(0,1fr)_39%]";
 const NUMBERS =
-  "grid grid-cols-[.6fr_1.5fr_.75fr_1.2fr] items-baseline text-right text-[16px] leading-[1.2] font-medium tracking-[-.01em] tabular-nums max-[1120px]:text-[14px] max-[900px]:text-[15px]";
+  "grid grid-cols-[.6fr_1.5fr_.75fr_1.2fr] items-baseline text-right text-[16px] leading-[1.2] font-medium tracking-[-.01em] tabular-nums max-[1120px]:text-[14px] min-[901px]:max-[1120px]:items-center max-[900px]:grid-cols-[.55fr_1.75fr_.7fr_1.1fr] max-[900px]:text-[15px]";
 
 /**
  * Every car's race: its line runs into its own row, with the car itself at the end of it. A hand on the lines drives
@@ -147,18 +147,19 @@ function ResultRow({ row, colour, columns }: { row: Row; colour: string; columns
       <CarArt colour={colour} className="hidden h-[30px] w-[68px] max-[900px]:block max-[760px]:h-[42px]" />
       <span
         role="cell"
-        // A team with no room beside a long name wraps to a line that's cut off, so it shows whole or not at all
+        // A team with no room beside a long name wraps to a line that's cut off, so it shows whole or not at all; a screen
+        // reader always has it
         className="flex h-(--rh) min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-3 overflow-clip whitespace-nowrap [overflow-clip-margin:6px] max-[760px]:h-auto max-[760px]:flex-col max-[760px]:flex-nowrap max-[760px]:items-start max-[760px]:gap-[3px] max-[760px]:overflow-visible"
       >
         <Link
           href={row.href}
           // 22 of them at once: a page is fetched when its driver is asked for
           prefetch={false}
-          className="flex h-(--rh) items-center font-display text-[clamp(20px,calc(var(--rh)*.66),29px)] leading-none font-semibold tracking-[-.009em] hover:underline hover:underline-offset-4 max-[760px]:h-auto max-[760px]:min-h-7 max-[760px]:text-[23px]"
+          className="flex h-(--rh) items-center font-display text-[clamp(20px,calc(var(--rh)*.66),29px)] leading-none font-semibold tracking-[-.009em] hover:underline hover:underline-offset-4 max-[760px]:-my-2 max-[760px]:h-11 max-[760px]:text-[23px]"
         >
           {row.name}
         </Link>
-        <small className="text-[14px] leading-none font-medium text-map-soft min-[901px]:max-[1120px]:hidden max-[760px]:text-[13px]">
+        <small className="text-[14px] leading-none font-medium text-map-soft min-[901px]:max-[1120px]:sr-only max-[760px]:text-[13px]">
           {row.team}
         </small>
       </span>
@@ -176,6 +177,10 @@ function ResultRow({ row, colour, columns }: { row: Row; colour: string; columns
             className={cn(
               "min-w-0 whitespace-nowrap",
               i === 1 && "truncate font-semibold",
+              // The longest reasons for no time ("Collision damage") are wider than any time
+              i === 1 &&
+                text.length > 13 &&
+                "text-[max(13px,.86em)] tracking-[-.02em] min-[901px]:max-[1120px]:leading-[1.05] min-[901px]:max-[1120px]:whitespace-normal",
               i === 3 && "max-[760px]:text-right",
               i === 3 && row.fastest && "font-bold",
             )}

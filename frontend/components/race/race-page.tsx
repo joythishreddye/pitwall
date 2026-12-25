@@ -56,8 +56,8 @@ function Body({ raceId }: { raceId: number }) {
   if (!result) return <Loading race={race} />;
   const failed = laps.isError && !laps.data;
   return (
-    // A race whose laps came after all starts again from its opening
-    <RaceView key={failed ? "ends" : "race"} race={race} result={result} noLaps={failed ? "failed" : "none"}>
+    // A race whose laps came after all, or whose result has changed since, starts again from its opening
+    <RaceView key={`${failed} ${result.rows.map((r) => [r.code, r.place, r.time].join()).join(" ")}`} race={race} result={result} noLaps={failed ? "failed" : "none"}>
       {failed ? <TryAgain busy={laps.isFetching} onClick={() => void laps.refetch()} /> : null}
     </RaceView>
   );

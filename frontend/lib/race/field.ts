@@ -353,7 +353,8 @@ export class Field {
     ctx.stroke();
     ctx.font = `600 ${small ? 12 : 13}px Barlow, system-ui, sans-serif`;
     ctx.textBaseline = "alphabetic";
-    const moving = this.at < laps;
+    // With only a start and a finish there's no lap to name, however far along its line a car is
+    const moving = this.at < laps && !this.race.ends;
     const hand = clamp(this.x(lap), this.x0 + 14, this.finish - 14);
     ctx.textAlign = "center";
     ctx.fillStyle = SOFT;
@@ -419,10 +420,11 @@ export class Field {
   private say(lap: number, parking: number, now: string) {
     const { tag, race } = this;
     const car = race.by[now];
-    const quiet = parking > 0 || this.driving || this.waiting || !car || (this.lit === null && this.at >= race.laps);
+    const quiet = race.ends || parking > 0 || this.driving || this.waiting || !car || (this.lit === null && this.at >= race.laps);
     tag.hidden = quiet;
     const n = Math.min(Math.floor(lap + 1e-6), car?.laps ?? 0);
     const front = race.cars.filter((c) => c.places[Math.floor(lap)] <= 3 && c.laps >= Math.floor(lap)).sort((a, b) => a.places[Math.floor(lap)] - b.places[Math.floor(lap)]);
+    if (race.ends) return;
     this.field.setAttribute("aria-valuenow", String(Math.floor(lap)));
     this.field.setAttribute(
       "aria-valuetext",
@@ -431,8 +433,9 @@ export class Field {
     if (quiet || !car) return;
     const out = car.out && lap >= car.laps;
     const gap = car.gaps[n];
-    const red = pauseAt(race, n)?.kind === "red";
-    const amount = out ? "Out" : n === 0 ? "On the grid" : red ? "Red flag" : gap ? `+${gap.toFixed(1)} s` : "Leading";
+    const pause = pauseAt(race, n);
+    const red = pause?.kind === "red" ? (pause.inferred ? "Race stopped" : "Red flag") : null;
+    const amount = out ? "Out" : n === 0 ? "On the grid" : red ? red : gap ? `+${gap.toFixed(1)} s` : "Leading";
     const [name, place, more] = tag.children;
     name.textContent = car.last;
     place.textContent = ordinal(car.places[n]);
@@ -468,11 +471,16 @@ export class Field {
       // Over the parked cars: each one is its own row
       const i = clamp(Math.round((y - this.y[1]) / this.pitch), 0, this.runners.length - 1);
       this.lit = this.runners[i].car.code;
-      if (this.target <= this.race.laps || this.driving || this.waiting) this.seek(null);
+      if (!this.race.ends && (this.target <= this.race.laps || this.driving || this.waiting)) this.seek(null);
       else this.draw();
       return;
     }
     const lap = clamp((x - this.x0) / (this.finish - this.x0), 0, 1) * this.race.laps;
+    if (this.race.ends) {
+      // Nothing is known between the two ends, so the cars stay home and the line under the hand lights
+      this.light(this.nearest(lap, y));
+      return;
+    }
     this.lit = this.nearest(lap, y);
     this.seek(lap);
   }

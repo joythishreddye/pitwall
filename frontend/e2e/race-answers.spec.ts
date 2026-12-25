@@ -131,6 +131,69 @@ for (const [what, picture] of [
   });
 }
 
+test("an answer with nothing to draw takes the last answer's picture down as it begins", async ({ page }) => {
+  await chat(page, words("Nobody knows."));
+  await monza(page);
+  await page.getByRole("button", { name: "How did Antonelli beat Russell?" }).click();
+  await expect(flag(page)).toHaveAccessibleName("The time between Antonelli and Russell, lap by lap");
+  await type(page, "What did they have for lunch?");
+  await expect(reply(page)).toContainText("Nobody knows.");
+  await expect(flag(page)).toHaveAccessibleName(HOME);
+});
+
+test("a typed question leaves the picture alone until its answer begins, and the hand's lap after it", async ({ page }) => {
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route("**/api/v1/chat", async (route) => {
+    await held;
+    const all = [{ type: "sources", data: [], knowledge_level: "beginner" }, ...words("Nobody knows."), { type: "done" }];
+    await route.fulfill({ contentType: "text/event-stream", body: all.map((e) => `data: ${JSON.stringify(e)}\n\n`).join("") });
+  });
+  await monza(page);
+  await page.getByRole("button", { name: "How did Antonelli beat Russell?" }).click();
+  const gap = "The time between Antonelli and Russell, lap by lap";
+  await expect(flag(page)).toHaveAccessibleName(gap);
+  await type(page, "What did they have for lunch?");
+  await expect(reply(page).getByRole("heading")).toHaveText("What did they have for lunch?");
+  await expect(flag(page)).toHaveAccessibleName(gap);
+  answer();
+  await expect(reply(page)).toContainText("Nobody knows.");
+  await expect(flag(page)).toHaveAccessibleName(HOME);
+  // The race's own picture, moved by hand, stays where it was through the next one
+  await flag(page).focus();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("PageUp");
+  await expect(flag(page)).toHaveAttribute("aria-valuenow", "5");
+  await type(page, "And for dinner?");
+  await expect(reply(page).getByRole("heading")).toHaveText("And for dinner?");
+  await expect(reply(page)).toContainText("Nobody knows.");
+  await expect(flag(page)).toHaveAttribute("aria-valuenow", "5");
+});
+
+test("a question on offer isn't lost while another's answer is still coming", async ({ page }) => {
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  const asked: string[] = [];
+  await page.route("**/api/v1/chat", async (route) => {
+    asked.push(route.request().postDataJSON().message);
+    await held;
+    const all = [{ type: "sources", data: [], knowledge_level: "beginner" }, ...words("Norris."), { type: "done" }];
+    await route.fulfill({ contentType: "text/event-stream", body: all.map((e) => `data: ${JSON.stringify(e)}\n\n`).join("") });
+  });
+  // A race not run yet: its questions go to the chat
+  await page.clock.setFixedTime(new Date("2026-12-02T09:00:00Z"));
+  await page.goto("/races/1388");
+  await page.getByRole("button", { name: /^Who won the/ }).click();
+  const second = page.getByRole("button", { name: /^What makes the/ });
+  await second.click();
+  await expect(second).toBeVisible();
+  answer();
+  await expect(reply(page)).toContainText("Norris.");
+  await second.click();
+  await expect.poll(() => asked.length).toBe(2);
+  expect(asked[1]).toMatch(/^What makes the/);
+});
+
 test("a refused question says so, and Retry asks it again", async ({ page }) => {
   const asked = await chat(page, words("On lap 48."));
   refused = true;

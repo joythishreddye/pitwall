@@ -854,7 +854,7 @@ export class Flag {
     parts.reading.hidden = !exploring && !b;
     parts["reading-lap"].textContent = n === 0 ? "Start" : `Lap ${n}`;
     const pause = pauseAt(race, n);
-    const red = pause?.kind === "red" ? (n === pause.to ? "Restart" : "Red flag") : null;
+    const red = pause?.kind === "red" ? (pause.inferred ? "Race stopped" : n === pause.to ? "Restart" : "Red flag") : null;
     let spoken: string;
     if (b) {
       const d = between(a, b, n);

@@ -7,6 +7,7 @@ import { endsAnswers, endsStory } from "./ends";
 import { replayPath } from "./files";
 import { viewOf } from "./picture";
 import { resultOf } from "./result";
+import { storyOf } from "./story";
 
 const read = (path: string) => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), "utf8"));
 const monza = RaceDetailSchema.parse(read("e2e/fixtures/api/races-186.json"));
@@ -51,6 +52,25 @@ describe("resultOf", () => {
     const { race, rows } = resultOf(swapped, laps)!;
     expect(race.cars.slice(0, 2).map((c) => [c.code, c.finish])).toEqual([["RUS", 1], ["ANT", 2]]);
     expect(rows[0].code).toBe("RUS");
+  });
+
+  it("takes a time penalty and a disqualification given since the file was made", () => {
+    // Five seconds added to Antonelli, who then finished 1.143 seconds behind Russell
+    const [first, second, ...rest] = monza.results;
+    const swapped = [
+      { ...second, position: 1, position_text: "1" },
+      { ...first, position: 2, position_text: "2", time_millis: (first.time_millis as number) + 5000 },
+      ...rest,
+    ];
+    const { race, rows } = resultOf(swapped, laps)!;
+    expect(rows[1].time).toBe("+1.143");
+    expect(race.by.ANT.gaps[race.laps]).toBeCloseTo(1.143, 3);
+    expect(storyOf(race).headline).toBe("Russell wins by 1.143 seconds.");
+
+    const gone = [{ ...second, position: 1, position_text: "1" }, ...rest, { ...first, position: 22, position_text: "D", status: "Disqualified" }];
+    const without = resultOf(gone, laps)!;
+    expect(without.rows[21].place).toBe("DSQ");
+    expect(without.race.by.ANT).toMatchObject({ disqualified: true, finish: 22 });
   });
 
   it("joins the start to the finish without a lap file, or with one for other cars", () => {

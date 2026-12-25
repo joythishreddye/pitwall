@@ -334,6 +334,13 @@ export function gapLine(race: RaceLaps, a: Car, b: Car, lap: number): string {
   return `${front.last} was ${s1(g)} ahead of ${back.last}.${status}`;
 }
 
+/** What a car with no stop did for tyres, or null when that isn't known. */
+function noStop(race: RaceLaps, car: Car): "none" | "red" | null {
+  if (!race.stops || car.passes.length) return null;
+  if (car.redTyres) return "red";
+  return race.pauses.some((p) => p.kind === "red") ? null : "none";
+}
+
 /** The place a car held at the milestones of its race, in words. */
 function drivenIn(race: RaceLaps, car: Car): string {
   const parts: string[] = [];
@@ -346,7 +353,9 @@ function drivenIn(race: RaceLaps, car: Car): string {
     const gaps = (second?.gaps ?? []).slice(1).map((g, i) => ({ g: g ?? Infinity, lap: i + 1 }));
     const near = gaps.reduce((a, b) => (b.g < a.g ? b : a), { g: Infinity, lap: 0 });
     parts.push(`${start} and led all ${race.laps} laps.`);
-    if (race.stops) parts.push(car.stops.length ? `${car.stops.length === 1 ? "The only stop was" : "The stops were"} on ${car.stops.length === 1 ? "lap" : "laps"} ${list(car.stops.map((s) => String(s.lap)))}, without losing the lead.` : "There was no stop.");
+    const none = noStop(race, car);
+    if (car.stops.length) parts.push(`${car.stops.length === 1 ? "The only stop was" : "The stops were"} on ${car.stops.length === 1 ? "lap" : "laps"} ${list(car.stops.map((s) => String(s.lap)))}, without losing the lead.`);
+    else if (none) parts.push(none === "red" ? "The tyres were changed only under the red flag." : "There was no stop.");
     if (near.lap && near.lap < race.laps) parts.push(`${second.last} was closest on lap ${near.lap}, ${s1(near.g)} back.`);
     if (second?.gaps[race.laps] != null) parts.push(`It was ${s3(second.gaps[race.laps] as number)} at the flag.`);
     return parts.join(" ");
@@ -370,7 +379,8 @@ function drivenIn(race: RaceLaps, car: Car): string {
 
 /** "lap 27, before the red flag": the lap of a stop, saying so when tyres could still be changed in a stoppage after it. */
 function stopLap(race: RaceLaps, lap: number): string {
-  return `lap ${lap}${race.pauses.some((p) => p.kind === "red" && p.from >= lap) ? ", before the red flag" : ""}`;
+  const red = race.pauses.find((p) => p.kind === "red" && p.from >= lap);
+  return `lap ${lap}${red ? `, before ${red.inferred ? "the race was stopped" : "the red flag"}` : ""}`;
 }
 
 function beaten(race: RaceLaps, winner: Car, second: Car): string {
@@ -387,7 +397,10 @@ function beaten(race: RaceLaps, winner: Car, second: Car): string {
   }
   if (theirs) {
     if (theirs.lap !== last?.lap) parts.push(`${second.last} last stopped on ${stopLap(race, theirs.lap)}.`);
-  } else if (last) parts.push(`${second.last} ${race.pauses.some((p) => p.kind === "red") ? "changed tyres only under the red flag" : "didn't stop"}.`);
+  } else if (last) {
+    const none = noStop(race, second);
+    if (none) parts.push(`${second.last} ${none === "red" ? "changed tyres only under the red flag" : "didn't stop"}.`);
+  }
   const took = tookLead(race, winner);
   const until = took && took > from + 4 ? took - 1 : race.laps;
   const p = pace(race, winner, second, from, until);
@@ -428,9 +441,11 @@ export function answersOf(race: RaceLaps): Answer[] {
       key: "stopped",
       question: "When was the race stopped?",
       answer:
-        `On lap ${red.from}, with a red flag${red.minutes ? ` that lasted about ${red.minutes} minutes` : ""}.` +
-        (before.length && before.length < 4 ? ` ${list(before)} ${before.length > 1 ? "were" : "was"} already out.` : "") +
-        " Everyone still running could change tyres while they waited. The timing data doesn't say why it was stopped.",
+        (red.inferred
+          ? `Around lap ${Math.min(red.from + 1, race.laps)}, when a lap took the whole field over ten minutes.`
+          : `On lap ${red.from}, with a red flag${red.minutes ? ` that lasted about ${red.minutes} minutes` : ""}.` +
+            (before.length && before.length < 4 ? ` ${list(before)} ${before.length > 1 ? "were" : "was"} already out.` : "") +
+            " Everyone still running could change tyres while they waited.") + " The timing data doesn't say why it was stopped.",
       view: { ...drive(race, winner), stop: red.from } as View,
     });
   }

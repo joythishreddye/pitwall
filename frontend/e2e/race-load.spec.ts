@@ -109,6 +109,26 @@ test("a race with no lap file joins its start to its finish, says so, and asks f
   await expect(rows(page).last().getByRole("cell").last()).toHaveText(/1$/);
 });
 
+test("with no lap file, a hand on the result's lines lights a car and never moves it to a lap", async ({ page }) => {
+  const race = await saved("races-186");
+  await page.route("**/api/v1/races/186", (route) => route.fulfill({ json: { ...race, season: 1990 } }));
+  await page.goto("/races/186");
+  const lines = page.getByRole("img", { name: "Every car's start joined to its finish" });
+  await lines.scrollIntoViewIfNeeded();
+  const car = lines.locator("[data-car=leclerc]");
+  const parked = await car.getAttribute("style");
+  const box = (await lines.boundingBox())!;
+  for (const [x, y] of [[0.3, 0.4], [0.6, 0.9], [0.95, 0.5]]) {
+    await page.mouse.move(box.x + box.width * x, box.y + box.height * y);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await expect(page.locator("[data-f=tag]")).toBeHidden();
+  }
+  const place = (style: string | null) => style?.match(/translate3d\([^)]+\)/)?.[0];
+  expect(place(await car.getAttribute("style"))).toBe(place(parked));
+  // nothing for a screen reader to hear about laps either
+  await expect(lines).not.toHaveAttribute("aria-valuetext");
+});
+
 test("a lap file that doesn't load says so, and Try again draws the race", async ({ page }) => {
   let calls = 0;
   await page.route("**/replays/2026/13.json", (route) => {

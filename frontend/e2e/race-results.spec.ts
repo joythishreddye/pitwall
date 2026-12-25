@@ -115,19 +115,25 @@ test("the rows are the official result, each name a link to the driver", async (
   await expect(fastest).toContainText("Antonelli");
 });
 
-test("a long status such as Disqualified fits its column", async ({ page }) => {
-  // The saved race with its last car (Bottas, who didn't start) disqualified instead. Filled from the file, never
-  // fetched: a page route wins over the context's host guard above, so a fetch here could leave the machine
+test("the longest reasons a car has no time fit their column at every width", async ({ page }) => {
+  // The saved race with its last two cars out for other reasons, the longest that races since 2018 hold. Filled from the
+  // file, never fetched: a page route wins over the context's host guard above, so a fetch here could leave the machine
   const file = path.join(test.info().project.testDir, "fixtures/api/races-193.json");
   const saved = JSON.parse(await readFile(file, "utf8"));
-  const results = saved.results.map((r: object, i: number) =>
-    i === saved.results.length - 1 ? { ...r, status: "Disqualified", position_text: "D" } : r,
-  );
+  const other = [{ status: "Collision damage", position_text: "R" }, { status: "Disqualified", position_text: "D" }];
+  const results = saved.results.map((r: object, i: number) => ({ ...r, ...other[i - saved.results.length + 2] }));
   await page.route("**/api/v1/races/193", (route) => route.fulfill({ json: { ...saved, results } }));
   await brazil(page);
   await expect(rows(page).last()).toContainText(/^DSQ/);
   await expect(rows(page).last()).toContainText("Disqualified");
-  expect(await cutShort(rows(page).locator("[role=cell]:nth-child(2)"))).toEqual([]);
+  const own = page.viewportSize()!.width;
+  for (const width of [own, 360, 761, 901, 1121, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    // The new width's styles take a frame to arrive
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const cut = await cutShort(rows(page).locator("[role=cell]:nth-child(2)"));
+    expect.soft(cut, `${width} px`).toEqual([]);
+  }
 });
 
 test("the arrow keys drive every car, and up and down pick one", async ({ page }) => {
