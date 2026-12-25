@@ -54,15 +54,26 @@ test("a race's link names the race and its winner, on a picture of the race", as
   await expect(page).toHaveTitle("Italian Grand Prix 2026 · PitWall");
 });
 
-test("a race's picture is drawn at the size its link says, small enough for every app", async ({ request }) => {
-  const response = await request.get("/races/186/card");
-  expect(response.status()).toBe(200);
-  expect(response.headers()["content-type"]).toBe("image/png");
-  expect(response.headers()["cache-control"]).toContain("s-maxage=86400");
-  const png = await response.body();
-  // The width and height in a PNG's own header; WhatsApp drops a picture over 600 KB
-  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
-  expect(png.length).toBeLessThan(500_000);
+for (const [id, what] of [["186", "one car's race"], ["190", "the gap between two cars"]]) {
+  test(`${what} is drawn at the size the race's link says, small enough for every app`, async ({ request }) => {
+    const response = await request.get(`/races/${id}/card`);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toBe("image/png");
+    expect(response.headers()["cache-control"]).toContain("s-maxage=86400");
+    const png = await response.body();
+    // The width and height in a PNG's own header; WhatsApp drops a picture over 600 KB
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+    expect(png.length).toBeLessThan(500_000);
+  });
+}
+
+test("every other way to write a picture's address leads to the one that's kept", async ({ request }) => {
+  for (const odd of ["/races/186/card?x=1", "/races/0186/card", "/races/186.0/card", "/races/%31%38%36/card", "/races/0186/card?x=1"]) {
+    const response = await request.get(odd, { maxRedirects: 0 });
+    expect(response.status(), odd).toBe(308);
+    expect(response.headers().location, odd).toBe("/races/186/card");
+  }
+  expect((await request.get("/races/186/card?x=2")).headers()["content-type"]).toBe("image/png");
 });
 
 for (const [id, why] of [["1388", "a race that hasn't run"], ["999999", "a race that doesn't exist"], ["0", "an id no race can have"], ["monza", "a word"]]) {

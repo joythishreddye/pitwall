@@ -1,10 +1,10 @@
+import { CARD, HEADLINE, LINE, sizeOf } from "@/lib/race/card";
 import type { Drawing } from "@/lib/race/flag";
 import { startPlace, type Car } from "@/lib/race/laps";
 import { linePlaces } from "@/lib/race/cloth";
 import { ordinal, type Story } from "@/lib/race/story";
 import { flagPicture, LEFT } from "./flag-picture";
 
-export const CARD = { width: 1200, height: 630 };
 const FLAG = { top: 78, height: 372 };
 const INK = "#15171B";
 const SOFT = "#4A5058";
@@ -16,7 +16,7 @@ export function RaceCard({ name, story, race, colour }: { name: string; story: S
   const { picture, start, end, wide } = flagPicture({ race, view, colour: colour(a), width: CARD.width, height: FLAG.height });
   return (
     <div style={{ display: "flex", width: "100%", height: "100%", position: "relative", background: "#E6E8E8", color: INK, fontFamily: "Barlow", fontWeight: 500 }}>
-      <div style={{ display: "flex", position: "absolute", top: 34, left: 44, right: 44, justifyContent: "space-between", alignItems: "center" }}>
+      <div style={{ display: "flex", position: "absolute", top: 34, left: CARD.side, right: CARD.side, justifyContent: "space-between", alignItems: "center" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
           <svg width="50" height="50" viewBox="0 0 32 32">
             <polygon points="7,4 32,4 25,28 0,28" fill="#D9001B" />
@@ -46,16 +46,13 @@ export function RaceCard({ name, story, race, colour }: { name: string; story: S
             </span>
           ))
         : null}
-      <div style={{ display: "flex", flexDirection: "column", position: "absolute", left: 44, right: 44, bottom: 34 }}>
-        <span style={{ fontFamily: "Barlow Condensed", fontWeight: 800, fontSize: fit(story.headline, 104, 0.375), lineHeight: "102px", letterSpacing: "-0.02em", whiteSpace: "nowrap" }}>{story.headline}</span>
-        <span style={{ marginTop: 8, fontSize: fit(story.line, 28, 0.44), lineHeight: "34px", color: SOFT, whiteSpace: "nowrap" }}>{story.line}</span>
+      <div style={{ display: "flex", flexDirection: "column", position: "absolute", left: CARD.side, right: CARD.side, bottom: 34 }}>
+        <span style={{ fontFamily: "Barlow Condensed", fontWeight: 800, fontSize: sizeOf(story.headline, HEADLINE), lineHeight: "102px", letterSpacing: `${HEADLINE.spacing}em`, whiteSpace: "nowrap" }}>{story.headline}</span>
+        <span style={{ marginTop: 8, fontSize: sizeOf(story.line, LINE), lineHeight: "34px", color: SOFT, whiteSpace: "nowrap" }}>{story.line}</span>
       </div>
     </div>
   );
 }
-
-/** The size that keeps a line of words inside the card, from how wide its letters run on average (e2e holds them all). */
-const fit = (words: string, most: number, letter: number) => Math.min(most, Math.floor((CARD.width - 88) / (words.length * letter)));
 
 const finish = (car: Car, lap: number, ends: boolean) =>
   ends ? "Finish" : car.out && lap === car.laps ? `Out, lap ${lap}` : lap < car.laps ? `Lap ${lap}` : car.disqualified ? "Disqualified" : "Finish";

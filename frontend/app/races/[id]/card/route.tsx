@@ -1,12 +1,14 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
-import { CARD, RaceCard } from "@/components/race/race-card";
+import { RaceCard } from "@/components/race/race-card";
+import { CARD } from "@/lib/race/card";
 import { endsStory } from "@/lib/race/ends";
 import { replayPath } from "@/lib/race/files";
 import { loadRace } from "@/lib/race/load";
 import { resultOf } from "@/lib/race/result";
 import { storyOf } from "@/lib/race/story";
+import { isRaceId } from "@/lib/race-id";
 import { ReplaySchema } from "@/lib/schemas/replay";
 import type { RaceDetail } from "@/lib/schemas/races";
 
@@ -23,9 +25,15 @@ const laps = (file: string) => readFile(join(process.cwd(), "public", "replays",
  * A shared race link's picture. The site keeps one for a day, then shows it while it draws the next, so a result the
  * stewards change reaches it. A race with no result, or one that can't be drawn, gets the site's own picture.
  */
-export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  // The site keeps a picture by its whole address, so "?x=1" or "0186" would each draw it again: those are sent to the
+  // one address a race's picture has
+  const { pathname, search } = new URL(request.url);
+  const address = `/races/${Number(id)}/card`;
+  if (isRaceId(Number(id)) && pathname + search !== address) return sent(308, address);
   try {
-    const race = await loadRace((await params).id);
+    const race = await loadRace(id);
     const picture = race && (await draw(race));
     if (picture) {
       const kept = "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800";
@@ -34,8 +42,10 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   } catch {
     // The API or a file didn't answer
   }
-  return new Response(null, { status: 307, headers: { Location: "/opengraph-image.png", "Cache-Control": "no-store" } });
+  return sent(307, "/opengraph-image.png");
 }
+
+const sent = (status: number, to: string) => new Response(null, { status, headers: { Location: to, "Cache-Control": "no-store" } });
 
 async function draw(race: RaceDetail): Promise<ArrayBuffer | null> {
   const path = replayPath(race.season, race.round);
@@ -47,6 +57,6 @@ async function draw(race: RaceDetail): Promise<ArrayBuffer | null> {
   // Drawn whole before it's sent, so a failure can still fall back
   return new ImageResponse(
     <RaceCard name={`${race.season} ${race.name}`} story={story} race={result.race} colour={(car) => result.colours[car.code]} />,
-    { ...CARD, fonts },
+    { width: CARD.width, height: CARD.height, fonts },
   ).arrayBuffer();
 }

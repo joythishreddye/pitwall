@@ -2,6 +2,16 @@
 import type { RaceDetail } from "@/lib/schemas/races";
 import { replayPath } from "./files";
 
+/** A shared link's picture, and the room on each side of its words. */
+export const CARD = { width: 1200, height: 630, side: 44 };
+/** The words on it: the most a size may be, and how wide a letter of that font runs on average, in its own size. */
+export const HEADLINE = { most: 104, letter: 0.375, spacing: -0.02 };
+export const LINE = { most: 28, letter: 0.44, spacing: 0 };
+
+/** The size that keeps a line of words inside the picture (card.test.ts measures every race's with the fonts themselves). */
+export const sizeOf = (words: string, { most, letter }: typeof LINE) =>
+  Math.min(most, Math.floor((CARD.width - 2 * CARD.side) / (words.length * letter)));
+
 export interface RaceCardWords {
   title: string;
   description: string;
@@ -19,6 +29,6 @@ export function raceCard(race: RaceDetail): RaceCardWords {
   return {
     title,
     description: `${won}. ${shows}, and ask an AI race engineer how it was won.`,
-    picture: { width: 1200, height: 630, type: "image/png", alt: `${won}: the race drawn across a chequered flag` },
+    picture: { width: CARD.width, height: CARD.height, type: "image/png", alt: `${won}: the race drawn across a chequered flag` },
   };
 }
