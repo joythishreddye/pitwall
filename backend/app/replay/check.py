@@ -24,6 +24,7 @@ RC_KINDS = {
     "sc",
     "sc_end",
     "red",
+    "resume",
     "chequered",
     "green",
     "penalty",

@@ -388,6 +388,9 @@ def test_race_control_keeps_what_an_engineer_relays_on_the_race_clock(
     ("row", "kind"),
     [
         ({"category": "Other", "message": "RACE START"}, "start"),
+        ({"category": "SafetyCar", "message": "VSC DEPLOYED"}, "vsc"),
+        ({"category": "SafetyCar", "message": "VSC ENDING"}, "vsc_end"),
+        ({"category": "Other", "message": "RACE WILL RESUME AT 15:39"}, "resume"),
         # how 2026's feed reports a stoppage: no flag, category Other
         ({"category": "Other", "message": "RED FLAG - RACE SUSPENDED"}, "red"),
         (
@@ -931,3 +934,31 @@ def test_a_cache_holding_two_seasons_writes_nothing(
     assert _script().main(cache, out) == 1
     assert not out.exists()
     assert "more than one season" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("message", "kind"),
+    [("RED FLAG - SESSION STOPPED", "red"), ("THE VSC DEPLOYED NOW", "vsc")],
+)
+def test_a_stoppage_the_builder_doesnt_read_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], message: str, kind: str
+) -> None:
+    # a new wording must stop the build, not silently drop the event
+    cache, out = _cache(tmp_path), tmp_path / "out"
+    p = cache / "20" / "openf1-race_control.json"
+    rows = json.loads(p.read_text())
+    rows.append(dict(rows[-1], category="Other", flag=None, message=message))
+    p.write_text(json.dumps(rows))
+    assert _script().main(cache, out) == 1
+    assert not out.exists()
+    assert f"round 20: race control has a '{kind}'" in capsys.readouterr().out
+
+
+def test_a_stewards_note_naming_a_red_flag_builds(tmp_path: Path) -> None:
+    cache, out = _cache(tmp_path), tmp_path / "out"
+    p = cache / "20" / "openf1-race_control.json"
+    rows = json.loads(p.read_text())
+    note = "INCIDENT INVOLVING CAR 6 (HAD) NOTED - RED FLAG INFRINGEMENT"
+    rows.append(dict(rows[-1], category="Other", flag=None, message=note))
+    p.write_text(json.dumps(rows))
+    assert _script().main(cache, out) == 0

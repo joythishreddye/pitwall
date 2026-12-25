@@ -85,6 +85,15 @@ def test_each_replay_file_uses_its_circuits_outline(path: Path) -> None:
     assert replay["track"] == outline["points"]
 
 
+@pytest.mark.parametrize(
+    ("round_", "kind"),
+    [(6, "red"), (12, "red"), (13, "red"), (19, "red"), (13, "vsc"), (13, "resume")],
+)
+def test_the_shipped_files_hold_2026s_stoppages(round_: int, kind: str) -> None:
+    rc = _json(SEASON / f"{round_:02d}.json")["rc"]
+    assert kind in [e["kind"] for e in rc]
+
+
 def test_the_files_stay_small() -> None:
     total = sum(p.stat().st_size for p in SEASON.rglob("*.json"))
     assert total < 1_000_000

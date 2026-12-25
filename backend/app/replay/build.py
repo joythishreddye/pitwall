@@ -302,14 +302,17 @@ def classify(row: dict[str, Any]) -> tuple[str | None, dict[str, Any]]:
         return "rainrisk", {}
     if msg == "RED FLAG - RACE SUSPENDED":  # sent with no flag field
         return "red", {}
+    if msg.startswith("RACE WILL RESUME AT"):
+        return "resume", {}
     if msg == "LOW GRIP CONDITIONS":
         return "lowgrip", {}
     if msg == "NORMAL GRIP CONDITIONS":
         return "normalgrip", {}
     if cat == "SafetyCar":
-        if msg.startswith("VIRTUAL SAFETY CAR DEPLOYED"):
+        # 2026 writes VSC; the older wording spells it out
+        if msg.startswith(("VSC DEPLOYED", "VIRTUAL SAFETY CAR DEPLOYED")):
             return "vsc", {}
-        if msg.startswith("VIRTUAL SAFETY CAR ENDING"):
+        if msg.startswith(("VSC ENDING", "VIRTUAL SAFETY CAR ENDING")):
             return "vsc_end", {}
         if msg.startswith("SAFETY CAR DEPLOYED"):
             return "sc", {}
@@ -328,6 +331,30 @@ def classify(row: dict[str, Any]) -> tuple[str | None, dict[str, Any]]:
                 "reason": reason,
             }
     return None, {}
+
+
+# Words that show a stoppage happened, whatever the rest of the message says. Whole
+# words: "CHEQUERED FLAG" holds the letters of "RED FLAG"
+_STOPPAGES = {
+    "red": re.compile(r"\bRED FLAG\b"),
+    "vsc": re.compile(r"\b(?:VSC|VIRTUAL SAFETY CAR) DEPLOYED\b"),
+}
+# A message with one of these is about a stoppage, not the call for one
+_ABOUT = ("INCIDENT", "STEWARDS", "INFRINGEMENT", "PENALTY")
+
+
+def missed_stoppages(rows: list[dict[str, Any]], rc: list[dict[str, Any]]) -> list[str]:
+    """The stoppage kinds the raw race control messages name but the file has no event
+    for: a wording `classify` doesn't read.
+    """
+    messages = [r.get("message") or "" for r in rows]
+    calls = [m for m in messages if not any(w in m for w in _ABOUT)]
+    kinds = {e["kind"] for e in rc}
+    return [
+        kind
+        for kind, words in _STOPPAGES.items()
+        if kind not in kinds and any(words.search(m) for m in calls)
+    ]
 
 
 def _race_control(rows: list[dict[str, Any]], t0: float) -> list[dict[str, Any]]:
@@ -530,6 +557,12 @@ def build_replay(inp: RaceInput) -> dict[str, Any]:
     if feed_frozen(inp.outline_lap):
         raise ReplayDataError("the position feed froze on the outline lap")
     track = outline(inp.outline_lap)
+    rc = _race_control(inp.race_control, t0) if t0 is not None else []
+    missed = missed_stoppages(inp.race_control, rc) if t0 is not None else []
+    if missed:
+        raise ReplayDataError(
+            f"race control has a {', '.join(map(repr, missed))} the file would drop"
+        )
     checks: dict[str, Any] = {
         "lightsOutFrom": how,
         "trackDirection": track_direction(circuit_id, track),
@@ -556,7 +589,7 @@ def build_replay(inp: RaceInput) -> dict[str, Any]:
         "resultChanges": result_changes(ordered),
         "track": track,
         "trackFrom": inp.outline_from,
-        "rc": _race_control(inp.race_control, t0) if t0 is not None else [],
+        "rc": rc,
         "weather": _weather(inp.weather, t0) if t0 is not None else [],
         "checks": checks,
         "sources": SOURCES,
