@@ -2,6 +2,7 @@
 answer model reads."""
 
 import importlib.util
+import itertools
 import json
 import sys
 from pathlib import Path
@@ -614,7 +615,8 @@ def test_two_named_drivers_are_compared() -> None:
 
     assert (
         "Which of Hamilton and Piastri was ahead: Piastri on laps 1-34; Hamilton on "
-        "laps 35-36; Piastri on laps 37-58. They were closest on lap 1, 0.4 s apart. "
+        "laps 35-36; Piastri on laps 37-58. They led the race only on laps "
+        "19-35 and 52-56. They were closest on lap 1, 0.4 s apart. "
         "In the second half they were closest on lap 36: 1.8 s. On lap 58 they were "
         "14.1 s apart." in text.splitlines()
     )
@@ -678,6 +680,44 @@ def test_two_drivers_gap_at_the_flag_is_the_results() -> None:
     text = race_facts(load_race_laps(2026, 13), "Why was Verstappen ahead of Norris?")
 
     assert "On lap 53 they were 4.3 s apart." in text
+
+
+@pytest.mark.parametrize(
+    ("rnd", "question", "told"),
+    [
+        # Third and fourth when they swapped, and Verstappen had led earlier
+        (13, "Verstappen or Norris?", "They led the race only on laps 12-14."),
+        (13, "Norris or Piastri?", "Neither led the race."),
+        # First by turns, until a third driver led lap 43
+        (
+            21,
+            "Verstappen or Russell?",
+            "They led the race only on laps 1-42 and 44-50.",
+        ),
+    ],
+)
+def test_ahead_of_another_driver_isnt_the_races_lead(
+    rnd: int, question: str, told: str
+) -> None:
+    text = race_facts(load_race_laps(2026, rnd), question)
+
+    assert told in next(x for x in text.splitlines() if x.startswith("Which of"))
+
+
+def test_any_two_drivers_facts_fit_in_a_race_of_many_stops() -> None:
+    # Zandvoort 2023, wet at both ends: the longest facts of any race. Two of its 190
+    # pairs run a few characters over, with every stop told
+    race = load_race_laps(2023, 13)
+    pairs = itertools.combinations([d.last for d in race.drivers], 2)
+    longest = max(len(race_facts(race, f"{a} or {b}?")) for a, b in pairs)
+
+    assert longest <= MAX_CHARS + 10
+
+
+def test_ahead_on_laps_all_led_is_the_races_lead() -> None:
+    text = race_facts(load_race_laps(2026, 17), "Leclerc or Verstappen?")
+
+    assert "led the race" not in text
 
 
 def test_a_driver_ahead_on_every_lap() -> None:

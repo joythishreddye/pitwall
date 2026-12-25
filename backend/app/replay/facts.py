@@ -16,8 +16,9 @@ from app.replay.digest import DriverLaps, RaceLaps, Stop
 MAX_CHARS = 6200
 
 # How much detail to try, most first, until the block fits: the lap step between places,
-# and the places won or lost in one lap that always show
-_DETAIL = ((10, 3), (15, 4), (20, 6), (30, 9))
+# and the places won or lost in one lap that always show. The last keeps lap 1 and the
+# stops' own laps
+_DETAIL = ((10, 3), (15, 4), (20, 6), (30, 9), (100, 30))
 
 # Drivers whose race is told in words, at most
 _TOLD = 3
@@ -361,6 +362,28 @@ def _told(race: RaceLaps, d: DriverLaps, step: int, jump: int) -> str:
     return " ".join(out)
 
 
+def _led_between(race: RaceLaps, a: DriverLaps, b: DriverLaps, laps: int) -> str:
+    """When either of two drivers led the race, unless one did on every lap both ran:
+    without it, third ahead of fourth reads as the race's lead."""
+    held: list[list[int]] = []  # [first lap, last lap], whichever of them led
+    for run in race.leaders:
+        if run.code not in (a.code, b.code) or run.first > laps:
+            continue
+        if held and held[-1][1] == run.first - 1:
+            held[-1][1] = min(run.last, laps)
+        else:
+            held.append([run.first, min(run.last, laps)])
+    if held == [[1, laps]]:
+        return ""
+    if not held:
+        return " Neither led the race."
+    first, *more = [_span(x, y) for x, y in held]
+    if more:  # "laps 1-42, 44 and 46-50"
+        first = first.replace("lap ", "laps ")
+    spans = _and([first, *(m.split(" ")[1] for m in more)])
+    return f" They led the race only on {spans}."
+
+
 def _pair(race: RaceLaps, a: DriverLaps, b: DriverLaps) -> str:
     """Where one driver ran ahead of another, and how close they were."""
     both = range(1, min(len(a.place), len(b.place)) + 1)
@@ -379,6 +402,7 @@ def _pair(race: RaceLaps, a: DriverLaps, b: DriverLaps) -> str:
     else:
         told = "; ".join(f"{d.last} on {_span(x, y)}" for d, x, y in spells)
         text = f"Which of {a.last} and {b.last} was ahead: {told}."
+    text += _led_between(race, a, b, len(both))
     gaps = [
         (round(abs(x - y), 1), lap)
         for lap in both
