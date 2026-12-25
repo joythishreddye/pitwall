@@ -35,3 +35,30 @@ test("/ names PitWall in its title and in its card's title", async ({ request })
   expect(html.match(/<title>([^<]*)<\/title>/)?.[1]).toBe("PitWall — AI Race Engineer");
   expect(meta(html, "og:title")).toBe("PitWall — AI Race Engineer");
 });
+
+test("a race's link names the race and its winner, on the site's own picture", async ({ request, page }) => {
+  const html = await (await request.get("/races/186", { headers: { "User-Agent": "Slackbot-LinkExpanding 1.0" } })).text();
+  expect(meta(html, "og:title")).toBe("Italian Grand Prix 2026");
+  expect(meta(html, "og:description")).toBe(
+    "Andrea Kimi Antonelli won the 2026 Italian Grand Prix. See the race lap by lap, and ask an AI race engineer how it was won.",
+  );
+  expect(meta(html, "description")).toBe(meta(html, "og:description"));
+  expect(meta(html, "og:site_name")).toBe("PitWall");
+  expect(meta(html, "og:image:width")).toBe("1200");
+  expect(meta(html, "twitter:card")).toBe("summary_large_image");
+  await page.goto("/races/186");
+  await expect(page).toHaveTitle("Italian Grand Prix 2026 · PitWall");
+});
+
+test("the card of a race that hasn't run promises no result and no laps", async ({ request }) => {
+  const html = await (await request.get("/races/1388", { headers: { "User-Agent": "Slackbot-LinkExpanding 1.0" } })).text();
+  expect(meta(html, "og:description")).toMatch(/^The 20\d\d .+ has no result yet\. It goes up here after the finish\.$/);
+});
+
+for (const scraper of ["LinkedInBot/1.0", "WhatsApp/2.24", "Bluesky Cardyb/1.1", "http.rb/5.1.1 (Mastodon/4.2.0; +https://mastodon.example/)"]) {
+  test(`${scraper.split(/[/ (]/)[0]} finds a race's card in the page's head`, async ({ request }) => {
+    const html = await (await request.get("/races/190", { headers: { "User-Agent": scraper } })).text();
+    const head = html.slice(0, html.indexOf("</head>"));
+    expect(meta(head, "og:title")).toBe("Singapore Grand Prix 2026");
+  });
+}

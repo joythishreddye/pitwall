@@ -6,6 +6,10 @@ const nextConfig: NextConfig = {
     // build stop telling coding agents to upgrade. Dependabot still opens a pull request for a new Next.js release.
     agentUpgrade: false,
   },
+  // Link scrapers that read only the page's head, so its title and card must be there before it's sent. This replaces
+  // Next's own list: these are its names, with any other "bot", Bluesky's (Cardyb) and Mastodon's added.
+  htmlLimitedBots:
+    /[\w-]-Google|Google-[\w-]|Chrome-Lighthouse|Slurp|baiduspider|yandex|sogou|tumblr|vkShare|quora link preview|ia_archiver|BingPreview|facebookexternalhit|facebookcatalog|WhatsApp|SkypeUriPreview|Yeti|googleweblight|bot|Cardyb|Mastodon/i,
   images: {
     remotePatterns: [
       {
