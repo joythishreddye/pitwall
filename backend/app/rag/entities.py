@@ -210,6 +210,12 @@ class _AliasTable:
 _YEAR = re.compile(r"\b(19[5-9]\d|20[0-9]\d)\b")
 # Years relative to today, in normalized text ("last year's" reads "last year s")
 _RELATIVE_YEAR = re.compile(r"\b(last|previous|this|current) (?:year|season)\b")
+# The two side by side in short: "this year than last", "this and last season"
+_THIS_AND_LAST = re.compile(
+    r"\b(?:this|last) (?:year|season) (?:than|and|or|vs|versus|to) (?:this|last)"
+    r"(?= (?:year|season|in|at|for|on|with)\b|\s*$)"
+    r"|\b(?:this|last) (?:and|or|vs|versus) (?:this|last) (?:year|season)\b"
+)
 # A question across a race's history keeps every season. Lap times are one
 # race's, and only "the first <race>" is its first running, not its first lap.
 # "Every", "the last five" and "past" count only before years, races or
@@ -248,17 +254,15 @@ _UPCOMING = re.compile(
     r"|the next|next (?:year|season|week|weekend)|upcoming|this weekend"
     r"|tomorrow|tonight|starts|start time|(?:is|s|be) on pole)\b"
 )
-# More ways to ask for a day still to come. They only settle which season "this
-# season" is in the winter: without those words, "what date is the Abu Dhabi
-# GP?" stays about the latest one run, whose race doc has its date.
-_DAY_TO_COME = re.compile(
-    r"\b(?:when (?:do|are)|(?:what|which) (?:date|day) (?:is|s|do|does|are|will)"
-    r"|what (?:is|s) the date)\b"
+# What makes "this season" the one still to come in the winter. Its own list,
+# since _UPCOMING's "starts" and "the next" also tell of races already run ("how
+# many starts has he made this season?"). A wording it misses costs little: the
+# filter's season is one off, and with nothing stored it relaxes to the circuit.
+_STILL_TO_COME = re.compile(
+    r"\b(?:(?:when|what time|(?:what|which) (?:date|day)) (?:is|s|are|do|does|will)"
+    r"|(?:when|what time) the\b.* starts|start time|what (?:is|s) the date"
+    r"|will|ll|won t|going to|upcoming|this weekend|tomorrow|tonight)\b"
 )
-# In the past tense these two of _UPCOMING's words tell of races already run:
-# "how many starts did he make this season?", "who won the next race?"
-_PAST_TENSE = re.compile(r"\b(?:did|was|were|won)\b")
-_EITHER_TENSE = re.compile(r"\b(?:starts|the next)\b")
 # A question about a season's titles or table, in normalized text
 _TITLE_WORDS = re.compile(
     r"\b(?:titles?|championships?|champions?|standings|crown|wdc|wcc)\b"
@@ -550,12 +554,11 @@ class EntityLinker:
         they're two seasons, so "last" is then the one before "this"."""
         this_year = self.today().year
         newest = max(self.latest_races.values(), default=this_year)
-        ahead = _EITHER_TENSE.sub(" ", padded) if _PAST_TENSE.search(padded) else padded
-        to_come = _UPCOMING.search(ahead) or _DAY_TO_COME.search(ahead)
+        to_come = _STILL_TO_COME.search(padded)
         this_season = this_year if to_come else min(this_year, newest)
         words = set(_RELATIVE_YEAR.findall(padded))
         this, last = words & {"this", "current"}, words & {"last", "previous"}
-        if this and last:
+        if (this and last) or _THIS_AND_LAST.search(padded):
             return {this_season, this_season - 1}
         return {this_season} if this else {this_year - 1} if last else set()
 

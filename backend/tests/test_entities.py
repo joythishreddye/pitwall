@@ -903,37 +903,58 @@ def test_this_season_is_the_newest_run_until_the_new_year_has_a_race() -> None:
     }
 
 
-def test_a_race_still_to_come_this_season_keeps_the_calendars_year() -> None:
-    january = _year_linker(today=date(2027, 1, 5))
-    for question in (
+JANUARY = date(2027, 1, 5)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
         "When does Abu Dhabi race this season?",
         "When do they race in Abu Dhabi this season?",
         "When are the Abu Dhabi sessions this year?",
+        "What time are the Abu Dhabi sessions this year?",
+        "Do you know when the Abu Dhabi race starts this season?",
         "What date is the Abu Dhabi GP this year?",
         "What's the date of the Abu Dhabi GP this year?",
         "What\u2019s the date of the Abu Dhabi GP this year?",
         "Which day does Abu Dhabi race this season?",
         "Will Verstappen win in Abu Dhabi this season?",
-    ):
-        assert january.link(_intent(), question)["metadata_filter"] == {
-            "circuit_ref": "yas_marina",
-            "season": 2027,
-        }, question
+        "Who'll win in Abu Dhabi this season?",
+        "Why won't Verstappen race in Abu Dhabi this season?",
+        "Who is going to win in Abu Dhabi this year?",
+    ],
+)
+def test_a_race_still_to_come_this_season_keeps_the_calendars_year(
+    question: str,
+) -> None:
+    out = _year_linker(today=JANUARY).link(_intent(), question)
+    assert out["metadata_filter"] == {"circuit_ref": "yas_marina", "season": 2027}
 
 
-def test_a_day_already_raced_this_season_is_the_season_just_over() -> None:
-    january = _year_linker(today=date(2027, 1, 5))
-    for question in (
+@pytest.mark.parametrize(
+    "question",
+    [
         "What day was the Abu Dhabi GP this year?",
         "Which date did Abu Dhabi race on this season?",
         "When did Verstappen win in Abu Dhabi this season?",
+        "What time did the Abu Dhabi race start this year?",
+        # "Starts" and "the next" tell of races already run here
         "How many starts did Verstappen make in Abu Dhabi this season?",
+        "How many starts has Verstappen made in Abu Dhabi this season?",
         "Who won the next race after Abu Dhabi this season?",
-    ):
-        assert january.link(_intent(), question)["metadata_filter"] == {
-            "circuit_ref": "yas_marina",
-            "season": 2026,
-        }, question
+        "Who has the next best lap in Abu Dhabi this season?",
+        "Who was fastest in Abu Dhabi this season, and who won?",
+    ],
+)
+def test_a_race_already_run_this_season_is_the_season_just_over(question: str) -> None:
+    out = _year_linker(today=JANUARY).link(_intent(), question)
+    assert out["metadata_filter"] == {"circuit_ref": "yas_marina", "season": 2026}
+
+
+def test_next_season_beside_this_one_leaves_this_one_the_season_just_over() -> None:
+    question = "Who won the title this season, and who's the favourite next season?"
+    out = _year_linker(today=JANUARY).link(_intent(), question)
+    assert out["season_page"] == 2026
 
 
 def test_a_phones_curly_apostrophe_reads_as_a_typed_one() -> None:
@@ -963,7 +984,7 @@ def test_the_date_of_a_race_without_a_year_is_the_latest_ones() -> None:
         assert out["latest_race"] is True, question
 
 
-@pytest.mark.parametrize("today", [TODAY, date(2027, 1, 5)])
+@pytest.mark.parametrize("today", [TODAY, JANUARY])
 @pytest.mark.parametrize("guess", [{}, {"season": 2026}, {"season": 2023}])
 @pytest.mark.parametrize(
     "question",
@@ -971,6 +992,10 @@ def test_the_date_of_a_race_without_a_year_is_the_latest_ones() -> None:
         "Was Abu Dhabi better this year than last year?",
         "Was Abu Dhabi better this year than last year (2025)?",
         "Was Abu Dhabi better this year than last year or in 2021?",
+        "Was Abu Dhabi better this year than last?",
+        "Was it better this season than last in Abu Dhabi?",
+        "How did Ferrari do in Abu Dhabi this and last season?",
+        "How did Ferrari do in Abu Dhabi last and this year?",
     ],
 )
 def test_this_year_and_last_year_together_stay_two_seasons(
@@ -981,6 +1006,18 @@ def test_this_year_and_last_year_together_stay_two_seasons(
         _intent({"circuit_ref": "yas_marina", **guess}), question
     )
     assert out["metadata_filter"] == {"circuit_ref": "yas_marina"}
+
+
+def test_this_year_beside_another_last_is_one_season() -> None:
+    for question in (
+        "How did Verstappen do in Abu Dhabi this year and last weekend?",
+        "Who led in Abu Dhabi this season on the last lap?",
+    ):
+        out = _year_linker().link(_intent(), question)
+        assert out["metadata_filter"] == {
+            "circuit_ref": "yas_marina",
+            "season": 2026,
+        }, question
 
 
 def test_last_year_beats_a_season_the_classifier_guessed() -> None:
