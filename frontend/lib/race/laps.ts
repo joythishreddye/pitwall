@@ -26,8 +26,6 @@ export interface ReplayDriver {
   /** The official race time in seconds over the car's own laps, or null when it has none */
   raceTime: number | null;
   laptimes: number[];
-  /** Its best lap as it was timed, when one of `laptimes` was mended to make the official race time */
-  best?: number;
   stops: Stop[];
   /** [first lap, last lap, compound, the tyres' age at the start] */
   stints: Stint[];

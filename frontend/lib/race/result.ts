@@ -116,8 +116,7 @@ export function resultOf(results: RaceResult[], replay: Replay | null): Result |
     ? raceLaps({ ...replay, drivers: results.map((r, i) => asItStands(byCode.get(codes[i]) as ReplayDriver, r, i + 1, winner)) })
     : endsOnly(results, keys);
   const rows = results.map((r, i): Row => {
-    const car = full ? byCode.get(codes[i]) : undefined;
-    const best = car?.best ?? (car?.laptimes.length ? Math.min(...car.laptimes) : null);
+    const times = full ? (byCode.get(codes[i])?.laptimes ?? []) : [];
     return {
       code: keys[i],
       // The results mark some cars that broke down as withdrawn (Mexico 2019)
@@ -129,7 +128,7 @@ export function resultOf(results: RaceResult[], replay: Replay | null): Result |
       start: r.grid == null || (r.grid === 0 && r.position_text === "W" && !r.laps) ? "—" : r.grid === 0 ? "Pits" : String(r.grid),
       time: timeOf(r, winner),
       points: formatPoints(r.points ?? 0),
-      last: full ? (best !== null ? formatLapTime(Math.round(best * 1000)) : "None") : String(r.laps ?? "—"),
+      last: full ? (times.length ? formatLapTime(Math.round(Math.min(...times) * 1000)) : "None") : String(r.laps ?? "—"),
       fastest: full && r.fastest_lap_rank === 1,
     };
   });

@@ -279,12 +279,12 @@ def _whole_hours(drivers: list[dict[str, Any]]) -> None:
             stay["dur"] = round(stay["dur"] + hours * 3600, 3)
 
 
-# A finisher's laps and official time agree to the millisecond, or within this
-_SAME_S = 0.002
+# Two times the source gives for one thing agree within this
+_SAME_S = 0.0015
 
 
 def _slips(short: float) -> list[float]:
-    """What a finisher's lap times can have lost, when the official race time is `short`
+    """What a finisher's lap times can be out by, when the official race time is `short`
     seconds longer: penalties come in fives, and the rest is the source's."""
     if abs(short - 5 * round(short / 5)) <= _SAME_S and short > -_SAME_S:
         return []
@@ -295,76 +295,83 @@ def _slips(short: float) -> list[float]:
 def _mend_laps(
     inp: RaceInput, drivers: dict[str, dict[str, Any]]
 ) -> tuple[list[dict[str, Any]], int, dict[str, float]]:
-    """Put back the odd second the source's lap times lose, where that puts a car in the
-    wrong place: nine cars at Austin in 2022 don't add up to their official race time
-    (none does that from 2023 on). It goes on the lap that brings the car's places
-    nearest to the source's own, lap by lap, and `between` says which laps do as well:
-    of those the longest gets it. A car whose places are right without it keeps its
-    times. Returns what was put back, how many places still differ, and the seconds the
-    other cars are out by."""
-    # Each car's place at the end of each lap, as the source has it
-    given: dict[int, dict[str, int]] = {}
+    """Put right the lap times the source wrote over. In a few races up to 2022 its list
+    of fastest laps is one car out, and each car's lap on that list holds another car's
+    time: nine cars at Austin in 2022, so that a lap Vettel led went to Hamilton. The
+    car's own time is what its other laps leave of its official race time, less any
+    penalty, and the source's own places on every lap say which that was.
+
+    Returns the laps put right, how many of the places still differ from the source's,
+    and the seconds by which other cars' laps miss their race time.
+    """
+    times = {did: d["laptimes"] for did, d in drivers.items()}
+    given: dict[int, dict[str, int]] = {}  # the source's place for each car, by lap
     for race in inp.laps:
         for lap in race.get("Laps", []):
-            given[int(lap["number"])] = {
-                t["driverId"]: int(t["position"])
-                for t in lap["Timings"]
-                if t["driverId"] in drivers
-            } | given.get(int(lap["number"]), {})
-    clocks = {did: list(accumulate(d["laptimes"])) for did, d in drivers.items()}
+            row = given.setdefault(int(lap["number"]), {})
+            for t in lap["Timings"]:
+                if t["driverId"] in drivers:
+                    row[t["driverId"]] = int(t["position"])
+    clocks = {did: list(accumulate(laps)) for did, laps in times.items()}
 
-    def wrong(did: str, n: int, shift: float) -> int:
+    def wrong(did: str, n: int, shift: float = 0) -> int:
         """How many cars this one is on the wrong side of at the end of lap `n`."""
         row, mine = given[n], clocks[did][n - 1] + shift
-        behind = ((o, mine - clocks[o][n - 1]) for o in row if o != did)
+        behind = ((o, mine - clocks[o][n - 1]) for o in row)
         return sum(
             abs(by) > 0.0005 and (by > 0) != (row[did] > row[o]) for o, by in behind
+        )
+
+    def wrong_from(did: str, first: int, shift: float) -> int:
+        return sum(
+            wrong(did, n, shift) for n in given if n >= first and did in given[n]
         )
 
     slips = {
         did: found
         for did, d in drivers.items()
-        if d["raceTime"] and len(d["laptimes"]) == d["laps"]
-        if (found := _slips(round(d["raceTime"] - sum(d["laptimes"]), 3)))
+        if d["raceTime"] and len(times[did]) == d["laps"]
+        if (found := _slips(round(d["raceTime"] - sum(times[did]), 3)))
     }
-    put: dict[str, tuple[int, float, int, int]] = {}
-    for _ in range(5):  # a car's best lap can move when another's times are mended
-        before = dict(put)
-        for did, found in slips.items():
-            if did in put:
-                n, secs, *_ = put.pop(did)
-                clocks[did][n - 1 :] = [t - secs for t in clocks[did][n - 1 :]]
-            times = drivers[did]["laptimes"]
-            laps = range(1, len(times) + 1)
-            as_is = [wrong(did, n, 0) for n in laps]
-            fits = [
-                (sum(as_is[: n - 1]) + sum(after[n - 1 :]), i, -times[n - 1], n, secs)
-                for i, secs in enumerate(found)
-                for after in [[wrong(did, n, secs) for n in laps]]
-                for n in laps
-                if times[n - 1] + secs > 0
-            ]
-            least, i, _, n, secs = min(fits, default=(math.inf, 0, 0, 0, 0))
-            if least >= sum(as_is):
-                continue
-            same = [f[3] for f in fits if f[:2] == (least, i)]
-            put[did] = n, secs, min(same), max(same)
-            clocks[did][n - 1 :] = [t + secs for t in clocks[did][n - 1 :]]
-        if put == before:
-            break
-    for did, (n, secs, *_) in put.items():
-        times = drivers[did]["laptimes"]
-        # Its best lap stays one the source timed
-        drivers[did]["best"] = min(times)
-        times[n - 1] = round(times[n - 1] + secs, 3)
-    off = sum(wrong(did, n, 0) > 0 for n, row in given.items() for did in row)
+    # Each such car's lap on the list, and the times that lap may really have taken
+    fastest: dict[str, tuple[int, list[float]]] = {}
+    for r in inp.results["Results"]:
+        did, listed = r["Driver"]["driverId"], r.get("FastestLap") or {}
+        n = int(listed.get("lap") or 0)
+        if did in slips and 1 <= n <= len(times[did]) and listed.get("Time"):
+            if abs(seconds(listed["Time"]["time"]) - times[did][n - 1]) <= _SAME_S:
+                own = [round(times[did][n - 1] + secs, 3) for secs in slips[did]]
+                fastest[did] = n, own
+
+    def anothers(did: str, n: int) -> bool:
+        """Whether the car's time for lap `n` is another's, as stored or put right."""
+        return any(
+            abs(secs - times[did][n - 1]) <= _SAME_S
+            for o in drivers
+            if o != did and len(times[o]) >= n
+            for m, own in [fastest.get(o, (0, []))]
+            for secs in [times[o][n - 1], *(own if m == n else [])]
+        )
+
+    # Each starts from its smallest miss, with no penalty hidden in it
+    put = {
+        did: (n, slips[did][0]) for did, (n, _) in fastest.items() if anothers(did, n)
+    }
+    for did, (n, secs) in put.items():
+        clocks[did][n - 1 :] = [t + secs for t in clocks[did][n - 1 :]]
+    for _ in range(3):  # what fits a car can change once its neighbours are right
+        for did, (n, was) in put.items():
+            secs = min(slips[did], key=lambda s: wrong_from(did, n, s - was))
+            clocks[did][n - 1 :] = [t + secs - was for t in clocks[did][n - 1 :]]
+            put[did] = n, secs
+    for did, (n, secs) in put.items():
+        times[did][n - 1] = round(times[did][n - 1] + secs, 3)
+    codes = {did: d["code"] for did, d in drivers.items()}
     mended = [
-        {"code": drivers[did]["code"], "lap": n, "secs": secs, "between": [a, b]}
-        for did, (n, secs, a, b) in put.items()
+        {"code": codes[d], "lap": n, "secs": secs} for d, (n, secs) in put.items()
     ]
-    uneven = {
-        drivers[did]["code"]: found[0] for did, found in slips.items() if did not in put
-    }
+    off = sum(wrong(did, n) > 0 for n, row in given.items() for did in row)
+    uneven = {codes[did]: found[0] for did, found in slips.items() if did not in put}
     return mended, off, uneven
 
 

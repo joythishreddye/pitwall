@@ -46,12 +46,6 @@ describe("resultOf", () => {
     expect(colours.ANT).toBe("#27F4D2");
   });
 
-  it("takes a car's best lap as it was timed, not as one was mended to make the race time", () => {
-    const [ant, ...others] = laps.drivers;
-    const mended = { ...laps, drivers: [{ ...ant, laptimes: [...ant.laptimes.slice(0, -1), 80.001], best: 83.504 }, ...others] };
-    expect(resultOf(monza.results, mended)!.rows[0].last).toBe("1:23.504");
-  });
-
   it("follows the official order when it has changed since the file was made", () => {
     const [first, second, ...rest] = monza.results;
     const swapped = [{ ...second, position: 1, position_text: "1" }, { ...first, position: 2, position_text: "2" }, ...rest];

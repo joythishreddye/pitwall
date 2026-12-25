@@ -24,7 +24,6 @@ export const ReplaySchema = z.object({
         laps: z.number(),
         raceTime: z.number().nullable(),
         laptimes: z.array(z.number()),
-        best: z.number().optional(),
         stops: z.array(z.object({ lap: z.number(), dur: z.number().nullable() })),
         stints: z.array(z.tuple([z.number(), z.number(), z.enum(["S", "M", "H", "I", "W", "U", "T"]), z.number()])),
       }),
