@@ -10,7 +10,7 @@ import math
 import re
 from typing import Any
 
-from app.replay.build import DIRECTION, track_direction
+from app.replay.build import DIRECTION, OPENF1_FROM, track_direction
 
 RC_KINDS = {
     "start",
@@ -131,11 +131,24 @@ def _result_change(c: Any) -> bool:
     )
 
 
+def _without_openf1(r: dict[str, Any]) -> list[str]:
+    """A race before OpenF1's first season claims nothing that only OpenF1 knows."""
+    held = [
+        k for k in ("lightsOutUtc", "sessionKey", "track", "rc", "weather") if r.get(k)
+    ]
+    if any(d.get("stints") for d in r.get("drivers") or [] if isinstance(d, dict)):
+        held.append("stints")
+    return [f"{k} in a season OpenF1 doesn't cover" for k in held]
+
+
 def replay_problems(r: Any) -> list[str]:
     """One race's replay file: what the race page reads."""
     if not isinstance(r, dict):
         return ["the file isn't an object"]
     out = []
+    old = _int(r.get("season")) and r["season"] < OPENF1_FROM
+    if old:
+        out += _without_openf1(r)
     for key in ("race", "circuit", "circuitId", "sources"):
         if not isinstance(r.get(key), str) or not r.get(key):
             out.append(f"{key} missing")
@@ -172,7 +185,8 @@ def replay_problems(r: Any) -> list[str]:
     changes = r.get("resultChanges")
     if not isinstance(changes, list) or not all(map(_result_change, changes)):
         out.append("resultChanges must be {code, crossed, official, addedSecs}")
-    out += points_problems(r.get("track"), str(r.get("circuitId")))
+    if not old:
+        out += points_problems(r.get("track"), str(r.get("circuitId")))
     rc = r.get("rc")
     if not isinstance(rc, list) or not all(map(_rc_entry, rc)):
         out.append("rc must be {t, lap, kind, msg} with a known kind")
@@ -196,7 +210,7 @@ def replay_problems(r: Any) -> list[str]:
     else:
         if checks.get("trackDirection") == "mirrored":
             out.append("checks say the track is mirrored")
-        if checks.get("lightsOutFrom") != "timing":
+        if not old and checks.get("lightsOutFrom") != "timing":
             # race control and the weather would sit minutes off the lap clock
             out.append("lights out must come from the cars' timing")
     return out

@@ -34,6 +34,7 @@ from app.replay.build import (
     screen_area,
     track_direction,
 )
+from app.replay.check import replay_problems
 
 FIXTURES = Path(__file__).parent / "fixtures" / "replay"
 BRAZIL = FIXTURES / "brazil-2026"
@@ -901,6 +902,31 @@ def test_a_round_timed_from_the_scheduled_start_writes_nothing(
     assert _script().main(cache, out) == 1
     assert not out.exists()
     assert "round 20: lights out from scheduled" in capsys.readouterr().out
+
+
+def test_a_season_before_openf1_has_lap_times_and_stops_alone(tmp_path: Path) -> None:
+    cache, out = tmp_path / "cache", tmp_path / "out"
+    (cache / "20").mkdir(parents=True)
+    results = _load("jolpica-results") | {"season": "2019"}
+    (cache / "20" / "jolpica-results.json").write_text(json.dumps(results))
+    for name in ("jolpica-laps", "jolpica-pitstops"):
+        shutil.copy(BRAZIL / f"{name}.json", cache / "20" / f"{name}.json")
+
+    assert _script().main(cache, out) == 0
+    replay = json.loads((out / "2019" / "20.json").read_text())
+    assert (replay["rc"], replay["weather"], replay["track"]) == ([], [], [])
+    assert replay["lightsOutUtc"] is None
+    assert all(d["stints"] == [] for d in replay["drivers"])
+    assert len(replay["drivers"][0]["laptimes"]) == replay["laps"]
+    assert replay["drivers"][0]["stops"]
+    # The fixture keeps seven of the race's cars, so their places have holes
+    assert replay_problems(replay) == [
+        "drivers must be in official order, places 1 to N"
+    ]
+    assert "track in a season OpenF1 doesn't cover" in replay_problems(
+        replay | {"track": [[0, 0], [1, 1], [2, 0]]}
+    )
+    assert replay_problems(replay | {"season": 2026}) != []
 
 
 def test_a_results_file_holding_one_race_on_its_own_builds(tmp_path: Path) -> None:

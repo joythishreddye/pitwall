@@ -41,8 +41,9 @@ def _script():
 # ── The shipped 2026 files ───────────────────────────────────────────────────
 
 
-def test_the_shipped_2026_files_pass_the_check_script() -> None:
-    assert _script().check(str(SHIPPED), 2026) == []
+@pytest.mark.parametrize("season", sorted(p.name for p in SHIPPED.glob("20*")))
+def test_every_shipped_season_passes_the_check_script(season: str) -> None:
+    assert _script().check(str(SHIPPED), int(season)) == []
 
 
 def test_every_raced_2026_round_has_a_replay_file() -> None:

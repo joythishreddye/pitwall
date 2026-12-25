@@ -9,6 +9,9 @@ request time.
   out.
 - `<season>/outlines/<circuitId>.json`: one circuit's outline, and the lap it came from
 
+OpenF1 starts in 2023. A race before that has its lap times, stops and result (Jolpica)
+and nothing else: no tyres, race control, weather, outline or lights-out time.
+
 ## Sources and licence
 
 The data comes from [OpenF1](https://openf1.org) and the

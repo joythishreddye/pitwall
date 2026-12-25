@@ -139,7 +139,13 @@ def _leads(race: RaceLaps, d: DriverLaps) -> str:
 def stoppages_line(race: RaceLaps) -> str:
     """The safety car, virtual safety car and red flag periods."""
     if not race.race_control:
-        return "Whether there was a safety car or a red flag isn't known."
+        if not race.red_flag:
+            return "Whether there was a safety car or a red flag isn't known."
+        spans = _and([_span(a, b) for a, b in race.red_flag])
+        return (
+            f"The race was stopped within {spans}, when a lap took the whole field "
+            "over ten minutes. Whether there was a safety car isn't known."
+        )
     kinds = (
         ("Safety car", race.safety_car),
         ("Virtual safety car", race.virtual_safety_car),

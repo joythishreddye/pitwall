@@ -691,3 +691,18 @@ def test_two_cars_on_the_same_time_stay_in_the_order_they_were():
         ("bbb", 1, 2),
         ("aaa", 3, 3),
     ]
+
+
+def test_lap_times_alone_show_when_the_race_was_stopped() -> None:
+    # As for a race before 2023: no race control, and lap 4 took the field half an hour
+    replay = _red_flag_race() | {"rc": []}
+    race = digest(replay)
+
+    assert (race.race_control, race.red_flag) == (False, [(3, 5)])
+    assert _driver(race, "BBB").gap[2:5] == [None, None, None]
+    assert [s.red_flag for s in _driver(race, "AAA").stops] == [True]
+    text = race_facts(race)
+    assert (
+        "The race was stopped within laps 3-5, when a lap took the whole field over "
+        "ten minutes. Whether there was a safety car isn't known." in text
+    )

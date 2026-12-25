@@ -17,7 +17,8 @@ writes <out_dir>/<season>/<round>.json (two-digit round),
 <out_dir>/<season>/outlines/<circuitId>.json and <out_dir>/<season>/index.json (the
 season, its rounds and its outlines), all compact; otherwise writes nothing and exits 1.
 A round with no result is skipped. The Jolpica files are required for a round with a
-result; the OpenF1 ones are optional (the file's checks say what was missing).
+result; the OpenF1 ones are optional (the file's checks say what was missing). A season
+before 2023 has none, so its files hold lap times and stops alone.
 """
 
 import json
@@ -29,6 +30,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.replay.build import (
+    OPENF1_FROM,
     RaceInput,
     ReplayDataError,
     build_replay,
@@ -167,9 +169,10 @@ def main(cache: Path, out: Path) -> int:
         c = replay["checks"]
         if c["trackDirection"] == "mirrored":
             failed.append(f"round {folder.name}: {replay['circuitId']} is mirrored")
-        if c["trackDirection"] == "none":
+        openf1 = replay["season"] >= OPENF1_FROM
+        if openf1 and c["trackDirection"] == "none":
             failed.append(f"round {folder.name}: no outline for {replay['circuitId']}")
-        if c["lightsOutFrom"] != "timing":
+        if openf1 and c["lightsOutFrom"] != "timing":
             # the race control and weather clock would sit minutes off the lap clock
             failed.append(
                 f"round {folder.name}: lights out from {c['lightsOutFrom']}, "

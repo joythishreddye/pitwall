@@ -71,7 +71,8 @@ class RaceLaps(_Frozen):
     laps: int
     leaders: list[Leader]
     # Whether race control's messages are known: without them no period below means
-    # nothing is known, not that nothing happened
+    # nothing is known, not that nothing happened; a red flag is then what the lap times
+    # show (`_stood_still`)
     race_control: bool
     # First and last lap of each period
     safety_car: list[tuple[int, int]]
@@ -160,6 +161,27 @@ def _stoppages(rc: list[dict[str, Any]], laps: int) -> dict[str, list[tuple[int,
             kind = None
     if kind:
         close(laps)
+    return out
+
+
+# A lap the whole field took this long over was a stoppage, not a slow lap
+_STOOD_STILL_S = 600
+
+
+def _stood_still(drivers: list[dict[str, Any]], laps: int) -> list[tuple[int, int]]:
+    """The stoppages of a race whose race control nobody kept, as its lap times show
+    them: the laps around one that took the field over ten minutes. When the race was
+    stopped and when it ran again isn't known closer than that."""
+    out: list[tuple[int, int]] = []
+    for lap in range(1, laps + 1):
+        times = [d["laptimes"][lap - 1] for d in drivers if len(d["laptimes"]) >= lap]
+        if statistics.median(times) < _STOOD_STILL_S:
+            continue
+        first, last = max(1, lap - 1), min(lap + 1, laps)
+        if out and first <= out[-1][1]:
+            out[-1] = (out[-1][0], last)
+        else:
+            out.append((first, last))
     return out
 
 
@@ -274,6 +296,8 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
     orders = _orders(times, laps)
     places = [{c: i for i, c in enumerate(o, start=1)} for o in orders]
     stoppages = _stoppages(replay["rc"], laps)
+    if not replay["rc"]:
+        stoppages["red"] = _stood_still(drivers, laps)
     no_gap = _laps_without_gaps(drivers, stoppages["red"], laps)
     winner = min(drivers, key=lambda d: d["pos"], default=None)
     added = {r["code"]: r["addedSecs"] for r in replay["resultChanges"]}

@@ -1,4 +1,4 @@
-"""Check the published replay files and outlines .
+"""Check the published replay files and outlines.
 
 Usage: python scripts/check_replays.py <base> [season]
 <base> is the folder the files ship in (frontend/public/replays) or the site that serves
@@ -102,7 +102,7 @@ def check(base: str, season: int, client: httpx.Client | None = None) -> list[st
                 f"{name}: circuit {circuit_id!r}, but the calendar has "
                 f"{calendar.get(n)!r} for round {n}"
             )
-        elif replay.get("track") != outlines.get(circuit_id):
+        elif replay.get("track") and replay["track"] != outlines.get(circuit_id):
             problems.append(f"{name}: its track isn't the outline of {circuit_id}")
     return problems
 

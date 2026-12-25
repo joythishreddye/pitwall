@@ -19,6 +19,10 @@ from typing import Any
 
 SOURCES = "Jolpica (CC BY-NC-SA 4.0), OpenF1 (CC BY-NC-SA 4.0)"
 
+# OpenF1's first season. An older race's file has its lap times and stops, from Jolpica,
+# and none of what OpenF1 gives: tyres, race control, weather, the outline or the clock
+OPENF1_FROM = 2023
+
 # Lights out found from the cars' own timing may sit this far from the scheduled start
 # before it's taken as a sign the timing is off (a long delay is real, a day out is not)
 _START_WINDOW_S = (-10 * 60, 3 * 3600)
