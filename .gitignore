@@ -31,8 +31,7 @@ htmlcov/
 *.pkl
 *.joblib
 *.onnx
-backend/app/ml/models/*.lgbm
-backend/app/ml/models/*.bin
+*.lgbm
 
 # Sentence-transformers / HuggingFace model cache
 backend/models/
@@ -57,12 +56,16 @@ Thumbs.db
 # Supabase
 supabase/.temp/
 
-# Claude Code local settings
-.claude/settings.local.json
-.claude/agent-memory/
-
-# MCP config (contains secrets)
-.mcp.json
+# Local notes and editor setup, not part of the project
+.brain/
+.claude/
+.impeccable/
+.mcp.json*
+.worktreeinclude
+AGENTS.md
+CLAUDE.md
+DESIGN.md
+verify.json
 
 # Temporary
 .tmp/
@@ -72,11 +75,6 @@ temp/
 .playwright-mcp/
 screenshots/
 .Rhistory
-.brain/
 
-# Impeccable's own files (config, design sidecar, critique history), kept out of git while it's on trial:
-# DESIGN.md stays the one design source (.claude/rules/design-skills.md)
-.impeccable/
-
-# Charles Liu's design skills: their capture scripts' own installs (npm install --prefix <skill>/scripts)
-.claude/skills/*/scripts/node_modules/
+# Eval runs stay local. The ones docs/retrieval-quality.md cites are committed: git add -f
+backend/evals/results/
