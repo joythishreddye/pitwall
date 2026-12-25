@@ -1,0 +1,93 @@
+[
+ {
+  "driver_number": 77,
+  "lap_number": 1,
+  "date_start": "2026-11-08T17:03:21.863000+00:00",
+  "lap_duration": null,
+  "is_pit_out_lap": false
+ },
+ {
+  "driver_number": 30,
+  "lap_number": 1,
+  "date_start": "2026-11-08T17:03:21.863000+00:00",
+  "lap_duration": 92.831,
+  "is_pit_out_lap": false
+ },
+ {
+  "driver_number": 1,
+  "lap_number": 1,
+  "date_start": "2026-11-08T17:03:21.863000+00:00",
+  "lap_duration": 93.722,
+  "is_pit_out_lap": false
+ },
+ {
+  "driver_number": 44,
+  "lap_number": 1,
+  "date_start": "2026-11-08T17:03:21.863000+00:00",
+  "lap_duration": 98.66,
+  "is_pit_out_lap": false
+ },
+ {
+  "driver_number": 3,
+  "lap_number": 1,
+  "date_start": "2026-11-08T17:03:21.863000+00:00",
+  "lap_duration": 100.472,
+  "is_pit_out_lap": false
+ },
+ {
+  "driver_number": 16,
+  "lap_number": 1,
+  "date_start": "2026-11-08T17:03:21.863000+00:00",
+  "lap_duration": 101.035,
+  "is_pit_out_lap": false
+ },
+ {
+  "driver_number": 18,
+  "lap_number": 1,
+  "date_start": "2026-11-08T17:03:21.863000+00:00",
+  "lap_duration": 103.988,
+  "is_pit_out_lap": false
+ },
+ {
+  "driver_number": 30,
+  "lap_number": 2,
+  "date_start": "2026-11-08T17:04:54.694000+00:00",
+  "lap_duration": 87.425,
+  "is_pit_out_lap": false
+ },
+ {
+  "driver_number": 1,
+  "lap_number": 2,
+  "date_start": "2026-11-08T17:04:55.585000+00:00",
+  "lap_duration": 87.468,
+  "is_pit_out_lap": false
+ },
+ {
+  "driver_number": 44,
+  "lap_number": 2,
+  "date_start": "2026-11-08T17:05:00.523000+00:00",
+  "lap_duration": 89.518,
+  "is_pit_out_lap": false
+ },
+ {
+  "driver_number": 3,
+  "lap_number": 2,
+  "date_start": "2026-11-08T17:05:02.335000+00:00",
+  "lap_duration": 88.464,
+  "is_pit_out_lap": false
+ },
+ {
+  "driver_number": 16,
+  "lap_number": 2,
+  "date_start": "2026-11-08T17:05:02.898000+00:00",
+  "lap_duration": 91.172,
+  "is_pit_out_lap": false
+ },
+ {
+  "driver_number": 18,
+  "lap_number": 2,
+  "date_start": "2026-11-08T17:05:05.851000+00:00",
+  "lap_duration": 91.559,
+  "is_pit_out_lap": false
+ }
+]
