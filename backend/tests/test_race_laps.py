@@ -660,7 +660,12 @@ def test_laps_behind_the_safety_car_before_the_standing_start() -> None:
 def test_a_lead_taken_in_the_pit_lane_isnt_a_pass(
     season: int, rnd: int, told: str
 ) -> None:
-    assert f"{told} and led only that lap." in leaders_line(load_race_laps(season, rnd))
+    race = load_race_laps(season, rnd)
+    assert f"{told} and led only that lap." in leaders_line(race)
+    # And in the driver's own paragraph, which says how the lead was lost
+    name, first = told.split(" was first over")
+    own = f"First over{first} so led that lap, then lost the lead to "
+    assert own in race_facts(race, f"How did {name} lead?")
 
 
 def test_two_drivers_gap_at_the_flag_is_the_results() -> None:

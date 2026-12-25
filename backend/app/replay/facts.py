@@ -71,6 +71,31 @@ def stops_known(race: RaceLaps) -> bool:
     return any(d.stops for d in race.drivers)
 
 
+def _stop_that_cost_the_lead(old: DriverLaps, lap: int) -> Stop | None:
+    """The stop that handed over a lead first held by another on ``lap``. The whole
+    field through the pit lane cost nobody a place."""
+    return next(
+        (s for s in old.stops if s.lap in (lap - 1, lap) and s.through != "field"),
+        None,
+    )
+
+
+def _led_from_the_pit_lane(race: RaceLaps, i: int) -> bool:
+    """Whether the i-th leader was first over the line in the pit lane. The line runs
+    across it too, and the leader was slowed on the track: by a safety car, or on the
+    grid (Malaysia 2026)."""
+    if i == 0:
+        return False
+    by = {d.code: d for d in race.drivers}
+    run, old = race.leaders[i], by[race.leaders[i - 1].code]
+    if len(old.place) < run.first or _stop_that_cost_the_lead(old, run.first):
+        return False
+    return any(
+        s.lap == run.first and not s.red_flag and s.through != "field"
+        for s in by[run.code].stops
+    )
+
+
 def leaders_line(race: RaceLaps) -> str:
     """Who led, and how each change of lead came about."""
     by = {d.code: d for d in race.drivers}
@@ -92,23 +117,10 @@ def leaders_line(race: RaceLaps) -> str:
         old = by[race.leaders[i - 1].code]
         if len(old.place) < run.first:
             how = f"took the lead on lap {run.first}, when {old.last} was out,"
-        elif stop := next(
-            (
-                s
-                for s in old.stops
-                # The whole field through the pit lane cost nobody a place
-                if s.lap in (run.first - 1, run.first) and s.through != "field"
-            ),
-            None,
-        ):
+        elif stop := _stop_that_cost_the_lead(old, run.first):
             did = "went through the pit lane" if _passed(stop) else "stopped"
             how = f"took the lead on lap {run.first}, when {old.last} {did},"
-        elif any(
-            s.lap == run.first and not s.red_flag and s.through != "field"
-            for s in by[run.code].stops
-        ):
-            # The line runs across the pit lane too, and the leader was slowed on the
-            # track: by a safety car, or on the grid (Malaysia 2026)
+        elif _led_from_the_pit_lane(race, i):
             how = f"was first over the line on lap {run.first}, in the pit lane,"
         elif stops_known(race):
             how = f"went past {old.last} into the lead on lap {run.first}"
@@ -138,6 +150,12 @@ def _leads(race: RaceLaps, d: DriverLaps) -> str:
         if run.code != d.code:
             continue
         led = f"Led {_span(run.first, run.last)}"
+        if _led_from_the_pit_lane(race, i):
+            held = "that lap" if run.last == run.first else f"to lap {run.last}"
+            led = (
+                f"First over the line on lap {run.first}, in the pit lane, "
+                f"so led {held}"
+            )
         if i + 1 == len(race.leaders):
             out.append(f"{led}, to the finish.")
             continue
