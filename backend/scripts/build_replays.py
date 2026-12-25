@@ -1,5 +1,5 @@
 """Build replay files and circuit outlines from a local cache of raw Jolpica and OpenF1
-data (brief 002).
+data.
 
 The cache holds <cache>/openf1-sessions-race.json and one folder per round (01, 02 ...)
 with jolpica-results.json, jolpica-laps.json, jolpica-pitstops.json and the OpenF1 files
@@ -11,9 +11,11 @@ the build off the network, so it runs the same in tests, by hand and during a li
 session's OpenF1 block.
 
 Usage: python scripts/build_replays.py <cache_dir> <out_dir>
-Builds every file first and prints one line per file, its checks included. Then, only if
-every round built and no outline would be drawn mirrored, writes <out_dir>/<round>.json
-and <out_dir>/outlines/<circuitId>.json (compact); otherwise writes nothing and exits 1.
+A cache holds one season. Builds every file first and prints one line per file, its
+checks included. Then, only if every round built and no outline would be drawn mirrored,
+writes <out_dir>/<season>/<round>.json (two-digit round),
+<out_dir>/<season>/outlines/<circuitId>.json and <out_dir>/<season>/index.json (the
+season, its rounds and its outlines), all compact; otherwise writes nothing and exits 1.
 A round with no result is skipped. The Jolpica files are required for a round with a
 result; the OpenF1 ones are optional (the file's checks say what was missing).
 """
@@ -147,6 +149,8 @@ def main(cache: Path, out: Path) -> int:
     sessions = _read(cache, "openf1-sessions-race", [])
     files: dict[str, dict[str, Any]] = {}  # path under out_dir -> body
     failed: list[str] = []
+    seasons: set[int] = set()
+    rounds: list[int] = []
     extras = _extras(cache, failed)
     for folder in sorted(p for p in cache.iterdir() if p.is_dir() and p.name.isdigit()):
         results = _read(folder, "jolpica-results", [])
@@ -171,6 +175,8 @@ def main(cache: Path, out: Path) -> int:
                 f"round {folder.name}: lights out from {c['lightsOutFrom']}, "
                 f"not the cars' timing"
             )
+        seasons.add(replay["season"])
+        rounds.append(replay["round"])
         files[f"{replay['round']:02d}.json"] = replay
         if replay["track"]:
             files[f"outlines/{replay['circuitId']}.json"] = {
@@ -212,6 +218,21 @@ def main(cache: Path, out: Path) -> int:
                 "points": points,
             }
         print(f"outline {circuit_id}: {len(points)} pts ({direction}), from {source}")
+    if len(seasons) > 1:
+        failed.append(f"more than one season in the cache: {sorted(seasons)}")
+    if not rounds and not failed:
+        failed.append("no round with a result")
+    season = min(seasons, default=0)
+    # written last, so it never lists a file that isn't there yet
+    files["index.json"] = {
+        "season": season,
+        "rounds": sorted(rounds),
+        "outlines": sorted(
+            n.removeprefix("outlines/").removesuffix(".json")
+            for n in files
+            if n.startswith("outlines/")
+        ),
+    }
     texts = {}
     for name, body in files.items():
         try:  # browsers can't parse NaN or Infinity, so no file may hold one
@@ -221,9 +242,10 @@ def main(cache: Path, out: Path) -> int:
     if failed:
         print(f"NOTHING WRITTEN: {failed}")
         return 1
-    (out / "outlines").mkdir(parents=True, exist_ok=True)
+    folder = out / str(season)
+    (folder / "outlines").mkdir(parents=True, exist_ok=True)
     for name, text in texts.items():
-        (out / name).write_text(text)
+        (folder / name).write_text(text)
     return 0
 
 

@@ -1,4 +1,4 @@
-"""Build one race's replay file from its raw Jolpica and OpenF1 data (brief 002).
+"""Build one race's replay file from its raw Jolpica and OpenF1 data.
 
 Pure functions: the caller fetches (or reads a cache) and passes the decoded JSON in, so
 the same code runs in tests, in the hand-run script and in the after-race refresh.
@@ -210,6 +210,8 @@ def _stints(inp: RaceInput, drivers: dict[str, dict[str, Any]]) -> None:
             continue
         first = int(s["lap_start"])
         last = int(s.get("lap_end") or first)
+        if last < first:  # swapped again before it drove a lap
+            continue
         d["stints"].append(
             [first, last, s["compound"][0], int(s.get("tyre_age_at_start") or 0)]
         )
@@ -298,6 +300,8 @@ def classify(row: dict[str, Any]) -> tuple[str | None, dict[str, Any]]:
         return simple[msg], {}
     if msg.startswith("RISK OF RAIN"):
         return "rainrisk", {}
+    if msg == "RED FLAG - RACE SUSPENDED":  # sent with no flag field
+        return "red", {}
     if msg == "LOW GRIP CONDITIONS":
         return "lowgrip", {}
     if msg == "NORMAL GRIP CONDITIONS":
@@ -514,7 +518,7 @@ def result_changes(drivers: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def build_replay(inp: RaceInput) -> dict[str, Any]:
-    """One race's replay file (brief 002's shape), plus `checks` on its start."""
+    """One race's replay file, plus `checks` on its start."""
     drivers = _drivers(inp)
     laps = _lap_times(inp, drivers)
     _stops(inp, drivers)
@@ -564,8 +568,8 @@ def race_session(
 ) -> dict[str, Any] | None:
     """The OpenF1 race session (never a sprint) held on Jolpica's race date, else the
     day before it, else the day after. A race late in the evening in the Americas
-    starts on the next UTC day, and some stored dates are a day early (brief 002: the
-    2024 Las Vegas row). Races are a week apart, so a day either way can't reach the
+    starts on the next UTC day, and some stored dates are a day early (as the
+    2024 Las Vegas row was). Races are a week apart, so a day either way can't reach the
     next one.
     """
     day = datetime.fromisoformat(race_date).date()

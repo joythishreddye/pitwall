@@ -1,4 +1,4 @@
-"""The replay builder (brief 002, criteria 1 and 2): a recorded race becomes its replay
+"""The replay builder : a recorded race becomes its replay
 file, and every outline runs its circuit's real way round on screen."""
 
 import copy
@@ -83,7 +83,7 @@ def test_the_recorded_race_becomes_the_expected_replay_file(
     assert replay == expected
 
 
-def test_the_file_has_brief_002s_fields(replay: dict[str, Any]) -> None:
+def test_the_file_has_every_field_the_page_reads(replay: dict[str, Any]) -> None:
     for key in (
         "race",
         "circuit",
@@ -155,6 +155,25 @@ def test_pit_stops_and_stints(replay: dict[str, Any]) -> None:
     # a car that didn't start has no laps and no stops, but keeps its grid tyre
     bot = _driver(replay, "BOT")
     assert (bot["laps"], bot["laptimes"], bot["stops"]) == (0, [], [])
+
+
+def test_a_stint_that_ends_before_it_starts_is_dropped() -> None:
+    # OpenF1 lists a tyre set swapped again before it drove a lap with lap_end one
+    # below lap_start (the 2026 race at Sepang)
+    number = int(_load("jolpica-results")["Results"][0]["number"])
+    rows = [
+        {
+            "driver_number": number,
+            "stint_number": n,
+            "lap_start": a,
+            "lap_end": b,
+            "compound": "HARD",
+            "tyre_age_at_start": 0,
+        }
+        for n, a, b in [(1, 1, 2), (2, 3, 2), (3, 3, 9)]
+    ]
+    stints = build_replay(_brazil(stints=rows))["drivers"][0]["stints"]
+    assert stints == [[1, 2, "H", 0], [3, 9, "H", 0]]
 
 
 def test_the_pit_loss_is_the_median_time_in_the_pit_lane(
@@ -369,6 +388,16 @@ def test_race_control_keeps_what_an_engineer_relays_on_the_race_clock(
     ("row", "kind"),
     [
         ({"category": "Other", "message": "RACE START"}, "start"),
+        # how 2026's feed reports a stoppage: no flag, category Other
+        ({"category": "Other", "message": "RED FLAG - RACE SUSPENDED"}, "red"),
+        (
+            {
+                "category": "Other",
+                "message": "INCIDENT INVOLVING CAR 6 (HAD) NOTED - RED FLAG "
+                "INFRINGEMENT",
+            },
+            None,
+        ),
         ({"category": "Other", "message": "OVERTAKE ENABLED"}, "overtake_on"),
         ({"category": "Other", "message": "OVERTAKE DISABLED"}, "overtake_off"),
         ({"category": "SafetyCar", "message": "SAFETY CAR DEPLOYED"}, "sc"),
@@ -471,7 +500,7 @@ def test_the_race_date_wins_and_a_date_a_day_early_still_matches() -> None:
     before = {"session_key": 1, "date_start": "2026-11-07T22:00:00+00:00"}
     same = {"session_key": 2, "date_start": "2026-11-08T17:00:00+00:00"}
     assert race_session([before, same], "2026-11-08") == same
-    # a stored date a day early (brief 002: the 2024 Las Vegas row)
+    # a stored date a day early (as the 2024 Las Vegas row was)
     late = {"session_key": 3, "date_start": "2024-11-24T06:00:00+00:00"}
     assert race_session([late], "2024-11-23") == late
     assert race_session([late], "2024-11-22") is None
@@ -637,12 +666,12 @@ def _cache(tmp_path: Path) -> Path:
 def test_the_script_writes_each_race_and_each_circuits_outline(tmp_path: Path) -> None:
     out = tmp_path / "out"
     assert _script().main(_cache(tmp_path), out) == 0
-    replay = json.loads((out / "20.json").read_text())
+    replay = json.loads((out / "2026" / "20.json").read_text())
     assert replay["resultChanges"][0]["code"] == "LEC"
     assert replay["trackFrom"]["session"] == "Race"
-    brazil = json.loads((out / "outlines" / "interlagos.json").read_text())
+    brazil = json.loads((out / "2026" / "outlines" / "interlagos.json").read_text())
     assert brazil["points"] == replay["track"]
-    vegas = json.loads((out / "outlines" / "vegas.json").read_text())
+    vegas = json.loads((out / "2026" / "outlines" / "vegas.json").read_text())
     assert track_direction("vegas", vegas["points"]) == "ok"
     assert vegas["from"] == {
         "season": 2026,
@@ -665,8 +694,8 @@ def test_the_script_fails_on_a_mirrored_outline(tmp_path: Path) -> None:
 
 def test_a_rerun_rebuilds_an_outline_already_in_the_output(tmp_path: Path) -> None:
     cache, out = _cache(tmp_path), tmp_path / "out"
-    (out / "outlines").mkdir(parents=True)
-    stale = out / "outlines" / "vegas.json"
+    (out / "2026" / "outlines").mkdir(parents=True)
+    stale = out / "2026" / "outlines" / "vegas.json"
     stale.write_text('{"circuitId": "vegas", "points": [[0, 0], [1, 1], [2, 0]]}')
     p = cache / "outlines" / "vegas.json"
     body = json.loads(p.read_text())
@@ -698,14 +727,14 @@ def test_a_round_whose_lap_froze_draws_from_the_cached_lap(tmp_path: Path) -> No
     }
     (cache / "outlines" / "interlagos.json").write_text(json.dumps(other))
     assert _script().main(cache, out) == 0
-    replay = json.loads((out / "20.json").read_text())
+    replay = json.loads((out / "2026" / "20.json").read_text())
     assert replay["trackFrom"] == {
         "season": 2025,
         "session": "Race",
         "lap": 40,
         "driverNumber": "4",
     }
-    drawn = json.loads((out / "outlines" / "interlagos.json").read_text())
+    drawn = json.loads((out / "2026" / "outlines" / "interlagos.json").read_text())
     assert drawn["points"] == replay["track"] == outline(live["points"])
 
 
@@ -723,7 +752,7 @@ def test_a_round_with_no_lap_of_its_own_draws_from_the_cached_lap(
     }
     (cache / "outlines" / "interlagos.json").write_text(json.dumps(other))
     assert _script().main(cache, out) == 0
-    replay = json.loads((out / "20.json").read_text())
+    replay = json.loads((out / "2026" / "20.json").read_text())
     assert replay["trackFrom"]["season"] == 2025
     assert replay["track"] == outline(live["points"])
 
@@ -741,7 +770,7 @@ def test_a_round_with_too_few_samples_draws_from_the_cached_lap(tmp_path: Path) 
     }
     (cache / "outlines" / "interlagos.json").write_text(json.dumps(other))
     assert _script().main(cache, out) == 0
-    replay = json.loads((out / "20.json").read_text())
+    replay = json.loads((out / "2026" / "20.json").read_text())
     assert replay["track"] == outline(live["points"])
 
 
@@ -801,7 +830,7 @@ def test_a_round_with_part_of_a_lap_draws_from_the_cached_lap(tmp_path: Path) ->
     other = {"season": 2025, "lap_number": 40, "points": live["points"]}
     (cache / "outlines" / "interlagos.json").write_text(json.dumps(other))
     assert _script().main(cache, out) == 0
-    replay = json.loads((out / "20.json").read_text())
+    replay = json.loads((out / "2026" / "20.json").read_text())
     assert replay["track"] == outline(live["points"])
     assert replay["trackFrom"]["season"] == 2025
 
@@ -873,4 +902,32 @@ def test_a_results_file_holding_one_race_on_its_own_builds(tmp_path: Path) -> No
     race = _load("jolpica-results")
     (cache / "20" / "jolpica-results.json").write_text(json.dumps(race))
     assert _script().main(cache, out) == 0
-    assert json.loads((out / "20.json").read_text())["round"] == 20
+    assert json.loads((out / "2026" / "20.json").read_text())["round"] == 20
+
+
+def test_the_script_writes_the_seasons_index_and_compact_files(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    assert _script().main(_cache(tmp_path), out) == 0
+    text = (out / "2026" / "index.json").read_text()
+    assert text == ('{"season":2026,"rounds":[20],"outlines":["interlagos","vegas"]}')
+    assert sorted(p.name for p in out.iterdir()) == ["2026"]
+
+
+def test_a_cache_with_no_raced_round_writes_nothing(tmp_path: Path) -> None:
+    cache, out = _cache(tmp_path), tmp_path / "out"
+    (cache / "20" / "jolpica-results.json").write_text("[]")
+    assert _script().main(cache, out) == 1
+    assert not out.exists()
+
+
+def test_a_cache_holding_two_seasons_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cache, out = _cache(tmp_path), tmp_path / "out"
+    shutil.copytree(cache / "20", cache / "21")
+    race = _load("jolpica-results")
+    race.update(season="2025", round="21")
+    (cache / "21" / "jolpica-results.json").write_text(json.dumps([race]))
+    assert _script().main(cache, out) == 1
+    assert not out.exists()
+    assert "more than one season" in capsys.readouterr().out
