@@ -59,7 +59,8 @@ const s3 = (v: number) => `${Math.abs(v).toFixed(3)} seconds`;
 const list = (v: string[]) => (v.length < 2 ? (v[0] ?? "") : `${v.slice(0, -1).join(", ")} and ${v[v.length - 1]}`);
 const laps = (n: number) => `${n} ${n === 1 ? "lap" : "laps"}`;
 
-export function pauseAt(race: RaceLaps, lap: number): Pause | null {
+export function pauseAt(race: RaceLaps, lap: number, ...cars: Car[]): Pause | null {
+  if (cars.some((c) => c.held.includes(lap))) return race.pauses.find((p) => p.kind === "red" && p.from > lap) ?? null;
   const on = race.pauses.filter((p) => lap >= p.from && lap <= p.to);
   return on.find((p) => p.kind === "red") ?? on[0] ?? null;
 }
@@ -119,7 +120,7 @@ export function pace(race: RaceLaps, a: Car, b: Car, from: number, to: number): 
   // The slow laps round to a standing restart (Monaco 2026, lap 70)
   const restarting = (n: number) => race.pauses.some((p) => p.kind === "red" && n > p.to && n <= p.from + 3) && took(a, n) > 1.3 * usual;
   for (let n = Math.max(2, from); n <= to; n++) {
-    if (n > a.laps || n > b.laps || pauseAt(race, n) || restarting(n) || inPitsNear(a, n) || inPitsNear(b, n)) continue;
+    if (n > a.laps || n > b.laps || pauseAt(race, n, a, b) || restarting(n) || inPitsNear(a, n) || inPitsNear(b, n)) continue;
     clean.push(n);
   }
   if (clean.length < 5) return null;
@@ -287,7 +288,7 @@ export function driveLine(race: RaceLaps, car: Car, lap: number): string {
   if (n === car.laps && n < race.laps) return `${car.last} finished ${ordinal(car.finish)}, ${laps(race.laps - n)} down.`;
   const place = car.places[n];
   const was = car.places[n - 1];
-  const pause = pauseAt(race, n);
+  const pause = pauseAt(race, n, car);
   if (pause?.kind === "red") {
     const long = pause.minutes ? ` for about ${pause.minutes} minutes` : "";
     return `The race was stopped${long}. ${car.last} was ${ordinal(place)}.`;
@@ -323,7 +324,7 @@ export function driveLine(race: RaceLaps, car: Car, lap: number): string {
 
 /** One line for the lap under the reader's hand, on the gap between two cars. */
 export function gapLine(race: RaceLaps, a: Car, b: Car, lap: number): string {
-  const pause = pauseAt(race, lap);
+  const pause = pauseAt(race, lap, a, b);
   if (pause?.kind === "red") return `The race was stopped${pause.minutes ? ` for about ${pause.minutes} minutes` : ""}.`;
   const g = between(b, a, lap);
   if (g === null) return `Lap ${lap}.`;

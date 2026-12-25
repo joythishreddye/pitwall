@@ -105,7 +105,7 @@ export const FullResult = memo(function FullResult({ result, lit }: { result: Re
                 <span aria-hidden="true">Place, driver and team</span>
                 <span className="sr-only">Driver and team</span>
               </span>
-              <span role="presentation" className={cn(NUMBERS, "text-[13px] font-semibold tracking-normal max-[1120px]:text-[13px]")}>
+              <span role="presentation" className={cn(NUMBERS, "text-[13px] font-semibold tracking-normal max-[1120px]:text-[13px] max-[900px]:text-[13px]")}>
                 {columns.map((name) => (
                   <span key={name} role="columnheader">
                     {name}

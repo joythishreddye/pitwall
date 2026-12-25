@@ -853,7 +853,7 @@ export class Flag {
     star.classList.toggle("entering", this.phase === "intro");
     parts.reading.hidden = !exploring && !b;
     parts["reading-lap"].textContent = n === 0 ? "Start" : `Lap ${n}`;
-    const pause = pauseAt(race, n);
+    const pause = pauseAt(race, n, a, ...(b ? [b] : []));
     const red = pause?.kind === "red" ? (pause.inferred ? "Race stopped" : n === pause.to ? "Restart" : "Red flag") : null;
     let spoken: string;
     if (b) {

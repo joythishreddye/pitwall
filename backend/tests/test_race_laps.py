@@ -228,7 +228,9 @@ def test_places_and_leaders_run_through_a_red_flag() -> None:
 
 
 def test_a_race_that_ended_under_a_red_flag() -> None:
-    replay = _race([_car("AAA", 1, [90.0] * 6)], [_rc("vsc", 5), _rc("red", 6)])
+    # Stopped on lap 7 for good: the result went back to the lap before
+    rc = [_rc("vsc", 5, t=440.0), _rc("red", 7, t=600.0), _rc("chequered", 6, t=900.0)]
+    replay = _race([_car("AAA", 1, [90.0] * 6)], rc)
     race = digest(replay)
 
     assert race.red_flag == [(6, 6)]
@@ -750,7 +752,12 @@ def test_a_long_repair_just_before_the_wait_is_a_pit_stop() -> None:
 
 
 def test_a_red_flag_after_the_finish_stopped_nothing() -> None:
-    race = digest(_race([_car("AAA", 1, [90.0] * 5)], [_rc("red", 5, t=520.0)]))
+    race = digest(
+        _race(
+            [_car("AAA", 1, [90.0] * 5)],
+            [_rc("chequered", 5, t=450.0), _rc("red", 5, t=520.0)],
+        )
+    )
     assert race.red_flag == []
 
 
@@ -770,6 +777,27 @@ def test_a_car_that_withdrew_before_the_race_did_not_start() -> None:
     )
     assert "Ddd did not start" in text
     assert "Ccc started from the pit lane, withdrew after 2 laps" in text
+
+
+def test_half_the_field_a_lap_further_on_is_one_stoppage() -> None:
+    cars = [
+        _car("AAA", 1, [90.0, 90.0, 90.0, 1900.0, 90.0, 90.0]),
+        _car("BBB", 2, [91.0, 90.0, 90.0, 1899.0, 90.0, 90.0]),
+        _car("CCC", 3, [135.0, 136.0, 1905.0, 95.0, 90.0]),
+        _car("DDD", 4, [136.0, 136.0, 1905.0, 95.0, 90.0]),
+    ]
+    assert digest(_race(cars)).red_flag == [(3, 5)]
+
+
+def test_the_longest_stay_is_the_wait_when_a_repair_follows_it() -> None:
+    stops = [{"lap": 3, "dur": 1800.0}, {"lap": 4, "dur": 400.0}]
+    race = digest(
+        _race(
+            [_car("AAA", 1, [90.0] * 9, stops=stops)],
+            [_rc("red", 3), _rc("resume", 5)],
+        )
+    )
+    assert race.drivers[0].stops[0].red_flag
 
 
 def test_two_long_repairs_are_no_stoppage() -> None:

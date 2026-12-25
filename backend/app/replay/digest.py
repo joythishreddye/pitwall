@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import statistics
 from functools import lru_cache
+from itertools import accumulate, pairwise
 from pathlib import Path
 from typing import Any
 
@@ -124,7 +125,7 @@ _RED_FLAG_STOP_S = 300
 _LONG_STOP_S = 60
 
 # A car's second visit in a stoppage, out and in again before the restart, takes this
-# many times the race's usual stop or more (1.4 to 3.9 in the 2023 to 2026 races); a
+# many times the race's usual stop or more (1.4 to 4 in the 2023 to 2026 races); a
 # change of tyres straight after the restart takes about one
 _SECOND_VISIT = 1.35
 
@@ -139,13 +140,11 @@ _CRAWL = 1.5
 _ENDS = {"sc": "sc_end", "vsc": "vsc_end", "red": "resume"}
 
 
-def _stoppages(
-    rc: list[dict[str, Any]], laps: int, flag: float
-) -> dict[str, list[tuple[int, int]]]:
+def _stoppages(rc: list[dict[str, Any]], laps: int) -> dict[str, list[tuple[int, int]]]:
     """The first and last lap of each safety car (`sc`), virtual safety car (`vsc`) and
     red flag (`red`) period. One that race control never ended ran until the next kind
-    took over, or to the end of the race. What came after the first car home (`flag`,
-    in seconds) stopped nothing: Australia 2023 showed a red flag a minute later."""
+    took over, or to the end of the race. What came after the chequered flag stopped
+    nothing: Australia 2023 showed a red flag a minute later."""
     out: dict[str, list[tuple[int, int]]] = {kind: [] for kind in _ENDS}
     kind, start = None, 0
 
@@ -157,7 +156,9 @@ def _stoppages(
             periods.append((start, end))
 
     for row in rc:
-        if not row["lap"] or not 0 <= row["t"] <= flag:
+        if row["kind"] == "chequered":
+            break
+        if not row["lap"] or row["t"] < 0:
             continue
         lap = min(row["lap"], laps)
         if row["kind"] in _ENDS and row["kind"] != kind:
@@ -179,24 +180,25 @@ _NEARLY_ALL = 0.9
 
 def _stood_still(drivers: list[dict[str, Any]], laps: int) -> list[tuple[int, int]]:
     """The stoppages of a race whose race control nobody kept, as its lap times show
-    them: the laps around one that took over ten minutes, for the middle of the field
-    and for nearly every car that drove on (a car laps down waits on an earlier lap of
-    its own). All 13 red flags of 2023 to 2026 show like that, and nothing else does.
-    When the race was stopped and when it ran again isn't known closer than that."""
-    out: list[tuple[int, int]] = []
-    for lap in range(1, laps + 1):
-        on = [d["laptimes"] for d in drivers if len(d["laptimes"]) >= lap]
-        # A car whose race ended on this lap may have got round before the flag
-        after = [t for t in on if len(t) > lap] or on
-        if statistics.median(t[lap - 1] for t in on) <= _STOOD_STILL_S:
+    them: the winner was on a lap of over ten minutes, and five minutes into it so was
+    nearly every car, whichever lap that was for it. The laps around the leader's, since
+    when the race was stopped and when it ran again isn't known closer than that. All 13
+    red flags of 2023 to 2026 show like that, and nothing else does."""
+    runs = []  # each car's laps: (lap, its start, its end), in seconds from lights out
+    for d in drivers:
+        ends = [0.0, *accumulate(d["laptimes"])]
+        runs.append([(n, *ab) for n, ab in enumerate(pairwise(ends), start=1)])
+    winner = min((r for r in runs if len(r) >= laps), key=lambda r: r[-1][2])
+    out = []
+    for _, start, end in winner:
+        if end - start <= _STOOD_STILL_S:
             continue
-        waited = sum(
-            max(t[max(0, lap - 1 - _LAPS_DOWN) : lap + 1]) > _STOOD_STILL_S
-            for t in after
-        )
-        if waited >= _NEARLY_ALL * len(after):
-            # Two in a row stay two (Australia 2023 stopped on lap 55 and on lap 57)
-            out.append((max(1, lap - 1), min(lap + 1, laps)))
+        now = start + _RED_FLAG_STOP_S
+        running = [lap for r in runs for lap in r if lap[1] <= now < lap[2]]
+        waiting = [n for n, a, b in running if b - a > _STOOD_STILL_S]
+        if len(waiting) >= _NEARLY_ALL * len(running):
+            lead = max(waiting)
+            out.append((max(1, lead - 1), min(lead + 1, laps)))
     return out
 
 
@@ -273,7 +275,7 @@ def _stops(
     (`laps_known`), a car with no wait on record has no stop under the flag."""
     stints, stops = driver["stints"], driver["stops"]
 
-    # Each red flag and the car's wait in it: the last of its long stays in reach
+    # Each red flag and the car's wait in it: the longest of its long stays in reach
     waits = {
         (a, b): max(
             (
@@ -282,6 +284,7 @@ def _stops(
                 if (s["dur"] or 0) > _RED_FLAG_STOP_S
                 and a - _LAPS_DOWN <= s["lap"] <= b
             ),
+            key=lambda i: stops[i]["dur"],
             default=None,
         )
         for a, b in reds
@@ -330,15 +333,15 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
     times = _line_times(drivers)
     orders = _orders(times, laps)
     places = [{c: i for i, c in enumerate(o, start=1)} for o in orders]
-    # When the first car home took the flag, on the road
-    flag = min(t[laps - 1] for t in times.values() if len(t) >= laps)
-    stoppages = _stoppages(replay["rc"], laps, flag)
+    stoppages = _stoppages(replay["rc"], laps)
     if not replay["rc"]:
         stoppages["red"] = _stood_still(drivers, laps)
     no_gap = _laps_without_gaps(drivers, stoppages["red"], laps)
     winner = min(drivers, key=lambda d: d["pos"], default=None)
     added = {r["code"]: r["addedSecs"] for r in replay["resultChanges"]}
     first_lap_on = _first_lap_on(drivers)
+    # When the first car home took the flag, on the road
+    flag = min(t[laps - 1] for t in times.values() if len(t) >= laps)
     quick = [s["dur"] for d in drivers for s in d["stops"] if 0 < (s["dur"] or 0) <= 60]
     second_visit = _SECOND_VISIT * statistics.median(quick or [_LONG_STOP_S])
 

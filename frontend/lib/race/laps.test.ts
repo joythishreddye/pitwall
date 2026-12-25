@@ -122,8 +122,37 @@ describe("raceLaps", () => {
   it("ends a stoppage after the last lap that cars waited on, and counts none after the finish", () => {
     // Half the field waited on lap 3 and the leaders on lap 4, as at Zandvoort in 2023; a flag after the finish, as in Australia
     const cars = [car("A", 1, [90, 90, 100, 1900, 130, 90]), car("B", 2, [90, 91, 100, 1900, 130, 90]), car("C", 3, [90, 92, 1900, 200, 130, 90]), car("D", 4, [90, 93, 1900, 200, 130, 90]), car("E", 5, [90, 94, 1900, 200, 130, 90])];
-    const race = raceLaps(replay(6, cars, [{ kind: "red", lap: 3, t: 250 }, { kind: "red", lap: 6, t: 2500 }]));
+    const race = raceLaps(replay(6, cars, [{ kind: "red", lap: 3, t: 250 }, { kind: "chequered", lap: 6, t: 2400 }, { kind: "red", lap: 6, t: 2500 }]));
     expect(race.pauses).toEqual([{ kind: "red", from: 3, to: 5, minutes: null }]);
+  });
+
+  it("reads one stoppage when half the field waited on one lap and half on the next, and holds each car's gap", () => {
+    // The leaders were over the line when the race stopped; the rest a lap down, as at Monaco in 2026
+    const cars = [car("A", 1, [90, 90, 90, 1900, 90, 90]), car("B", 2, [91, 90, 90, 1899, 90, 90]), car("C", 3, [135, 136, 1905, 95, 90]), car("D", 4, [136, 136, 1905, 95, 90])];
+    for (const rc of [[], [{ kind: "red", lap: 4, t: 280 }]]) {
+      const race = raceLaps(replay(6, cars, rc));
+      expect(race.pauses).toHaveLength(1);
+      expect(race.pauses[0]).toMatchObject(rc.length ? { from: 4, to: 5 } : { inferred: 4, from: 3, to: 5 });
+      expect(race.by.C.gaps[3]).toBeNull();
+      expect(race.by.C.gaps[2]).toBe(91);
+      expect(race.by.C.held).toEqual(rc.length ? [3] : []);
+    }
+  });
+
+  it("keeps the wait of a car laps down to its own stoppage, over the two laps the pit lane split it into", () => {
+    // Bottas in Australia 2023, whose third red flag was longer than the second
+    const file = JSON.parse(readFileSync(new URL("../../public/replays/2023/03.json", import.meta.url), "utf8")) as Replay;
+    const { BOT, VER } = raceLaps(file).by;
+    expect(BOT.held).toEqual([54]);
+    expect(BOT.gaps.slice(54, 58)).toEqual([null, null, null, null]);
+    expect(VER.held).toEqual([]);
+  });
+
+  it("counts a red flag that ended the race, and the longest stay as the wait", () => {
+    const stops = [{ lap: 3, dur: 1800 }, { lap: 4, dur: 400 }];
+    const race = raceLaps(replay(5, [car("A", 1, [90, 90, 1900, 500, 90], { stops }), car("B", 2, [91, 90, 1900, 95, 90])], [{ kind: "red", lap: 3, t: 200 }, { kind: "red", lap: 5, t: 2700 }]));
+    expect(race.pauses).toMatchObject([{ from: 3 }, { from: 5 }]);
+    expect(race.by.A.stops.map((s) => s.lap)).toEqual([4]);
   });
 
   it("knows a car that withdrew never started, and one that withdrew on the road did", () => {

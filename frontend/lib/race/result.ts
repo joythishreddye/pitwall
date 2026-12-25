@@ -72,6 +72,7 @@ function endsOnly(results: RaceResult[], keys: string[]): RaceLaps {
       gaps: [null, ms != null && winner.time_millis != null && level ? (ms - winner.time_millis) / 1000 : null],
       clock: [0, ms == null ? 0 : ms / 1000],
       stops: [],
+      held: [],
       passes: [],
       redTyres: false,
     };
@@ -118,12 +119,13 @@ export function resultOf(results: RaceResult[], replay: Replay | null): Result |
     const times = full ? (byCode.get(codes[i])?.laptimes ?? []) : [];
     return {
       code: keys[i],
-      place: isClassified(r.position_text) ? String(r.position) : (NO_PLACE[r.position_text ?? ""] ?? "Out"),
+      // The results mark some cars that broke down as withdrawn (Mexico 2019)
+      place: isClassified(r.position_text) ? String(r.position) : r.position_text === "W" && r.laps ? "Out" : (NO_PLACE[r.position_text ?? ""] ?? "Out"),
       name: `${r.driver.forename} ${r.driver.surname}`,
       href: `/drivers/${r.driver.ref}`,
       team: r.constructor.name.replace(/ F1 Team$/, ""),
-      // The API gives a car that withdrew a grid of 0 too
-      start: r.grid == null || (r.grid === 0 && r.position_text === "W") ? "—" : r.grid === 0 ? "Pits" : String(r.grid),
+      // A car that withdrew before the start has a grid of 0 too
+      start: r.grid == null || (r.grid === 0 && r.position_text === "W" && !r.laps) ? "—" : r.grid === 0 ? "Pits" : String(r.grid),
       time: timeOf(r, winner),
       points: formatPoints(r.points ?? 0),
       last: full ? (times.length ? formatLapTime(Math.round(Math.min(...times) * 1000)) : "None") : String(r.laps ?? "—"),

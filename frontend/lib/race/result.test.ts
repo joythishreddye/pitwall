@@ -94,8 +94,11 @@ describe("resultOf", () => {
   });
 
   it("says why a car has no place", () => {
-    const place = (position_text: string) => resultOf([monza.results[0], { ...monza.results[1], position_text }], null)!.rows[1].place;
-    expect(["R", "W", "D", "E", "N", "F", "?"].map(place)).toEqual(["Out", "DNS", "DSQ", "DSQ", "NC", "DNQ", "Out"]);
+    const row = (position_text: string, more: { laps?: number; grid?: number } = {}) => resultOf([monza.results[0], { ...monza.results[1], position_text, ...more }], null)!.rows[1];
+    expect(["R", "D", "E", "N", "F", "?"].map((t) => row(t).place)).toEqual(["Out", "DSQ", "DSQ", "NC", "DNQ", "Out"]);
+    // Some cars that broke down are marked as withdrawn too
+    expect(row("W", { laps: 0, grid: 0 })).toMatchObject({ place: "DNS", start: "—" });
+    expect(row("W", { laps: 47, grid: 0 })).toMatchObject({ place: "Out", start: "Pits" });
   });
 
   it("has nothing to give before there's a result", () => {

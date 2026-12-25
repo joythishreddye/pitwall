@@ -315,7 +315,7 @@ function checker(replay: Replay) {
     [`${N} was out after (\\d+) laps?`, ([a, l]) => f.by.get(a)!.status !== "Disqualified" && f.by.get(a)!.laptimes.length === +l && !home(a)],
     [`${N} crossed the line ${P} and was disqualified`, ([a, p]) => f.by.get(a)!.status === "Disqualified" && f.place(a, f.by.get(a)!.laptimes.length) === +p && home(a)],
     [`${N} was out on the first lap`, ([a]) => f.by.get(a)!.status === "Retired" && f.by.get(a)!.laptimes.length === 0],
-    [`The race was stopped for about (\\d+) minutes`, ([m], _, lap) => redLap(lap) && f.by.get(W)!.stops.some((s) => Math.abs((s.dur ?? 0) / 60 - +m) < 1)],
+    [`The race was stopped for about (\\d+) minutes`, ([m], who, lap) => (redLap(lap) || who.split("/").some((x) => f.by.get(x)!.laptimes[lap - 1] > 300)) && f.by.get(W)!.stops.some((s) => Math.abs((s.dur ?? 0) / 60 - +m) < 1)],
     [`${N} finished ${P}(?:, (\\d+) laps? down)?`, ([a, p, d]) => f.by.get(a)!.pos === +p && n - f.by.get(a)!.laptimes.length === +(d ?? 0) && home(a)],
     [`${N} won by ${S}`, ([a, g]) => a === W && near(g, f.gap(W, f.second.last, n))],
     [`${N} went through the pit lane on the same tyres(?: and was ${P} at the line)?`, ([a, p], _, lap) => through(a, lap) && (!p || f.place(a, lap) === +p)],

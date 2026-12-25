@@ -436,7 +436,7 @@ export class Field {
     if (quiet || !car) return;
     const out = car.out && lap >= car.laps;
     const gap = car.gaps[n];
-    const pause = pauseAt(race, n);
+    const pause = pauseAt(race, n, car);
     const red = pause?.kind === "red" ? (pause.inferred ? "Race stopped" : "Red flag") : null;
     const amount = out
       ? "Out"
