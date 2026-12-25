@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from app.replay.digest import DATA_DIR, RaceLaps, Stop, digest, load_race_laps
-from app.replay.facts import MAX_CHARS, race_facts
+from app.replay.facts import MAX_CHARS, movers_line, named_drivers, race_facts
 
 FIXTURES = Path(__file__).parent / "fixtures" / "replay"
 SCRIPT = Path(__file__).parents[1] / "scripts" / "write_race_laps.py"
@@ -299,9 +299,11 @@ def test_every_stored_race_reads_and_its_facts_fit(path: Path) -> None:
 
     assert race is not None
     assert (race.season, race.round) == (2026, int(path.stem))
-    text = race_facts(race)
-    assert len(text) <= MAX_CHARS
-    assert all(f"\n{d.code} {d.last}: " in text for d in race.drivers)
+    # The longest: three drivers in words, the last of them the furthest back
+    for question in ("", " ".join(d.code for d in race.drivers[-3:])):
+        text = race_facts(race, question)
+        assert len(text) <= MAX_CHARS
+        assert all(d.last in text for d in race.drivers)
 
 
 def test_the_2026_season_is_stored() -> None:
@@ -311,22 +313,94 @@ def test_the_2026_season_is_stored() -> None:
 # ── The facts as text ────────────────────────────────────────────────────────
 
 
-def test_the_facts_say_who_led_the_stoppages_and_each_race() -> None:
+def _line(text: str, start: str) -> str:
+    return next(x for x in text.splitlines() if x.startswith(start))
+
+
+def test_the_facts_say_who_led_the_stoppages_and_every_drivers_race() -> None:
     lines = race_facts(digest(_red_flag_race())).splitlines()
 
-    assert "10 laps. Led: BBB laps 1-3, AAA laps 4-10." in lines
+    # BBB sat out the red flag on lap 3, and AAA led after it
+    assert (
+        "10 laps. Bbb led laps 1-3. Aaa took the lead on lap 4, when Bbb stopped, and "
+        "led to the finish." in lines
+    )
     assert (
         "Safety car: lap 3. Red flag (race stopped, then restarted): laps 3-4." in lines
     )
+    # The first two home in words, the rest in a line each
     assert (
-        "AAA Aaa: grid 1, finished 1st; stops 3 M>H (red flag); places 1:2(+2.0) 5-10:1"
-        in lines
+        "Aaa Driver's race: started 1st, finished 1st, 6.0 s ahead of Bbb. Led laps "
+        "4-10. Tyres changed while the race was stopped on lap 3, which isn't a pit "
+        "stop: mediums to hards. No pit stop. On the way: 2nd on lap 1, 2.0 s off the "
+        "lead." in lines
     )
+    assert "- Ccc started 3rd, finished 3rd, 1 lap down; no pit stop" in lines
+    assert "- Ddd started 4th, retired after 2 laps; no pit stop" in lines
+
+
+def test_a_named_drivers_race_is_told_in_words() -> None:
+    text = race_facts(load_race_laps(2026, 13), "How did Antonelli win from 19th?")
+
+    told = _line(text, "Andrea Kimi Antonelli's race")
+    assert "started 19th, finished 1st, 3.9 s ahead of Russell." in told
+    assert "Led laps 18-22 and 50-53." in told
+    assert "Pit stop on lap 28, new mediums: 2nd on lap 27, 6th on lap 29." in told
+    assert "12th on lap 5;" in told
+    assert _line(text, "- Russell").endswith("3.9 s behind the winner; no pit stop")
+    assert "George Russell's race" not in text
+
+
+def test_two_named_drivers_are_compared() -> None:
+    text = race_facts(
+        load_race_laps(2026, 23), "Was Hamilton ever in front of Piastri?"
+    )
+
     assert (
-        "DDD Ddd: grid 4, retired after 2 laps; no stops; places 1:4(+6.0) 2:4(+12.0)"
-        in lines
+        "Hamilton was ahead of Piastri at the end of laps 35-36, and Piastri was ahead "
+        "on every other lap both ran. They were closest on lap 1, 0.4 s apart. In the "
+        "second half they were closest on lap 36: 1.8 s. On lap 58 they were 14.1 s "
+        "apart." in text.splitlines()
     )
-    assert any("finished 3rd, 1 lap down" in line for line in lines)
+
+
+def test_a_driver_ahead_on_every_lap() -> None:
+    text = race_facts(load_race_laps(2026, 17), "Leclerc or Verstappen?")
+
+    assert "Verstappen was ahead of Leclerc at the end of every lap both ran." in text
+
+
+@pytest.mark.parametrize(
+    ("question", "codes"),
+    [
+        ("How was Pérez's race?", ["PER"]),
+        ("and perez? and HULKENBERG", ["PER", "HUL"]),
+        ("VER against NOR", ["VER", "NOR"]),
+        ("did the driver ever stop, or not", []),
+        ("What was the order at the end?", []),
+        ("Russells pace", ["RUS"]),
+    ],
+)
+def test_the_drivers_a_question_names(question: str, codes: list[str]) -> None:
+    race = load_race_laps(2026, 13)
+
+    assert [d.code for d in named_drivers(race, question)] == codes
+
+
+def test_with_nobody_named_the_first_two_and_the_big_climb_are_told() -> None:
+    text = race_facts(load_race_laps(2026, 17), "Did anyone come through the field?")
+
+    told = [x.split("'s race")[0] for x in text.splitlines() if "'s race: " in x]
+    assert told == ["Max Verstappen", "Charles Leclerc", "Isack Hadjar"]
+
+
+def test_who_gained_the_most_places() -> None:
+    assert movers_line(load_race_laps(2026, 17)) == (
+        "Most places gained, grid to finish: Hadjar 22nd to 10th, Russell 19th to 9th."
+    )
+    assert movers_line(load_race_laps(2026, 23)) == (
+        "Nobody finished five or more places up on the grid."
+    )
 
 
 def test_the_facts_say_they_hold_no_reasons(brazil: RaceLaps) -> None:
@@ -341,24 +415,28 @@ def test_a_penalty_after_the_flag_and_a_car_that_never_started(
 ) -> None:
     text = race_facts(brazil)
 
-    assert "finished 8th (3rd on the road, then 5 s added)" in text
-    assert "BOT Bottas: grid 17, did not start\n" in text
+    assert (
+        "finished 8th, 78.6 s behind the winner (3rd on the road, then 5 s added)"
+        in text
+    )
+    assert "- Bottas started 17th, did not start\n" not in text
+    assert "- Bottas did not start\n" in text
 
 
 def test_a_big_change_shows_even_between_the_usual_laps() -> None:
     # AAA stops on lap 7: 1st to 5th, on laps no regular step shows
     others = [_car(c * 3, i, [90.5] * 30) for i, c in enumerate("BCDE", start=2)]
     first = _car("AAA", 1, [90.0] * 6 + [120.0] + [90.0] * 23)
-    text = race_facts(digest(_race([first, *others])))
+    told = _line(race_facts(digest(_race([first, *others]))), "Aaa Driver's race")
 
-    line = next(x for x in text.splitlines() if x.startswith("AAA"))
-    assert " 1-6:1 " in line
-    assert " 7:5(+" in line
+    assert "Led laps 1-6" in told
+    assert "5th on lap 7, " in told
 
 
 def test_a_race_too_long_for_the_limit_shows_fewer_laps() -> None:
     brazil = load_race_laps(2026, 20)
-    short = race_facts(brazil, max_chars=3100)
+    question = "Verstappen, Norris and Lawson"
+    short = race_facts(brazil, question, max_chars=5400)
 
-    assert len(short) <= 3100 < len(race_facts(brazil))
-    assert all(f"\n{d.code} {d.last}: " in short for d in brazil.drivers)
+    assert len(short) <= 5400 < len(race_facts(brazil, question))
+    assert all(d.last in short for d in brazil.drivers)

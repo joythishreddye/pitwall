@@ -1,37 +1,50 @@
-"""A race's lap facts as plain text for the answer model, kept to about 1,500 tokens."""
+"""A race's lap facts as plain text for the answer model, kept to about 1,500 tokens.
+
+The drivers a question names get their race in words; every other driver gets a line. In
+words, because a small model misread a table of laps and places (12th on lap 5, written
+5:12, came back as "5th by lap 5").
+"""
 
 from __future__ import annotations
 
-from app.replay.digest import DriverLaps, RaceLaps
+import re
+import unicodedata
 
-# The block is mostly short numbers, at about 2.3 characters a token
-MAX_CHARS = 3600
+from app.replay.digest import DriverLaps, RaceLaps, Stop
+
+MAX_CHARS = 6000
 
 # How much detail to try, most first, until the block fits: the lap step between places,
-# the places won or lost in one lap that always show, and how many drivers get gaps.
-# Drivers below the top ten get twice the step.
-_DETAIL = (
-    (5, 2, 4),
-    (5, 3, 3),
-    (10, 3, 3),
-    (10, 4, 2),
-    (15, 5, 2),
-    (20, 6, 2),
-    (30, 9, 2),
-)
+# and the places won or lost in one lap that always show
+_DETAIL = ((5, 3), (10, 4), (20, 6))
+
+# Drivers whose race is told in words, at most
+_TOLD = 3
 
 _INTRO = """\
 Lap facts of the {season} {race}, from its timing data. They show how the race \
 unfolded, so use them, beside the report, for who led, places, gaps, stops and \
-stoppages. Places are lap:place at the end of a lap ("5-20:3" is 3rd from lap 5 to \
-20); between laps that aren't shown a place may have changed, and later penalties can \
-change the result. (+s) is the gap to the leader in seconds. Tyres: S soft, M medium, \
-H hard, I intermediate, W wet; "28 M>H" is a stop on lap 28, mediums to hards."""
+stoppages. Every place and gap is at the end of the lap it's given for. Between two \
+laps shown, a place may have changed."""
 
 _LIMITS = """\
-What these facts don't say: why anything happened. They hold no reason for a stop, a \
-stoppage, a retirement or a lost place, and a place gained isn't always an overtake. \
-Give no reason unless the context states it: say the lap data doesn't show why."""
+How to answer from these facts:
+- In 2 or 3 plain sentences, with only the two or three laps and numbers that answer \
+the question. Never list places lap by lap, and don't say where the facts come from.
+- "How did they win" asks what happened: tell it and stop. No closing remark on what \
+it shows or on what the data leaves out.
+- They hold no reason for a stop, a stoppage, a retirement or a lost place, and a \
+place gained isn't always an overtake. Give no reason unless the context states it, \
+and never credit pace, a strategy or a tyre. Only when the reader asks why, say in a \
+few words that the timing data doesn't show it."""
+
+_TYRES = {
+    "S": "softs",
+    "M": "mediums",
+    "H": "hards",
+    "I": "intermediates",
+    "W": "wets",
+}
 
 
 def _ordinal(n: int) -> str:
@@ -44,10 +57,49 @@ def _span(first: int, last: int) -> str:
     return f"lap {first}" if first == last else f"laps {first}-{last}"
 
 
+def _and(parts: list[str]) -> str:
+    return " and ".join([", ".join(parts[:-1]), parts[-1]] if parts[1:] else parts)
+
+
+def _runs(laps: list[int]) -> str:
+    """Laps as spans: "laps 18-22 and 50-53"."""
+    spans: list[list[int]] = []
+    for lap in laps:
+        if spans and spans[-1][1] == lap - 1:
+            spans[-1][1] = lap
+        else:
+            spans.append([lap, lap])
+    one = "lap" if len(laps) == 1 else "laps"
+    return f"{one} {_and([str(a) if a == b else f'{a}-{b}' for a, b in spans])}"
+
+
 def leaders_line(race: RaceLaps) -> str:
-    """Who led which laps, in order."""
-    runs = ", ".join(f"{r.code} {_span(r.first, r.last)}" for r in race.leaders)
-    return f"Led: {runs}."
+    """Who led, and how each change of lead came about."""
+    by = {d.code: d for d in race.drivers}
+    out = []
+    for i, run in enumerate(race.leaders):
+        name = by[run.code].last
+        if i == 0:
+            whole = run.last == race.laps
+            out.append(
+                f"{name} led {'every lap' if whole else _span(run.first, run.last)}."
+            )
+            continue
+        if run.last == race.laps:
+            held = "led to the finish"
+        elif run.last == run.first:
+            held = "led only that lap"
+        else:
+            held = f"led to lap {run.last}"
+        old = by[race.leaders[i - 1].code]
+        if len(old.place) < run.first:
+            how = f"took the lead on lap {run.first}, when {old.last} was out,"
+        elif any(s.lap in (run.first - 1, run.first) for s in old.stops):
+            how = f"took the lead on lap {run.first}, when {old.last} stopped,"
+        else:
+            how = f"went past {old.last} into the lead on lap {run.first}"
+        out.append(f"{name} {how} and {held}.")
+    return " ".join(out)
 
 
 def stoppages_line(race: RaceLaps) -> str:
@@ -65,11 +117,41 @@ def stoppages_line(race: RaceLaps) -> str:
     return " ".join(parts) or "No safety car and no red flag."
 
 
+def _movers(race: RaceLaps) -> list[DriverLaps]:
+    """The drivers who finished five or more places ahead of their grid places, the most
+    first; a tie keeps the finishing order."""
+    up = [
+        d
+        for d in race.drivers
+        if d.grid and d.status in ("Finished", "Lapped") and d.grid - d.finish >= 5
+    ]
+    return sorted(up, key=lambda d: d.finish - d.grid)
+
+
+def movers_line(race: RaceLaps) -> str:
+    """The three who gained the most places from the grid to the finish."""
+    up = [f"{d.last} {_ordinal(d.grid)} to {_ordinal(d.finish)}" for d in _movers(race)]
+    if not up:
+        return "Nobody finished five or more places up on the grid."
+    return f"Most places gained, grid to finish: {', '.join(up[:3])}."
+
+
+def _start(d: DriverLaps) -> str:
+    return f"started {_ordinal(d.grid)}" if d.grid else "started from the pit lane"
+
+
 def _result(race: RaceLaps, d: DriverLaps) -> str:
     if d.status == "Did not start":
         return "did not start"
     if d.status == "Finished":
         text = f"finished {_ordinal(d.finish)}"
+        behind = d.gap[-1] if d.gap else None
+        if behind and behind > 0:
+            text += f", {behind:.1f} s behind the winner"
+        elif d is race.drivers[0] and len(race.drivers) > 1:
+            second = race.drivers[1]
+            if second.gap and second.gap[-1] and second.status == "Finished":
+                text += f", {second.gap[-1]:.1f} s ahead of {second.last}"
     elif d.status == "Lapped":
         down = race.laps - d.laps
         text = f"finished {_ordinal(d.finish)}, {down} lap{'s' * (down != 1)} down"
@@ -80,57 +162,163 @@ def _result(race: RaceLaps, d: DriverLaps) -> str:
     return text
 
 
+def _tyres(s: Stop) -> str:
+    new = _TYRES.get(s.after or "", "")
+    old = _TYRES.get(s.before or "", "")
+    if not new:
+        return ""
+    return f"new {new}" if old in ("", new) else f"{old} to {new}"
+
+
 def _stops(d: DriverLaps) -> str:
-    out = []
-    for s in d.stops:
-        tyres = f"{s.before or '?'}>{s.after}" if s.after else "no tyre change known"
-        out.append(f"{s.lap} {tyres}{' (red flag)' if s.red_flag else ''}")
-    return "stops " + ", ".join(out) if out else "no stops"
+    """The pit stops in a few words, without the tyres changed under a red flag."""
+    pits = [
+        f"lap {s.lap}{f' ({t})' if (t := _tyres(s)) else ''}"
+        for s in d.stops
+        if not s.red_flag
+    ]
+    return f"pit stop{'s' * (len(pits) > 1)} on {_and(pits)}" if pits else "no pit stop"
 
 
-def _places(d: DriverLaps, step: int, jump: int, gaps: bool) -> str:
-    last = len(d.place)
-    laps = {1, last, *range(step, last, step)}
-    before = d.grid or d.place[0]
-    for lap, place in enumerate(d.place, start=1):
-        if abs(place - before) >= jump:
-            laps |= {lap - 1, lap} - {0}
-        before = place
-    runs: list[tuple[int, int, str]] = []  # first lap, last lap, what to show
-    for lap in sorted(laps):
-        gap = d.gap[lap - 1] if gaps else None
-        shown = f"{d.place[lap - 1]}{f'(+{gap})' if gap else ''}"
-        first, end, before = runs[-1] if runs else (0, 0, "")
-        if shown == before and len(set(d.place[end - 1 : lap])) == 1:
-            runs[-1] = (first, lap, shown)  # held on every lap in between
-        else:
-            runs.append((lap, lap, shown))
-    return " ".join(f"{a}:{s}" if a == b else f"{a}-{b}:{s}" for a, b, s in runs)
+def _place(d: DriverLaps, lap: int) -> str:
+    return "" if lap > len(d.place) or lap < 1 else _ordinal(d.place[lap - 1])
 
 
-def _driver(race: RaceLaps, d: DriverLaps, step: int, jump: int, gaps: bool) -> str:
-    grid = f"grid {d.grid}" if d.grid else "pit lane start"
-    line = f"{d.code} {d.last}: {grid}, {_result(race, d)}"
+def _told(race: RaceLaps, d: DriverLaps, step: int, jump: int) -> str:
+    """One driver's race in words: the result, laps led, stops, places on the way."""
     if not d.place:
-        return line
-    places = _places(d, step, jump, gaps)
-    return f"{line}; {_stops(d)}; places {places}"
+        return f"{d.name} {_result(race, d)}."
+    out = [f"{d.name}'s race: {_start(d)}, {_result(race, d)}."]
+    if led := [lap for lap, place in enumerate(d.place, start=1) if place == 1]:
+        out.append(f"Led {_runs(led)}.")
+    for s in d.stops:
+        tyres = _tyres(s)
+        if s.red_flag:
+            if tyres:
+                out.append(
+                    f"Tyres changed while the race was stopped on lap {s.lap}, "
+                    f"which isn't a pit stop: {tyres}."
+                )
+            continue
+        text = f"Pit stop on lap {s.lap}{f', {tyres}' if tyres else ''}"
+        before, after = _place(d, s.lap - 1), _place(d, s.lap + 1)
+        if before and after:
+            text += f": {before} on lap {s.lap - 1}, {after} on lap {s.lap + 1}"
+        out.append(text + ".")
+    if all(s.red_flag for s in d.stops):
+        out.append("No pit stop.")
+
+    last = len(d.place)
+    laps = {1, *range(step, last, step)}
+    before_place = d.grid or d.place[0]
+    for lap, place in enumerate(d.place, start=1):
+        if abs(place - before_place) >= jump:
+            laps |= {lap - 1, lap} - {0}
+        before_place = place
+    shown = []
+    for lap in sorted(laps):
+        if d.place[lap - 1] == 1:
+            continue  # said by the laps led
+        gap = d.gap[lap - 1]
+        behind = f", {gap:.1f} s off the lead" if gap else ""
+        shown.append(f"{_place(d, lap)} on lap {lap}{behind}")
+    if shown:
+        out.append(f"On the way: {'; '.join(shown)}.")
+    return " ".join(out)
 
 
-def race_facts(race: RaceLaps, max_chars: int = MAX_CHARS) -> str:
-    """The facts block for one race: who led, the stoppages, and a line a driver, with
-    as much lap detail as fits in ``max_chars``."""
+def _pair(race: RaceLaps, a: DriverLaps, b: DriverLaps) -> str:
+    """Where one driver ran ahead of another, and how close they were."""
+    both = range(1, min(len(a.place), len(b.place)) + 1)
+    if not both:
+        return ""
+    ahead = [lap for lap in both if a.place[lap - 1] < b.place[lap - 1]]
+    if not ahead:
+        text = f"{b.last} was ahead of {a.last} at the end of every lap both ran."
+    elif len(ahead) == len(both):
+        text = f"{a.last} was ahead of {b.last} at the end of every lap both ran."
+    else:
+        text = (
+            f"{a.last} was ahead of {b.last} at the end of {_runs(ahead)}, and "
+            f"{b.last} was ahead on every other lap both ran."
+        )
+    gaps = [
+        (round(abs(x - y), 1), lap)
+        for lap in both
+        if (x := a.gap[lap - 1]) is not None and (y := b.gap[lap - 1]) is not None
+    ]
+    if gaps:
+        least, lap = min(gaps)
+        text += f" They were closest on lap {lap}, {least:.1f} s apart."
+        late = [g for g in gaps if g[1] > race.laps / 2]
+        if late and min(late)[1] != lap:
+            least, lap = min(late)
+            text += (
+                f" In the second half they were closest on lap {lap}: {least:.1f} s."
+            )
+        end, at = gaps[-1]
+        if at == race.laps != lap:
+            text += f" On lap {at} they were {end:.1f} s apart."
+    return text
+
+
+def _plain(text: str) -> str:
+    """Lower case without accents: "Pérez" and "perez" are one name."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).lower()
+
+
+def named_drivers(race: RaceLaps, question: str) -> list[DriverLaps]:
+    """The race's drivers a question names, by surname, full name or three-letter code
+    in capitals, in the order it names them."""
+    plain = _plain(question)
+    found = []
+    for d in race.drivers:
+        at = re.search(rf"\b{re.escape(_plain(d.last))}(?:'?s)?\b", plain)
+        code = re.search(rf"\b{re.escape(d.code)}\b", question)
+        if at or code:
+            found.append(((at or code).start(), d))
+    return [d for _, d in sorted(found, key=lambda f: f[0])]
+
+
+def _in_words(race: RaceLaps, question: str) -> list[DriverLaps]:
+    """The drivers to tell in words: the ones named, else the first two home and anyone
+    who came through half the field."""
+    if named := named_drivers(race, question):
+        return named[:_TOLD]
+    top = race.drivers[:2]
+    return (
+        top
+        + [d for d in _movers(race) if d.grid - d.finish >= 10 and d not in top][
+            : _TOLD - len(top)
+        ]
+    )
+
+
+def race_facts(race: RaceLaps, question: str = "", max_chars: int = MAX_CHARS) -> str:
+    """The facts block for one race and one question: who led, the stoppages, the
+    drivers it's about in words, and a line on every other driver."""
+    told = _in_words(race, question)
+    pair = _pair(race, *told) if len(told) == 2 else ""
+    others = [
+        f"- {d.last} {_start(d)}, {_result(race, d)}; {_stops(d)}"
+        if d.place
+        else f"- {d.last} {_result(race, d)}"
+        for d in race.drivers
+        if d not in told
+    ]
     text = ""
-    for step, jump, with_gaps in _DETAIL:
+    for step, jump in _DETAIL:
         text = "\n".join(
             [
                 _INTRO.format(season=race.season, race=race.race),
                 f"{race.laps} laps. {leaders_line(race)}",
                 stoppages_line(race),
-                *(
-                    _driver(race, d, step * (1 + (i >= 10)), jump, i < with_gaps)
-                    for i, d in enumerate(race.drivers)
-                ),
+                movers_line(race),
+                *(_told(race, d, step, jump) for d in told),
+                *filter(None, [pair]),
+                "The other drivers:",
+                *others,
                 _LIMITS,
             ]
         )

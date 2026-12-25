@@ -132,7 +132,7 @@ async def test_the_question_goes_in_as_data() -> None:
 def test_the_race_list_has_each_drivers_last_lap_and_stops() -> None:
     lines = race_list(RACE).splitlines()
 
-    assert "Led: ANT laps 1-53." in lines
+    assert "Ant led every lap." in lines
     assert "Safety car: laps 3-6." in lines
     assert (
         "ANT Ant Driver: grid 1, result 1, last lap driven 53, stops on laps 28"
@@ -281,7 +281,8 @@ async def test_the_lap_facts_reach_the_answer_model(chat: _Chat) -> None:
     await chat.events(**ON_THE_PAGE)
 
     system = chat.asked[0][0].content
-    assert f"<race_facts>\n{race_facts(RACE)}\n</race_facts>" in system
+    asked = chat.asked[0][-1].content
+    assert f"<race_facts>\n{race_facts(RACE, asked)}\n</race_facts>" in system
     assert system.index("asking from the race page") < system.index("<race_facts>")
 
 

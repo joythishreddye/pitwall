@@ -695,7 +695,7 @@ async def chat(
         history=history_messages,
         race_note=race_note,
         calendar_context=calendar_context,
-        race_facts=race_facts(race_laps) if race_laps else None,
+        race_facts=race_facts(race_laps, body.message) if race_laps else None,
     )
 
     # 5. Detect knowledge level
