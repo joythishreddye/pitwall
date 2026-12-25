@@ -2,7 +2,7 @@
  * What the flag shows and says about a race, by rules on its lap data. Every sentence states what the laps show; none
  * gives a reason, because the data has none.
  */
-import { between, type Car, type Compound, type Pause, type RaceLaps } from "./laps";
+import { between, neverStarted, type Car, type Compound, type Pause, type RaceLaps } from "./laps";
 
 /** What the flag draws: one car's place by lap (0 is the start), or the seconds between two cars. */
 export type View =
@@ -110,8 +110,12 @@ function lastRun(race: RaceLaps, a: Car, b: Car): number {
 /** How much faster `a` was than `b` a lap, over the clean laps they both ran, or null under five of them. */
 export function pace(race: RaceLaps, a: Car, b: Car, from: number, to: number): { perLap: number; from: number; to: number } | null {
   const clean: number[] = [];
+  const took = (c: Car, n: number) => c.clock[n] - c.clock[n - 1];
+  const usual = a.clock.slice(1).map((_, i) => took(a, i + 1)).sort((x, y) => x - y)[Math.floor(a.laps / 2)];
+  // The slow laps round to a standing restart (Monaco 2026, lap 70)
+  const restarting = (n: number) => race.pauses.some((p) => p.kind === "red" && n > p.to && n <= p.from + 3) && took(a, n) > 1.3 * usual;
   for (let n = Math.max(2, from); n <= to; n++) {
-    if (n > a.laps || n > b.laps || pauseAt(race, n) || inPitsNear(a, n) || inPitsNear(b, n)) continue;
+    if (n > a.laps || n > b.laps || pauseAt(race, n) || restarting(n) || inPitsNear(a, n) || inPitsNear(b, n)) continue;
     clean.push(n);
   }
   if (clean.length < 5) return null;
@@ -266,7 +270,7 @@ const TOLD: Record<Pause["kind"], string> = { sc: "The safety car was out", vsc:
 
 /** One line for the lap under the reader's hand, on one car's race. */
 export function driveLine(race: RaceLaps, car: Car, lap: number): string {
-  if (car.status === "Did not start") return `${car.last} didn't start.`;
+  if (neverStarted(car.status, car.laps)) return `${car.last} didn't start.`;
   if (lap <= 0) {
     const first = race.by[race.leaders[0]];
     const where = car.fromPits ? "from the pit lane" : ordinal(car.start);
@@ -414,6 +418,22 @@ function beaten(race: RaceLaps, winner: Car, second: Car): string {
   return parts.join(" ");
 }
 
+/** On which laps the race was stopped, for how long, and what that let the cars do. */
+function stoppedWhen(race: RaceLaps, reds: Pause[]): string {
+  const [red] = reds;
+  const times = reds.length === 2 ? "Twice" : `${reds.length} times`;
+  const long = (p: Pause) => (p.minutes ? ` for about ${p.minutes} minutes` : "");
+  if (red.inferred) {
+    const when = "when nearly every car took over ten minutes for a lap";
+    return reds.length > 1 ? `${times}, ${when}: around laps ${list(reds.map((p) => String(p.inferred)))}.` : `Around lap ${red.inferred}, ${when}.`;
+  }
+  const change = "Everyone still running could change tyres while they waited.";
+  if (reds.length > 1) return `${times}, each with a red flag: ${list(reds.map((p) => `on lap ${p.from}${long(p)}`))}. ${change}`;
+  const before = race.cars.filter((c) => c.out && c.laps < red.from).map((c) => c.last);
+  const gone = before.length && before.length < 4 ? ` ${list(before)} ${before.length > 1 ? "were" : "was"} already out.` : "";
+  return `On lap ${red.from}, with a red flag${red.minutes ? ` that lasted about ${red.minutes} minutes` : ""}.${gone} ${change}`;
+}
+
 /** The questions a race offers, each answered from its laps and drawn on the flag. */
 export function answersOf(race: RaceLaps): Answer[] {
   const out: Answer[] = [];
@@ -435,21 +455,14 @@ export function answersOf(race: RaceLaps): Answer[] {
     answer: drivenIn(race, winner),
     view: drive(race, winner),
   });
-  const red = race.pauses.find((p) => p.kind === "red");
-  if (red) {
-    const before = race.cars.filter((c) => c.out && c.laps < red.from).map((c) => c.last);
+  const reds = race.pauses.filter((p) => p.kind === "red");
+  if (reds.length)
     out.push({
       key: "stopped",
       question: "When was the race stopped?",
-      answer:
-        (red.inferred
-          ? `Around lap ${red.inferred}, which took every car still running over ten minutes.`
-          : `On lap ${red.from}, with a red flag${red.minutes ? ` that lasted about ${red.minutes} minutes` : ""}.` +
-            (before.length && before.length < 4 ? ` ${list(before)} ${before.length > 1 ? "were" : "was"} already out.` : "") +
-            " Everyone still running could change tyres while they waited.") + " The timing data doesn't say why it was stopped.",
-      view: { ...drive(race, winner), stop: red.from } as View,
+      answer: `${stoppedWhen(race, reds)} The timing data doesn't say why it was stopped.`,
+      view: { ...drive(race, winner), stop: reds[0].from } as View,
     });
-  }
   const climber = race.cars.filter((c) => !c.out && !c.disqualified).reduce<Car | null>((a, b) => (!a || b.start - b.finish > a.start - a.finish ? b : a), null);
   if (climber && climber !== winner && climber.start - climber.finish >= 2) {
     out.push({

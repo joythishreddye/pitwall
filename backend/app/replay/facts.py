@@ -10,9 +10,10 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from app.race_status import DID_NOT_START
 from app.replay.digest import DriverLaps, RaceLaps, Stop
 
-MAX_CHARS = 6000
+MAX_CHARS = 6200
 
 # How much detail to try, most first, until the block fits: the lap step between places,
 # and the places won or lost in one lap that always show
@@ -143,8 +144,8 @@ def stoppages_line(race: RaceLaps) -> str:
             return "Whether there was a safety car or a red flag isn't known."
         spans = _and([_span(a, b) for a, b in race.red_flag])
         return (
-            f"The race was stopped within {spans}, when every car still running took "
-            "over ten minutes for a lap. Whether there was a safety car isn't known."
+            f"The race was stopped within {spans}, when nearly every car took over ten "
+            "minutes for a lap. Whether there was a safety car isn't known."
         )
     kinds = (
         ("Safety car", race.safety_car),
@@ -190,7 +191,7 @@ def _start(d: DriverLaps) -> str:
 
 
 def _result(race: RaceLaps, d: DriverLaps) -> str:
-    if d.status == "Did not start":
+    if not d.place and d.status in DID_NOT_START:
         return "did not start"
     if d.status in ("Finished", "Lapped") and not d.took_flag:
         # Classified for driving nine tenths of the race, but it never finished

@@ -83,7 +83,7 @@ describe("raceLaps", () => {
 
   it("counts a car's short halt in the pits during a red flag as part of the stoppage", () => {
     const times = [90, 90, 1300, 120];
-    const race = raceLaps(replay(4, [car("A", 1, times, { stops: [{ lap: 2, dur: 1200 }] }), car("B", 2, times, { stops: [{ lap: 1, dur: 1200 }, { lap: 2, dur: 60 }] })], [{ kind: "red", lap: 2 }]));
+    const race = raceLaps(replay(4, [car("A", 1, times, { stops: [{ lap: 2, dur: 1200 }] }), car("B", 2, times, { stops: [{ lap: 1, dur: 1200 }, { lap: 2, dur: 60 }] }), car("C", 3, times, { stops: [{ lap: 2, dur: 1200 }, { lap: 4, dur: 22 }, { lap: 4, dur: 23 }] })], [{ kind: "red", lap: 2 }]));
     expect(race.by.B.stops).toEqual([]);
   });
 
@@ -105,6 +105,32 @@ describe("raceLaps", () => {
       expect(race.by.A.stops.map((s) => s.lap)).toEqual([2, 4]);
       expect(race.by.B.stops).toEqual([]);
     }
+  });
+
+  it("counts a second visit before the restart as the stoppage's, and a long repair before the wait as a stop", () => {
+    const times = [90, 90, 90, 90, 90, 1900, 130, 90];
+    const stops = [{ lap: 2, dur: 400 }, { lap: 5, dur: 1800 }, { lap: 6, dur: 33 }];
+    const usual = [{ lap: 1, dur: 20 }, { lap: 5, dur: 1800 }, { lap: 8, dur: 21 }];
+    for (const rc of [[{ kind: "red", lap: 5 }], []]) {
+      const race = raceLaps(replay(8, [car("A", 1, times, { stops }), car("B", 2, times.map((t) => t + 1), { stops: usual })], rc));
+      expect(race.pauses).toHaveLength(1);
+      expect(race.by.A.stops.map((s) => s.lap)).toEqual([2]);
+      expect(race.by.B.stops.map((s) => s.lap)).toEqual([1, 8]);
+    }
+  });
+
+  it("ends a stoppage after the last lap that cars waited on, and counts none after the finish", () => {
+    // Half the field waited on lap 3 and the leaders on lap 4, as at Zandvoort in 2023; a flag after the finish, as in Australia
+    const cars = [car("A", 1, [90, 90, 100, 1900, 130, 90]), car("B", 2, [90, 91, 100, 1900, 130, 90]), car("C", 3, [90, 92, 1900, 200, 130, 90]), car("D", 4, [90, 93, 1900, 200, 130, 90]), car("E", 5, [90, 94, 1900, 200, 130, 90])];
+    const race = raceLaps(replay(6, cars, [{ kind: "red", lap: 3, t: 250 }, { kind: "red", lap: 6, t: 2500 }]));
+    expect(race.pauses).toEqual([{ kind: "red", from: 3, to: 5, minutes: null }]);
+  });
+
+  it("knows a car that withdrew never started, and one that withdrew on the road did", () => {
+    const gone = { status: "Withdrew", raceTime: null, grid: 0 };
+    const race = raceLaps(replay(3, [car("A", 1, [90, 90, 90]), car("B", 2, [91], gone), car("C", 3, [], gone)]));
+    expect(race.by.B).toMatchObject({ fromPits: true, laps: 1, out: true });
+    expect(race.by.C).toMatchObject({ fromPits: false, laps: 0, out: true });
   });
 
   it("reads no stoppage into long repairs", () => {

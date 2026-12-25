@@ -587,8 +587,8 @@ def test_a_stop_is_a_red_flags_only_when_the_race_was_stopped(path: Path) -> Non
         for s in d.stops:
             near = any(a - 5 <= s.lap <= b for a, b in race.red_flag)
             during = any(a <= s.lap <= b for a, b in race.red_flag)
-            # A quick stop on the flag's lap, before the car's wait, is a pit stop
-            waits = any(x.red_flag for x in d.stops if x.lap >= s.lap)
+            # Before or after the car's wait, one on the flag's laps can be a pit stop
+            waits = any(x.red_flag for x in d.stops)
             assert near if s.red_flag else waits or not during
 
 
@@ -704,8 +704,8 @@ def test_lap_times_alone_show_when_the_race_was_stopped() -> None:
     assert [s.red_flag for s in _driver(race, "AAA").stops] == [True]
     text = race_facts(race)
     assert (
-        "The race was stopped within laps 3-5, when every car still running took over "
-        "ten minutes for a lap. Whether there was a safety car isn't known." in text
+        "The race was stopped within laps 3-5, when nearly every car took over ten "
+        "minutes for a lap. Whether there was a safety car isn't known." in text
     )
 
 
@@ -718,6 +718,58 @@ def test_a_quick_stop_right_after_the_restart_is_a_pit_stop(rc: list) -> None:
     assert race.red_flag == [(3, 5)]
     assert [s.red_flag for s in race.drivers[0].stops] == [True, False]
     assert "Pit stop on lap 5:" in race_facts(race)
+
+
+@pytest.mark.parametrize("rc", [[], [_rc("red", 3), _rc("resume", 5)]])
+def test_a_second_visit_before_the_restart_is_the_stoppages(rc: list) -> None:
+    # Half as long again as the race's usual stop, as at Zandvoort in 2023
+    times = [90.0, 90.0, 90.0, 1900.0, 130.0, 90.0, 90.0]
+    waited = [{"lap": 3, "dur": 1800.0}, {"lap": 4, "dur": 33.0}]
+    usual = [
+        {"lap": 1, "dur": 20.0},
+        {"lap": 3, "dur": 1800.0},
+        {"lap": 6, "dur": 21.0},
+    ]
+    cars = [_car("AAA", 1, times, stops=waited), _car("BBB", 2, times, stops=usual)]
+    race = digest(_race(cars, rc))
+
+    assert [s.red_flag for s in race.drivers[0].stops] == [True, True]
+    assert [s.red_flag for s in race.drivers[1].stops] == [False, True, False]
+
+
+def test_a_long_repair_just_before_the_wait_is_a_pit_stop() -> None:
+    stops = [{"lap": 4, "dur": 400.0}, {"lap": 7, "dur": 1500.0}]
+    race = digest(
+        _race(
+            [_car("AAA", 1, [90.0] * 12, stops=stops)],
+            [_rc("red", 7), _rc("resume", 9)],
+        )
+    )
+    assert [s.red_flag for s in race.drivers[0].stops] == [False, True]
+    assert "Pit stop on lap 4, 7 minutes in the pit lane:" in race_facts(race)
+
+
+def test_a_red_flag_after_the_finish_stopped_nothing() -> None:
+    race = digest(_race([_car("AAA", 1, [90.0] * 5)], [_rc("red", 5, t=520.0)]))
+    assert race.red_flag == []
+
+
+def test_a_car_that_withdrew_before_the_race_did_not_start() -> None:
+    gone = {"status": "Withdrew", "raceTime": None, "grid": 0}
+    text = race_facts(
+        digest(
+            _race(
+                [
+                    _car("AAA", 1, [90.0] * 5),
+                    _car("BBB", 2, [91.0] * 5),
+                    _car("CCC", 3, [92.0, 92.0], **gone),
+                    _car("DDD", 4, [], **gone),
+                ]
+            )
+        )
+    )
+    assert "Ddd did not start" in text
+    assert "Ccc started from the pit lane, withdrew after 2 laps" in text
 
 
 def test_two_long_repairs_are_no_stoppage() -> None:

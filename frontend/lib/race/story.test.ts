@@ -199,7 +199,7 @@ describe("driveLine", () => {
     const r = race(20, [car("Ames", 1, 1, laps(20, slow)), car("Bell", 2, 2, laps(20, { 1: 1501 }))]);
     expect(r.pauses).toMatchObject([{ kind: "red", inferred: 1 }]);
     expect(answer(r, "stopped")).toBe(
-      "Around lap 1, which took every car still running over ten minutes. The timing data doesn't say why it was stopped.",
+      "Around lap 1, when nearly every car took over ten minutes for a lap. The timing data doesn't say why it was stopped.",
     );
     expect(answersOf(r).map((a) => a.answer).join(" ")).not.toContain("red flag");
   });
@@ -299,9 +299,10 @@ function checker(replay: Replay) {
 
   /** [shape, check]: `who` and `lap` are whose line it is, where the text has them */
   const rules: [string, (m: string[], who: string, lap: number) => boolean][] = [
+    [`${N} started from the pit lane`, ([a]) => f.by.get(a)!.grid === 0 && f.by.get(a)!.status !== "Withdrew"],
     [`${N} started first`, ([a]) => f.place(a, 0) === 1],
     [`${N} started ${P}`, ([a, p]) => f.by.get(a)!.grid === +p],
-    [`${N} didn't start`, ([a]) => f.by.get(a)!.status === "Did not start"],
+    [`${N} didn't start`, ([a]) => ["Did not start", "Withdrew"].includes(f.by.get(a)!.status) && !f.by.get(a)!.laptimes.length],
     [`${N} was disqualified after (\\d+) laps?`, ([a, l]) => f.by.get(a)!.status === "Disqualified" && f.by.get(a)!.laptimes.length === +l && !home(a)],
     [`${N} crossed the line first and was disqualified`, ([a]) => f.leader(n) === a && f.by.get(a)!.status === "Disqualified"],
     [`${N} won by ${S} from ${N}`, ([a, g, b]) => a === W && b === f.second.last && near(g, f.gap(W, b, n))],
@@ -368,6 +369,12 @@ function checker(replay: Replay) {
     }],
     [`${N} led all the way`, ([a]) => a === W && Array.from({ length: n + 1 }, (_, i) => f.leader(i)).every((x) => x === W)],
     [`On lap (\\d+), with a red flag that lasted about (\\d+) minutes`, ([l, m]) => replay.rc.find((e) => e.kind === "red")!.lap === +l && Math.abs(f.winner.stops.find((s) => s.dur! > 600)!.dur! / 60 - +m) < 1],
+    [`(Twice|\\d+ times), each with a red flag: (.+)`, ([times, v]) => {
+      const told = [...v.matchAll(/on lap (\d+) for about (\d+) minutes/g)].map((m) => [+m[1], +m[2]]);
+      const reds = replay.rc.filter((e) => e.kind === "red" && e.t >= 0 && e.t < f.at(f.leader(n), n)!);
+      const waits = f.winner.stops.filter((s) => s.dur! > 300);
+      return told.length === reds.length && times === (reds.length === 2 ? "Twice" : `${reds.length} times`) && told.every(([l, m], i) => reds[i].lap === l && Math.abs(waits[i].dur! / 60 - m) < 1.5);
+    }],
     [`(.+) (?:was|were) already out`, ([v]) => v.split(/, | and /).every((x) => f.by.get(x)!.laptimes.length < replay.rc.find((e) => e.kind === "red")!.lap!)],
     [`Everyone still running could change tyres while they waited|The timing data doesn't say why it was stopped`, () => true],
     [`${N}, up (\\d+) places`, ([a, k]) => f.by.get(a)!.grid - f.by.get(a)!.pos === +k && replay.drivers.every((d) => !["Finished", "Lapped"].includes(d.status) || d.grid - d.pos <= +k)],
@@ -379,10 +386,9 @@ function checker(replay: Replay) {
   /** Lap spans of the safety cars and the red flag, straight from race control's messages */
   function paused(lap: number) {
     // The red flag's own lap, and the slow ones after it until the field is back at speed
-    const red = replay.rc.find((e) => e.kind === "red" && e.t >= 0);
     const usual = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1];
     const times = replay.drivers.flatMap((d) => d.laptimes[lap - 1] ?? []);
-    if (red && (lap === red.lap || (redLap(lap) && usual(times) > 1.3 * usual(replay.drivers.flatMap((d) => d.laptimes))))) return true;
+    if (replay.rc.some((e) => e.kind === "red" && e.t >= 0 && e.lap === lap) || (redLap(lap) && usual(times) > 1.3 * usual(replay.drivers.flatMap((d) => d.laptimes)))) return true;
     return replay.rc.some((e) => (e.kind === "sc" || e.kind === "vsc") && e.lap! <= lap && (replay.rc.find((x) => x.t > e.t && [`${e.kind}_end`, "red", ...(e.kind === "vsc" ? ["sc"] : [])].includes(x.kind))?.lap ?? n) >= lap);
   }
   function isLast(who: string, lap: number, beforeRed: boolean) {

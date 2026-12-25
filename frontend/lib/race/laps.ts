@@ -89,7 +89,7 @@ export interface Pause {
   to: number;
   /** A red flag's length, to the minute: null when nobody timed the wait */
   minutes: number | null;
-  /** Nobody kept race control's messages: this lap, over ten minutes long for every car, shows the race was stopped */
+  /** Nobody kept race control's messages: this lap, when nearly every car took over ten minutes, shows the stoppage */
   inferred?: number;
 }
 
@@ -114,16 +114,17 @@ const RED_STOP_S = 300;
 const LONG_STOP_S = 60;
 
 /**
- * A car's second visit in a stoppage, out and in again before the restart, took 54 to 69 seconds in 2026; a change of
- * tyres straight after the restart takes 40 at most.
+ * A car's second visit in a stoppage, out and in again before the restart, takes this many times the race's usual stop or
+ * more (1.4 to 3.9 in the 2023 to 2026 races); a change of tyres straight after the restart takes about one.
  */
-const SECOND_VISIT_S = 45;
+const SECOND_VISIT = 1.35;
 
 /** How far down a car may be and still be told as waiting out the race's stoppage */
 const LAPS_DOWN = 5;
 
-/** With no race control to say so, a lap this long for every car was a stoppage: no safety car lap is */
+/** With no race control to say so, a lap this long was a stoppage when this share of the cars had one */
 const STOOD_STILL_S = 600;
+const NEARLY_ALL = 0.9;
 
 const median = (v: number[]) => {
   const s = [...v].sort((a, b) => a - b);
@@ -132,8 +133,8 @@ const median = (v: number[]) => {
 
 /**
  * The laps the race stood still on, from the lap times alone: 2018 to 2022 have no race control messages. The middle of
- * the field took over ten minutes, and so did every car that drove on (one laps down waits on an earlier lap of its
- * own). All seven red flags of 2024 to 2026 show like that, and nothing else does.
+ * the field took over ten minutes, and so did nearly every car that drove on (one laps down waits on an earlier lap of
+ * its own). All 13 red flags of 2023 to 2026 show like that, and nothing else does.
  */
 function stoodStill(replay: Replay): Pause[] {
   const out: Pause[] = [];
@@ -142,27 +143,37 @@ function stoodStill(replay: Replay): Pause[] {
     if (median(on.map((t) => t[lap - 1])) <= STOOD_STILL_S) continue;
     // A car whose race ended on this lap may have got round before the flag
     const after = on.filter((t) => t.length > lap);
-    if (!(after.length ? after : on).every((t) => Math.max(...t.slice(Math.max(0, lap - 1 - LAPS_DOWN), lap + 1)) > STOOD_STILL_S)) continue;
+    const cars = after.length ? after : on;
+    const waited = cars.filter((t) => Math.max(...t.slice(Math.max(0, lap - 1 - LAPS_DOWN), lap + 1)) > STOOD_STILL_S);
+    if (waited.length < NEARLY_ALL * cars.length) continue;
     const stood = replay.drivers.flatMap((d) => d.stops.filter((s) => Math.abs(s.lap - lap) <= 1 && (s.dur ?? 0) > RED_STOP_S).map((s) => s.dur as number));
     out.push({ kind: "red", inferred: lap, from: Math.max(1, lap - 1), to: Math.min(lap + 1, replay.laps), minutes: stood.length ? Math.round(median(stood) / 60) : null });
   }
   return out;
 }
 
+/** When the winner on the road finished, in seconds from lights out. */
+const firstHome = (replay: Replay) =>
+  Math.min(...replay.drivers.filter((d) => d.laptimes.length >= replay.laps).map((d) => d.laptimes.reduce((a, b) => a + b, 0)));
+
 function pausesOf(replay: Replay): Pause[] {
   if (!replay.rc.length) return stoodStill(replay);
   const out: Pause[] = [];
   const open: Partial<Record<Pause["kind"], Pause>> = {};
   const lapOf = (e: ReplayEvent) => Math.min(Math.max(e.lap ?? 1, 1), replay.laps);
+  const home = firstHome(replay);
   for (const e of replay.rc) {
-    if (e.t < 0) continue; // a delayed start isn't a stoppage of the race (Belgium 2025)
+    // A delayed start isn't a stoppage of the race (Belgium 2025), and nor is a red flag after the finish (Australia 2023)
+    if (e.t < 0 || e.t > home) continue;
     if (e.kind === "sc" || e.kind === "vsc" || e.kind === "red") {
       const lap = lapOf(e);
       if (e.kind === "red") {
-        // The lap the field stood still on is the longest one around the flag; the restart comes the lap after
-        const time = (n: number) => median(replay.drivers.map((d) => d.laptimes[n - 1]).filter((t) => t > 0));
-        const near = [lap, lap + 1, lap + 2].filter((n) => n <= replay.laps);
-        const long = near.reduce((a, b) => (time(b) > time(a) ? b : a), lap);
+        // The restart comes the lap after the last one that cars stood still on: the leaders can be a lap further on than
+        // the rest (Zandvoort 2023). One car alone was in for a repair
+        const waited = (n: number) => replay.drivers.filter((d) => d.laptimes[n - 1] > RED_STOP_S).length > 1;
+        // Australia 2023 was stopped on lap 55 and again on 57: the second one's laps are its own
+        const next = replay.rc.find((x) => x.kind === "red" && x.t > e.t && lapOf(x) > lap);
+        const long = [lap + 2, lap + 1].find((n) => n <= replay.laps && (!next || n < lapOf(next)) && waited(n)) ?? lap;
         const stood = replay.drivers.flatMap((d) =>
           d.stops.filter((s) => s.lap >= lap && s.lap <= long && (s.dur ?? 0) > RED_STOP_S).map((s) => s.dur as number),
         );
@@ -197,6 +208,9 @@ function pausesOf(replay: Replay): Pause[] {
   return out;
 }
 
+/** Whether a car was entered and took no part in the race. The results call some cars that broke down "Withdrew" too. */
+export const neverStarted = (status: string, laps: number) => laps === 0 && (status === "Did not start" || status === "Withdrew");
+
 /** 0 when the file counts a new set of tyres from the lap of the stop itself, 1 when from the lap after. */
 function tyresFrom(replay: Replay): 0 | 1 {
   const starts = (add: number) =>
@@ -218,18 +232,21 @@ export function raceLaps(replay: Replay): RaceLaps {
   const n = replay.laps;
   const pauses = pausesOf(replay);
   const stopped = (lap: number) => pauses.some((p) => p.kind === "red" && lap >= p.from && lap <= p.to);
-  // A red flag's own stops are the car's wait and, on the flag's laps, a second visit after it. One before the wait is a
-  // stop like any other, and so is a quick one after it. A stoppage nobody logged has no laps of its own, only the wait
+  const quick = replay.drivers.flatMap((d) => d.stops.flatMap((s) => (s.dur && s.dur <= LONG_STOP_S ? [s.dur] : [])));
+  const secondVisit = SECOND_VISIT * (median(quick) || LONG_STOP_S);
+  // A red flag's own stops are the car's wait, the last of its long stays in reach, and on the flag's laps a second visit
+  // after it. One before the wait is a stop like any other, however long, and so is a quick one after it. When nobody
+  // logged the stoppage, a car with no wait on record has no stop under it
   const underRed = (s: Stop, i: number, all: Stop[]) =>
     pauses.some((p) => {
       if (p.kind !== "red") return false;
-      const waits = (x: Stop) => (x.dur ?? 0) > RED_STOP_S && x.lap >= p.from - LAPS_DOWN && x.lap < p.to;
-      if (waits(s)) return true;
-      const during = !p.inferred && s.lap >= p.from && s.lap < p.to;
-      return during && (s.dur ?? Infinity) > SECOND_VISIT_S && !all.slice(i).some(waits);
+      const wait = all.findLastIndex((x) => (x.dur ?? 0) > RED_STOP_S && x.lap >= p.from - LAPS_DOWN && x.lap < p.to);
+      if (i === wait) return true;
+      const during = s.lap >= p.from && s.lap < p.to && (s.dur ?? Infinity) >= secondVisit;
+      return during && (wait < 0 ? !p.inferred : i > wait);
     });
-  /** When the winner on the road finished: a car whose last lap ended before that never took the flag */
-  const flag = Math.min(...replay.drivers.filter((d) => d.laptimes.length >= n).map((d) => d.laptimes.reduce((a, b) => a + b, 0)));
+  // A car whose last lap ended before the first one home never took the flag
+  const flag = firstHome(replay);
   const fresh = tyresFrom(replay);
   const drivers = [...replay.drivers].sort((a, b) => a.pos - b.pos);
   const behind = Math.max(0, ...drivers.map((d) => d.grid));
@@ -237,7 +254,7 @@ export function raceLaps(replay: Replay): RaceLaps {
   const cars: Car[] = drivers.map((d) => {
     const clock = [0];
     for (const t of d.laptimes) clock.push(clock[clock.length - 1] + t);
-    const fromPits = !(d.grid > 0);
+    const fromPits = !(d.grid > 0) && !neverStarted(d.status, d.laptimes.length);
     // A car that broke down in the last tenth of the race is classified, but it was out (Norris, Austria 2024)
     const finished = d.laptimes.length > 0 && clock[clock.length - 1] > flag - 0.0005;
     const disqualified = d.status === "Disqualified" && finished;
@@ -256,7 +273,7 @@ export function raceLaps(replay: Replay): RaceLaps {
       name: d.name,
       last: d.last,
       teamId: d.teamId,
-      start: fromPits ? behind + ++pits : d.grid,
+      start: d.grid > 0 ? d.grid : behind + ++pits,
       fromPits,
       finish: d.pos,
       status: d.status,

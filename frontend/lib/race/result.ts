@@ -121,7 +121,8 @@ export function resultOf(results: RaceResult[], replay: Replay | null): Result |
       name: `${r.driver.forename} ${r.driver.surname}`,
       href: `/drivers/${r.driver.ref}`,
       team: r.constructor.name.replace(/ F1 Team$/, ""),
-      start: r.grid === 0 ? "Pits" : r.grid == null ? "—" : String(r.grid),
+      // The API gives a car that withdrew a grid of 0 too
+      start: r.grid == null || (r.grid === 0 && r.position_text === "W") ? "—" : r.grid === 0 ? "Pits" : String(r.grid),
       time: timeOf(r, winner),
       points: formatPoints(r.points ?? 0),
       last: full ? (times.length ? formatLapTime(Math.round(Math.min(...times) * 1000)) : "None") : String(r.laps ?? "—"),
