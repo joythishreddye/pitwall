@@ -10,11 +10,13 @@ In F1, the pit wall is where race engineers read the data and make the calls. Pi
 
 ## What you can do
 
-<img src="docs/pictures/on-a-phone.png" width="100%" alt="Three screens on a phone. The homepage, with the lens on the Italian Grand Prix and the engineer's answer under it. The final 2026 standings: Antonelli 442 points, Verstappen 341, Russell 294. The Italian Grand Prix's own page: Monza's outline and lap record, and Antonelli winning from 19th on the grid.">
+<img src="docs/pictures/on-a-phone.png" width="100%" alt="Three screens on a phone. The homepage, with the lens on the Italian Grand Prix and the engineer's answer under it. The final 2026 standings: Antonelli 442 points, Verstappen 341, Russell 294. The Italian Grand Prix's own page: Antonelli's race drawn on a chequered flag, from 19th at the start to first at the finish.">
 
 - **Ask the engineer.** It reads the race data first, then answers.
 - **Follow the title.** Both championships since 2018, charted round by round.
-- **Open any race.** Who won, from where and by how much, for all 196 since 2018.
+- **Open any race.** The winner's race drawn on the flag, lap by lap, for all 196 since 2018. Move across it, or ask about it.
+
+<img src="docs/pictures/race-page.png" width="100%" alt="The Italian Grand Prix 2026's page. A turquoise line crosses a chequered flag from 19th at the start to first at the finish, with the first lead on lap 18, sixth after the stop on lap 29, and past Russell on lap 50. Under it: Antonelli wins from 19th.">
 
 ## How an answer gets made
 
@@ -88,7 +90,7 @@ backend/
   app/          the API: races, standings, the briefing, and the engineer's search and answers
   knowledge/    the 246 documents the engineer reads
   evals/        the test questions, and the runs behind the numbers above
-  scripts/      fill the database, build the knowledge base, measure the search
+  scripts/      fill the database, build the knowledge base and the lap files, measure the search
   tests/
 frontend/
   app/          the pages
