@@ -341,3 +341,12 @@ def test_a_race_with_no_stop_data_says_nothing_of_stops() -> None:
     )
     assert "stops on laps 28" in known
     assert "stops on laps" not in unknown
+
+
+def test_a_car_whose_stop_the_source_missed_isnt_said_to_have_none() -> None:
+    first, *others = RACE.drivers
+    missed = first.model_copy(update={"stops": [], "stops_listed": False})
+    lines = race_list(RACE.model_copy(update={"drivers": [missed, *others]}))
+    line = next(x for x in lines.splitlines() if x.startswith(f"{first.code} "))
+    assert "stops on laps" not in line
+    assert "stops on laps" in lines

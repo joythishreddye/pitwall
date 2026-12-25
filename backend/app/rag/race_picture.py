@@ -111,10 +111,11 @@ def race_list(race: RaceLaps) -> str:
     ]
     for d in race.drivers:
         laps = ", ".join(str(s.lap) for s in pit_stops(d)) or "none"
+        listed = stops_known(race) and d.stops_listed
         lines.append(
             f"{d.code} {d.name}: grid {d.grid}, result {d.finish}, "
             f"last lap driven {len(d.place)}"
-            + (f", stops on laps {laps}" if stops_known(race) else "")
+            + (f", stops on laps {laps}" if listed else "")
         )
     return "\n".join(lines)
 
