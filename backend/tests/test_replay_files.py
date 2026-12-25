@@ -13,7 +13,7 @@ from typing import Any
 import httpx
 import pytest
 
-from app.replay.build import DIRECTION, screen_area
+from app.replay.build import DIRECTION, order_at_lap, screen_area
 from app.replay.check import outline_problems, replay_problems
 from app.replay.digest import load_race_laps
 from app.schedule import load_schedule
@@ -50,6 +50,9 @@ def test_every_shipped_season_passes_the_check_script(season: str) -> None:
 # The races where the source's own numbers disagree: its lap times put a car in another
 # place than it lists, or miss a car's race time by more than a penalty
 UNEXPLAINED: dict[tuple[int, int], dict[str, Any]] = {
+    (2018, 15): {"unevenLaps": {"VET": 0.039, "ALO": -0.01}},
+    # Gasly and Hartley are 0.125 s apart on lap 32, as one of them comes in
+    (2018, 18): {"placesOff": 2, "unevenLaps": {"PER": 0.14}},
     (2019, 1): {"unevenLaps": {"LEC": -0.027}},
     (2019, 3): {"unevenLaps": {"VET": 0.03}},
     # Their race time is the winner's plus the gap to the car ahead of them
@@ -69,6 +72,24 @@ def test_every_shipped_lap_makes_the_race_times_and_places() -> None:
         if left:
             found[int(path.parent.name), int(path.stem)] = left
     assert found == UNEXPLAINED
+
+
+def test_leclerc_at_bahrain_in_2018_stays_where_the_source_places_him() -> None:
+    # Six cars there have the next one's fastest lap; his put him 9th for 20 laps
+    replay = _json(SHIPPED / "2018" / "02.json")
+    assert [x["code"] for x in replay["checks"]["estimatedLaps"]] == (
+        ["PER", "LEC", "STR", "HAR", "GRO", "SIR"]
+    )
+    places = {
+        lap: [code for code, _ in order_at_lap(replay["drivers"], lap)].index("LEC") + 1
+        for lap in (35, 36, 45, 56)
+    }
+    assert places == {35: 18, 36: 16, 45: 15, 56: 14}
+    # Pérez and Hartley lost four places each to penalties after the race
+    assert [(c["code"], c["crossed"]) for c in replay["resultChanges"]] == [
+        ("PER", 12),
+        ("HAR", 13),
+    ]
 
 
 def test_vettel_leads_the_two_laps_at_austin_in_2022_that_he_led() -> None:
