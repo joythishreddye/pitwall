@@ -1,9 +1,7 @@
 import type { Metadata, ResolvingMetadata, Viewport } from "next";
 import { RacePage } from "@/components/race";
-import { api } from "@/lib/api-client";
 import { raceCard } from "@/lib/race/card";
-import { isRaceId } from "@/lib/race-id";
-import { RaceDetailSchema } from "@/lib/schemas/races";
+import { loadRace } from "@/lib/race/load";
 
 // Light top to bottom like the homepage, so a phone's browser bar takes the page's colour (--color-map-chalk)
 export const viewport: Viewport = {
@@ -14,26 +12,18 @@ export const viewport: Viewport = {
 type Props = { params: Promise<{ id: string }> };
 
 /**
- * The tab, a search result and a shared link's card name the race and its winner. An answer is kept for an hour, and the
- * first visit after that still gets the old one, so a race kept without a result is asked for again once its day has
- * come. When the API can't answer, the page keeps the section's title and the site's card.
+ * The tab, a search result and a shared link's card name the race and its winner. When the API can't answer, the page
+ * keeps the section's title and the site's card.
  */
 export async function generateMetadata({ params }: Props, parent: ResolvingMetadata): Promise<Metadata> {
-  const id = Number((await params).id);
-  if (!isRaceId(id)) return {};
+  const { id } = await params;
   try {
-    const path = `/api/v1/races/${id}`;
-    let race = RaceDetailSchema.parse(await api.get(path, { next: { revalidate: 3600 } }));
-    if (!race.results.length && race.date && race.date <= new Date().toISOString().slice(0, 10)) {
-      race = RaceDetailSchema.parse(await api.get(path, { cache: "no-store" }));
-    }
-    const { title, description } = raceCard(race);
-    return {
-      title,
-      description,
-      // A page's own card replaces the site's whole, its picture included
-      openGraph: { type: "website", siteName: "PitWall", title, description, images: (await parent).openGraph?.images },
-    };
+    const race = await loadRace(id);
+    if (!race) return {};
+    const { title, description, picture } = raceCard(race);
+    const images = picture ? [{ ...picture, url: `/races/${Number(id)}/card` }] : (await parent).openGraph?.images;
+    // A page's own card replaces the site's whole, its picture included
+    return { title, description, openGraph: { type: "website", siteName: "PitWall", title, description, images } };
   } catch {
     return {};
   }

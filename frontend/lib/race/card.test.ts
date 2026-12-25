@@ -10,6 +10,7 @@ describe("raceCard", () => {
     expect(raceCard(monza)).toEqual({
       title: "Italian Grand Prix 2026",
       description: "Andrea Kimi Antonelli won the 2026 Italian Grand Prix. See the race lap by lap, and ask an AI race engineer how it was won.",
+      picture: { width: 1200, height: 630, type: "image/png", alt: "Andrea Kimi Antonelli won the 2026 Italian Grand Prix: the race drawn across a chequered flag" },
     });
   });
 
@@ -17,7 +18,9 @@ describe("raceCard", () => {
     expect(raceCard({ ...monza, season: 1990 }).description).toBe("Andrea Kimi Antonelli won the 1990 Italian Grand Prix. See the full result, and ask an AI race engineer how it was won.");
   });
 
-  it("promises no result for a race that hasn't run", () => {
-    expect(raceCard({ ...monza, results: [] }).description).toBe("The 2026 Italian Grand Prix has no result yet. It goes up here after the finish.");
+  it("promises no result for a race that hasn't run, and no picture of one", () => {
+    const { description, picture } = raceCard({ ...monza, results: [] });
+    expect(description).toBe("The 2026 Italian Grand Prix has no result yet. It goes up here after the finish.");
+    expect(picture).toBeNull();
   });
 });

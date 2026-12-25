@@ -6,7 +6,7 @@
  * [data-car] element per car and a "tag", beside a list whose rows carry data-code.
  */
 import { startPlace, type Car, type RaceLaps } from "./laps";
-import { linePlaces, through } from "./flag";
+import { linePlaces, through } from "./cloth";
 import { behindAt, ordinal, pauseAt } from "./story";
 
 export interface FieldOptions {
