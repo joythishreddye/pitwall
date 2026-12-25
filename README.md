@@ -22,7 +22,7 @@ In F1, the pit wall is where race engineers read the data and make the calls. Pi
 
 1. **Intent.** A small model picks out the drivers, teams, tracks and years. Here it guesses Monaco.
 2. **Linking.** Plain code checks the guess against the names it knows. Blanchimont is at Spa.
-3. **Search.** Postgres finds the five passages closest in meaning.
+3. **Search.** Postgres finds five passages close in meaning, Spa's pages first.
 4. **Answer.** A bigger model reads them, with the latest standings, and writes.
 
 ## Is it right?
