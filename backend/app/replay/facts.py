@@ -232,16 +232,19 @@ def _pair(race: RaceLaps, a: DriverLaps, b: DriverLaps) -> str:
     both = range(1, min(len(a.place), len(b.place)) + 1)
     if not both:
         return ""
-    ahead = [lap for lap in both if a.place[lap - 1] < b.place[lap - 1]]
-    if not ahead:
-        text = f"{b.last} was ahead of {a.last} at the end of every lap both ran."
-    elif len(ahead) == len(both):
-        text = f"{a.last} was ahead of {b.last} at the end of every lap both ran."
+    # Who was ahead, one spell after another: [the driver ahead, first lap, last lap]
+    spells: list[list] = []
+    for lap in both:
+        first, other = (a, b) if a.place[lap - 1] < b.place[lap - 1] else (b, a)
+        if spells and spells[-1][0] is first:
+            spells[-1][2] = lap
+        else:
+            spells.append([first, lap, lap])
+    if len(spells) == 1:
+        text = f"{first.last} was ahead of {other.last} on every lap both ran."
     else:
-        text = (
-            f"{a.last} was ahead of {b.last} at the end of {_runs(ahead)}, and "
-            f"{b.last} was ahead on every other lap both ran."
-        )
+        told = "; ".join(f"{d.last} on {_span(x, y)}" for d, x, y in spells)
+        text = f"Which of {a.last} and {b.last} was ahead: {told}."
     gaps = [
         (round(abs(x - y), 1), lap)
         for lap in both

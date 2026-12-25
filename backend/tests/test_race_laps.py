@@ -357,17 +357,17 @@ def test_two_named_drivers_are_compared() -> None:
     )
 
     assert (
-        "Hamilton was ahead of Piastri at the end of laps 35-36, and Piastri was ahead "
-        "on every other lap both ran. They were closest on lap 1, 0.4 s apart. In the "
-        "second half they were closest on lap 36: 1.8 s. On lap 58 they were 14.1 s "
-        "apart." in text.splitlines()
+        "Which of Hamilton and Piastri was ahead: Piastri on laps 1-34; Hamilton on "
+        "laps 35-36; Piastri on laps 37-58. They were closest on lap 1, 0.4 s apart. "
+        "In the second half they were closest on lap 36: 1.8 s. On lap 58 they were "
+        "14.1 s apart." in text.splitlines()
     )
 
 
 def test_a_driver_ahead_on_every_lap() -> None:
     text = race_facts(load_race_laps(2026, 17), "Leclerc or Verstappen?")
 
-    assert "Verstappen was ahead of Leclerc at the end of every lap both ran." in text
+    assert "Verstappen was ahead of Leclerc on every lap both ran." in text
 
 
 @pytest.mark.parametrize(
