@@ -1,0 +1,225 @@
+/**
+ * A race lap by lap, worked out from its replay file (public/replays/<season>/<round>.json): every car's place and gap at
+ * the end of each lap, who led, and what stopped or slowed the race.
+ */
+
+export type Compound = "S" | "M" | "H" | "I" | "W" | "U" | "T";
+
+export interface ReplayDriver {
+  code: string;
+  name: string;
+  last: string;
+  team: string;
+  teamId: string;
+  number: string;
+  pos: number;
+  /** 0 is a start from the pit lane */
+  grid: number;
+  status: string;
+  laps: number;
+  /** The official race time in seconds over the car's own laps, or null when it has none */
+  raceTime: number | null;
+  laptimes: number[];
+  stops: { lap: number; dur: number | null }[];
+  /** [first lap, last lap, compound, the tyres' age at the start] */
+  stints: [number, number, Compound, number][];
+}
+
+export interface ReplayEvent {
+  t: number;
+  lap: number | null;
+  kind: string;
+  msg: string;
+}
+
+export interface Replay {
+  season: number;
+  round: number;
+  race: string;
+  circuit: string;
+  circuitId: string;
+  date: string;
+  laps: number;
+  drivers: ReplayDriver[];
+  rc: ReplayEvent[];
+}
+
+export interface Car {
+  code: string;
+  name: string;
+  last: string;
+  teamId: string;
+  /** Where it started, counted from 1: a car from the pit lane starts behind the grid */
+  start: number;
+  fromPits: boolean;
+  /** Its official finishing place */
+  finish: number;
+  status: string;
+  /** Laps it completed */
+  laps: number;
+  /** Stopped before the end, or never started */
+  out: boolean;
+  /** Its place at the end of each lap it completed; index 0 is the start */
+  places: number[];
+  /** Seconds behind the leader at the end of each lap; null on the grid and while a stoppage bunches the field */
+  gaps: (number | null)[];
+  /** Seconds from lights out to the end of each lap; index 0 is 0 */
+  clock: number[];
+  /** Stops for tyres (a stop under a red flag isn't one): the lap it came in, and the tyres before and after */
+  stops: { lap: number; from: Compound | null; to: Compound | null }[];
+}
+
+export interface Pause {
+  kind: "sc" | "vsc" | "red";
+  /** The laps it touched, the first and the last */
+  from: number;
+  to: number;
+  /** A red flag's length, to the minute */
+  minutes: number | null;
+}
+
+export interface RaceLaps {
+  laps: number;
+  /** In finishing order */
+  cars: Car[];
+  by: Record<string, Car>;
+  /** Who led at the end of each lap; index 0 is whoever started first */
+  leaders: string[];
+  pauses: Pause[];
+  /** Only its start and finish are known, nothing between them (endsOnly) */
+  ends: boolean;
+}
+
+/** A stop around a red flag longer than this was the stoppage itself */
+const RED_STOP_S = 600;
+
+const median = (v: number[]) => {
+  const s = [...v].sort((a, b) => a - b);
+  return s.length ? s[Math.floor((s.length - 1) / 2)] : 0;
+};
+
+function pausesOf(replay: Replay): Pause[] {
+  const out: Pause[] = [];
+  const open: Partial<Record<Pause["kind"], Pause>> = {};
+  const lapOf = (e: ReplayEvent) => Math.min(Math.max(e.lap ?? 1, 1), replay.laps);
+  for (const e of replay.rc) {
+    if (e.kind === "sc" || e.kind === "vsc" || e.kind === "red") {
+      const lap = lapOf(e);
+      if (e.kind === "red") {
+        // The lap the field stood still on is the longest one around the flag; the restart comes the lap after
+        const time = (n: number) => median(replay.drivers.map((d) => d.laptimes[n - 1]).filter((t) => t > 0));
+        const near = [lap, lap + 1, lap + 2].filter((n) => n <= replay.laps);
+        const long = near.reduce((a, b) => (time(b) > time(a) ? b : a), lap);
+        const stood = replay.drivers.flatMap((d) =>
+          d.stops.filter((s) => s.lap >= lap && s.lap <= long && (s.dur ?? 0) > RED_STOP_S).map((s) => s.dur as number),
+        );
+        out.push({
+          kind: "red",
+          from: lap,
+          to: Math.min(long + 1, replay.laps),
+          minutes: stood.length ? Math.round(median(stood) / 60) : null,
+        });
+        // A red flag ends the safety car before it
+        for (const k of ["sc", "vsc"] as const) {
+          const p = open[k];
+          if (p) p.to = Math.max(p.from, lap);
+          delete open[k];
+        }
+      } else if (!open[e.kind]) {
+        // A safety car takes over from a virtual one that was never called off
+        if (e.kind === "sc" && open.vsc) {
+          open.vsc.to = Math.max(open.vsc.from, lap);
+          delete open.vsc;
+        }
+        out.push((open[e.kind] = { kind: e.kind, from: lap, to: lap, minutes: null }));
+      }
+    } else if (e.kind === "sc_end" || e.kind === "vsc_end") {
+      const kind = e.kind === "sc_end" ? "sc" : "vsc";
+      const p = open[kind];
+      if (p) p.to = Math.max(p.from, lapOf(e));
+      delete open[kind];
+    }
+  }
+  for (const p of [open.sc, open.vsc]) if (p) p.to = replay.laps;
+  return out;
+}
+
+/** 0 when the file counts a new set of tyres from the lap of the stop itself, 1 when from the lap after. */
+function tyresFrom(replay: Replay): 0 | 1 {
+  const starts = (add: number) =>
+    replay.drivers.reduce((t, d) => t + d.stops.filter((s) => d.stints.some((x) => x[0] === s.lap + add)).length, 0);
+  return starts(0) > starts(1) ? 0 : 1;
+}
+
+export function raceLaps(replay: Replay): RaceLaps {
+  const n = replay.laps;
+  const pauses = pausesOf(replay);
+  const stopped = (lap: number) => pauses.some((p) => p.kind === "red" && lap >= p.from && lap <= p.to);
+  const underRed = (s: { lap: number; dur: number | null }) =>
+    pauses.some(
+      (p) => p.kind === "red" && ((s.lap >= p.from && s.lap < p.to) || (s.lap === p.from - 1 && (s.dur ?? 0) > RED_STOP_S)),
+    );
+  const fresh = tyresFrom(replay);
+  const drivers = [...replay.drivers].sort((a, b) => a.pos - b.pos);
+  const behind = Math.max(0, ...drivers.map((d) => d.grid));
+  let pits = 0;
+  const cars: Car[] = drivers.map((d) => {
+    const clock = [0];
+    for (const t of d.laptimes) clock.push(clock[clock.length - 1] + t);
+    const fromPits = !(d.grid > 0);
+    const early = d.status !== "Finished" && d.status !== "Lapped";
+    return {
+      code: d.code,
+      name: d.name,
+      last: d.last,
+      teamId: d.teamId,
+      start: fromPits ? behind + ++pits : d.grid,
+      fromPits,
+      finish: d.pos,
+      status: d.status,
+      laps: d.laptimes.length,
+      out: early,
+      places: [],
+      gaps: [null],
+      clock,
+      stops: d.stops
+        .filter((s) => !underRed(s))
+        .map((s) => ({
+          lap: s.lap,
+          from: d.stints.find((x) => x[1] === s.lap - 1 + fresh)?.[2] ?? null,
+          to: d.stints.find((x) => x[0] === s.lap + fresh)?.[2] ?? null,
+        })),
+    };
+  });
+  // Places on the grid run from 1 with no holes, so a line never starts off the picture
+  [...cars].sort((a, b) => a.start - b.start).forEach((c, i) => (c.places[0] = i + 1));
+  const leaders = [cars.find((c) => c.places[0] === 1)?.code ?? cars[0].code];
+  for (let lap = 1; lap <= n; lap++) {
+    const order = cars.filter((c) => c.laps >= lap).sort((a, b) => a.clock[lap] - b.clock[lap]);
+    order.forEach((c, i) => {
+      c.places[lap] = i + 1;
+      c.gaps[lap] = stopped(lap) ? null : c.clock[lap] - order[0].clock[lap];
+    });
+    leaders.push(order[0]?.code ?? leaders[lap - 1]);
+  }
+  // The last lap's gap is the official one, so the winning margin never shows with two values
+  const winner = drivers[0];
+  for (const [i, d] of drivers.entries()) {
+    if (d.laps === winner.laps && cars[i].laps >= n && d.raceTime != null && winner.raceTime != null) {
+      cars[i].gaps[n] = d.raceTime - winner.raceTime;
+    }
+  }
+  return { laps: n, cars, by: Object.fromEntries(cars.map((c) => [c.code, c])), leaders, pauses, ends: false };
+}
+
+/** How far `a` is behind `b` at the end of a lap, in seconds (negative when ahead), or null when it can't be said. */
+export function between(a: Car, b: Car, lap: number): number | null {
+  const x = a.gaps[lap];
+  const y = b.gaps[lap];
+  return x == null || y == null ? null : x - y;
+}
+
+/** The place a car's line is drawn at: held at its last lap's place once it has stopped. */
+export function placeAt(car: Car, lap: number): number {
+  return car.places[Math.min(Math.max(0, lap), car.places.length - 1)];
+}

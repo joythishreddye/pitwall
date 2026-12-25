@@ -1,0 +1,123 @@
+/**
+ * The full result's rows, from the API's results and the race's lap file, and the race the page draws: every lap when
+ * there's a file, only the start and the finish when there isn't.
+ */
+import { getTeamHexColor } from "@/lib/constants/teams";
+import { formatLapTime, formatPoints, formatRaceTime, isClassified } from "@/lib/format";
+import type { RaceResult } from "@/lib/schemas/races";
+import { raceLaps, type Car, type RaceLaps, type Replay } from "./laps";
+
+export interface Row {
+  /** The car's key on both pictures */
+  code: string;
+  /** The finishing place, or why there's none ("Out", "DNS", "DSQ") */
+  place: string;
+  name: string;
+  /** The driver's page */
+  href: string;
+  team: string;
+  start: string;
+  time: string;
+  points: string;
+  /** Its best lap, or how many it completed in a race with no lap file */
+  last: string;
+  /** Its best lap was the race's fastest */
+  fastest: boolean;
+}
+
+export interface Result {
+  race: RaceLaps;
+  rows: Row[];
+  /** Every car's team colour, by its key */
+  colours: Record<string, string>;
+  /** What the last column holds */
+  lastColumn: "Best lap" | "Laps";
+}
+
+/** Why a car has no place, in the place column's few letters. */
+const NO_PLACE: Record<string, string> = { R: "Out", W: "DNS", D: "DSQ", E: "DSQ", N: "NC", F: "DNQ" };
+
+const lapsBehind = (n: number) => `+${n} ${n === 1 ? "lap" : "laps"}`;
+
+function timeOf(r: RaceResult, winner: RaceResult): string {
+  if (!isClassified(r.position_text)) return r.status ?? "Retired";
+  if (r === winner) return formatRaceTime(r.time_millis);
+  const down = (winner.laps ?? 0) - (r.laps ?? 0);
+  if (r.laps != null && winner.laps != null && down > 0) return lapsBehind(down);
+  if (r.time_millis == null || winner.time_millis == null) return r.status ?? "—";
+  return `+${((r.time_millis - winner.time_millis) / 1000).toFixed(3)}`;
+}
+
+/** The race with only its start and finish: two places a car, and the seconds between them at the flag. */
+function endsOnly(results: RaceResult[], keys: string[]): RaceLaps {
+  const back = Math.max(0, ...results.map((r) => r.grid ?? 0));
+  const winner = results[0];
+  let behind = 0;
+  const cars: Car[] = results.map((r, i) => {
+    const ms = r.time_millis;
+    const level = r.laps != null && r.laps === winner.laps;
+    return {
+      code: keys[i],
+      name: `${r.driver.forename} ${r.driver.surname}`,
+      last: r.driver.surname,
+      teamId: r.constructor.ref,
+      start: r.grid ? r.grid : back + ++behind,
+      fromPits: r.grid === 0,
+      finish: i + 1,
+      status: r.status ?? "",
+      laps: 1,
+      out: false,
+      places: [],
+      gaps: [null, ms != null && winner.time_millis != null && level ? (ms - winner.time_millis) / 1000 : null],
+      clock: [0, ms == null ? 0 : ms / 1000],
+      stops: [],
+    };
+  });
+  [...cars].sort((a, b) => a.start - b.start).forEach((c, i) => (c.places = [i + 1, c.finish]));
+  return {
+    laps: 1,
+    cars,
+    by: Object.fromEntries(cars.map((c) => [c.code, c])),
+    leaders: [cars.find((c) => c.places[0] === 1)?.code ?? cars[0].code, cars[0].code],
+    pauses: [],
+    ends: true,
+  };
+}
+
+/**
+ * The page's race. `results` come in the official order. A lap file is used only when it holds the same cars; the API's
+ * order wins over the file's, since the stewards can change a result after the file was built.
+ */
+export function resultOf(results: RaceResult[], replay: Replay | null): Result | null {
+  if (!results.length) return null;
+  const winner = results[0];
+  const codes = results.map((r) => r.driver.code ?? "");
+  const known = new Set(replay?.drivers.map((d) => d.code));
+  const full = replay !== null && codes.length === known.size && codes.every((c) => known.has(c));
+  const keys = full ? codes : results.map((r) => r.driver.ref);
+  const byCode = new Map(replay?.drivers.map((d) => [d.code, d]));
+  const race = full
+    ? raceLaps({ ...replay, drivers: replay.drivers.map((d) => ({ ...d, pos: codes.indexOf(d.code) + 1 })) })
+    : endsOnly(results, keys);
+  const rows = results.map((r, i): Row => {
+    const times = full ? (byCode.get(codes[i])?.laptimes ?? []) : [];
+    return {
+      code: keys[i],
+      place: isClassified(r.position_text) ? String(r.position) : (NO_PLACE[r.position_text ?? ""] ?? "Out"),
+      name: `${r.driver.forename} ${r.driver.surname}`,
+      href: `/drivers/${r.driver.ref}`,
+      team: r.constructor.name.replace(/ F1 Team$/, ""),
+      start: r.grid === 0 ? "Pits" : r.grid == null ? "—" : String(r.grid),
+      time: timeOf(r, winner),
+      points: formatPoints(r.points ?? 0),
+      last: full ? (times.length ? formatLapTime(Math.round(Math.min(...times) * 1000)) : "None") : String(r.laps ?? "—"),
+      fastest: full && r.fastest_lap_rank === 1,
+    };
+  });
+  return {
+    race,
+    rows,
+    colours: Object.fromEntries(results.map((r, i) => [keys[i], getTeamHexColor(r.constructor.ref)])),
+    lastColumn: full ? "Best lap" : "Laps",
+  };
+}

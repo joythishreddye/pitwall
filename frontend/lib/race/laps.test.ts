@@ -1,0 +1,129 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { between, placeAt, raceLaps, type Replay, type ReplayDriver, type ReplayEvent } from "./laps";
+
+const file = (round: number) =>
+  JSON.parse(readFileSync(new URL(`../../public/replays/2026/${String(round).padStart(2, "0")}.json`, import.meta.url), "utf8")) as Replay;
+
+/** A car that starts and finishes `pos`, unless told otherwise, on one set of hard tyres. */
+function car(code: string, pos: number, laptimes: number[], more: Partial<ReplayDriver> = {}): ReplayDriver {
+  return {
+    code, name: code, last: code, team: "", teamId: "", number: "", pos, grid: pos, status: "Finished",
+    laps: laptimes.length, raceTime: null, laptimes, stops: [], stints: [[1, laptimes.length, "H", 0]], ...more,
+  };
+}
+
+function replay(laps: number, drivers: ReplayDriver[], rc: Partial<ReplayEvent>[] = []): Replay {
+  return {
+    season: 2026, round: 1, race: "", circuit: "", circuitId: "", date: "", laps, drivers,
+    rc: rc.map((e) => ({ t: 0, lap: 1, kind: "", msg: "", ...e })),
+  };
+}
+
+describe("raceLaps", () => {
+  it("places the cars by their summed lap times, and names the leader of every lap", () => {
+    const race = raceLaps(replay(3, [car("A", 1, [92, 90, 88], { grid: 2 }), car("B", 2, [90, 91, 91], { grid: 1 })]));
+    expect(race.by.A.places).toEqual([2, 2, 2, 1]);
+    expect(race.by.B.places).toEqual([1, 1, 1, 2]);
+    expect(race.leaders).toEqual(["B", "B", "B", "A"]);
+    expect(race.by.A.gaps).toEqual([null, 2, 1, 0]);
+    expect(between(race.by.A, race.by.B, 1)).toBe(2);
+    expect(between(race.by.A, race.by.B, 3)).toBe(-2);
+    expect(between(race.by.A, race.by.B, 0)).toBeNull();
+  });
+
+  it("starts a car from the pit lane behind the grid", () => {
+    const race = raceLaps(replay(1, [car("A", 1, [90]), car("P", 2, [91], { grid: 0 }), car("B", 3, [92], { grid: 2 })]));
+    expect(race.by.P).toMatchObject({ start: 3, fromPits: true, places: [3, 2] });
+  });
+
+  it("keeps a car that never finished lap 1 at its place on the grid", () => {
+    const race = raceLaps(replay(2, [car("A", 1, [90, 90]), car("X", 2, [], { status: "Retired" })]));
+    expect(race.by.X).toMatchObject({ out: true, laps: 0, places: [2] });
+    expect(placeAt(race.by.X, 2)).toBe(2);
+  });
+
+  it("hands the lead on when the leader is out", () => {
+    const race = raceLaps(replay(2, [car("A", 1, [92, 90]), car("X", 2, [90], { status: "Retired" })]));
+    expect(race.leaders).toEqual(["A", "X", "A"]);
+  });
+
+  it("ends a lapped car's race on its own last lap, and doesn't call it out", () => {
+    const race = raceLaps(replay(2, [car("A", 1, [90, 90]), car("L", 2, [185], { status: "Lapped" })]));
+    expect(race.by.L).toMatchObject({ out: false, laps: 1, places: [2, 2], gaps: [null, 95] });
+  });
+
+  it("takes the last lap's gap from the official times, and leaves the places as the cars crossed the line", () => {
+    const race = raceLaps(replay(1, [car("A", 1, [91], { raceTime: 91 }), car("B", 2, [90], { raceTime: 95 })]));
+    expect(race.by.B.gaps[1]).toBe(4);
+    expect(race.by.B.places[1]).toBe(1);
+  });
+
+  it("times a red flag by the cars' wait, and counts none of the waits as a stop", () => {
+    const wait = [{ lap: 2, dur: 1200 }, { lap: 4, dur: 20 }];
+    const times = [90, 90, 1300, 120, 90, 90];
+    const race = raceLaps(replay(6, [car("A", 1, times, { stops: wait }), car("B", 2, times.map((t) => t + 1), { stops: wait })], [{ kind: "red", lap: 2 }]));
+    expect(race.pauses).toEqual([{ kind: "red", from: 2, to: 4, minutes: 20 }]);
+    expect(race.by.B.gaps).toEqual([null, 1, null, null, null, 5, 6]);
+    expect(race.by.A.stops.map((s) => s.lap)).toEqual([4]);
+  });
+
+  it("counts a car's short halt in the pits during a red flag as part of the stoppage", () => {
+    const times = [90, 90, 1300, 120];
+    const race = raceLaps(replay(4, [car("A", 1, times, { stops: [{ lap: 2, dur: 1200 }] }), car("B", 2, times, { stops: [{ lap: 1, dur: 1200 }, { lap: 2, dur: 60 }] })], [{ kind: "red", lap: 2 }]));
+    expect(race.by.B.stops).toEqual([]);
+  });
+
+  it("keeps a long repair in the pits as a stop when there was no red flag", () => {
+    const race = raceLaps(replay(3, [car("A", 1, [90, 90, 90], { stops: [{ lap: 2, dur: 900 }] })]));
+    expect(race.by.A.stops.map((s) => s.lap)).toEqual([2]);
+  });
+
+  it("runs a virtual safety car up to the safety car that takes over from it, and a safety car up to the red flag", () => {
+    const times = [90, 90, 90, 90, 90, 90, 90, 90];
+    const rc = [{ kind: "vsc", lap: 1 }, { kind: "sc", lap: 3 }, { kind: "sc_end", lap: 4 }, { kind: "sc", lap: 5 }, { kind: "red", lap: 7 }];
+    const race = raceLaps(replay(8, [car("A", 1, times)], rc));
+    expect(race.pauses.map((p) => [p.kind, p.from, p.to])).toEqual([["vsc", 1, 3], ["sc", 3, 4], ["sc", 5, 7], ["red", 7, 8]]);
+  });
+
+  it("runs a safety car that was never called in to the flag", () => {
+    const race = raceLaps(replay(4, [car("A", 1, [90, 90, 90, 90])], [{ kind: "sc", lap: 3 }]));
+    expect(race.pauses).toEqual([{ kind: "sc", from: 3, to: 4, minutes: null }]);
+  });
+
+  it("reads a stop's tyres whether the file counts them from the stop's lap or from the next", () => {
+    const stops = [{ lap: 2, dur: 20 }, { lap: 3, dur: 20 }];
+    const next = raceLaps(replay(4, [car("A", 1, [90, 90, 90, 90], { stops, stints: [[1, 2, "S", 0], [3, 3, "M", 0], [4, 4, "H", 0]] })]));
+    const same = raceLaps(replay(4, [car("A", 1, [90, 90, 90, 90], { stops, stints: [[1, 1, "S", 0], [2, 2, "M", 0], [3, 4, "H", 0]] })]));
+    const tyres = [{ lap: 2, from: "S", to: "M" }, { lap: 3, from: "M", to: "H" }];
+    expect(next.by.A.stops).toEqual(tyres);
+    expect(same.by.A.stops).toEqual(tyres);
+  });
+});
+
+describe("the 2026 files", () => {
+  it("hold a place from 1 to n for the n cars still running, on every lap of every race", () => {
+    for (let round = 1; round <= 23; round++) {
+      const race = raceLaps(file(round));
+      for (let lap = 0; lap <= race.laps; lap++) {
+        const places = race.cars.filter((c) => c.places[lap] !== undefined).map((c) => c.places[lap]).sort((a, b) => a - b);
+        expect(places, `round ${round}, lap ${lap}`).toEqual(places.map((_, i) => i + 1));
+      }
+    }
+  });
+
+  it("read Monza, Singapore and Abu Dhabi as they were run", () => {
+    const monza = raceLaps(file(13));
+    expect(monza.by.ANT).toMatchObject({ start: 19, finish: 1 });
+    expect(monza.pauses.find((p) => p.kind === "red")).toMatchObject({ from: 3, minutes: 31 });
+    expect(monza.leaders.slice(49, 51)).toEqual(["RUS", "ANT"]);
+    const singapore = raceLaps(file(17));
+    expect(new Set(singapore.leaders)).toEqual(new Set(["VER"]));
+    expect(singapore.by.LEC.gaps[62]).toBeCloseTo(7.335, 3);
+    const abuDhabi = raceLaps(file(23));
+    expect(abuDhabi.leaders.slice(55)).toEqual(["PIA", "PIA", "VER", "VER"]);
+    // five seconds from the stewards moved Norris from fourth on the road to fifth
+    expect(abuDhabi.by.NOR).toMatchObject({ finish: 5 });
+    expect(abuDhabi.by.NOR.places[58]).toBe(4);
+  });
+});
