@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Albert Park Grand Prix Circuit since 2018
 
-Counted from every Grand Prix run here from 2018 to 2026: the Australian Grand Prix.
-
-Seven Grands Prix have been run here since 2018. Nobody has won more than one of them.
+Seven Grands Prix were run here from 2018 to 2026, all counted: the Australian Grand Prix. Nobody has won more than one of them.
 
 - 2026 Australian Grand Prix: George Russell, from 1st, 3.0 s ahead of Andrea Kimi Antonelli
 - 2025 Australian Grand Prix: Lando Norris, from 1st, 0.9 s ahead of Max Verstappen
@@ -25,7 +23,7 @@ Seven Grands Prix have been run here since 2018. Nobody has won more than one of
 
 ## Does starting first win at Albert Park Grand Prix Circuit? How hard is it to pass?
 
-The driver who started first won 4 of the 7 races here since 2018. The win from furthest back: from 3rd, Sebastian Vettel in 2018. A car that finished did so 1.9 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more. That's the 5th least movement of them: cars finish nearer to where they started than at most circuits.
+The driver who started first won 4 of the 7 races here from 2018 to 2026. The win from furthest back: from 3rd, Sebastian Vettel in 2018. A car that finished did so 1.9 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more. That's the 5th least movement of them: cars finish nearer to where they started than at most circuits.
 
 ## Pit stops, safety cars and finishes at Albert Park Grand Prix Circuit
 

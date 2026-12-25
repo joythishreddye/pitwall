@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Red Bull Ring since 2018
 
-Counted from every Grand Prix run here from 2018 to 2026: the Austrian Grand Prix and Styrian Grand Prix.
-
-11 Grands Prix have been run here since 2018. Max Verstappen has won the most: five times (2018, 2019, 2021 twice and 2023).
+11 Grands Prix were run here from 2018 to 2026, all counted: the Austrian Grand Prix and Styrian Grand Prix. Max Verstappen has won the most: five times (2018, 2019, 2021 twice and 2023).
 
 - 2026 Austrian Grand Prix: George Russell, from 1st, 1.6 s ahead of Max Verstappen
 - 2025 Austrian Grand Prix: Lando Norris, from 1st, 2.7 s ahead of Oscar Piastri
@@ -29,7 +27,7 @@ Counted from every Grand Prix run here from 2018 to 2026: the Austrian Grand Pri
 
 ## Does starting first win at Red Bull Ring? How hard is it to pass?
 
-The driver who started first won 7 of the 11 races here since 2018. The win from furthest back: from 4th, Max Verstappen in 2018. A car that finished did so 2.1 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
+The driver who started first won 7 of the 11 races here from 2018 to 2026. The win from furthest back: from 4th, Max Verstappen in 2018. A car that finished did so 2.1 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
 
 ## Pit stops, safety cars and finishes at Red Bull Ring
 

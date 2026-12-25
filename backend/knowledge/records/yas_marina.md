@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Yas Marina Circuit since 2018
 
-Counted from every Grand Prix run here from 2018 to 2026: the Abu Dhabi Grand Prix.
-
-Nine Grands Prix have been run here since 2018. Max Verstappen has won the most: six times (2020, 2021, 2022, 2023, 2025 and 2026).
+Nine Grands Prix were run here from 2018 to 2026, all counted: the Abu Dhabi Grand Prix. Max Verstappen has won the most: six times (2020, 2021, 2022, 2023, 2025 and 2026).
 
 - 2026 Abu Dhabi Grand Prix: Max Verstappen, from 4th, 1.7 s ahead of Oscar Piastri
 - 2025 Abu Dhabi Grand Prix: Max Verstappen, from 1st, 12.6 s ahead of Oscar Piastri
@@ -27,7 +25,7 @@ Nine Grands Prix have been run here since 2018. Max Verstappen has won the most:
 
 ## Does starting first win at Yas Marina Circuit? How hard is it to pass?
 
-The driver who started first won 8 of the 9 races here since 2018. The win from furthest back: from 4th, Max Verstappen in 2026. A car that finished did so 2.1 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
+The driver who started first won 8 of the 9 races here from 2018 to 2026. The win from furthest back: from 4th, Max Verstappen in 2026. A car that finished did so 2.1 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
 
 ## Pit stops, safety cars and finishes at Yas Marina Circuit
 

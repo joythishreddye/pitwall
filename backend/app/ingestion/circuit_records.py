@@ -75,6 +75,12 @@ def _years(races: Sequence[RaceLaps]) -> str:
     return _join([str(y) if n == 1 else f"{y} twice" for y, n in counts.items()])
 
 
+def _span(races: Sequence[RaceLaps]) -> str:
+    """The years the page counts. It names the last one, so a page that waits for a new
+    race's laps stays true for the years it says."""
+    return f"from 2018 to {races[-1].season}"
+
+
 def _run(races: Sequence[RaceLaps]) -> list[RaceLaps]:
     """The races that ran far enough to count in an average."""
     return [r for r in races if r.laps >= _CALLED_OFF]
@@ -85,8 +91,9 @@ def _event(race: RaceLaps) -> str:
 
 
 def _margin(race: RaceLaps) -> float | None:
-    """How far the winner finished ahead of the second car, on the road and in the
-    result; None when either was moved or lapped."""
+    """How far the winner finished ahead of the second car in the official result, with
+    any seconds the stewards added (Canada 2019); None when either was moved out of its
+    place or lapped."""
     first, second = race.drivers[0], race.drivers[1]
     if second.status != "Finished" or not second.gap or not second.gap[-1]:
         return None
@@ -118,9 +125,8 @@ def _winners(circuit: Circuit) -> str:
     n = len(races)
     md = f"## Who has won at {circuit.name} since 2018\n\n"
     events = _join(list(dict.fromkeys(r.race for r in races)))
-    md += f"Counted from every Grand Prix run here from 2018 to {races[-1].season}: "
-    md += f"the {events}.\n\n"
-    md += f"{_count(n).capitalize()} Grands Prix have been run here since 2018. "
+    md += f"{_count(n).capitalize()} Grands Prix were run here {_span(races)}, all "
+    md += f"counted: the {events}. "
     times = "twice" if most == 2 else f"{_count(most)} times"
     if most == 1:
         md += "Nobody has won more than one of them.\n"
@@ -144,7 +150,7 @@ def _starting_first(circuit: Circuit, everywhere: Mapping[str, float]) -> str:
     n = len(races)
     first = sum(r.drivers[0].grid == 1 for r in races)
     md = f"## Does starting first win at {circuit.name}? How hard is it to pass?\n\n"
-    md += f"The driver who started first won {_of(first, n)} here since 2018. "
+    md += f"The driver who started first won {_of(first, n)} here {_span(races)}. "
     back = max(races, key=lambda r: r.drivers[0].grid or 99).drivers[0].grid
     if back != 1:
         those = [r for r in races if r.drivers[0].grid == back]
@@ -153,11 +159,15 @@ def _starting_first(circuit: Circuit, everywhere: Mapping[str, float]) -> str:
             f"{_ordinal(back) if back else 'the pit lane'}, "
             f"{_join([f'{r.drivers[0].name} in {r.season}' for r in those])}. "
         )
-    here = everywhere.get(circuit.ref)
+    here = moved(races)
     if here is not None:
+        md += f"A car that finished did so {here:.1f} places from its start on average "
+        md += "(among the cars that finished)"
+    if here is not None and circuit.ref not in everywhere:
+        md += "."
+    elif here is not None:
         md += (
-            f"A car that finished did so {here:.1f} places from its start on average "
-            f"(among the cars that finished), against "
+            f", against "
             f"{statistics.mean(everywhere.values()):.1f} across the {len(everywhere)} "
             f"circuits with {_count(_ENOUGH)} races or more. "
         )

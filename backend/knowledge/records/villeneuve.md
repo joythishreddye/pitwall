@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Circuit Gilles Villeneuve since 2018
 
-Counted from every Grand Prix run here from 2018 to 2026: the Canadian Grand Prix.
-
-Seven Grands Prix have been run here since 2018. Max Verstappen has won the most: three times (2022, 2023 and 2024).
+Seven Grands Prix were run here from 2018 to 2026, all counted: the Canadian Grand Prix. Max Verstappen has won the most: three times (2022, 2023 and 2024).
 
 - 2026 Canadian Grand Prix: Andrea Kimi Antonelli, from 2nd, 10.8 s ahead of Lewis Hamilton
 - 2025 Canadian Grand Prix: George Russell, from 1st, 0.2 s ahead of Max Verstappen
@@ -25,7 +23,7 @@ Seven Grands Prix have been run here since 2018. Max Verstappen has won the most
 
 ## Does starting first win at Circuit Gilles Villeneuve? How hard is it to pass?
 
-The driver who started first won 4 of the 7 races here since 2018. The wins from furthest back: from 2nd, Lewis Hamilton in 2019, Max Verstappen in 2024 and Andrea Kimi Antonelli in 2026. A car that finished did so 2.3 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
+The driver who started first won 4 of the 7 races here from 2018 to 2026. The wins from furthest back: from 2nd, Lewis Hamilton in 2019, Max Verstappen in 2024 and Andrea Kimi Antonelli in 2026. A car that finished did so 2.3 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
 
 ## Pit stops, safety cars and finishes at Circuit Gilles Villeneuve
 

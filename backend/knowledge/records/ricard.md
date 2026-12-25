@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Circuit Paul Ricard since 2018
 
-Counted from every Grand Prix run here from 2018 to 2022: the French Grand Prix.
-
-Four Grands Prix have been run here since 2018. Lewis Hamilton and Max Verstappen have won the most, twice each.
+Four Grands Prix were run here from 2018 to 2022, all counted: the French Grand Prix. Lewis Hamilton and Max Verstappen have won the most, twice each.
 
 - 2022 French Grand Prix: Max Verstappen, from 2nd, 10.6 s ahead of Lewis Hamilton
 - 2021 French Grand Prix: Max Verstappen, from 1st, 2.9 s ahead of Lewis Hamilton
@@ -22,7 +20,7 @@ Four Grands Prix have been run here since 2018. Lewis Hamilton and Max Verstappe
 
 ## Does starting first win at Circuit Paul Ricard? How hard is it to pass?
 
-The driver who started first won 3 of the 4 races here since 2018. The win from furthest back: from 2nd, Max Verstappen in 2022. A car that finished did so 2.2 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
+The driver who started first won 3 of the 4 races here from 2018 to 2022. The win from furthest back: from 2nd, Max Verstappen in 2022. A car that finished did so 2.2 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
 
 ## Pit stops, safety cars and finishes at Circuit Paul Ricard
 

@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Bahrain International Circuit since 2018
 
-Counted from every Grand Prix run here from 2018 to 2025: the Bahrain Grand Prix and Sakhir Grand Prix.
-
-Nine Grands Prix have been run here since 2018. Lewis Hamilton has won the most: three times (2019, 2020 and 2021).
+Nine Grands Prix were run here from 2018 to 2025, all counted: the Bahrain Grand Prix and Sakhir Grand Prix. Lewis Hamilton has won the most: three times (2019, 2020 and 2021).
 
 - 2025 Bahrain Grand Prix: Oscar Piastri, from 1st, 15.5 s ahead of George Russell
 - 2024 Bahrain Grand Prix: Max Verstappen, from 1st, 22.5 s ahead of Sergio Pérez
@@ -27,7 +25,7 @@ Nine Grands Prix have been run here since 2018. Lewis Hamilton has won the most:
 
 ## Does starting first win at Bahrain International Circuit? How hard is it to pass?
 
-The driver who started first won 6 of the 9 races here since 2018. The win from furthest back: from 5th, Sergio Pérez in 2020. A car that finished did so 2.3 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
+The driver who started first won 6 of the 9 races here from 2018 to 2025. The win from furthest back: from 5th, Sergio Pérez in 2020. A car that finished did so 2.3 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
 
 ## Pit stops, safety cars and finishes at Bahrain International Circuit
 

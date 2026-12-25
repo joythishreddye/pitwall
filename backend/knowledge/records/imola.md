@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Autodromo Enzo e Dino Ferrari since 2018
 
-Counted from every Grand Prix run here from 2018 to 2025: the Emilia Romagna Grand Prix.
-
-Five Grands Prix have been run here since 2018. Max Verstappen has won the most: four times (2021, 2022, 2024 and 2025).
+Five Grands Prix were run here from 2018 to 2025, all counted: the Emilia Romagna Grand Prix. Max Verstappen has won the most: four times (2021, 2022, 2024 and 2025).
 
 - 2025 Emilia Romagna Grand Prix: Max Verstappen, from 2nd, 6.1 s ahead of Lando Norris
 - 2024 Emilia Romagna Grand Prix: Max Verstappen, from 1st, 0.7 s ahead of Lando Norris
@@ -23,7 +21,7 @@ Five Grands Prix have been run here since 2018. Max Verstappen has won the most:
 
 ## Does starting first win at Autodromo Enzo e Dino Ferrari? How hard is it to pass?
 
-The driver who started first won 2 of the 5 races here since 2018. The win from furthest back: from 3rd, Max Verstappen in 2021. A car that finished did so 2.6 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more. That's the 4th most movement of them: cars finish further from where they started than at most circuits.
+The driver who started first won 2 of the 5 races here from 2018 to 2025. The win from furthest back: from 3rd, Max Verstappen in 2021. A car that finished did so 2.6 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more. That's the 4th most movement of them: cars finish further from where they started than at most circuits.
 
 ## Pit stops, safety cars and finishes at Autodromo Enzo e Dino Ferrari
 

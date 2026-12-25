@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Circuit de Monaco since 2018
 
-Counted from every Grand Prix run here from 2018 to 2026: the Monaco Grand Prix.
-
-Eight Grands Prix have been run here since 2018. Max Verstappen has won the most: twice (2021 and 2023).
+Eight Grands Prix were run here from 2018 to 2026, all counted: the Monaco Grand Prix. Max Verstappen has won the most: twice (2021 and 2023).
 
 - 2026 Monaco Grand Prix: Andrea Kimi Antonelli, from 1st, 6.3 s ahead of Lewis Hamilton
 - 2025 Monaco Grand Prix: Lando Norris, from 1st, 3.1 s ahead of Charles Leclerc
@@ -26,7 +24,7 @@ Eight Grands Prix have been run here since 2018. Max Verstappen has won the most
 
 ## Does starting first win at Circuit de Monaco? How hard is it to pass?
 
-The driver who started first won 6 of the 8 races here since 2018. The win from furthest back: from 3rd, Sergio Pérez in 2022. A car that finished did so 1.7 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more. That's the least movement of them: cars finish nearer to where they started than at most circuits.
+The driver who started first won 6 of the 8 races here from 2018 to 2026. The win from furthest back: from 3rd, Sergio Pérez in 2022. A car that finished did so 1.7 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more. That's the least movement of them: cars finish nearer to where they started than at most circuits.
 
 ## Pit stops, safety cars and finishes at Circuit de Monaco
 

@@ -11,16 +11,14 @@ tags:
 
 ## Who has won at Istanbul Park since 2018
 
-Counted from every Grand Prix run here from 2018 to 2021: the Turkish Grand Prix.
-
-Two Grands Prix have been run here since 2018. Nobody has won more than one of them.
+Two Grands Prix were run here from 2018 to 2021, all counted: the Turkish Grand Prix. Nobody has won more than one of them.
 
 - 2021 Turkish Grand Prix: Valtteri Bottas, from 1st, 14.6 s ahead of Max Verstappen
 - 2020 Turkish Grand Prix: Lewis Hamilton, from 6th, 31.6 s ahead of Sergio Pérez
 
 ## Does starting first win at Istanbul Park? How hard is it to pass?
 
-The driver who started first won 1 of the 2 races here since 2018. The win from furthest back: from 6th, Lewis Hamilton in 2020.
+The driver who started first won 1 of the 2 races here from 2018 to 2021. The win from furthest back: from 6th, Lewis Hamilton in 2020. A car that finished did so 4.3 places from its start on average (among the cars that finished).
 
 ## Pit stops, safety cars and finishes at Istanbul Park
 

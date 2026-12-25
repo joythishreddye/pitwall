@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Suzuka Circuit since 2018
 
-Counted from every Grand Prix run here from 2018 to 2026: the Japanese Grand Prix.
-
-Seven Grands Prix have been run here since 2018. Max Verstappen has won the most: four times (2022, 2023, 2024 and 2025).
+Seven Grands Prix were run here from 2018 to 2026, all counted: the Japanese Grand Prix. Max Verstappen has won the most: four times (2022, 2023, 2024 and 2025).
 
 - 2026 Japanese Grand Prix: Andrea Kimi Antonelli, from 1st, 13.7 s ahead of Oscar Piastri
 - 2025 Japanese Grand Prix: Max Verstappen, from 1st, 1.4 s ahead of Lando Norris
@@ -25,7 +23,7 @@ Seven Grands Prix have been run here since 2018. Max Verstappen has won the most
 
 ## Does starting first win at Suzuka Circuit? How hard is it to pass?
 
-The driver who started first won 6 of the 7 races here since 2018. The win from furthest back: from 3rd, Valtteri Bottas in 2019. A car that finished did so 1.7 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more. That's the 3rd least movement of them: cars finish nearer to where they started than at most circuits.
+The driver who started first won 6 of the 7 races here from 2018 to 2026. The win from furthest back: from 3rd, Valtteri Bottas in 2019. A car that finished did so 1.7 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more. That's the 3rd least movement of them: cars finish nearer to where they started than at most circuits.
 
 ## Pit stops, safety cars and finishes at Suzuka Circuit
 

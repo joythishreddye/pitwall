@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Silverstone Circuit since 2018
 
-Counted from every Grand Prix run here from 2018 to 2026: the British Grand Prix and 70th Anniversary Grand Prix.
-
-Ten Grands Prix have been run here since 2018. Lewis Hamilton has won the most: four times (2019, 2020, 2021 and 2024).
+Ten Grands Prix were run here from 2018 to 2026, all counted: the British Grand Prix and 70th Anniversary Grand Prix. Lewis Hamilton has won the most: four times (2019, 2020, 2021 and 2024).
 
 - 2026 British Grand Prix: Charles Leclerc, from 2nd, 0.4 s ahead of George Russell
 - 2025 British Grand Prix: Lando Norris, from 3rd, 6.8 s ahead of Oscar Piastri
@@ -28,7 +26,7 @@ Ten Grands Prix have been run here since 2018. Lewis Hamilton has won the most: 
 
 ## Does starting first win at Silverstone Circuit? How hard is it to pass?
 
-The driver who started first won 3 of the 10 races here since 2018. The win from furthest back: from 4th, Max Verstappen in 2020. A car that finished did so 2.4 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
+The driver who started first won 3 of the 10 races here from 2018 to 2026. The win from furthest back: from 4th, Max Verstappen in 2020. A car that finished did so 2.4 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
 
 ## Pit stops, safety cars and finishes at Silverstone Circuit
 

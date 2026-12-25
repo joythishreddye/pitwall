@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Circuit of the Americas since 2018
 
-Counted from every Grand Prix run here from 2018 to 2026: the United States Grand Prix.
-
-Eight Grands Prix have been run here since 2018. Max Verstappen has won the most: four times (2021, 2022, 2023 and 2025).
+Eight Grands Prix were run here from 2018 to 2026, all counted: the United States Grand Prix. Max Verstappen has won the most: four times (2021, 2022, 2023 and 2025).
 
 - 2026 United States Grand Prix: Andrea Kimi Antonelli, from 1st, 13.1 s ahead of Charles Leclerc
 - 2025 United States Grand Prix: Max Verstappen, from 1st, 8.0 s ahead of Lando Norris
@@ -26,7 +24,7 @@ Eight Grands Prix have been run here since 2018. Max Verstappen has won the most
 
 ## Does starting first win at Circuit of the Americas? How hard is it to pass?
 
-The driver who started first won 4 of the 8 races here since 2018. The win from furthest back: from 6th, Max Verstappen in 2023. A car that finished did so 2.3 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
+The driver who started first won 4 of the 8 races here from 2018 to 2026. The win from furthest back: from 6th, Max Verstappen in 2023. A car that finished did so 2.3 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
 
 ## Pit stops, safety cars and finishes at Circuit of the Americas
 

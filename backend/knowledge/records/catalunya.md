@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Circuit de Barcelona-Catalunya since 2018
 
-Counted from every Grand Prix run here from 2018 to 2026: the Spanish Grand Prix and Barcelona Grand Prix.
-
-Nine Grands Prix have been run here since 2018. Lewis Hamilton has won the most: five times (2018, 2019, 2020, 2021 and 2026).
+Nine Grands Prix were run here from 2018 to 2026, all counted: the Spanish Grand Prix and Barcelona Grand Prix. Lewis Hamilton has won the most: five times (2018, 2019, 2020, 2021 and 2026).
 
 - 2026 Barcelona Grand Prix: Lewis Hamilton, from 2nd, 19.6 s ahead of George Russell
 - 2025 Spanish Grand Prix: Oscar Piastri, from 1st, 2.5 s ahead of Lando Norris
@@ -27,7 +25,7 @@ Nine Grands Prix have been run here since 2018. Lewis Hamilton has won the most:
 
 ## Does starting first win at Circuit de Barcelona-Catalunya? How hard is it to pass?
 
-The driver who started first won 5 of the 9 races here since 2018. The wins from furthest back: from 2nd, Lewis Hamilton in 2019, Max Verstappen in 2022, Max Verstappen in 2024 and Lewis Hamilton in 2026. A car that finished did so 1.7 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more. That's the 2nd least movement of them: cars finish nearer to where they started than at most circuits.
+The driver who started first won 5 of the 9 races here from 2018 to 2026. The wins from furthest back: from 2nd, Lewis Hamilton in 2019, Max Verstappen in 2022, Max Verstappen in 2024 and Lewis Hamilton in 2026. A car that finished did so 1.7 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more. That's the 2nd least movement of them: cars finish nearer to where they started than at most circuits.
 
 ## Pit stops, safety cars and finishes at Circuit de Barcelona-Catalunya
 

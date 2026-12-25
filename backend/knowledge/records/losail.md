@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Lusail International Circuit since 2018
 
-Counted from every Grand Prix run here from 2018 to 2026: the Qatar Grand Prix.
-
-Five Grands Prix have been run here since 2018. Max Verstappen has won the most: three times (2023, 2024 and 2025).
+Five Grands Prix were run here from 2018 to 2026, all counted: the Qatar Grand Prix. Max Verstappen has won the most: three times (2023, 2024 and 2025).
 
 - 2026 Qatar Grand Prix: Andrea Kimi Antonelli, from 2nd, 31.5 s ahead of George Russell
 - 2025 Qatar Grand Prix: Max Verstappen, from 3rd, 8.0 s ahead of Oscar Piastri
@@ -23,7 +21,7 @@ Five Grands Prix have been run here since 2018. Max Verstappen has won the most:
 
 ## Does starting first win at Lusail International Circuit? How hard is it to pass?
 
-The driver who started first won 2 of the 5 races here since 2018. The win from furthest back: from 3rd, Max Verstappen in 2025. A car that finished did so 2.3 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
+The driver who started first won 2 of the 5 races here from 2018 to 2026. The win from furthest back: from 3rd, Max Verstappen in 2025. A car that finished did so 2.3 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
 
 ## Pit stops, safety cars and finishes at Lusail International Circuit
 

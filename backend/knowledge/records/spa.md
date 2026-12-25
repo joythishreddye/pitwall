@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Circuit de Spa-Francorchamps since 2018
 
-Counted from every Grand Prix run here from 2018 to 2026: the Belgian Grand Prix.
-
-Nine Grands Prix have been run here since 2018. Max Verstappen has won the most: three times (2021, 2022 and 2023).
+Nine Grands Prix were run here from 2018 to 2026, all counted: the Belgian Grand Prix. Max Verstappen has won the most: three times (2021, 2022 and 2023).
 
 - 2026 Belgian Grand Prix: Andrea Kimi Antonelli, from 1st, 2.0 s ahead of Charles Leclerc
 - 2025 Belgian Grand Prix: Oscar Piastri, from 2nd, 3.4 s ahead of Lando Norris
@@ -27,7 +25,7 @@ Nine Grands Prix have been run here since 2018. Max Verstappen has won the most:
 
 ## Does starting first win at Circuit de Spa-Francorchamps? How hard is it to pass?
 
-The driver who started first won 4 of the 9 races here since 2018. The win from furthest back: from 14th, Max Verstappen in 2022. A car that finished did so 2.3 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
+The driver who started first won 4 of the 9 races here from 2018 to 2026. The win from furthest back: from 14th, Max Verstappen in 2022. A car that finished did so 2.3 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
 
 ## Pit stops, safety cars and finishes at Circuit de Spa-Francorchamps
 

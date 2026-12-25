@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Baku City Circuit since 2018
 
-Counted from every Grand Prix run here from 2018 to 2026: the Azerbaijan Grand Prix.
-
-Eight Grands Prix have been run here since 2018. Sergio Pérez and Max Verstappen have won the most, twice each.
+Eight Grands Prix were run here from 2018 to 2026, all counted: the Azerbaijan Grand Prix. Sergio Pérez and Max Verstappen have won the most, twice each.
 
 - 2026 Azerbaijan Grand Prix: George Russell, from 1st, 0.2 s ahead of Max Verstappen
 - 2025 Azerbaijan Grand Prix: Max Verstappen, from 1st, 14.6 s ahead of George Russell
@@ -26,7 +24,7 @@ Eight Grands Prix have been run here since 2018. Sergio Pérez and Max Verstappe
 
 ## Does starting first win at Baku City Circuit? How hard is it to pass?
 
-The driver who started first won 3 of the 8 races here since 2018. The win from furthest back: from 6th, Sergio Pérez in 2021. A car that finished did so 2.0 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
+The driver who started first won 3 of the 8 races here from 2018 to 2026. The win from furthest back: from 6th, Sergio Pérez in 2021. A car that finished did so 2.0 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
 
 ## Pit stops, safety cars and finishes at Baku City Circuit
 

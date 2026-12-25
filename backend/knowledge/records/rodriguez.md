@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Autódromo Hermanos Rodríguez since 2018
 
-Counted from every Grand Prix run here from 2018 to 2026: the Mexican Grand Prix and Mexico City Grand Prix.
-
-Eight Grands Prix have been run here since 2018. Max Verstappen has won the most: five times (2018, 2021, 2022, 2023 and 2026).
+Eight Grands Prix were run here from 2018 to 2026, all counted: the Mexican Grand Prix and Mexico City Grand Prix. Max Verstappen has won the most: five times (2018, 2021, 2022, 2023 and 2026).
 
 - 2026 Mexico City Grand Prix: Max Verstappen, from 5th, 0.8 s ahead of Lewis Hamilton
 - 2025 Mexico City Grand Prix: Lando Norris, from 1st, 30.3 s ahead of Charles Leclerc
@@ -26,7 +24,7 @@ Eight Grands Prix have been run here since 2018. Max Verstappen has won the most
 
 ## Does starting first win at Autódromo Hermanos Rodríguez? How hard is it to pass?
 
-The driver who started first won 3 of the 8 races here since 2018. The win from furthest back: from 5th, Max Verstappen in 2026. A car that finished did so 2.3 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
+The driver who started first won 3 of the 8 races here from 2018 to 2026. The win from furthest back: from 5th, Max Verstappen in 2026. A car that finished did so 2.3 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
 
 ## Pit stops, safety cars and finishes at Autódromo Hermanos Rodríguez
 

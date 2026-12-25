@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Marina Bay Street Circuit since 2018
 
-Counted from every Grand Prix run here from 2018 to 2026: the Singapore Grand Prix.
-
-Seven Grands Prix have been run here since 2018. Nobody has won more than one of them.
+Seven Grands Prix were run here from 2018 to 2026, all counted: the Singapore Grand Prix. Nobody has won more than one of them.
 
 - 2026 Singapore Grand Prix: Max Verstappen, from 1st, 7.3 s ahead of Charles Leclerc
 - 2025 Singapore Grand Prix: George Russell, from 1st, 5.4 s ahead of Max Verstappen
@@ -25,7 +23,7 @@ Seven Grands Prix have been run here since 2018. Nobody has won more than one of
 
 ## Does starting first win at Marina Bay Street Circuit? How hard is it to pass?
 
-The driver who started first won 5 of the 7 races here since 2018. The win from furthest back: from 3rd, Sebastian Vettel in 2019. A car that finished did so 2.3 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
+The driver who started first won 5 of the 7 races here from 2018 to 2026. The win from furthest back: from 3rd, Sebastian Vettel in 2019. A car that finished did so 2.3 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
 
 ## Pit stops, safety cars and finishes at Marina Bay Street Circuit
 

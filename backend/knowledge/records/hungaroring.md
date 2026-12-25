@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Hungaroring since 2018
 
-Counted from every Grand Prix run here from 2018 to 2026: the Hungarian Grand Prix.
-
-Nine Grands Prix have been run here since 2018. Lewis Hamilton has won the most: three times (2018, 2019 and 2020).
+Nine Grands Prix were run here from 2018 to 2026, all counted: the Hungarian Grand Prix. Lewis Hamilton has won the most: three times (2018, 2019 and 2020).
 
 - 2026 Hungarian Grand Prix: Lando Norris, from 1st, 15.1 s ahead of Max Verstappen
 - 2025 Hungarian Grand Prix: Lando Norris, from 3rd, 0.7 s ahead of Oscar Piastri
@@ -27,7 +25,7 @@ Nine Grands Prix have been run here since 2018. Lewis Hamilton has won the most:
 
 ## Does starting first win at Hungaroring? How hard is it to pass?
 
-The driver who started first won 3 of the 9 races here since 2018. The win from furthest back: from 10th, Max Verstappen in 2022. A car that finished did so 2.4 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
+The driver who started first won 3 of the 9 races here from 2018 to 2026. The win from furthest back: from 10th, Max Verstappen in 2022. A car that finished did so 2.4 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
 
 ## Pit stops, safety cars and finishes at Hungaroring
 

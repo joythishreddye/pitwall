@@ -211,8 +211,14 @@ class _AliasTable:
 
 
 _YEAR = re.compile(r"\b(19[5-9]\d|20[0-9]\d)\b")
-# "Since 2018" is every year from then on
-_SINCE = re.compile(r"\bsince (?:the )?(19[5-9]\d|20[0-9]\d)\b", re.IGNORECASE)
+# "Since 2018" is every year from then on, "since the start of 2018" and "since at
+# least 2018" too; "since last year" is that year and this one
+_SINCE_LEAD = (
+    r"\bsince (?:(?:the )?(?:very )?(?:start|beginning|end) of |(?:early|late|at least"
+    r"|about|around|(?:way )?back in|as far back as) )?(?:the )?"
+)
+_SINCE = re.compile(_SINCE_LEAD + r"(19[5-9]\d|20[0-9]\d)\b", re.IGNORECASE)
+_SINCE_LAST = re.compile(_SINCE_LEAD + r"(?:last|previous) (?:year|season)\b")
 # Years relative to today, in normalized text ("last year's" reads "last year s")
 _RELATIVE_YEAR = re.compile(r"\b(last|previous|this|current) (?:year|season)\b")
 # A question across a race's history keeps every season. Lap times are one
@@ -466,6 +472,9 @@ class EntityLinker:
         since = {int(y) for y in _SINCE.findall(question)}
         stated_years = {int(y) for y in _YEAR.findall(_SINCE.sub(" ", question))}
         relative_years = self._relative_years(question_text)
+        if _SINCE_LAST.search(question_text) and len(relative_years) == 1:
+            since |= relative_years
+            relative_years = set()
         question_years = stated_years | relative_years
         years_on = bool(since) and not question_years
         if isinstance(season, int) and season in since - question_years:

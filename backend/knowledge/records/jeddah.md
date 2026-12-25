@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Jeddah Corniche Circuit since 2018
 
-Counted from every Grand Prix run here from 2018 to 2025: the Saudi Arabian Grand Prix.
-
-Five Grands Prix have been run here since 2018. Max Verstappen has won the most: twice (2022 and 2024).
+Five Grands Prix were run here from 2018 to 2025, all counted: the Saudi Arabian Grand Prix. Max Verstappen has won the most: twice (2022 and 2024).
 
 - 2025 Saudi Arabian Grand Prix: Oscar Piastri, from 2nd, 2.8 s ahead of Max Verstappen
 - 2024 Saudi Arabian Grand Prix: Max Verstappen, from 1st, 13.6 s ahead of Sergio Pérez
@@ -23,7 +21,7 @@ Five Grands Prix have been run here since 2018. Max Verstappen has won the most:
 
 ## Does starting first win at Jeddah Corniche Circuit? How hard is it to pass?
 
-The driver who started first won 3 of the 5 races here since 2018. The win from furthest back: from 4th, Max Verstappen in 2022. A car that finished did so 2.1 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
+The driver who started first won 3 of the 5 races here from 2018 to 2025. The win from furthest back: from 4th, Max Verstappen in 2022. A car that finished did so 2.1 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
 
 ## Pit stops, safety cars and finishes at Jeddah Corniche Circuit
 

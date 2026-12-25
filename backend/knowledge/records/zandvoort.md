@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Circuit Park Zandvoort since 2018
 
-Counted from every Grand Prix run here from 2018 to 2026: the Dutch Grand Prix.
-
-Six Grands Prix have been run here since 2018. Max Verstappen has won the most: three times (2021, 2022 and 2023).
+Six Grands Prix were run here from 2018 to 2026, all counted: the Dutch Grand Prix. Max Verstappen has won the most: three times (2021, 2022 and 2023).
 
 - 2026 Dutch Grand Prix: Lando Norris, from 1st, 11.5 s ahead of Andrea Kimi Antonelli
 - 2025 Dutch Grand Prix: Oscar Piastri, from 1st, 1.3 s ahead of Max Verstappen
@@ -24,7 +22,7 @@ Six Grands Prix have been run here since 2018. Max Verstappen has won the most: 
 
 ## Does starting first win at Circuit Park Zandvoort? How hard is it to pass?
 
-The driver who started first won all 6 races here since 2018. A car that finished did so 2.4 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
+The driver who started first won all 6 races here from 2018 to 2026. A car that finished did so 2.4 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
 
 ## Pit stops, safety cars and finishes at Circuit Park Zandvoort
 

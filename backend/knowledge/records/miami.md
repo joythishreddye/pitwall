@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Miami International Autodrome since 2018
 
-Counted from every Grand Prix run here from 2018 to 2026: the Miami Grand Prix.
-
-Five Grands Prix have been run here since 2018. Max Verstappen has won the most: twice (2022 and 2023).
+Five Grands Prix were run here from 2018 to 2026, all counted: the Miami Grand Prix. Max Verstappen has won the most: twice (2022 and 2023).
 
 - 2026 Miami Grand Prix: Andrea Kimi Antonelli, from 1st, 3.3 s ahead of Lando Norris
 - 2025 Miami Grand Prix: Oscar Piastri, from 4th, 4.6 s ahead of Lando Norris
@@ -23,7 +21,7 @@ Five Grands Prix have been run here since 2018. Max Verstappen has won the most:
 
 ## Does starting first win at Miami International Autodrome? How hard is it to pass?
 
-The driver who started first won 1 of the 5 races here since 2018. The win from furthest back: from 9th, Max Verstappen in 2023. A car that finished did so 2.4 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
+The driver who started first won 1 of the 5 races here from 2018 to 2026. The win from furthest back: from 9th, Max Verstappen in 2023. A car that finished did so 2.4 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more.
 
 ## Pit stops, safety cars and finishes at Miami International Autodrome
 

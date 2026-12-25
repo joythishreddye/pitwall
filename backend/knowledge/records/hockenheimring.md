@@ -11,16 +11,14 @@ tags:
 
 ## Who has won at Hockenheimring since 2018
 
-Counted from every Grand Prix run here from 2018 to 2019: the German Grand Prix.
-
-Two Grands Prix have been run here since 2018. Nobody has won more than one of them.
+Two Grands Prix were run here from 2018 to 2019, all counted: the German Grand Prix. Nobody has won more than one of them.
 
 - 2019 German Grand Prix: Max Verstappen, from 2nd, 7.3 s ahead of Sebastian Vettel
 - 2018 German Grand Prix: Lewis Hamilton, from 14th, 4.5 s ahead of Valtteri Bottas
 
 ## Does starting first win at Hockenheimring? How hard is it to pass?
 
-The driver who started first won none of the 2 races here since 2018. The win from furthest back: from 14th, Lewis Hamilton in 2018.
+The driver who started first won none of the 2 races here from 2018 to 2019. The win from furthest back: from 14th, Lewis Hamilton in 2018. A car that finished did so 3.7 places from its start on average (among the cars that finished).
 
 ## Pit stops, safety cars and finishes at Hockenheimring
 

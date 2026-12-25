@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Autódromo José Carlos Pace since 2018
 
-Counted from every Grand Prix run here from 2018 to 2026: the Brazilian Grand Prix and São Paulo Grand Prix.
-
-Eight Grands Prix have been run here since 2018. Max Verstappen has won the most: three times (2019, 2023 and 2024).
+Eight Grands Prix were run here from 2018 to 2026, all counted: the Brazilian Grand Prix and São Paulo Grand Prix. Max Verstappen has won the most: three times (2019, 2023 and 2024).
 
 - 2026 Brazilian Grand Prix: Lando Norris, from 1st, 14.6 s ahead of Max Verstappen
 - 2025 São Paulo Grand Prix: Lando Norris, from 1st, 10.4 s ahead of Andrea Kimi Antonelli
@@ -26,7 +24,7 @@ Eight Grands Prix have been run here since 2018. Max Verstappen has won the most
 
 ## Does starting first win at Autódromo José Carlos Pace? How hard is it to pass?
 
-The driver who started first won 6 of the 8 races here since 2018. The win from furthest back: from 17th, Max Verstappen in 2024. A car that finished did so 3.1 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more. That's the 2nd most movement of them: cars finish further from where they started than at most circuits.
+The driver who started first won 6 of the 8 races here from 2018 to 2026. The win from furthest back: from 17th, Max Verstappen in 2024. A car that finished did so 3.1 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more. That's the 2nd most movement of them: cars finish further from where they started than at most circuits.
 
 ## Pit stops, safety cars and finishes at Autódromo José Carlos Pace
 

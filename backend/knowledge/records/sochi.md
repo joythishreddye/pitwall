@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Sochi Autodrom since 2018
 
-Counted from every Grand Prix run here from 2018 to 2021: the Russian Grand Prix.
-
-Four Grands Prix have been run here since 2018. Lewis Hamilton has won the most: three times (2018, 2019 and 2021).
+Four Grands Prix were run here from 2018 to 2021, all counted: the Russian Grand Prix. Lewis Hamilton has won the most: three times (2018, 2019 and 2021).
 
 - 2021 Russian Grand Prix: Lewis Hamilton, from 4th, 53.3 s ahead of Max Verstappen
 - 2020 Russian Grand Prix: Valtteri Bottas, from 3rd, 7.7 s ahead of Max Verstappen
@@ -22,7 +20,7 @@ Four Grands Prix have been run here since 2018. Lewis Hamilton has won the most:
 
 ## Does starting first win at Sochi Autodrom? How hard is it to pass?
 
-The driver who started first won none of the 4 races here since 2018. The win from furthest back: from 4th, Lewis Hamilton in 2021. A car that finished did so 2.9 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more. That's the 3rd most movement of them: cars finish further from where they started than at most circuits.
+The driver who started first won none of the 4 races here from 2018 to 2021. The win from furthest back: from 4th, Lewis Hamilton in 2021. A car that finished did so 2.9 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more. That's the 3rd most movement of them: cars finish further from where they started than at most circuits.
 
 ## Pit stops, safety cars and finishes at Sochi Autodrom
 

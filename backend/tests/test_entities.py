@@ -425,6 +425,11 @@ def test_two_different_years_leave_the_season_out() -> None:
     [
         "Who has won the most at Barcelona since 2018?",
         "Who has won the Barcelona Grand Prix since the 2018 season?",
+        "Who has won the most at Barcelona since the start of 2018?",
+        "Who has won the most at Barcelona since the very beginning of 2018?",
+        "How often has pole won at Barcelona since early 2018?",
+        "Who has won the most at Barcelona since at least 2018?",
+        "Who has won at Barcelona since way back in 2018?",
     ],
 )
 def test_since_a_year_is_every_year_from_then_on(guess: dict, question: str) -> None:
@@ -432,6 +437,26 @@ def test_since_a_year_is_every_year_from_then_on(guess: dict, question: str) -> 
 
     assert linked["metadata_filter"] == {"circuit_ref": "catalunya"}
     assert not linked["latest_race"]
+
+
+@pytest.mark.parametrize("guess", [{}, {"season": 2025}])
+def test_since_last_year_is_that_year_and_this_one(guess: dict) -> None:
+    linker = _linker()
+    linker.today = lambda: date(2026, 11, 20)
+    for question in (
+        "Who has won at Barcelona since last year?",
+        "Who has won at Barcelona since the start of last season?",
+    ):
+        linked = linker.link(_intent({"circuit_ref": "catalunya"} | guess), question)
+        assert linked["metadata_filter"] == {"circuit_ref": "catalunya"}
+        assert not linked["latest_race"]
+    # On its own, and since this season began, it's still one season
+    for question, season in (
+        ("Who won at Barcelona last year?", 2025),
+        ("Who has won at Barcelona since the start of this season?", 2026),
+    ):
+        linked = linker.link(_intent({"circuit_ref": "catalunya"}), question)
+        assert linked["metadata_filter"]["season"] == season
 
 
 def test_since_a_year_before_the_knowledge_base_searches_the_history_too() -> None:

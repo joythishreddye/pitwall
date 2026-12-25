@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Las Vegas Strip Street Circuit since 2018
 
-Counted from every Grand Prix run here from 2018 to 2026: the Las Vegas Grand Prix.
-
-Four Grands Prix have been run here since 2018. Max Verstappen has won the most: three times (2023, 2025 and 2026).
+Four Grands Prix were run here from 2018 to 2026, all counted: the Las Vegas Grand Prix. Max Verstappen has won the most: three times (2023, 2025 and 2026).
 
 - 2026 Las Vegas Grand Prix: Max Verstappen, from 1st, 0.6 s ahead of Lando Norris
 - 2025 Las Vegas Grand Prix: Max Verstappen, from 2nd, 23.5 s ahead of George Russell
@@ -22,7 +20,7 @@ Four Grands Prix have been run here since 2018. Max Verstappen has won the most:
 
 ## Does starting first win at Las Vegas Strip Street Circuit? How hard is it to pass?
 
-The driver who started first won 2 of the 4 races here since 2018. The wins from furthest back: from 2nd, Max Verstappen in 2023 and Max Verstappen in 2025. A car that finished did so 3.7 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more. That's the most movement of them: cars finish further from where they started than at most circuits.
+The driver who started first won 2 of the 4 races here from 2018 to 2026. The wins from furthest back: from 2nd, Max Verstappen in 2023 and Max Verstappen in 2025. A car that finished did so 3.7 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more. That's the most movement of them: cars finish further from where they started than at most circuits.
 
 ## Pit stops, safety cars and finishes at Las Vegas Strip Street Circuit
 

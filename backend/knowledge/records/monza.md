@@ -11,9 +11,7 @@ tags:
 
 ## Who has won at Autodromo Nazionale di Monza since 2018
 
-Counted from every Grand Prix run here from 2018 to 2026: the Italian Grand Prix.
-
-Nine Grands Prix have been run here since 2018. Max Verstappen has won the most: three times (2022, 2023 and 2025).
+Nine Grands Prix were run here from 2018 to 2026, all counted: the Italian Grand Prix. Max Verstappen has won the most: three times (2022, 2023 and 2025).
 
 - 2026 Italian Grand Prix: Andrea Kimi Antonelli, from 19th, 3.9 s ahead of George Russell
 - 2025 Italian Grand Prix: Max Verstappen, from 1st, 19.2 s ahead of Lando Norris
@@ -27,7 +25,7 @@ Nine Grands Prix have been run here since 2018. Max Verstappen has won the most:
 
 ## Does starting first win at Autodromo Nazionale di Monza? How hard is it to pass?
 
-The driver who started first won 2 of the 9 races here since 2018. The win from furthest back: from 19th, Andrea Kimi Antonelli in 2026. A car that finished did so 2.6 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more. That's the 5th most movement of them: cars finish further from where they started than at most circuits.
+The driver who started first won 2 of the 9 races here from 2018 to 2026. The win from furthest back: from 19th, Andrea Kimi Antonelli in 2026. A car that finished did so 2.6 places from its start on average (among the cars that finished), against 2.3 across the 26 circuits with three races or more. That's the 5th most movement of them: cars finish further from where they started than at most circuits.
 
 ## Pit stops, safety cars and finishes at Autodromo Nazionale di Monza
 
