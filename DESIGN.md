@@ -197,15 +197,15 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
 - The sidebar, the breadcrumb bar and the phone tab bar retire with the old shell, on every page at once (the
   shell is shared), so the shell moves in the homepage build.
 
-## The homepage: the season, mapped (Dec 13, his pick of the three directions; built to its mockup Dec 24)
-The homepage is one picture: the season's tracks on a light page, a round night lens that shows each race
-underneath, one headline, one line and the engineer's ask box (his lean-text rule: no briefing lines, tables or
-next-race panel here; they live on their own pages). It's the Dec 13 mockup Joythish picked, and picked again on
-Dec 22 over a build that had grown away from it one small improvement at a time. So every size, colour and timing
-here is the mockup's own, and a change stays only if it beats this page side by side
-(`.claude/rules/design-skills.md`), never because it seemed better. Where the build leaves the mockup, the reason is
-in the last bullet. Source: `components/home-map/`, the plain parts in `lib/season-map.ts`; `npm run look --
-home-vs-mockup` sets the two beside each other, with their numbers.
+## The homepage: the season, mapped (Dec 13, his pick of the three directions; built to its mockup and locked Dec 24)
+The homepage is one picture: the season's tracks on a light page, a round night lens that shows each race underneath,
+one headline, one line and the engineer's ask box (his lean-text rule: no briefing lines, tables or next-race panel
+here; they live on their own pages). It's the Dec 13 mockup Joythish picked, and picked again on Dec 22 over a build
+that had grown away from it one small improvement at a time. So every size, colour and timing here is the mockup's own
+or one he picked after it, and he locked the page on Dec 24 ("this homepage looks good", "lets lock this"): a change
+stays only if it beats this page side by side (`.claude/rules/design-skills.md`), never because it seemed better.
+Where the build leaves the mockup, the reason is in the last bullet. Source: `components/home-map/`, the plain parts
+in `lib/season-map.ts`; `npm run look -- home-vs-mockup` sets the two beside each other, with their numbers.
 - **What leads:** the tracks and the lens, then the headline. The ask box is small, dark and quiet in the corner. On
   the resting map every track is ink with grey contour lines round it; team colours live inside the lens. The one
   exception is the race the lens parks on: red in race week, its winner's team colour after.
@@ -219,52 +219,61 @@ home-vs-mockup` sets the two beside each other, with their numbers.
   (`data-dark`), so its focus ring is white; elsewhere on `/` it's ink.
 - **The top bar and the credit** lie straight on the map, with no bar or rule of their own: the red radio tile (34 by
   26px) and PitWall in Barlow Condensed 800, 26px, `map-ink`; Standings, Races, Drivers and Academy in Barlow 500,
-  16px, `map-soft` at the right; one credit line at the page's foot, 13px `map-soft`. No ASK button: the ask box is on
-  the page. Every other page keeps The shell's.
+  16px, `map-soft` at the right; one credit line at the page's foot, 13px `map-soft`, ending at "Jolpica F1", its link
+  DATA_LICENSE.md. No ASK button: the ask box is on the page. Every other page keeps The shell's.
 - **The tracks.** Every race of the season in round order, outlines from `lib/constants/circuits.ts` (licences in
   DATA_LICENSE.md), across the whole page from under the top bar down to the headline: of 6 to 10 columns, the count
-  whose cells have the biggest side (8, 8 and 7 on a laptop), the short last row centred. Each is centred by its own
-  outline, fitted to 74% of its cell, turned up to 8 degrees and set up to 4% off its cell's middle, so the grid reads
-  as a map (Madring is stood upright). The line is `map-ink`, about 2px. Round it run five contour lines in `map-line`,
-  all the same strength, drawn for every track at once so neighbours' lines run into each other (44, 35, 26, 18 and
-  10px wide and the line 2.2px, at the median scale 0.3).
+  whose cells have the biggest side (8, 8 and 7 on a laptop), the short last row centred. A one-line headline keeps
+  one line's room and the tracks take the rest. Each is centred by its own outline, fitted to 74% of its cell, turned
+  up to 8 degrees and set up to 4% off its cell's middle, so the grid reads as a map (Madring is stood upright; it and
+  Sepang are drawn with rounded corners). The line is `map-ink`, about 2px. Round it run five contour lines in
+  `map-line`, all the same strength, drawn for every track at once so neighbours' lines run into each other (44, 35,
+  26, 18 and 10px wide and the line 2.2px, at the median scale 0.3).
 - **The draw.** Each outline draws itself in once over 1.3s, each round 45ms after the one before, so a 23-race season
   is drawn in 2.3s. The contours are there from the start. At 1.5s the lens opens, growing 8% of the way to its size a
   frame. Nothing else on the page comes in.
 - **The lens** is a hole in the page onto the same map at night: `map-night`, every track lit in its winner's team
   colour (a wide glow at 35%, the line at 1.7 times its width, a white core) with its five contours at 22%, grey for a
-  race not yet run. Its radius is 74% of a cell's smaller side, at most 170px (138px at 1910x950, 128px at 1440x900),
-  and 22% bigger on the race it parks on. Round it a 5px band of the page and a 1.5px `map-ink` ring.
-- **Its label is always there.** It sits in the lens over the track it names and changes the moment another track is
-  nearest, at any speed: Round n (13px 500, `map-night-text`), the race shortened to "GP" (24px 800 Barlow Condensed,
-  white), then who won and from where in the team's colour ("Antonelli, from 2nd", 15px 600), with a soft night shadow
-  behind the words.
-- **Moving.** The lens follows the mouse anywhere on the map, tracks and gaps alike: each frame it covers 14% of the
-  way left (30% on a phone, where it follows the scroll), so it glides, lands without overshoot and never sticks
-  between tracks. Over the headline or the ask box it stays where it was. With the mouse still for 3.5s (9.5s after it
-  last moved in the off-season) it moves on: to the next track, one every 3.5s, or home to the race it parks on (1s
-  after the mouse leaves the map).
-- **Asking.** A click (a tap) anywhere on the map puts the nearest track's question in the ask box, without sending
-  it: "How did Antonelli win the Miami Grand Prix from pole?", or "What happened in Abu Dhabi last year?" for the race
-  coming up. The lens stays on that track until the mouse moves.
-- **The year's three states** (the briefing's `picture.kind`). Off-season: the lens tours the map from the season's middle race.
-  Race week: it parks on the next race, red on the page and in the lens, the label counting down ("Lights out in 3d
-  01:00:00"). After a race: it parks on that race, in its winner's team colour, with the podium in the label. On a
-  phone the parked race is first in the column.
+  race not yet run. It's one size on every race: its radius is 74% of a cell's smaller side, 84 to 170px. Round it a 5px
+  band of the page and a 1.5px `map-ink` ring, 3px while it stays on a clicked track.
+- **Its label is there whenever the lens is on a track,** and changes the moment another is nearest, at any speed;
+  past the tracks the lens is empty. It says Round n (13px 500, `map-night-text`), the race shortened to "GP" (24px
+  800 Barlow Condensed, white), then who won and from where in the team's colour ("Antonelli, from 2nd", 15px 600),
+  with a soft night shadow behind the words. Every line stays inside the night: the label moves up, or a long race
+  name takes two lines.
+- **Moving.** The lens follows the mouse over the whole page but the ask box, tracks and gaps alike: each frame it
+  covers 14% of the way left (30% on a phone, where it follows the scroll), so it glides, lands without overshoot and
+  never sticks between tracks. With the mouse in the ask box it stays where it was. With the mouse still for 3.5s
+  (9.5s after it last moved in the off-season) it moves on: to the next track, one every 3.5s, or home to the race it
+  parks on (1s after the mouse goes into the ask box or off the page).
+- **Asking.** A click (a tap) on a track asks its question, "How did Antonelli win the Miami Grand Prix from pole?",
+  and opens the engineer's saved answer at once (one a race, `lib/constants/race-answers.json`): "Transmitting…" for
+  half a second, then a word at a time. A race with none puts its question in the ask box, not sent ("What happened in
+  Abu Dhabi last year?" for the race coming up). The lens stays on the track until the answer is put away, another
+  track is clicked or something is asked. A click past the tracks lets it go.
+- **The year's three states** (the briefing's `picture.kind`). Off-season: the lens tours the map from the season's
+  middle race. Race week: it parks on the next race, red on the page and in the lens, the label counting down ("Lights
+  out in 3d 01:00:00"). After a race: it parks on that race, in its winner's team colour, with the podium in the
+  label. On a phone the parked race is first in the column.
 - **Words.** The headline in Barlow Condensed 800, `clamp(52px, 7vw, 108px)` (50px on a phone), line height 0.84,
-  `map-ink`, with one line under it (Barlow 500, 17px, 15px on a phone, `map-soft`), both edged in the page's colour so
-  no track line runs through them. Off-season "The 2026 season, track by track." over "Move over a track to see who won
-  there. Tap one to ask about it."; race week "Abu Dhabi, this Sunday." over "The last race of 2026. Move over the
-  other tracks to see who won there."; after a race the briefing's title over "From fourth on the grid, in the last
-  race of 2026. Tap any track to ask about it." On a phone the line says to scroll. Past the briefing's `validUntil`
-  with no fresh one, race week stops saying the race is on.
+  `map-ink`, with one line under it (Barlow 500, 17px, 15px on a phone, `map-soft`), both edged in the page's colour
+  so no track line runs through them; the headline's edge is drawn behind all of it, so it cuts no letter. In race
+  week and after a race, a headline with a hanging letter before its last word has a line height of 0.95. Off-season
+  "The 2026 season, track by track." over "Move over a track to see who won there. Tap one to ask about it."; race
+  week "Abu Dhabi, this Sunday." over "The last race of 2026. Move over the other tracks to see who won there."; after
+  a race the briefing's title over "From fourth on the grid, in the last race of 2026. Tap any track to ask about it."
+  On a phone the line says to scroll. Past the briefing's `validUntil` with no fresh one, race week stops saying the
+  race is on.
 - **The ask box:** `map-ink`, 440px wide in the bottom right corner, level with the words (on a phone the full width,
   stuck to the screen's foot): the red radio chip and "Your AI race engineer" (15px, `map-who`), then a one-line field
-  (52px tall, 16px) with a red slanted Ask (19px 800). The field offers a question an empty Ask sends: the briefing's
-  first in the off-season, else the parked race's own.
+  (52px tall, 16px) with a red slanted Ask (19px 800). The focus ring goes round the field and Ask together while
+  either has the focus; by keyboard Ask adds a line down its left side. The field offers a question an empty Ask
+  sends: the briefing's first in the off-season, else the parked race's own.
 - **The answer** opens in the box over its field, which keeps the question: 16px, line height 1.5, the box easing
-  taller (350ms) to at most 340px of answer. The map and the lens don't move. "Transmitting…" with the waveform
-  until it starts; it scrolls from its first line, and fades at the foot while there's more.
+  taller (350ms) to at most 340px of answer. The map and the lens don't move, and it may cover the tracks and the lens
+  under it, as a chat box does (his words, Dec 24: "its fine even if my AI box covers up the content").
+  "Transmitting…" with the waveform until it starts; it scrolls from its first line, and fades at the foot while
+  there's more.
 - **A phone** (under 760px) has one zigzag column of tracks, rows 60% of the screen's width tall; the lens stays near
   42% of the screen while the page's scroll moves the tracks under it, and settles on the nearest once the scroll
   rests (300ms).
@@ -273,15 +282,18 @@ home-vs-mockup` sets the two beside each other, with their numbers.
   the map's place, with a retry.
 - **Where it leaves the mockup, and why.**
   - *The keyboard:* every track is a button in an unseen list ("Round 5, Canadian Grand Prix: won by Antonelli from
-    pole"). Focus moves the lens to it with a 3px ring, Enter fills the field and goes to it. Escape or an X puts an
-    answer away; the first click on a question the page put in the field picks all of it.
-  - *Phones:* a menu button (the mockup's phone had no way to the other pages); an answer at most `58svh - 268px` tall,
+    pole"). Focus moves the lens to it with a 3px ring, Enter asks its question and goes to the ask box. Escape or an
+    X puts an answer away; the first click on a question the page put in the field picks all of it.
+  - *His notes, Dec 24:* the lens's one size and its empty night past the tracks; a click opens the saved answer; the
+    tracks take the room over a one-line headline.
+  - *Phones:* a menu button (the mockup's phone had no way to the other pages); pinch zoom works over the map; a tap
+    scrolls its track under the lens; an answer at most `58svh - 268px` tall,
     so the lens's label stays in view over it; the page never under 640px tall, for a phone held sideways.
   - *Reduced motion:* the tracks are drawn from the first frame and the lens goes straight where it's sent; no tour.
   - *Contrast:* in the lens a team's colour is lifted just enough to read, 4.5:1 (Red Bull and Ferrari); on the page
     the parked race takes the team's darker shade where its colour is under 3:1.
-  - *Licences:* the credit adds its results' licence and a link to every data and map credit (DATA_LICENSE.md), still
-    in one line on a laptop and a tablet. Every other page's footer spells them all out.
+  - *Licences:* the credit's link is DATA_LICENSE.md, which has every data and map credit with its licence. Every other
+    page's footer spells them all out.
   - *Data:* in race week the parked race's contours are red in the lens (the mockup knew who would win); a race with no
     result shows its day.
 
