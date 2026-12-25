@@ -19,11 +19,11 @@ const MENU = [
 ] as const;
 
 /**
- * The homepage's top bar: the wordmark and four links, laid straight on the map with no bar
+ * The light pages' top bar: the wordmark and four links, laid straight on the page with no bar
  * of its own. Every other page keeps the shell's (site-header.tsx). Each link and the wordmark reach 44px by padding
  * their row doesn't show.
  */
-export function HomeHeader() {
+export function HomeHeader({ pathname }: { pathname: string }) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const button = useRef<HTMLButtonElement>(null);
@@ -50,7 +50,7 @@ export function HomeHeader() {
       <Link
         href="/"
         aria-label="PitWall home"
-        aria-current="page"
+        aria-current={pathname === "/" ? "page" : undefined}
         className="-my-[9px] flex min-h-11 items-center gap-2.5 font-display text-[26px] leading-none font-extrabold tracking-[0.01em] text-map-ink"
       >
         <span

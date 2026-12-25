@@ -90,20 +90,6 @@ export const RaceDetailSchema = z.object({
   results: z.array(RaceResultSchema),
 });
 
-// --- Pit Stops / Strategy ---
-const PitStopSchema = z.object({
-  stop_number: z.number(),
-  lap: z.number(),
-  duration_ms: z.number().nullable(),
-});
-
-export const DriverStrategySchema = z.object({
-  driver: DriverBriefSchema,
-  pit_stops: z.array(PitStopSchema),
-});
-
-export const StrategyResponseSchema = z.array(DriverStrategySchema);
-
 // --- Seasons ---
 export const SeasonSchema = z.object({
   year: z.number(),
@@ -116,5 +102,4 @@ export const SeasonsResponseSchema = z.array(SeasonSchema);
 export type RaceCalendarItem = z.infer<typeof RaceCalendarItemSchema>;
 export type RaceDetail = z.infer<typeof RaceDetailSchema>;
 export type RaceResult = z.infer<typeof RaceResultSchema>;
-export type DriverStrategy = z.infer<typeof DriverStrategySchema>;
 export type Season = z.infer<typeof SeasonSchema>;

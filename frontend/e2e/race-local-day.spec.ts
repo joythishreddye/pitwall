@@ -34,9 +34,8 @@ test("the races list shows Las Vegas on the Saturday it ran", async ({ page }) =
   await expect(page.locator('a[href="/races/195"]')).toContainText("29 Nov 2026");
 });
 
-test("the race page's header shows the day at the circuit", async ({ page }) => {
+test("the race page shows the day at the circuit", async ({ page }) => {
   await page.goto("/races/194");
-  const line = page.getByRole("heading", { level: 1 }).locator("xpath=following-sibling::div[1]");
-  await expect(line).toContainText("2026-11-21");
-  await expect(line).not.toContainText("2026-11-22");
+  await expect(page.getByText(/ · 21 November 2026$/)).toBeVisible();
+  await expect(page.getByText(/22 November/)).toHaveCount(0);
 });

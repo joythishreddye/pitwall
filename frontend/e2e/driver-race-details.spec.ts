@@ -3,7 +3,8 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 // Small things the live-site check found on the race and driver pages (2026-11-28):
-// - every driver with no finishing place read DNF: one who didn't start reads DNS now (DSQ, NC and DNQ likewise);
+// - every driver with no finishing place read DNF: one who didn't start reads DNS now (DSQ, NC and DNQ likewise), and on
+//   a race's page one who dropped out reads Out;
 // - on a driver's page a retirement read as a finishing place (P21, with a lost-places number), since the API gives
 //   retirements a position too; it reads DNF now;
 // - September read "Sept" (the browser's en-GB month), the only four-letter month;
@@ -39,18 +40,13 @@ async function allSeasons(page: Page) {
 
 // f1-red-text, #FF5C5C
 const RED_TEXT = "rgb(255, 92, 92)";
-const BRAND_RED = "rgb(220, 0, 0)";
 
 test("a race's results say who didn't start and who retired", async ({ page }) => {
   await page.goto("/races/193");
-  const row = (name: string) => page.locator(".result-row").filter({ hasText: name });
-  await expect(row("Bottas").locator("span").first()).toHaveText("DNS");
-  await expect(row("Stroll").locator("span").first()).toHaveText("DNF");
-  // small red text in the brighter red (f1-red is for fills, bars, icons and borders)
-  await expect(row("Bottas").locator("span").first()).toHaveCSS("color", RED_TEXT);
-  await expect(row("Stroll").locator("span").first()).toHaveCSS("color", RED_TEXT);
-  // the warning icon beside the label (from 1024 px) keeps the brand red, as icons do
-  await expect(row("Stroll").locator("span").first().locator("svg")).toHaveCSS("color", BRAND_RED);
+  const place = (name: string) =>
+    page.locator("[role=row][data-code]").filter({ hasText: name }).getByRole("cell").first();
+  await expect(place("Bottas")).toHaveText("DNS");
+  await expect(place("Stroll")).toHaveText("Out");
 });
 
 test("a driver's results show a retirement and a non-start, not a finishing place", async ({ page }) => {

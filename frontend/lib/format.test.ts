@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  formatGap,
   formatLapTime,
-  formatLapsDown,
-  formatPitDuration,
   formatPoints,
   formatRaceDate,
   formatRaceTime,
@@ -64,39 +61,6 @@ describe("formatRaceTime", () => {
     expect(formatRaceTime(null)).toBe("—");
     expect(formatRaceTime(undefined)).toBe("—");
     expect(formatRaceTime(0)).toBe("—");
-  });
-});
-
-describe("formatGap", () => {
-  it("shows a finisher's gap to the winner", () => {
-    expect(formatGap(5730000, 5723504, "Finished")).toBe("+6.496s");
-  });
-
-  it("shows the status for a car that didn't finish on the lead lap", () => {
-    expect(formatGap(null, 5723504, "Retired")).toBe("Retired");
-  });
-
-  it("shows the winner's own time, with its hours", () => {
-    expect(formatGap(5723504, 5723504, "Finished")).toBe("1:35:23.504");
-  });
-});
-
-describe("formatLapsDown", () => {
-  it("counts the laps behind the winner", () => {
-    expect(formatLapsDown(70, 71)).toBe("+1 Lap");
-    expect(formatLapsDown(68, 71)).toBe("+3 Laps");
-  });
-
-  it("shows a dash on the lead lap or with no data", () => {
-    expect(formatLapsDown(71, 71)).toBe("—");
-    expect(formatLapsDown(null, 71)).toBe("—");
-  });
-});
-
-describe("formatPitDuration", () => {
-  it("shows tenths of a second", () => {
-    expect(formatPitDuration(22449)).toBe("22.4s");
-    expect(formatPitDuration(null)).toBe("—");
   });
 });
 

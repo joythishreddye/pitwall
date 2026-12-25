@@ -119,19 +119,21 @@ body {
   font-family: var(--font-body);
 }
 
-/* The homepage is light top to bottom, the top bar and the footer included, while every other page stays dark.
-   The page marks itself with data-home-map in every state; the shell's colours change
-   only inside the top bar and the footer, so the page's own dark parts (the ask box) keep the dark values */
-html:has([data-home-map]) {
+/* The homepage and a race's page are light top to bottom, the top bar and the footer included, while every other page
+   stays dark. They mark themselves with data-home-map and data-light in every state; the shell's colours change
+   only inside the top bar, the footer and the page, and the homepage's dark parts (the ask box) keep the dark values */
+html:has(:is([data-home-map], [data-light])) {
   color-scheme: light;
+}
+html:has([data-home-map]) {
   /* The mockup's letters at the system's own weight; `antialiased` (app/layout.tsx) thins them on a Mac */
   -webkit-font-smoothing: auto;
   -moz-osx-font-smoothing: auto;
 }
-html:has([data-home-map]) body {
+html:has(:is([data-home-map], [data-light])) body {
   background: var(--color-map-chalk);
 }
-html:has([data-home-map]) :is([data-shell], [data-home-map]) {
+html:has(:is([data-home-map], [data-light])) :is([data-shell], [data-home-map], [data-light]) {
   --color-pw-ground: #E6E8E8;
   --color-pw-panel: #F2F3F4;
   --color-pw-raised: #F2F3F4;
@@ -225,11 +227,11 @@ html:has([data-home-map]) [data-home-map] [data-dark] {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-pw-muted);
 }
-/* The light homepage's own */
-html:has([data-home-map])::-webkit-scrollbar-track {
+/* The light pages' own */
+html:has(:is([data-home-map], [data-light]))::-webkit-scrollbar-track {
   background: var(--color-map-chalk);
 }
-html:has([data-home-map])::-webkit-scrollbar-thumb {
+html:has(:is([data-home-map], [data-light]))::-webkit-scrollbar-thumb {
   background: var(--color-map-line);
 }
 

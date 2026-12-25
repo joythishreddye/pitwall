@@ -47,7 +47,7 @@ export interface ChatMessage {
 }
 
 interface SSEEvent {
-  type: "sources" | "token" | "done" | "error";
+  type: "sources" | "picture" | "token" | "done" | "error";
   data?: unknown;
   knowledge_level?: KnowledgeLevel;
 }
@@ -94,6 +94,10 @@ export interface SendOptions {
   chip?: boolean;
   /** A question and answer the page showed without the chat: they join the thread first, so this one can follow on. */
   after?: { question: string; answer: string };
+  /** The race the question was asked from (a race page's), so the answer is about it. */
+  race?: { season: number; round: number };
+  /** What a race page should draw beside the answer, as the API sent it: the page checks it against its race. */
+  onPicture?: (picture: unknown) => void;
 }
 
 export function useChat({ storageKey = SESSION_KEY }: UseChatOptions = {}) {
@@ -124,7 +128,7 @@ export function useChat({ storageKey = SESSION_KEY }: UseChatOptions = {}) {
   }, [messages, restored, storageKey]);
 
   const sendMessage = useCallback(
-    async (content: string, { chip = false, after }: SendOptions = {}) => {
+    async (content: string, { chip = false, after, race, onPicture }: SendOptions = {}) => {
       if (!content.trim() || isLoading) return;
 
       setError(null);
@@ -181,6 +185,7 @@ export function useChat({ storageKey = SESSION_KEY }: UseChatOptions = {}) {
             history,
             time_zone: readerTimeZone() ?? undefined,
             ...(chip ? { chip } : {}),
+            ...(race ? { race } : {}),
           }),
           signal: controller.signal,
         });
@@ -218,6 +223,8 @@ export function useChat({ storageKey = SESSION_KEY }: UseChatOptions = {}) {
             if (event.type === "sources") {
               sources = event.data as ChatSource[];
               knowledgeLevel = event.knowledge_level;
+            } else if (event.type === "picture") {
+              onPicture?.(event.data);
             } else if (event.type === "token") {
               accumulatedContent += event.data as string;
               setMessages((prev) =>

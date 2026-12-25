@@ -2,10 +2,10 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-// The race results table at every width: 22 rows, each driver's name showing (in full from 390 px), the fastest lap
-// showing, the winner's race time with its hours, and nothing wider than the screen. The three projects run 1440,
-// 768 and 390; the small-phone block adds 360 and 375, where the driver's column is tightest.
-// Brazil 2026 (race 193) from the saved fixture.
+// The race page's full result at every width: 22 rows in the official order, each driver's name in full, the winner's
+// race time with its hours, and nothing wider than the screen; every car's line beside them, driven by the arrow keys.
+// The three projects run 1440, 768 and 390; the small-phone block adds 360 and 375. Brazil 2026 (race 193) from the
+// saved fixture and its lap file.
 
 // Every call the page makes has a saved answer, so the browser logs no errors (a missing fixture is a 404 and an
 // error), and nothing reaches the network beyond this machine (as in shell.spec.ts).
@@ -25,31 +25,14 @@ test.afterEach(() => {
   expect(errors).toEqual([]);
 });
 
-async function namesShow(page: Page) {
+const table = (page: Page) => page.getByRole("table", { name: "Full result" });
+/** The drivers' rows, without the one that names the columns */
+const rows = (page: Page) => table(page).locator("[role=row][data-code]");
+
+async function brazil(page: Page) {
   await page.goto("/races/193");
+  await expect(rows(page)).toHaveCount(22);
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  const rows = page.locator("a.result-row");
-  await expect(rows).toHaveCount(22);
-  await expect(rows.first()).toContainText("Norris");
-
-  // no sideways scroll on the page
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
-
-  // every name's box has room to show at least a few letters (its own width, which clipping can shrink, not the
-  // text's), and nothing in the row runs past its edge
-  for (const row of await rows.all()) {
-    const width = await row.locator(".result-name").evaluate((el) => el.clientWidth);
-    expect(width).toBeGreaterThan(24);
-    const spill = await row.evaluate((el) => el.scrollWidth - el.clientWidth);
-    expect(spill).toBeLessThanOrEqual(0);
-  }
-
-  // the winner's race time keeps its hours (1 h 35 min, not "95:23.504"), and every Gap fits its column
-  await expect(rows.first().locator(".result-gap")).toHaveText("1:35:23.504");
-  expect(await cutShort(page.locator("a.result-row .result-gap"))).toEqual([]);
 }
 
 /** The texts whose box is narrower than the text itself (shown with an ellipsis or cut off), to the sub-pixel:
@@ -67,45 +50,61 @@ function cutShort(boxes: Locator): Promise<string[]> {
   );
 }
 
-async function fastestLapShows(page: Page) {
-  await page.goto("/races/193");
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  // Antonelli set it, and his surname is long enough to be shortened on a phone
-  const fl = page.getByLabel("Fastest lap").filter({ visible: true });
-  await expect(fl).toHaveCount(1);
-  const row = page.locator("a.result-row").filter({ has: fl });
-  await expect(row).toContainText("Antonelli");
-  const badge = (await fl.boundingBox())!;
-  const phone = (page.viewportSize()?.width ?? 0) < 1024;
-  // beside the name below 1024 px, so it must sit inside the driver's cell; in its own column from 1024 px
-  const box = (await (phone ? row.locator(".result-driver") : row).boundingBox())!;
-  expect(badge.width).toBeGreaterThan(8);
-  expect(badge.x).toBeGreaterThanOrEqual(box.x);
-  expect(badge.x + badge.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
-  if (phone) {
-    // on the team line under the surname, so the surname keeps the cell's whole width (both read in one pass: the
-    // header above can re-wrap as the web fonts arrive, which moves the whole table)
-    const below = await row.evaluate((el) => {
-      const badge = el.querySelector('[aria-label="Fastest lap"]')!.getBoundingClientRect();
-      const surname = el.querySelector(".result-name")!.getBoundingClientRect();
-      return badge.top - surname.bottom;
-    });
-    expect(below).toBeGreaterThanOrEqual(-1);
-  }
+async function fits(page: Page) {
+  await brazil(page);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+  expect(await cutShort(rows(page).getByRole("link"))).toEqual([]);
+  // a row's numbers never run into its name, or past the row
+  const spills = await rows(page).evaluateAll((els) =>
+    els.flatMap((row) => {
+      const edge = row.getBoundingClientRect();
+      const name = row.querySelector("a")!.getBoundingClientRect();
+      return [...row.querySelectorAll("[role=cell]")]
+        .filter((cell) => cell.getClientRects().length > 0 && getComputedStyle(cell).position !== "absolute")
+        .flatMap((cell) => {
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          // words for a screen reader only take no room on screen, but a Range counts them at full length
+          const unseen = cell.querySelector(".sr-only");
+          if (unseen) range.setEndBefore(unseen);
+          const text = range.getBoundingClientRect();
+          const past = text.right > edge.right + 1 || text.left < edge.left - 1;
+          const over = !cell.querySelector("a") && text.left < name.right && text.right > name.left && text.top < name.bottom && text.bottom > name.top;
+          return past || over ? [`${row.getAttribute("data-code")}: ${cell.textContent}`] : [];
+        });
+    }),
+  );
+  expect(spills).toEqual([]);
 }
 
-test("the results table fits the screen and shows every driver's name", async ({ page }) => {
-  await namesShow(page);
+test("the full result fits the screen, with every driver's name in full", async ({ page }) => {
+  await fits(page);
 });
 
-test("every driver's name shows in full, with no ellipsis", async ({ page }) => {
-  await page.goto("/races/193");
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  await expect(page.locator("a.result-row")).toHaveCount(22);
-  expect(await cutShort(page.locator("a.result-row .result-name"))).toEqual([]);
+test("the rows are the official result, each name a link to the driver", async ({ page }) => {
+  await brazil(page);
+  const first = rows(page).first();
+  await expect(first.getByRole("cell").first()).toHaveText("1");
+  await expect(first).toContainText("1:35:23.504");
+  await expect(first.getByRole("link", { name: "Lando Norris" })).toHaveAttribute("href", "/drivers/norris");
+  // from the back of the grid to second, 14.602 seconds behind
+  await expect(rows(page).nth(1)).toContainText("Max Verstappen");
+  await expect(rows(page).nth(1)).toContainText("+14.602");
+  // out, and never started: no place, and what happened where the time would be
+  await expect(rows(page).nth(20)).toContainText(/^Out/);
+  await expect(rows(page).nth(20)).toContainText("Retired");
+  await expect(rows(page).nth(21)).toContainText(/^DNS/);
+  await expect(rows(page).nth(21)).toContainText("Did not start");
+  // the race's fastest lap is told once, on the car that set it
+  const fastest = rows(page).filter({ hasText: "the race's fastest lap" });
+  await expect(fastest).toHaveCount(1);
+  await expect(fastest).toContainText("Antonelli");
 });
 
-test("a long status such as Disqualified fits the Gap column", async ({ page }) => {
+test("a long status such as Disqualified fits its column", async ({ page }) => {
   // The saved race with its last car (Bottas, who didn't start) disqualified instead. Filled from the file, never
   // fetched: a page route wins over the context's host guard above, so a fetch here could leave the machine
   const file = path.join(test.info().project.testDir, "fixtures/api/races-193.json");
@@ -114,32 +113,27 @@ test("a long status such as Disqualified fits the Gap column", async ({ page }) 
     i === saved.results.length - 1 ? { ...r, status: "Disqualified", position_text: "D" } : r,
   );
   await page.route("**/api/v1/races/193", (route) => route.fulfill({ json: { ...saved, results } }));
-  await page.goto("/races/193");
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  await expect(page.locator("a.result-row").last().locator(".result-gap")).toHaveText("Disqualified");
-  expect(await cutShort(page.locator("a.result-row .result-gap"))).toEqual([]);
+  await brazil(page);
+  await expect(rows(page).last()).toContainText(/^DSQ/);
+  await expect(rows(page).last()).toContainText("Disqualified");
+  expect(await cutShort(rows(page).locator("[role=cell]:nth-child(2)"))).toEqual([]);
 });
 
-test("the fastest lap shows once, inside its row, even beside a long surname", async ({ page }) => {
-  await fastestLapShows(page);
-});
-
-test("the team shows under the name below 1024 px and in its own column from 1024 px", async ({ page }) => {
-  await page.goto("/races/193");
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  const first = page.locator("a.result-row").first();
-  const team = first.getByText("McLaren", { exact: true });
-  await expect(team).toHaveCount(2); // one for each layout, one of them hidden
-  await expect(team.filter({ visible: true })).toHaveCount(1);
-  const name = await first.locator("span.font-semibold.uppercase").boundingBox();
-  const shown = await team.filter({ visible: true }).boundingBox();
-  const phone = (page.viewportSize()?.width ?? 0) < 1024;
-  // under the name below 1024 px; to its right in the full layout
-  if (phone) {
-    expect(shown!.y).toBeGreaterThan(name!.y);
-  } else {
-    expect(shown!.x).toBeGreaterThan(name!.x + name!.width);
-  }
+test("the arrow keys drive every car, and up and down pick one", async ({ page }) => {
+  await brazil(page);
+  const lines = page.getByRole("slider", { name: "All the cars, lap by lap" });
+  await lines.scrollIntoViewIfNeeded();
+  await expect(lines).toHaveAttribute("aria-valuenow", "71");
+  await lines.focus();
+  await page.keyboard.press("ArrowLeft");
+  const lap = Number(await lines.getAttribute("aria-valuenow"));
+  expect(lap).toBeGreaterThanOrEqual(70);
+  await page.keyboard.press("Home");
+  await expect(lines).toHaveAttribute("aria-valuenow", "0");
+  await page.keyboard.press("ArrowDown");
+  await expect(rows(page).and(page.locator(".lit"))).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(lines).toHaveAttribute("aria-valuenow", "71");
 });
 
 // Most Android phones are 360 px wide, the iPhone SE and mini 375
@@ -147,12 +141,8 @@ for (const width of [360, 375]) {
   test.describe(`on a ${width} px phone`, () => {
     test.use({ viewport: { width, height: 800 } });
 
-    test("every driver's name shows and nothing spills", async ({ page }) => {
-      await namesShow(page);
-    });
-
-    test("the fastest lap still sits inside Antonelli's cell", async ({ page }) => {
-      await fastestLapShows(page);
+    test("every driver's name shows in full and nothing spills", async ({ page }) => {
+      await fits(page);
     });
   });
 }

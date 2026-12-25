@@ -1,24 +1,15 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-// A race page's Pit Stops tab with no stops says why. Before, every race without stops read "No pit stop telemetry
-// ... only available for races from the 2022 season onwards", even a 2026 race (found live 2026-11-27: Brazil 2026's
-// stops aren't in the database, so the API answers []) and a race that hasn't been run. From the saved fixtures:
-// Brazil 2026 (race 193, run, no stops) and Qatar 2026 (race 195, not run yet).
+// The race page's engineer. The race's own questions are answered from its laps, at once and without the chat; a typed
+// one goes to the chat with this race, and the picture the chat names is drawn on the flag when it fits the race.
+// Monza 2026 (race 186). The chat is always a saved stream here.
 
-const RESULTS_PENDING = "Pit stops show here once the race's results are in.";
-
-async function savedBrazil() {
-  const file = path.join(test.info().project.testDir, "fixtures/api/races-193.json");
-  return JSON.parse(await readFile(file, "utf8"));
-}
-
+// a refused question is a failed load in the browser's console; any other error still counts
 let errors: string[] = [];
 test.beforeEach(async ({ context, baseURL, page }) => {
   errors = [];
   page.on("console", (msg) => {
-    if (msg.type() === "error") errors.push(msg.text());
+    if (msg.type() === "error" && !(refused && msg.text().includes("429"))) errors.push(msg.text());
   });
   const host = new URL(baseURL ?? "http://127.0.0.1").hostname;
   await context.route(
@@ -30,68 +21,126 @@ test.afterEach(() => {
   expect(errors).toEqual([]);
 });
 
-test("a 2026 race without stops says PitWall doesn't have them, not that only 2022 onwards has data", async ({ page }) => {
-  await page.goto("/races/193");
-  await expect(page.locator("a.result-row")).toHaveCount(22);
-  await page.getByRole("tab", { name: "Pit Stops" }).click();
-  await expect(page.getByText("PitWall doesn't have this race's pit stop times.")).toBeVisible();
-  await expect(page.getByText(/2022 season/)).toHaveCount(0);
+let refused = false;
+test.beforeEach(() => {
+  refused = false;
 });
 
-test("a race that hasn't been run says its stops show once its results are in", async ({ page }) => {
-  await page.goto("/races/195");
-  await expect(page.getByRole("heading", { level: 1, name: "Qatar Grand Prix" })).toBeVisible();
-  await page.getByRole("tab", { name: "Pit Stops" }).click();
-  await expect(page.getByText(RESULTS_PENDING)).toBeVisible();
-  await expect(page.getByText(/2022 season/)).toHaveCount(0);
-});
+const flag = (page: Page) => page.locator("#flag");
+const reply = (page: Page) => page.getByRole("region", { name: "The race engineer's answer" });
+const HOME = "Antonelli's race, lap by lap";
 
-test("a race that has been run but isn't loaded yet doesn't say the race is still to come", async ({ page }) => {
-  // the hours between the flag and the next data refresh: Brazil 2026 is in the past, served with no results
-  const race = { ...(await savedBrazil()), results: [] };
-  await page.route("**/api/v1/races/193", (route) => route.fulfill({ json: race }));
-  await page.goto("/races/193");
-  await expect(page.getByText("Results for this race are not yet available.")).toBeVisible();
-  await page.getByRole("tab", { name: "Pit Stops" }).click();
-  await expect(page.getByText(RESULTS_PENDING)).toBeVisible();
-});
+async function monza(page: Page) {
+  await page.goto("/races/186");
+  await expect(flag(page)).toHaveAccessibleName(HOME);
+}
 
-test("a race from before 2022 still says pit stop times start in 2022", async ({ page }) => {
-  // the saved Brazil race, served as 2021's: a page route fills it from the file and wins over the host guard
-  const race = { ...(await savedBrazil()), season: 2021 };
-  await page.route("**/api/v1/races/193", (route) => route.fulfill({ json: race }));
-  await page.goto("/races/193");
-  await expect(page.locator("a.result-row")).toHaveCount(22);
-  await page.getByRole("tab", { name: "Pit Stops" }).click();
-  await expect(page.getByText(/only available for races from the 2022 season onwards/)).toBeVisible();
-});
+type Event = { type: string; data?: unknown; knowledge_level?: string };
+const words = (text: string): Event[] => text.split(/(?<= )/).map((data) => ({ type: "token", data }));
 
-test("a race from before 2022 with no results says stop times start in 2022, not that they come later", async ({ page }) => {
-  // stop times are only loaded from 2022, so an older race's stops never arrive, results or not
-  const race = { ...(await savedBrazil()), season: 2021, results: [] };
-  await page.route("**/api/v1/races/193", (route) => route.fulfill({ json: race }));
-  await page.goto("/races/193");
-  await expect(page.getByText("Results for this race are not yet available.")).toBeVisible();
-  await page.getByRole("tab", { name: "Pit Stops" }).click();
-  await expect(page.getByText(/only available for races from the 2022 season onwards/)).toBeVisible();
-  await expect(page.getByText(RESULTS_PENDING)).toHaveCount(0);
-});
-
-test.describe("with motion", () => {
-  test.use({ reducedMotion: "no-preference" });
-
-  // the table's entrance animation ran with no rows to animate and logged "GSAP target .pit-row not found"
-  test("a race without stops logs no warnings", async ({ page }) => {
-    const warnings: string[] = [];
-    page.on("console", (msg) => {
-      if (msg.type() === "warning") warnings.push(msg.text());
+/** Answers the chat with these events, and keeps what it was asked. */
+async function chat(page: Page, events: Event[]) {
+  const asked: { message: string; race?: unknown; history: unknown[] }[] = [];
+  await page.route("**/api/v1/chat", (route) => {
+    asked.push(route.request().postDataJSON());
+    if (refused) return route.fulfill({ status: 429, json: { detail: "busy" } });
+    const all = [{ type: "sources", data: [], knowledge_level: "beginner" }, ...events, { type: "done" }];
+    return route.fulfill({
+      contentType: "text/event-stream",
+      body: all.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""),
     });
-    await page.goto("/races/193");
-    await expect(page.locator("a.result-row")).toHaveCount(22);
-    await page.getByRole("tab", { name: "Pit Stops" }).click();
-    await expect(page.getByText("PitWall doesn't have this race's pit stop times.")).toBeVisible();
-    // the rows would fade in over about 300 ms; give any warning from them time to arrive
-    await page.waitForTimeout(800);
-    expect(warnings).toEqual([]);
   });
+  return asked;
+}
+
+async function type(page: Page, question: string) {
+  await page.getByRole("textbox", { name: "Your AI race engineer" }).fill(question);
+  await page.keyboard.press("Enter");
+}
+
+test("a question the page offers is answered from the laps, with no request to the chat", async ({ page }) => {
+  const asked = await chat(page, words("Never."));
+  await monza(page);
+  await page.getByRole("button", { name: "How did Antonelli beat Russell?" }).click();
+  await expect(reply(page)).toContainText("Antonelli went past Russell on lap 50.");
+  await expect(flag(page)).toHaveAccessibleName("The time between Antonelli and Russell, lap by lap");
+  // Escape puts the race's own picture back, and the focus on the questions
+  await page.keyboard.press("Escape");
+  await expect(reply(page)).toHaveCount(0);
+  await expect(flag(page)).toHaveAccessibleName(HOME);
+  await expect(page.getByRole("button", { name: "How did Antonelli beat Russell?" })).toBeFocused();
+  // The same question typed, in its reader's own way
+  await type(page, "how did antonelli beat russell");
+  await expect(reply(page)).toContainText("Antonelli went past Russell on lap 50.");
+  expect(asked).toEqual([]);
+});
+
+test("Next goes round the race's questions, and an empty Ask sends the one on offer", async ({ page }) => {
+  await monza(page);
+  const next = page.getByRole("button", { name: /^Next question/ });
+  await expect(next).toHaveAccessibleName("Next question. Showing 1 of 4");
+  for (const n of [2, 3, 4, 1, 2]) {
+    await next.click();
+    await expect(next).toHaveAccessibleName(`Next question. Showing ${n} of 4`);
+  }
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(reply(page).getByRole("heading")).toHaveText("How did Antonelli win from 19th?");
+});
+
+test("a typed question goes to the chat with this race, and its picture is drawn", async ({ page }) => {
+  const asked = await chat(page, [
+    { type: "picture", data: { kind: "gap", drivers: ["VER", "NOR"], from: 30, to: 53 } },
+    ...words("Verstappen was back in front of Norris by lap 40."),
+  ]);
+  await monza(page);
+  await type(page, "Why did Verstappen finish ahead of Norris?");
+  await expect(reply(page)).toContainText("Verstappen was back in front of Norris by lap 40.");
+  await expect(flag(page)).toHaveAccessibleName("The time between Verstappen and Norris, lap by lap");
+  await expect(flag(page)).toHaveAttribute("aria-valuemin", "30");
+  expect(asked).toHaveLength(1);
+  expect(asked[0]).toMatchObject({
+    message: "Why did Verstappen finish ahead of Norris?",
+    race: { season: 2026, round: 13 },
+    history: [],
+  });
+  // A second one follows on from it
+  await type(page, "And Piastri?");
+  await expect.poll(() => asked.length).toBe(2);
+  expect(asked[1].history).toHaveLength(2);
+});
+
+test("a single lap in the chat's picture is one car's race up to it", async ({ page }) => {
+  await chat(page, [{ type: "picture", data: { kind: "moment", drivers: ["HAM"], at: 3 } }, ...words("On lap 3.")]);
+  await monza(page);
+  await type(page, "When was the red flag?");
+  await expect(flag(page)).toHaveAccessibleName("Hamilton's race, lap by lap");
+  await expect(flag(page)).toHaveAttribute("aria-valuenow", "3");
+});
+
+for (const [what, picture] of [
+  ["a driver who wasn't in the race", { kind: "drive", drivers: ["SEN"], from: 0, to: 53 }],
+  ["a lap past the driver's last", { kind: "gap", drivers: ["ANT", "ALO"], from: 1, to: 53 }],
+  ["a kind the page doesn't know", { kind: "podium", drivers: ["ANT"] }],
+] as const) {
+  test(`a picture naming ${what} leaves the flag as it was`, async ({ page }) => {
+    await chat(page, [{ type: "picture", data: picture }, ...words("Here's the answer.")]);
+    await monza(page);
+    await type(page, "What happened?");
+    await expect(reply(page)).toContainText("Here's the answer.");
+    await expect(flag(page)).toHaveAccessibleName(HOME);
+  });
+}
+
+test("a refused question says so, and Retry asks it again", async ({ page }) => {
+  const asked = await chat(page, words("On lap 48."));
+  refused = true;
+  await monza(page);
+  await type(page, "Who was fastest?");
+  // Next's own route announcer is an alert too, outside the answer
+  await expect(reply(page).getByRole("alert")).toHaveText("I've had too many questions for now. Try again later.");
+  refused = false;
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(reply(page)).toContainText("On lap 48.");
+  await expect(reply(page).getByRole("alert")).toHaveCount(0);
+  expect(asked.map((a) => a.message)).toEqual(["Who was fastest?", "Who was fastest?"]);
 });

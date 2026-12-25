@@ -1,9 +1,8 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
-// A race page opens on a full-screen drawing of its circuit, which folds away to show the page. With the reader's
-// "reduce motion" setting on (this suite's default, playwright.config.ts) it must fold away at once. Before, it
-// stayed over the race name and the top of the results for good, because the reduced-motion step ran while the
-// page was still loading. Brazil 2026 (race 193) from the saved fixture.
+// The race page's flag: it opens on the race's story, worked out from its lap file, and a pointer, a finger or the arrow
+// keys drive the car through the laps, with the lap in words under the headline. This suite runs with "reduce motion"
+// on, so the flag is drawn at once; one block turns motion on for the opening. Monza 2026 (race 186), won from 19th.
 
 let errors: string[] = [];
 test.beforeEach(async ({ context, baseURL, page }) => {
@@ -21,38 +20,95 @@ test.afterEach(() => {
   expect(errors).toEqual([]);
 });
 
-/** Whether a click at the middle of the element's first line would reach it, rather than something drawn over it
- * (the first line: a wrapped inline text's overall box takes in empty space beside its shorter last line). */
-function onTop(el: Locator): Promise<boolean> {
-  return el.evaluate((node) => {
-    const r = node.getClientRects()[0] ?? node.getBoundingClientRect();
-    const hit = document.elementFromPoint(r.left + Math.min(r.width / 2, 40), r.top + r.height / 2);
-    return hit !== null && (hit === node || node.contains(hit));
-  });
+const headline = (page: Page) => page.getByRole("heading", { level: 1 });
+const flag = (page: Page) => page.locator("#flag");
+/** The line under the headline */
+const line = (page: Page) => headline(page).locator("xpath=following-sibling::p[1]");
+
+async function monza(page: Page) {
+  await page.goto("/races/186");
+  await expect(headline(page)).toContainText("Antonelli wins from 19th.");
+  await expect(flag(page)).toHaveAttribute("aria-valuenow", "53");
 }
 
-async function pageShows(page: import("@playwright/test").Page, timeout: number) {
-  await page.goto("/races/193");
-  const title = page.getByRole("heading", { level: 1, name: "Brazilian Grand Prix" });
-  await expect(title).toBeVisible();
-  await expect.poll(() => onTop(title), { timeout, message: "the circuit drawing still covers the race name" }).toBe(true);
-  const circuit = page.getByText("Autódromo José Carlos Pace", { exact: true });
-  await expect.poll(() => onTop(circuit), { timeout }).toBe(true);
-  // the winner's row, once it's scrolled to
-  const winner = page.locator("a.result-row").first();
-  await winner.scrollIntoViewIfNeeded();
-  await expect.poll(() => onTop(winner), { timeout }).toBe(true);
-}
+test("the page opens on the race's story, drawn at once with reduced motion", async ({ page }) => {
+  await monza(page);
+  await expect(line(page)).toHaveText("Past Russell on lap 50, and 3.857 seconds clear at the flag.");
+  await expect(flag(page)).toHaveRole("slider");
+  await expect(flag(page)).toHaveAccessibleName("Antonelli's race, lap by lap");
+  await expect(flag(page)).toHaveAttribute("aria-valuetext", "Lap 53 of 53. Antonelli was 1st.");
+  await expect(flag(page)).not.toHaveClass(/entering|exploring/);
+});
 
-test("with reduced motion the circuit drawing gets out of the way at once", async ({ page }) => {
-  await pageShows(page, 2_000);
+test("a race led on every lap opens on the gap to second", async ({ page }) => {
+  await page.goto("/races/190");
+  await expect(headline(page)).toContainText("Verstappen leads every lap.");
+  await expect(line(page)).toHaveText("All 62 laps from pole, with Leclerc 7.335 seconds back at the flag.");
+  await expect(flag(page)).toHaveAccessibleName("The time between Verstappen and Leclerc, lap by lap");
+});
+
+test("the arrow keys drive the car a lap at a time, and the lap is told in words", async ({ page }) => {
+  await monza(page);
+  await flag(page).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(flag(page)).toHaveAttribute("aria-valuenow", "52");
+  await page.keyboard.press("PageDown");
+  await expect(flag(page)).toHaveAttribute("aria-valuenow", "47");
+  await page.keyboard.press("Home");
+  await expect(flag(page)).toHaveAttribute("aria-valuetext", "Start. Antonelli was 19th.");
+  await expect(line(page)).toHaveText("Antonelli started 19th. Gasly started first.");
+  await page.keyboard.press("End");
+  await expect(flag(page)).toHaveAttribute("aria-valuenow", "53");
+});
+
+test("the car goes where the pointer is", async ({ page }) => {
+  await monza(page);
+  const box = (await flag(page).boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
+  await expect(flag(page)).toHaveClass(/exploring/);
+  // Half-way across the flag is half-way through the race
+  const lap = Number(await flag(page).getAttribute("aria-valuenow"));
+  expect(Math.abs(lap - 26.5)).toBeLessThanOrEqual(1);
+  await expect(line(page)).toContainText("Antonelli");
+  const car = (await flag(page).locator('[data-f="car"]').boundingBox())!;
+  expect(Math.abs(car.x + car.width / 2 - (box.x + box.width / 2))).toBeLessThan(3);
+});
+
+/** A finger on the flag: down, a move and up, as the browser reports them. */
+const swipe = (el: Locator, dx: number, dy: number) =>
+  el.evaluate(
+    (node, [x, y]) => {
+      const b = node.getBoundingClientRect();
+      const from = { x: b.left + b.width * 0.7, y: b.top + b.height / 2 };
+      const send = (type: string, cx: number, cy: number) =>
+        node.dispatchEvent(
+          new PointerEvent(type, { pointerId: 7, pointerType: "touch", isPrimary: true, button: 0, clientX: cx, clientY: cy, bubbles: true }),
+        );
+      send("pointerdown", from.x, from.y);
+      send("pointermove", from.x + x / 2, from.y + y / 2);
+      send("pointermove", from.x + x, from.y + y);
+      send("pointerup", from.x + x, from.y + y);
+    },
+    [dx, dy] as const,
+  );
+
+test("a finger drives the car sideways, and leaves it alone when it scrolls the page", async ({ page }) => {
+  await monza(page);
+  await swipe(flag(page), 2, 60);
+  await expect(flag(page)).toHaveAttribute("aria-valuenow", "53");
+  await swipe(flag(page), -80, 4);
+  await expect(flag(page)).toHaveClass(/exploring/);
+  expect(Number(await flag(page).getAttribute("aria-valuenow"))).toBeLessThan(53);
 });
 
 test.describe("with motion", () => {
   test.use({ reducedMotion: "no-preference" });
 
-  test("the circuit drawing folds away once it's drawn", async ({ page }) => {
-    // 3.5 s to draw, then 0.5 s and 0.6 s to fold away
-    await pageShows(page, 10_000);
+  test("the flag unrolls once, and rests at the finish", async ({ page }) => {
+    await page.goto("/races/186");
+    await expect(flag(page)).toHaveClass(/entering/);
+    await expect(flag(page)).not.toHaveClass(/entering/, { timeout: 5_000 });
+    await expect(flag(page)).toHaveAttribute("aria-valuenow", "53");
   });
 });
