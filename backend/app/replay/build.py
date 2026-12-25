@@ -15,6 +15,7 @@ import re
 import statistics
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from itertools import accumulate
 from typing import Any
 
 SOURCES = "Jolpica (CC BY-NC-SA 4.0), OpenF1 (CC BY-NC-SA 4.0)"
@@ -269,6 +270,84 @@ def _whole_hours(drivers: list[dict[str, Any]]) -> None:
         if stays:
             stay = max(stays, key=lambda s: s["dur"])
             stay["dur"] = round(stay["dur"] + hours * 3600, 3)
+
+
+# A finisher's laps and official time agree to the millisecond, or within this
+_SAME_S = 0.002
+
+
+def _slips(short: float) -> list[float]:
+    """What a finisher's lap times can have lost, when the official race time is `short`
+    seconds longer: penalties come in fives, and the rest is the source's."""
+    if abs(short - 5 * round(short / 5)) <= _SAME_S and short > -_SAME_S:
+        return []
+    fives = range(0, math.ceil(max(short, 0) / 5) + 1)
+    return sorted((round(short - 5 * n, 3) for n in fives), key=abs)
+
+
+def _mend_laps(
+    inp: RaceInput, drivers: dict[str, dict[str, Any]]
+) -> tuple[list[dict[str, Any]], int]:
+    """Put back the odd second the source's lap times lose, so that they add up to the
+    official race time (nine cars at Austin in 2022, none from 2023 on). It goes on the
+    lap that brings the car's places nearest to the source's own, lap by lap; between
+    laps that do as well, on the longest. Returns what was put back, and how many places
+    still differ from the source's."""
+    # Each car's place at the end of each lap, as the source has it
+    given: dict[int, dict[str, int]] = {}
+    for race in inp.laps:
+        for lap in race.get("Laps", []):
+            for t in lap["Timings"]:
+                given.setdefault(int(lap["number"]), {})[t["driverId"]] = int(
+                    t["position"]
+                )
+    clocks = {did: list(accumulate(d["laptimes"])) for did, d in drivers.items()}
+
+    def wrong(did: str, n: int, shift: float) -> int:
+        """How many cars this one is on the wrong side of at the end of lap `n`."""
+        row, mine = given[n], clocks[did][n - 1] + shift
+        behind = ((o, mine - clocks[o][n - 1]) for o in row if o != did)
+        return sum(
+            abs(by) > 0.0005 and (by > 0) != (row[did] > row[o]) for o, by in behind
+        )
+
+    slips = {
+        did: found
+        for did, d in drivers.items()
+        if d["raceTime"] and len(d["laptimes"]) == d["laps"]
+        if (found := _slips(round(d["raceTime"] - sum(d["laptimes"]), 3)))
+    }
+    put: dict[str, tuple[int, float]] = {}
+    for _ in range(5):  # a car's best lap can move when another's times are mended
+        before = dict(put)
+        for did, found in slips.items():
+            if did in put:
+                n, secs = put.pop(did)
+                clocks[did][n - 1 :] = [t - secs for t in clocks[did][n - 1 :]]
+            times = drivers[did]["laptimes"]
+            laps = range(1, len(times) + 1)
+            as_is = [wrong(did, n, 0) for n in laps]
+            best = min(
+                (sum(as_is[: n - 1]) + sum(after[n - 1 :]), i, -times[n - 1], n, secs)
+                for i, secs in enumerate(found)
+                for after in [[wrong(did, n, secs) for n in laps]]
+                for n in laps
+                if times[n - 1] + secs > 0
+            )
+            put[did] = best[3:]
+            n, secs = put[did]
+            clocks[did][n - 1 :] = [t + secs for t in clocks[did][n - 1 :]]
+        if put == before:
+            break
+    for did, (n, secs) in put.items():
+        times = drivers[did]["laptimes"]
+        times[n - 1] = round(times[n - 1] + secs, 3)
+    off = sum(wrong(did, n, 0) > 0 for n, row in given.items() for did in row)
+    mended = [
+        {"code": drivers[did]["code"], "lap": n, "secs": secs}
+        for did, (n, secs) in put.items()
+    ]
+    return mended, off
 
 
 def _lap_at(laptimes: list[float], now: float) -> tuple[int, float] | None:
@@ -624,6 +703,7 @@ def build_replay(inp: RaceInput) -> dict[str, Any]:
     laps = _lap_times(inp, drivers)
     _stops(inp, drivers)
     _whole_hours(list(drivers.values()))
+    mended, off = _mend_laps(inp, drivers)
     _stints(inp, drivers)
     t0, how = lights_out(inp, drivers)
     ordered = sorted(drivers.values(), key=lambda d: d["pos"])
@@ -643,6 +723,10 @@ def build_replay(inp: RaceInput) -> dict[str, Any]:
         "trackDirection": track_direction(circuit_id, track),
         "extraLaps": extra_laps(ordered),
     }
+    if mended:
+        checks["mendedLaps"] = mended
+    if off:
+        checks["placesOff"] = off
     stored = stored_start(inp.results)
     if t0 is not None and stored is not None:
         off = round(stored - t0)

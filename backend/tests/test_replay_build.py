@@ -10,6 +10,7 @@ import sys
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
+from unittest.mock import ANY
 
 import pytest
 
@@ -325,6 +326,35 @@ def test_an_hour_only_some_finishers_miss_is_left_alone() -> None:
         _driver(build_replay(inp), "NOR")["laptimes"]
         == (_driver(before, "NOR")["laptimes"])
     )
+
+
+def _slipped(driver_id: str, lap_number: int, secs: float) -> list[dict[str, Any]]:
+    """The recorded lap times, with `secs` missing from one of them."""
+    laps = copy.deepcopy(_load("jolpica-laps"))
+    lap = next(x for x in laps[0]["Laps"] if int(x["number"]) == lap_number)
+    row = next(t for t in lap["Timings"] if t["driverId"] == driver_id)
+    minutes, rest = row["time"].split(":")
+    row["time"] = str(round(int(minutes) * 60 + float(rest) - secs, 3))
+    return laps
+
+
+def test_the_second_a_lap_time_lost_is_put_back(replay: dict[str, Any]) -> None:
+    # Austin 2022 had nine cars a second or so out, and Vettel's led lap went to another
+    assert not {"mendedLaps", "placesOff"} & set(replay["checks"])
+    built = build_replay(_brazil(laps=_slipped("leclerc", 71, 1.5)))
+    assert built["checks"]["mendedLaps"] == [{"code": "LEC", "lap": ANY, "secs": 1.5}]
+    assert "placesOff" not in built["checks"]
+    lec = _driver(built, "LEC")
+    # His penalty is still told apart from it
+    assert round(lec["raceTime"] - sum(lec["laptimes"]), 3) == 5.0
+    assert built["resultChanges"] == replay["resultChanges"]
+
+
+def test_a_place_the_lap_times_cant_explain_is_counted() -> None:
+    laps = copy.deepcopy(_load("jolpica-laps"))
+    first, second = laps[0]["Laps"][9]["Timings"][:2]
+    first["position"], second["position"] = second["position"], first["position"]
+    assert build_replay(_brazil(laps=laps))["checks"]["placesOff"] == 2
 
 
 # ── The official result ──────────────────────────────────────────────────────
