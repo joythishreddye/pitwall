@@ -430,6 +430,16 @@ def test_two_different_years_leave_the_season_out() -> None:
         "How often has pole won at Barcelona since early 2018?",
         "Who has won the most at Barcelona since at least 2018?",
         "Who has won at Barcelona since way back in 2018?",
+        "Who has won the most at Barcelona since the year 2018?",
+        "Who has won the most at Barcelona since mid-2018?",
+        "Who has won at Barcelona since June 2018?",
+        "How has Barcelona gone since Hamilton's 2018 win?",
+        "Who has won at Barcelona since the first of June, 2018?",
+        # Where the years stop, and the ones left out, are part of the range
+        "Who won the most at Barcelona since 2018 until 2022?",
+        "Who won the most at Barcelona since 2018 and up to the 2022 race?",
+        "Who has won the most at Barcelona since 2018, apart from 2019?",
+        "Who has won at Barcelona since 2018, not counting 2020 and 2021?",
     ],
 )
 def test_since_a_year_is_every_year_from_then_on(guess: dict, question: str) -> None:
@@ -475,6 +485,16 @@ def test_since_a_year_beside_another_year_keeps_that_one(guess: dict) -> None:
     )
 
     assert linked["metadata_filter"] == {"circuit_ref": "catalunya", "season": 2024}
+
+
+def test_a_year_far_from_since_or_past_a_full_stop_is_its_own() -> None:
+    for question in (
+        "I've been a fan since Alonso left. Who won at Barcelona in 2024?",
+        "Since I only started watching a little while ago, who won at Barcelona in "
+        "2024?",
+    ):
+        linked = _linker().link(_intent({"circuit_ref": "catalunya"}), question)
+        assert linked["metadata_filter"]["season"] == 2024, question
 
 
 def test_a_year_before_the_knowledge_base_still_skips_the_filter() -> None:
@@ -795,6 +815,39 @@ def test_history_questions_keep_every_season() -> None:
         out = linker.link(_intent(), question)
         assert "season" not in out["metadata_filter"], question
         assert out["latest_race"] is False, question
+
+
+def test_how_a_race_usually_goes_is_every_running_of_it() -> None:
+    linker = _year_linker()
+    for question in (
+        "How often does the pole-sitter win the Monaco Grand Prix?",
+        "How often is there a safety car at the Monaco GP?",
+        "Does starting first win the Monaco Grand Prix?",
+        "Does pole position matter at the Monaco GP?",
+        "Who usually wins the Monaco Grand Prix?",
+        "How many stops do winners normally make at the Monaco GP?",
+        "Is it hard to overtake at the Monaco Grand Prix?",
+        "How hard is it to pass at the Monaco GP?",
+        "Do the leaders tend to stop once at the Monaco GP?",
+    ):
+        # A season the classifier gave is a guess: the question has no year in it
+        for guess in ({}, {"season": 2024}):
+            out = linker.link(_intent({"circuit_ref": "monaco"} | guess), question)
+            assert out["latest_race"] is False, question
+            assert out["metadata_filter"] == {"circuit_ref": "monaco"}, question
+
+
+def test_what_one_race_did_is_still_the_latest() -> None:
+    linker = _year_linker()
+    for question in (
+        "How hard was it to pass at the Monaco GP?",
+        "How often did Norris stop at the Monaco GP?",
+        "Did pole position matter at the Monaco GP?",
+        "Why did Leclerc not win the Monaco Grand Prix?",
+    ):
+        out = linker.link(_intent(), question)
+        assert out["latest_race"] is True, question
+        assert out["metadata_filter"] == {"circuit_ref": "monaco", "season": 2025}
 
 
 def test_one_races_laps_and_overtakes_are_not_history() -> None:
@@ -1160,6 +1213,23 @@ def test_with_no_year_the_newest_seasons_page() -> None:
         "Who won the teams' title this year?",
     ):
         assert linker.link(_intent(), question)["season_page"] == 2026, question
+
+
+def test_a_title_question_about_nobody_and_no_year_is_the_newest_seasons() -> None:
+    # The classifier doesn't know the date, so its season for these is a guess
+    linker = _year_linker(kb=[*YEAR_KB, {"category": "season", "season": 2023}])
+    for question in (
+        "Who won the championship?",
+        "Who is the champion?",
+        "Which team won the constructors' title?",
+    ):
+        out = linker.link(_intent({"season": 2023}), question)
+        assert out["season_page"] == 2026, question
+    # Told by something that happened in it, the season isn't a guess
+    out = linker.link(
+        _intent({"season": 2023}), "Who won the title the year Las Vegas came back?"
+    )
+    assert out["season_page"] == 2023
 
 
 def test_the_classifiers_season_names_its_page() -> None:
