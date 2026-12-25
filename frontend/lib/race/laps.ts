@@ -203,8 +203,10 @@ export function raceLaps(replay: Replay): RaceLaps {
   const underRed = (s: Stop, i: number, all: Stop[]) =>
     pauses.some((p) => {
       if (p.kind !== "red") return false;
-      const waited = (x: Stop) => (x.dur ?? 0) > RED_STOP_S && x.lap >= p.from - 1 && x.lap < p.to;
-      return waited(s) || (s.lap >= p.from && s.lap < p.to && (s.dur == null || all.slice(0, i).some(waited)));
+      const during = (x: Stop) => x.lap >= p.from && x.lap < p.to;
+      const waited = (x: Stop) =>
+        (during(x) && (x.dur ?? 0) > LONG_STOP_S) || ((x.dur ?? 0) > RED_STOP_S && x.lap >= p.from - 1 && x.lap < p.to);
+      return waited(s) || (during(s) && (s.dur == null || all.slice(0, i).some(waited)));
     });
   /** When the winner on the road finished: a car whose last lap ended before that never took the flag */
   const flag = Math.min(...replay.drivers.filter((d) => d.laptimes.length >= n).map((d) => d.laptimes.reduce((a, b) => a + b, 0)));

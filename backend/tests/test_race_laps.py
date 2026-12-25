@@ -277,7 +277,7 @@ def test_a_stop_without_new_tyres_has_none_after() -> None:
     assert digest(_race([car])).drivers[0].stops == [
         Stop(
             lap=5,
-            before="M",
+            before=None,
             after=None,
             red_flag=False,
             same_tyres=False,
@@ -528,15 +528,45 @@ def test_a_long_repair_on_the_same_tyres_is_a_pit_stop() -> None:
 
 
 def test_stops_and_sets_out_of_step_are_matched_by_lap() -> None:
-    # Singapore 2026: tyres changed on the grid gave Lindblad one more set than his
-    # stops call for, and the tyre feed missed his last stop
+    # Bahrain's race in Malaysia 2026: tyres changed on the grid gave Lindblad one more
+    # set than his stops call for, and the tyre feed missed his last stop
     stops = _driver(load_race_laps(2026, 16), "LIN").stops
 
     assert [(s.lap, s.before, s.after) for s in stops] == [
         (9, "H", "H"),
         (28, "H", "S"),
-        (43, "S", None),
+        (43, None, None),
     ]
+
+
+def test_a_set_that_lasted_one_lap_is_what_the_car_came_in_on() -> None:
+    # In on lap 2 on the intermediates it had fitted a lap before
+    stops = _driver(load_race_laps(2026, 16), "BOR").stops
+    assert (stops[0].lap, stops[0].before, stops[0].after) == (2, "I", "S")
+    assert not stops[0].same_tyres
+    # The source counted this race's sets from the lap of the stop: one change, lap 4
+    stops = _driver(load_race_laps(2025, 1), "BEA").stops
+    assert [(s.lap, s.before, s.after) for s in stops if s.after == "M"] == [
+        (4, "I", "M")
+    ]
+
+
+def test_tyres_changed_under_a_red_flag_are_a_change_of_tyres() -> None:
+    # Lindblad, Monaco 2026: twice through the pit lane, then new tyres in the stoppage
+    race = load_race_laps(2026, 6)
+    told = _line(race_facts(race, "How was Lindblad's race?"), "Arvid Lindblad's race")
+
+    assert "mediums to softs. " in told
+    assert "No pit stop." in told
+    assert "No change of tyres" not in told
+    assert _line(race_facts(race), "- Lindblad").endswith("; no pit stop")
+
+
+def test_a_wait_of_a_few_minutes_on_a_red_flags_laps_is_its_own() -> None:
+    car = _car("AAA", 1, [90.0] * 12, stops=[{"lap": 6, "dur": 240.0}])
+    race = digest(_race([car], [_rc("red", 5), _rc("resume", 7)]))
+
+    assert [s.red_flag for s in race.drivers[0].stops] == [True]
 
 
 @pytest.mark.parametrize("path", STORED, ids=_which)
@@ -556,7 +586,9 @@ def test_a_stop_is_a_red_flags_only_when_the_race_was_stopped(path: Path) -> Non
         for s in d.stops:
             near = any(a - 5 <= s.lap <= b for a, b in race.red_flag)
             during = any(a <= s.lap <= b for a, b in race.red_flag)
-            assert near if s.red_flag else not during
+            # A quick stop on the flag's lap, before the car's wait, is a pit stop
+            waits = any(x.red_flag for x in d.stops if x.lap >= s.lap)
+            assert near if s.red_flag else waits or not during
 
 
 def test_two_named_drivers_are_compared() -> None:

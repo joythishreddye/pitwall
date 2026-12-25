@@ -243,8 +243,9 @@ def _stops(d: DriverLaps) -> str:
 
 
 def _kept(d: DriverLaps) -> bool:
-    """Whether a driver came through the pit lane and kept the tyres."""
-    return any(_passed(s) and not s.red_flag for s in d.stops)
+    """Whether a driver came through the pit lane, and never on to other tyres: not
+    under a red flag either (Lindblad, Monaco 2026)."""
+    return bool(d.stops) and all(s.same_tyres for s in d.stops)
 
 
 def _place(d: DriverLaps, lap: int) -> str:
