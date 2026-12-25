@@ -268,7 +268,8 @@ function checker(replay: Replay) {
     const k = stints.length === stops.length + 1 ? i + 1 : stints.findIndex((x) => x[0] === lap);
     if (k < 1) return false;
     const [a, b] = [stints[k - 1], stints[k]];
-    return a[2] === b[2] && b[3] > 0 && Math.abs(b[3] - a[3] - (a[1] - a[0] + 1)) <= 1;
+    const outBy = b[3] - a[3] - (a[1] - a[0] + 1);
+    return a[2] === b[2] && b[3] > 0 && (stops[i].dur ?? 0) <= 60 && (outBy === 0 || (outBy === 1 && a[0] === 1));
   };
   const forGood = (who: string, lap: number) => {
     for (let l = lap; l <= n; l++) if (f.leader(l) !== who) return false;

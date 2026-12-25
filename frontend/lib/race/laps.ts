@@ -73,9 +73,10 @@ export interface Car {
   gaps: (number | null)[];
   /** Seconds from lights out to the end of each lap; index 0 is 0 */
   clock: number[];
-  /** Stops for tyres (a stop under a red flag isn't one): the lap it came in, and the tyres before and after */
+  /** Stops for tyres or a long repair (a stop under a red flag isn't one): the lap it came in, and the tyres before and
+   *  after. `to` is null when they weren't changed, or nobody knows what they were */
   stops: { lap: number; from: Compound | null; to: Compound | null }[];
-  /** Laps it went through the pit lane and out on the same tyres: a penalty, or the whole field led that way */
+  /** Laps it went through the pit lane and soon out on the same tyres: a penalty, a quick repair, or the whole field led that way */
   passes: number[];
 }
 
@@ -104,6 +105,9 @@ export interface RaceLaps {
 
 /** A stop around a red flag longer than this was the stoppage itself */
 const RED_STOP_S = 300;
+
+/** Longer than any pass through a pit lane or change of tyres: a repair, a stop even on the tyres the car came in on */
+const LONG_STOP_S = 60;
 
 /** With no race control to say so, a lap this long for the middle of the field was a stoppage: no safety car lap is */
 const STOOD_STILL_S = 600;
@@ -181,13 +185,13 @@ function tyresFrom(replay: Replay): 0 | 1 {
 }
 
 /**
- * Whether a stint went on with the last one's tyres: the same compound, as old as they were by then. The source counts
- * some a lap out, so a set two laps old or more may differ by one.
+ * Whether a stint went on with the last one's tyres: the same compound, as old as they were by then. A race's first set
+ * may be a lap older, the formation lap's; any other difference is another used set (Antonelli, Zandvoort 2025, lap 53).
  */
 function sameSet(old: Stint | undefined, next: Stint | undefined): boolean {
   if (!old || !next || old[2] !== next[2]) return false;
   const outBy = next[3] - (old[3] + old[1] - old[0] + 1);
-  return (outBy === 0 && next[3] > 0) || (Math.abs(outBy) === 1 && next[3] >= 2);
+  return (outBy === 0 && next[3] > 0) || (outBy === 1 && old[0] === 1 && next[3] >= 2);
 }
 
 export function raceLaps(replay: Replay): RaceLaps {
@@ -220,6 +224,7 @@ export function raceLaps(replay: Replay): RaceLaps {
       .filter((s, i, all) => !underRed(s, i, all))
       .map((s) => ({
         lap: s.lap,
+        long: (s.dur ?? 0) > LONG_STOP_S,
         // The last one to end there: a set can be listed twice for one lap
         old: d.stints.findLast((x) => x[1] === s.lap - 1 + fresh),
         next: d.stints.find((x) => x[0] === s.lap + fresh),
@@ -240,9 +245,9 @@ export function raceLaps(replay: Replay): RaceLaps {
       gaps: [null],
       clock,
       stops: visits
-        .filter((v) => !sameSet(v.old, v.next))
-        .map((v) => ({ lap: v.lap, from: v.old?.[2] ?? null, to: v.next?.[2] ?? null })),
-      passes: visits.filter((v) => sameSet(v.old, v.next)).map((v) => v.lap),
+        .filter((v) => v.long || !sameSet(v.old, v.next))
+        .map((v) => ({ lap: v.lap, from: v.old?.[2] ?? null, to: sameSet(v.old, v.next) ? null : (v.next?.[2] ?? null) })),
+      passes: visits.filter((v) => !v.long && sameSet(v.old, v.next)).map((v) => v.lap),
     };
   });
   // Places on the grid run from 1 with no holes, so a line never starts off the picture

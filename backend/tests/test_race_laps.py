@@ -249,10 +249,19 @@ def test_caution_periods_that_touch_are_one() -> None:
 def test_stops_say_the_tyres_before_and_after() -> None:
     race = digest(_red_flag_race())
     assert _driver(race, "AAA").stops == [
-        Stop(lap=3, before="M", after="H", red_flag=True, same_tyres=False)
+        Stop(
+            lap=3, before="M", after="H", red_flag=True, same_tyres=False, minutes=None
+        )
     ]
     assert _driver(race, "CCC").stops == [
-        Stop(lap=3, before=None, after=None, red_flag=True, same_tyres=False)
+        Stop(
+            lap=3,
+            before=None,
+            after=None,
+            red_flag=True,
+            same_tyres=False,
+            minutes=None,
+        )
     ]
 
 
@@ -266,8 +275,22 @@ def test_a_stop_without_new_tyres_has_none_after() -> None:
         stints=[[1, 12, "M", 0], [13, 20, "U", 0]],
     )
     assert digest(_race([car])).drivers[0].stops == [
-        Stop(lap=5, before="M", after=None, red_flag=False, same_tyres=False),
-        Stop(lap=12, before="M", after=None, red_flag=False, same_tyres=False),
+        Stop(
+            lap=5,
+            before="M",
+            after=None,
+            red_flag=False,
+            same_tyres=False,
+            minutes=None,
+        ),
+        Stop(
+            lap=12,
+            before="M",
+            after=None,
+            red_flag=False,
+            same_tyres=False,
+            minutes=None,
+        ),
     ]
 
 
@@ -484,6 +507,7 @@ def test_a_pass_through_the_pit_lane_on_the_same_tyres_is_no_pit_stop() -> None:
         ([1, 20, "M", 0], [21, 50, "M", 20], True),
         ([1, 2, "I", 0], [3, 40, "I", 3], True),  # the formation lap counted
         ([1, 20, "M", 0], [21, 50, "M", 0], False),  # a new set
+        ([52, 53, "S", 0], [54, 72, "S", 3], False),  # a used set, a lap out
         ([1, 20, "M", 0], [21, 50, "M", 3], False),  # used, but another set
         ([1, 20, "M", 0], [21, 50, "H", 20], False),
         ([1, 1, "S", 0], [2, 30, "S", 0], False),  # changed after one lap
@@ -492,6 +516,36 @@ def test_a_pass_through_the_pit_lane_on_the_same_tyres_is_no_pit_stop() -> None:
 )
 def test_the_same_set_of_tyres(old: list | None, new: list, same: bool) -> None:
     assert _same_set(old, new) is same
+
+
+def test_a_long_repair_on_the_same_tyres_is_a_pit_stop() -> None:
+    # Alonso sat in the pits for 16 minutes in Australia 2026, with no red flag
+    race = load_race_laps(2026, 1)
+
+    told = _line(race_facts(race, "What happened to Alonso?"), "Fernando Alonso's race")
+    assert "Pit stop on lap 13, on the same tyres, 16 minutes in the pit lane:" in told
+    assert "lap 13 (on the same tyres)" in _line(race_facts(race), "- Alonso")
+
+
+def test_stops_and_sets_out_of_step_are_matched_by_lap() -> None:
+    # Singapore 2026: tyres changed on the grid gave Lindblad one more set than his
+    # stops call for, and the tyre feed missed his last stop
+    stops = _driver(load_race_laps(2026, 16), "LIN").stops
+
+    assert [(s.lap, s.before, s.after) for s in stops] == [
+        (9, "H", "H"),
+        (28, "H", "S"),
+        (43, "S", None),
+    ]
+
+
+@pytest.mark.parametrize("path", STORED, ids=_which)
+def test_the_stored_facts_are_what_the_replay_file_gives_now(path: Path) -> None:
+    season, rnd = path.parent.name, int(path.stem)
+    replays = Path(__file__).parents[2] / "frontend" / "public" / "replays"
+    replay = json.loads((replays / season / f"{rnd:02}.json").read_text())
+
+    assert load_race_laps(int(season), rnd) == digest(replay)
 
 
 @pytest.mark.parametrize("path", STORED, ids=_which)

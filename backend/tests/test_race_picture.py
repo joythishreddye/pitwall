@@ -35,7 +35,16 @@ def _driver(code: str, finish: int, laps: int) -> DriverLaps:
         added=None,
         place=[finish] * laps,
         gap=[0.0] * laps,
-        stops=[Stop(lap=28, before="M", after="H", red_flag=False, same_tyres=False)]
+        stops=[
+            Stop(
+                lap=28,
+                before="M",
+                after="H",
+                red_flag=False,
+                same_tyres=False,
+                minutes=None,
+            )
+        ]
         if laps > 28
         else [],
     )
@@ -318,3 +327,16 @@ def test_a_prompt_without_lap_facts_is_unchanged() -> None:
         "\n\nN\n\n<context>\n[Source: races/x.md]\nReport\n</context>"
     )
     assert "race_facts" not in with_none[0].content
+
+
+def test_a_race_with_no_stop_data_says_nothing_of_stops() -> None:
+    known = race_list(RACE)
+    unknown = race_list(
+        RACE.model_copy(
+            update={
+                "drivers": [d.model_copy(update={"stops": []}) for d in RACE.drivers]
+            }
+        )
+    )
+    assert "stops on laps 28" in known
+    assert "stops on laps" not in unknown

@@ -65,7 +65,7 @@ def _and(parts: list[str]) -> str:
     return " and ".join([", ".join(parts[:-1]), parts[-1]] if parts[1:] else parts)
 
 
-def _stops_known(race: RaceLaps) -> bool:
+def stops_known(race: RaceLaps) -> bool:
     """Whether the race's stops are known: nobody's means the source has none."""
     return any(d.stops for d in race.drivers)
 
@@ -94,9 +94,9 @@ def leaders_line(race: RaceLaps) -> str:
         elif stop := next(
             (s for s in old.stops if s.lap in (run.first - 1, run.first)), None
         ):
-            did = "went through the pit lane" if stop.same_tyres else "stopped"
+            did = "went through the pit lane" if _passed(stop) else "stopped"
             how = f"took the lead on lap {run.first}, when {old.last} {did},"
-        elif _stops_known(race):
+        elif stops_known(race):
             how = f"went past {old.last} into the lead on lap {run.first}"
         else:
             how = f"took the lead from {old.last} on lap {run.first}"
@@ -214,6 +214,8 @@ def _result(race: RaceLaps, d: DriverLaps) -> str:
 
 
 def _tyres(s: Stop) -> str:
+    if s.same_tyres:
+        return "on the same tyres"
     new = _TYRES.get(s.after or "", "")
     old = _TYRES.get(s.before or "", "")
     if not new:
@@ -221,10 +223,15 @@ def _tyres(s: Stop) -> str:
     return f"new {new}" if old in ("", new) else f"{old} to {new}"
 
 
+def _passed(s: Stop) -> bool:
+    """Whether a car was soon out again on the tyres it came in on. The data doesn't say
+    if that was a penalty, a quick repair or the whole field led through."""
+    return s.same_tyres and s.minutes is None
+
+
 def pit_stops(d: DriverLaps) -> list[Stop]:
-    """The stops made while the race ran, without the ones that kept the tyres: the data
-    doesn't say if that was a repair, a penalty or the field led through."""
-    return [s for s in d.stops if not s.red_flag and not s.same_tyres]
+    """The stops made while the race ran: tyres changed, or a long time in the pits."""
+    return [s for s in d.stops if not s.red_flag and not _passed(s)]
 
 
 def _stops(d: DriverLaps) -> str:
@@ -237,7 +244,7 @@ def _stops(d: DriverLaps) -> str:
 
 def _kept(d: DriverLaps) -> bool:
     """Whether a driver came through the pit lane and kept the tyres."""
-    return any(s.same_tyres and not s.red_flag for s in d.stops)
+    return any(_passed(s) and not s.red_flag for s in d.stops)
 
 
 def _place(d: DriverLaps, lap: int) -> str:
@@ -260,15 +267,17 @@ def _told(race: RaceLaps, d: DriverLaps, step: int, jump: int) -> str:
                     f"which isn't a pit stop: {tyres}."
                 )
             continue
-        if s.same_tyres:
+        if _passed(s):
             out.append(f"Went through the pit lane on lap {s.lap} on the same tyres.")
             continue
         text = f"Pit stop on lap {s.lap}{f', {tyres}' if tyres else ''}"
+        if s.minutes:
+            text += f", {s.minutes} minute{'s' * (s.minutes != 1)} in the pit lane"
         before, after = _place(d, s.lap - 1), _place(d, s.lap + 1)
         if before and after:
             text += f": {before} on lap {s.lap - 1}, {after} on lap {s.lap + 1}"
         out.append(text + ".")
-    if not pit_stops(d) and _stops_known(race):
+    if not pit_stops(d) and stops_known(race):
         out.append("No change of tyres." if _kept(d) else "No pit stop.")
 
     last = len(d.place)
@@ -368,7 +377,7 @@ def race_facts(race: RaceLaps, question: str = "", max_chars: int = MAX_CHARS) -
     pair = _pair(race, *told) if len(told) == 2 else ""
     others = [
         f"- {d.last} {_start(d)}, {_result(race, d)}"
-        + (f"; {_stops(d)}" if _stops_known(race) else "")
+        + (f"; {_stops(d)}" if stops_known(race) else "")
         if d.place
         else f"- {d.last} {_result(race, d)}"
         for d in race.drivers

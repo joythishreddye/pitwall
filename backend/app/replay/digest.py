@@ -35,6 +35,9 @@ class Stop(_Frozen):
     # Out again on the tyres it came in on: a penalty, or the whole field led through
     # the pit lane (Azerbaijan 2026, lap 36)
     same_tyres: bool
+    # Whole minutes in the pit lane, when that was over a minute and no red flag's wait:
+    # a repair (Alonso, Australia 2026, 16 minutes on the tyres he came in on)
+    minutes: int | None
 
 
 class DriverLaps(_Frozen):
@@ -116,6 +119,9 @@ def _leaders(orders: list[list[str]]) -> list[Leader]:
 # A stop this long was spent waiting out a red flag, not changing tyres
 _RED_FLAG_STOP_S = 300
 
+# Longer than any pass through a pit lane or change of tyres: a repair
+_LONG_STOP_S = 60
+
 # How far down a car may be and still be told as waiting out the race's red flag
 _LAPS_DOWN = 5
 
@@ -182,14 +188,22 @@ def _tyre(stint: list[Any] | None) -> str | None:
     return stint[2] if stint and stint[2] in "SMHIW" else None
 
 
-def _same_set(old: list[Any] | None, new: list[Any] | None) -> bool:
+def _same_set(
+    old: list[Any] | None, new: list[Any] | None, red_flag: bool = False
+) -> bool:
     """Whether a stint went on with the last one's tyres: the same compound, as old as
-    they were by then. The source counts some a lap out, so a set two laps old or more
-    may differ by one."""
+    they were by then. A race's first set may be a lap older, the formation lap's; any
+    other lap's difference is another used set (Antonelli, Zandvoort 2025, lap 53).
+    Around a red flag the source's laps slip by one, so there it takes more to call a
+    set a new one."""
     if not old or not new or old[2] != new[2]:
         return False
     out_by = new[3] - (old[3] + old[1] - old[0] + 1)
-    return (out_by == 0 and new[3] > 0) or (abs(out_by) == 1 and new[3] >= 2)
+    if red_flag or old[0] == 1:
+        return (out_by == 0 and new[3] > 0) or (
+            out_by in ((-1, 1) if red_flag else (1,)) and new[3] >= 2
+        )
+    return out_by == 0 and new[3] > 0
 
 
 def _stops(driver: dict[str, Any], reds: list[tuple[int, int]]) -> list[Stop]:
@@ -199,7 +213,12 @@ def _stops(driver: dict[str, Any], reds: list[tuple[int, int]]) -> list[Stop]:
     lap before the wait is a pit stop, and so is a long repair in a race that ran on."""
     stints = driver["stints"]
     stops = driver["stops"]
-    paired = len(stints) == len(stops) + 1
+    # As many sets as stops call for, each ending where its stop is. A set that ends
+    # nowhere near one (tyres changed on the grid) would shift every pair after it
+    paired = len(stints) == len(stops) + 1 and all(
+        abs(stop["lap"] - stint[1]) <= 1
+        for stop, stint in zip(stops, stints, strict=False)
+    )
     out = []
     waited: set[tuple[int, int]] = set()  # the red flags this car has waited out
     for i, stop in enumerate(stops):
@@ -228,7 +247,10 @@ def _stops(driver: dict[str, Any], reds: list[tuple[int, int]]) -> list[Stop]:
                 before=_tyre(old),
                 after=_tyre(new) if new is not old else None,
                 red_flag=bool(red),
-                same_tyres=new is not old and _same_set(old, new),
+                same_tyres=new is not old and _same_set(old, new, bool(red)),
+                minutes=round(stop["dur"] / 60)
+                if not red and (stop["dur"] or 0) > _LONG_STOP_S
+                else None,
             )
         )
     return out
