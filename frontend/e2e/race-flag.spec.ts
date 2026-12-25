@@ -49,6 +49,45 @@ test("a race led on every lap opens on the gap to second", async ({ page }) => {
   await expect(flag(page)).toHaveAccessibleName("The time between Verstappen and Leclerc, lap by lap");
 });
 
+// Singapore's split is too thin for names on a phone, and Abu Dhabi's has room for them at every width
+for (const { race, id, names } of [
+  { race: "Singapore", id: 190, names: ["Verstappen", "Leclerc"] },
+  { race: "Abu Dhabi", id: 1388, names: ["Verstappen", "Piastri"] },
+]) {
+  test(`both cars on ${race}'s split flag are named, clear of everything on it`, async ({ page }) => {
+    // The saved races-1388.json is from before the race: this is the race once it was run
+    const run = path.join(test.info().project.testDir, "fixtures/api/races-1388-run.json");
+    await page.route("**/api/v1/races/1388", (route) => route.fulfill({ path: run }));
+    const own = page.viewportSize()!;
+    for (const size of [own, { ...own, height: 664 }, { ...own, height: 1024 }, ...(own.width < 760 ? [{ width: 360, height: 780 }] : [])]) {
+      await page.setViewportSize(size);
+      await page.goto(`/races/${id}`);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      const at = `${size.width}x${size.height}`;
+      for (const [i, name] of names.entries()) {
+        const part = flag(page).locator(`[data-f=name-${"ab"[i]}]`);
+        await expect(part, at).toHaveText(name);
+        await expect(part, at).toBeVisible();
+      }
+      const meets = await flag(page).evaluate((star) => {
+        const shown = [...star.querySelectorAll<HTMLElement>("[data-f]:not(canvas):not([hidden]), [data-f=left] > *, [data-f=right] > *")]
+          .filter((el) => !["left", "right"].includes(el.dataset.f ?? "") && el.getClientRects().length > 0)
+          .map((el) => ({ what: el.dataset.f ?? "", box: el.getBoundingClientRect() }));
+        const own = star.getBoundingClientRect();
+        return shown
+          .filter((el) => el.what === "name-a" || el.what === "name-b")
+          .flatMap((name) => [
+            ...shown
+              .filter(({ what, box }) => what !== name.what && box.left < name.box.right && box.right > name.box.left && box.top < name.box.bottom && box.bottom > name.box.top)
+              .map(({ what }) => `${name.what} meets ${what}`),
+            ...(name.box.left < own.left || name.box.right > own.right || name.box.bottom > own.bottom ? [`${name.what} leaves the flag`] : []),
+          ]);
+      });
+      expect(meets, at).toEqual([]);
+    }
+  });
+}
+
 test("the arrow keys drive the car a lap at a time, and the lap is told in words", async ({ page }) => {
   await monza(page);
   await flag(page).focus();
