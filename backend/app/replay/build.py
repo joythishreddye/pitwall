@@ -239,7 +239,8 @@ def _whole_hours(drivers: list[dict[str, Any]]) -> None:
     Suzuka in 2022 the field waited two hours on lap 3, stored as 9:13. The official
     race time has them, so every finisher's laps add up to whole hours less than it.
     They go on each car's lap at that moment and on its stay in the pits, and only when
-    the lap times still show one stoppage, so it's sure which lap lost them.
+    the race shows no other stoppage: a second slow lap, or a second lap with nearly
+    every car in the pits.
     """
     short = [
         d["raceTime"] - sum(d["laptimes"])
@@ -259,6 +260,12 @@ def _whole_hours(drivers: list[dict[str, Any]]) -> None:
             stopped.append(now)
     if len(stopped) != 1:
         return
+    lap = winner.index(max(winner)) + 1
+    ran = [d for d in drivers if len(d["laptimes"]) > lap]
+    for n in range(1, len(winner) + 1):
+        stops = sum(any(s["lap"] == n for s in d["stops"]) for d in ran)
+        if abs(n - lap) > 1 and stops >= _NEARLY_ALL * len(ran):
+            return
     for d in drivers:
         at = _lap_at(d["laptimes"], stopped[0])
         if at is None:

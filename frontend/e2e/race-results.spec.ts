@@ -200,6 +200,24 @@ test("a start behind an empty grid place is told by the grid, beside its own car
   await besideItsCar(pits.code);
 });
 
+test("a car that started from the pit lane and went out on lap 1 is only out after that", async ({ page }) => {
+  const saved = JSON.parse(await readFile(path.join(test.info().project.testDir, "../public/replays/2026/13.json"), "utf8"));
+  const [last] = saved.drivers.slice(-1);
+  const gone = { ...last, grid: 0, laps: 0, laptimes: [], stops: [], stints: [], status: "Retired" };
+  await page.route("**/replays/2026/13.json", (route) => route.fulfill({ json: { ...saved, drivers: [...saved.drivers.slice(0, -1), gone] } }));
+  await page.goto("/races/186");
+  await expect(rows(page)).toHaveCount(22);
+  const lines = page.getByRole("slider", { name: "All the cars, lap by lap" });
+  await lines.scrollIntoViewIfNeeded();
+  await lines.focus();
+  await page.keyboard.press("Home");
+  for (let i = 1; i < 22; i++) await page.keyboard.press("ArrowDown");
+  await expect(lines).toHaveAttribute("aria-valuetext", new RegExp(`${last.last} in the pit lane\\.$`));
+  await page.keyboard.press("PageUp");
+  await expect(lines).toHaveAttribute("aria-valuetext", new RegExp(`${last.last} out\\.$`));
+  await expect(page.locator("[data-f=tag]")).toHaveText(new RegExp(`^${last.last}\\s*Out$`));
+});
+
 // Where the list changes shape, and the widths between the three projects' own
 for (const width of [761, 820, 900, 901, 1121, 1280]) {
   test(`every name, team and number fits at ${width} px`, async ({ page }) => {

@@ -433,7 +433,7 @@ export class Field {
     this.field.setAttribute("aria-valuenow", String(at));
     this.field.setAttribute(
       "aria-valuetext",
-      `${lap < 1 ? "Start" : `Lap ${at}`}. ${front.map((r) => r.car.last).join(", ")} in front.${car ? ` ${car.last} ${start === null ? "in the pit lane" : ordinal(start)}.` : ""}`,
+      `${lap < 1 ? "Start" : `Lap ${at}`}. ${front.map((r) => r.car.last).join(", ")} in front.${car ? ` ${car.last} ${start !== null ? ordinal(start) : lap < 1 ? "in the pit lane" : "out"}.` : ""}`,
     );
     if (quiet || !car) return;
     const out = car.out && lap >= car.laps;
@@ -449,7 +449,8 @@ export class Field {
           : (red ?? (gap !== null && gap > 0 ? `+${gap.toFixed(1)} s` : n === race.laps && car.finish === 1 ? "Winner" : "Leading"));
     const [name, place, more] = tag.children;
     name.textContent = car.last;
-    place.textContent = start === null ? "Pit lane" : ordinal(start);
+    // Out on its first lap, a car that started there is only out
+    place.textContent = start !== null ? ordinal(start) : lap < 1 ? "Pit lane" : "";
     more.textContent = amount;
     const x = this.x(Math.min(lap, car.laps));
     const y = this.rowY(through(places, Math.min(lap, car.laps)));

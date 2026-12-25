@@ -317,6 +317,20 @@ def test_hours_no_single_lap_can_have_lost_are_left_alone(laps: tuple) -> None:
     assert problem not in replay_problems(before)
 
 
+def test_hours_are_left_alone_when_the_field_was_in_the_pits_twice() -> None:
+    # A lap that lost its hour can look like any other: the field's stops still show it
+    inp = _stopped_race(17, hours=1)
+    inp.pitstops = copy.deepcopy(_load("jolpica-pitstops"))
+    for r in inp.results["Results"]:
+        stop = {"driverId": r["Driver"]["driverId"], "lap": "40", "duration": "50.1"}
+        inp.pitstops[0]["PitStops"].append(stop)
+    before = build_replay(_stopped_race(17))
+    assert (
+        _driver(build_replay(inp), "NOR")["laptimes"]
+        == (_driver(before, "NOR")["laptimes"])
+    )
+
+
 def test_an_hour_only_some_finishers_miss_is_left_alone() -> None:
     inp = _stopped_race(17, hours=1)
     first = inp.results["Results"][0]

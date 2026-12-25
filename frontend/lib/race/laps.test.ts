@@ -320,6 +320,12 @@ describe("the 2026 files", () => {
     expect(race.pauses).toMatchObject([{ kind: "red", inferred: 2, from: 1, to: 3 }]);
   });
 
+  it("tells one stoppage once when the line split most cars' wait in two", () => {
+    const whole = [..."ABCD"].map((code, i) => car(code, i + 1, [90 + i, 1900, 120, 90]));
+    const split = [..."EFGHIJ"].map((code, i) => car(code, i + 5, [95 + i, 900, 1120, 92]));
+    expect(raceLaps(replay(4, [...whole, ...split])).pauses.map((p) => p.inferred)).toEqual([2]);
+  });
+
   it("tells two stoppages apart when one car's lap touches both", () => {
     const others = [..."BCDEFGHIJ"].map((code, i) => car(code, i + 2, [91 + i, 699, 800, 90, 90]));
     const race = raceLaps(replay(5, [car("A", 1, [90, 710, 400, 400, 90]), ...others]));

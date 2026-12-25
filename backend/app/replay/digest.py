@@ -209,8 +209,9 @@ def _stood_still(drivers: list[dict[str, Any]], laps: int) -> list[tuple[int, in
             continue
         running = [lap for r in runs for lap in r if lap[2] <= now < lap[3]]
         waiting = {(car, n) for car, n, a, b in running if b - a > _STOOD_STILL_S}
-        # Mostly the same laps make it the same stoppage, seen from another car
-        seen = 2 * len(waiting & told) > len(waiting)
+        # Laps told of already make it the same stoppage, seen from another car: one
+        # car's lap can touch two of them
+        seen = len(waiting & told) > (1 - _NEARLY_ALL) * len(waiting)
         if len(waiting) >= _NEARLY_ALL * len(running) and not seen:
             told |= waiting
             lead = max(n for _, n in waiting)
