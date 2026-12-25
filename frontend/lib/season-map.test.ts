@@ -17,6 +17,7 @@ import {
   labelTop,
   laptopLayout,
   lastExchange,
+  lensCeiling,
   lensColor,
   lensMargin,
   lineWeights,
@@ -476,8 +477,8 @@ describe("labelTop and lensMargin", () => {
   };
   const EDGE = 8;
   /** How far the label's furthest corner is past the lens's edge; under 0 when it's inside. */
-  const past = (r: number, off = 0) => {
-    const top = labelTop(label, r, off);
+  const past = (r: number, off = 0, under = 0) => {
+    const top = labelTop(label, r, off, under);
     return Math.max(
       ...label.lines.flatMap((l) => [l.top, l.bottom].map((y) => Math.hypot(l.half + off, top + y) - r)),
     );
@@ -527,6 +528,40 @@ describe("labelTop and lensMargin", () => {
     for (let y = 100; y <= 300; y += 5) {
       const x = at(1, y);
       expect(x, `at ${y}`).toBeGreaterThanOrEqual(margins[nearestIndex(cells, x, y)]);
+    }
+  });
+
+  it("stays with the track when the lens sits under it, and inside the lens by the window's side too", () => {
+    // As far under as the top bar's words ever keep a lens
+    for (const under of [10, 35]) {
+      for (const r of [84, 128, 150]) {
+        expect(labelTop(label, r, 0, under)).toBeCloseTo(labelTop(label, r) - under, 5);
+        const margin = lensMargin(label, r, EDGE);
+        for (const x of [margin, margin + 10, margin + 30, margin + 80]) {
+          const off = Math.max(0, 73 + EDGE - x);
+          expect(past(r, off, under), `radius ${r}, ${x}px from the side, ${under}px under`).toBeLessThan(0.01);
+        }
+      }
+    }
+  });
+
+  it("keeps the lens's ring off the top bar's words, with no limit away from them", () => {
+    // The wordmark's box ends at 155 and the links' starts at 1083, both 57px down
+    const bar = { logo: 155, links: 1083, foot: 57 };
+    const reach = 126;
+    const at = (x: number) => lensCeiling(bar, x, reach);
+    expect(at(620)).toBe(-Infinity);
+    // Right under them, its ring touches their foot
+    expect(at(90)).toBe(57 + reach);
+    expect(at(1240)).toBe(57 + reach);
+    // The top row's highest track: as high as the lens goes
+    const drawn = (x: number) => Math.max(166, at(x));
+    for (let x = 0; x <= 1440; x += 3) {
+      // How far the lens's middle is from each box, which runs to the window's side
+      const gap = (aside: number) => Math.hypot(Math.max(0, aside), drawn(x) - bar.foot);
+      expect(Math.min(gap(x - bar.logo), gap(bar.links - x)), `at ${x}`).toBeGreaterThanOrEqual(reach - 1e-9);
+      // Going along the top row, it slides round their corners: no step
+      expect(Math.abs(drawn(x + 1) - drawn(x)), `a step at ${x}`).toBeLessThan(2);
     }
   });
 

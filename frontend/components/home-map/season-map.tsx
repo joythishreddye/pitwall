@@ -6,6 +6,7 @@ import { ASK_BOX_ID, countdownBoxes, gridWords } from "@/lib/home";
 import type { Briefing, PodiumPicture } from "@/lib/schemas/briefing";
 import { getTeamHexColor } from "@/lib/constants/teams";
 import {
+  type BarWords,
   type Box,
   type Cell,
   type LabelBox,
@@ -19,6 +20,7 @@ import {
   drawDelay,
   labelTop,
   laptopLayout,
+  lensCeiling,
   lensColor,
   lensMargin,
   lineWeights,
@@ -57,6 +59,8 @@ const REST_MS = 300;
 const FOLLOW = 0.14;
 const FOLLOW_PHONE = 0.3;
 const GROW = 0.08;
+/** How far outside the lens its ring's outer edge is. */
+const RING = 5;
 /** The label's room to the window's edge: it stops there, so a long name over an outer track isn't cut off. */
 const LABEL_EDGE = 8;
 /** A race's name wider than this many of the lens's radii, or than this many px, takes two lines ("Bahrain GP in Malaysia"). */
@@ -64,7 +68,7 @@ const NAME_ROOM = 1.75;
 const NAME_MAX = 180;
 
 /** What the map is laid out against: the field, and on a laptop what the top bar and the words leave of it. */
-interface Geometry extends MapRoom {
+interface Geometry extends MapRoom, BarWords {
   phone: boolean;
 }
 
@@ -73,6 +77,8 @@ interface Drawing {
   geo: Geometry;
   height: number;
   r: number;
+  /** The highest track's middle: on a laptop the lens goes no higher, however far up the mouse is. */
+  highest: number;
   order: number[];
   cells: Cell[];
   boxes: Box[];
@@ -403,9 +409,13 @@ export const SeasonMap = memo(function SeasonMap({
     const head = headRef.current;
     if (!el || !head) return;
     const laptop = matchMedia(`(min-width: ${LAPTOP_MIN}px)`);
+    const header = document.querySelector("header");
+    const logo = header?.querySelector("a");
+    const links = header?.querySelector("nav");
     const measure = () => {
       const box = el.getBoundingClientRect();
-      const bar = document.querySelector("header")?.getBoundingClientRect().bottom ?? box.top;
+      const bar = header?.getBoundingClientRect().bottom ?? box.top;
+      const [mark, nav] = [logo, links].map((part) => part?.getBoundingClientRect());
       const next: Geometry = laptop.matches
         ? {
             phone: false,
@@ -413,16 +423,19 @@ export const SeasonMap = memo(function SeasonMap({
             height: box.height,
             top: Math.max(84, bar - box.top + 8),
             words: box.bottom - head.getBoundingClientRect().top,
+            logo: (mark?.right ?? box.left) - box.left,
+            links: (nav?.left ?? box.right) - box.left,
+            foot: Math.max(mark?.bottom ?? box.top, nav?.bottom ?? box.top) - box.top,
           }
-        : { phone: true, width: box.width, height: 0, top: 0, words: 0 };
+        : { phone: true, width: box.width, height: 0, top: 0, words: 0, logo: 0, links: 0, foot: 0 };
       setGeo((g) =>
         g && (Object.keys(next) as (keyof Geometry)[]).every((key) => g[key] === next[key]) ? g : next,
       );
     };
-    // The headline's block too: a longer one, or its font arriving, changes the room the grid has over it
+    // The headline's block too: a longer one, or its font arriving, changes the room the grid has over it. And the top
+    // bar's words, which their font makes wider or narrower
     const watch = new ResizeObserver(measure);
-    watch.observe(el);
-    watch.observe(head);
+    for (const part of [el, head, logo, links]) if (part) watch.observe(part);
     return () => watch.disconnect();
   }, [headRef]);
 
@@ -431,7 +444,8 @@ export const SeasonMap = memo(function SeasonMap({
     const order = geo.phone ? phoneOrder(tracks.length, parked) : tracks.map((_, i) => i);
     const boxes = measureBoxes(order.map((i) => tracks[i]));
     const { cells, r, height } = geo.phone ? phoneLayout(boxes, geo.width) : laptopLayout(boxes, geo);
-    return { geo, height, r, order, cells, boxes, ...lineWeights(medianScale(cells)) };
+    const highest = Math.min(...cells.map((c) => c.y));
+    return { geo, height, r, highest, order, cells, boxes, ...lineWeights(medianScale(cells)) };
   }, [geo, tracks, parked]);
 
   const start = startIndex(tracks);
@@ -450,7 +464,7 @@ export const SeasonMap = memo(function SeasonMap({
     const ring = rim.current;
     const label = tag.current;
     if (!drawing || !el || !dark || !ring || !label) return;
-    const { cells, order, r: R } = drawing;
+    const { cells, order, r: R, highest } = drawing;
     const { phone, width } = drawing.geo;
     const still = prefersStill();
     const st = lens.current;
@@ -505,8 +519,8 @@ export const SeasonMap = memo(function SeasonMap({
     };
     addEventListener("scroll", onScroll, { passive: true });
 
-    // The mouse anywhere on the page, so the lens never stops at the edge of the words or the top bar and then has to
-    // catch up. In the ask box or off the page, it stays where it was
+    // The mouse anywhere on the page, so the lens never stops at the edge of the words and then has to catch up. In the
+    // ask box, on the top bar's links and wordmark or off the page, it stays where it was
     let away = true;
     const leave = () => {
       if (away) return;
@@ -515,7 +529,7 @@ export const SeasonMap = memo(function SeasonMap({
     };
     const onMove = (e: PointerEvent) => {
       if (phone || e.pointerType !== "mouse") return;
-      if (e.target instanceof Element && e.target.closest(`#${ASK_BOX_ID}`)) return leave();
+      if (e.target instanceof Element && e.target.closest(`#${ASK_BOX_ID}, header :is(a, nav)`)) return leave();
       away = false;
       const box = el.getBoundingClientRect();
       const x = e.clientX - box.left;
@@ -547,13 +561,16 @@ export const SeasonMap = memo(function SeasonMap({
       // By the window's side it stops where the label of the track it's going to still fits inside it
       st.x += (besideWindow(cells, margins, { x: st.tx, y: st.ty }, width) - st.x) * pace;
       st.y += (st.ty - st.y) * pace;
+      if (!phone) st.y = Math.max(st.y, highest);
       const near = order[nearestIndex(cells, st.x, st.y)];
       st.r += ((t >= st.openAt ? R : 0) - st.r) * (still ? 1 : GROW);
 
+      // Never over the top bar's words: it's drawn under them, still on the track it's on
+      const low = phone ? st.y : Math.max(st.y, lensCeiling(drawing.geo, st.x, Math.max(R, st.r) + RING));
       const x = st.x.toFixed(1);
-      const y = st.y.toFixed(1);
+      const y = low.toFixed(1);
       dark.style.clipPath = `circle(${st.r.toFixed(1)}px at ${x}px ${y}px)`;
-      ring.style.width = ring.style.height = `${(st.r * 2 + 10).toFixed(1)}px`;
+      ring.style.width = ring.style.height = `${((st.r + RING) * 2).toFixed(1)}px`;
       ring.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
       ring.style.opacity = st.r > 4 ? "0.9" : "0";
       ring.toggleAttribute("data-held", st.held === "picked");
@@ -561,7 +578,8 @@ export const SeasonMap = memo(function SeasonMap({
       const box = boxes[near];
       const aside = Math.max(0, ...box.lines.map((line) => line.half)) + LABEL_EDGE;
       const middle = Math.max(aside, Math.min(st.x, width - aside));
-      const top = st.y + labelTop(box, st.r, Math.abs(middle - st.x));
+      // Its label stays with the track, clear of the next row
+      const top = low + labelTop(box, st.r, Math.abs(middle - st.x), low - st.y);
       label.style.transform = `translate(${middle.toFixed(1)}px, ${top.toFixed(1)}px) translate(-50%, 0)`;
       // Past the tracks the lens is empty
       label.style.opacity = st.r > R * 0.8 && onTracks(cells, st.x, st.y) ? "1" : "0";
@@ -612,7 +630,8 @@ export const SeasonMap = memo(function SeasonMap({
     const box = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - box.left;
     const y = e.clientY - box.top;
-    const near = nearestIndex(drawing.cells, x, y);
+    // The track the lens names there: over the top row it's level with it
+    const near = nearestIndex(drawing.cells, x, drawing.geo.phone ? y : Math.max(y, drawing.highest));
     if (!onTracks(drawing.cells, x, y)) {
       // Past the tracks: nothing to ask, and a picked track lets go
       const st = lens.current;

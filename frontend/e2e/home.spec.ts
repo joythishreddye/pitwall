@@ -247,10 +247,12 @@ interface Lens {
   named: number;
   /** The rounds whose tracks are nearest: two of them when it's midway, to within what the page rounds its place to. */
   nearest: number[];
-  /** How far it is from the nearest track's middle. */
+  /** How far it is from the nearest track's middle; stopped under the top bar's words, how far to its side. */
   apart: number;
   /** The label is at full strength with one race in it. */
   shown: boolean;
+  /** Its ring is against the top bar's wordmark or links, which it never goes over. */
+  stopped: boolean;
 }
 
 /** The lens as the page shows it now, read from the night map it's a hole onto. */
@@ -262,20 +264,32 @@ function lens(page: Page): Promise<Lens> {
     // circle(R at X Y), in the field's own pixels
     const [r, x, y] = (night?.style.clipPath.match(/-?[\d.]+(?=px)/g) ?? []).map(Number);
     if (!tag || !map || y === undefined) throw new Error("no lens on the page");
-    const tracks = [...document.querySelectorAll<HTMLElement>("[data-track-list] button")].map((b) => ({
-      round: Number(b.textContent?.match(/^Round (\d+)/)?.[1]),
-      away: Math.hypot(parseFloat(b.style.left) - x, parseFloat(b.style.top) - y),
-    }));
-    const apart = Math.min(...tracks.map((t) => t.away));
+    // Its ring, 5px outside it, against the wordmark's box or the links', each taken to run to the window's side
+    const stopped = ["header > a", "header > nav"].some((part, i) => {
+      const b = document.querySelector(part)?.getBoundingClientRect();
+      if (!b?.width) return false;
+      const aside = i ? b.left - map.left - x : map.left + x - b.right;
+      return Math.abs(Math.hypot(Math.max(0, aside), map.top + y - b.bottom) - r - 5) < 1;
+    });
+    const tracks = [...document.querySelectorAll<HTMLElement>("[data-track-list] button")].map((b) => {
+      const [across, down] = [parseFloat(b.style.left) - x, parseFloat(b.style.top) - y];
+      return {
+        round: Number(b.textContent?.match(/^Round (\d+)/)?.[1]),
+        away: Math.hypot(across, down),
+        off: Math.hypot(across, stopped && down < 0 ? 0 : down),
+      };
+    });
+    const nearest = Math.min(...tracks.map((t) => t.away));
     const rows = [...tag.children].filter((row) => row.getClientRects().length > 0);
     return {
       x: map.left + x,
       y: map.top + y,
       r,
       named: Number(tag.dataset.track),
-      nearest: tracks.filter((t) => t.away - apart < 0.3).map((t) => t.round),
-      apart,
+      nearest: tracks.filter((t) => t.away - nearest < 0.3).map((t) => t.round),
+      apart: Math.min(...tracks.map((t) => t.off)),
       shown: rows.length === 1 && getComputedStyle(tag).opacity === "1",
+      stopped,
     };
   });
 }
@@ -290,6 +304,24 @@ const expectLensOn = (page: Page, round: number) =>
     const side = Math.min(l.x, (page.viewportSize()?.width ?? 0) - l.x);
     return l.apart < (side < l.r ? 20 : 1) ? l.named : `moving, near ${l.named}`;
   }).toBe(round);
+
+/** The top bar's words the lens or its ring is over, and by how much: "" when they're all clear of it. */
+function overTheBar(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const ring = document.querySelector("[data-lens-ring]")?.getBoundingClientRect();
+    if (!ring) throw new Error("no lens on the page");
+    const [x, y, r] = [ring.left + ring.width / 2, ring.top + ring.height / 2, ring.width / 2];
+    return [...document.querySelectorAll("header a")]
+      .flatMap((a) => {
+        const words = document.createRange();
+        words.selectNodeContents(a);
+        const b = words.getBoundingClientRect();
+        const near = Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom));
+        return b.width > 0 && near < r ? [`${a.textContent} by ${Math.ceil(r - near)}px`] : [];
+      })
+      .join(", ");
+  });
+}
 
 /** What stops the lens's label being read where it is now: "" when it's whole inside the lens with nothing over it. */
 function labelTrouble(page: Page): Promise<string> {
@@ -905,7 +937,143 @@ test.describe("with motion", () => {
     expect((await lens(page)).named).toBe(23);
   });
 
-  test("the lens goes with the mouse past the tracks, over the words and the top bar, and names nothing there", async ({ page }) => {
+  // This width's own window, then a big laptop's, where the lens reaches furthest over the top row, and two short ones,
+  // the tablet's with rows so low that a lens kept under the words is nearer the next row's tracks
+  for (const [from, size] of [
+    [null, null],
+    [1440, { width: 1910, height: 950 }],
+    [1440, { width: 1280, height: 640 }],
+    [768, { width: 768, height: 640 }],
+  ] as const) {
+    test(`the lens never covers the top bar's words, on the tracks under them or with the mouse on its way to one${size ? `, at ${size.width}x${size.height}` : ""}`, async ({
+      page,
+    }) => {
+      if (phone(page) || (from && page.viewportSize()?.width !== from)) return;
+      await openPaused(page, OFF_SEASON);
+      if (size) await resize(page, size);
+      await wait(page, 2500);
+      const covered: string[] = [];
+      const check = async (where: string) => {
+        const what = await overTheBar(page);
+        if (what) covered.push(`${where}: ${what}`);
+      };
+      const tracks = await spots(page);
+      const row = tracks.filter((t) => Math.abs(t.y - tracks[0].y) < 40);
+      // The third track has nothing over it; the wordmark is over the first, the links over the last two
+      let usual = 0;
+      for (const { round, x, y } of [row[2], row[0], ...row.slice(-2)]) {
+        await page.mouse.move(x, y);
+        await wait(page, 800);
+        await check(`on round ${round}`);
+        const l = await lens(page);
+        expect(l).toMatchObject({ named: round, shown: true });
+        expect(l.apart, `beside round ${round}`).toBeLessThan(1);
+        expect(await labelTrouble(page), `round ${round}'s label`).toBe("");
+        // The words stay on their own track, not on the row under it: about as high as on a track the lens is centred
+        // on (in a small lens a wider line sits a few px higher)
+        const foot = await label(page).evaluate((el) => el.getBoundingClientRect().bottom);
+        if (round === row[2].round) usual = foot - y;
+        expect(foot - y, `round ${round}'s label, down from its track`).toBeLessThan(usual + 8);
+      }
+      // From the middle of the map to the wordmark and to a link, a frame at a time
+      const mid = tracks[Math.floor(tracks.length / 2)];
+      for (const name of ["PitWall home", "Standings", "Academy"]) {
+        const b = await page.locator("header").getByRole("link", { name }).boundingBox();
+        if (!b) throw new Error(`no ${name} in the top bar`);
+        await page.mouse.move(mid.x, mid.y);
+        await wait(page, 800);
+        for (let i = 1; i <= 10; i++) {
+          const part = i / 10;
+          await page.mouse.move(mid.x + (b.x + b.width / 2 - mid.x) * part, mid.y + (b.y + b.height / 2 - mid.y) * part);
+          await page.clock.runFor(48);
+          await check(`${i} of 10 steps to ${name}`);
+        }
+        await wait(page, 600);
+        await check(`the mouse on ${name}`);
+      }
+      expect(covered).toEqual([]);
+    });
+  }
+
+  test("a lens shrinking to a smaller window's size stays off the top bar's words too", async ({ page }) => {
+    if (page.viewportSize()?.width !== 1440) return;
+    await openPaused(page, OFF_SEASON);
+    await resize(page, { width: 1910, height: 950 });
+    await track(page, 1).focus();
+    await wait(page, 2500);
+    const big = (await lens(page)).r;
+    await resize(page, { width: 1280, height: 640 });
+    const covered: string[] = [];
+    for (let i = 1; i <= 25; i++) {
+      await page.clock.runFor(32);
+      const what = await overTheBar(page);
+      if (what) covered.push(`${i * 2} frames on: ${what}`);
+    }
+    expect(covered).toEqual([]);
+    expect((await lens(page)).r).toBeLessThan(big - 40);
+  });
+
+  test("a click between two of the top row's tracks asks about the one the lens names, however high up the mouse is", async ({
+    page,
+  }) => {
+    if (phone(page)) return;
+    await openPaused(page, OFF_SEASON, { run: true });
+    await wait(page, 2500);
+    const tracks = await spots(page);
+    const row = tracks.filter((t) => Math.abs(t.y - tracks[0].y) < 40);
+    // The two neighbours furthest apart in height, where the mouse's own height would tell most
+    const pairs = row.slice(1).map((t, i) => [row[i], t]);
+    const [a, b] = pairs.sort((p, q) => Math.abs(q[0].y - q[1].y) - Math.abs(p[0].y - p[1].y))[0];
+    const top = Math.min(...row.map((t) => t.y));
+    for (const off of [-5, -2, 2, 5]) {
+      const [x, y] = [(a.x + b.x) / 2 + off, top - 45];
+      await page.mouse.move(x, y);
+      await wait(page, 1000);
+      const { named, shown } = await lens(page);
+      expect(shown).toBe(true);
+      await page.mouse.click(x, y);
+      await wait(page, 1000);
+      expect((await lens(page)).named, `${off}px from the middle`).toBe(named);
+      await hide(page).click();
+    }
+  });
+
+  test("over the top bar's links the lens stays where it was; between them and the wordmark it goes with the mouse along the top row", async ({
+    page,
+  }) => {
+    if (phone(page)) return;
+    await openPaused(page, OFF_SEASON);
+    await wait(page, 2500);
+    const place = async (name: string) => {
+      const b = await page.locator("header").getByRole("link", { name }).boundingBox();
+      if (!b) throw new Error(`no ${name} in the top bar`);
+      return b;
+    };
+    const [logo, first, last] = [await place("PitWall home"), await place("Standings"), await place("Academy")];
+    // Up from the track under the first link
+    const tracks = await spots(page);
+    const under = tracks.filter((t) => Math.abs(t.y - tracks[0].y) < 40).sort((a, b) => Math.abs(a.x - first.x) - Math.abs(b.x - first.x))[0];
+    await page.mouse.move(under.x, under.y);
+    await wait(page, 1200);
+    await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2);
+    await wait(page, 1000);
+    const before = await lens(page);
+    expect(before).toMatchObject({ named: under.round, shown: true });
+    await page.mouse.move(last.x + last.width / 2, last.y + last.height / 2, { steps: 5 });
+    await wait(page, 1000);
+    const after = await lens(page);
+    expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(1);
+    // No words in the middle of the bar: it goes along under the mouse, over the tracks, so it's never far behind
+    const middle = { x: (logo.x + logo.width + first.x) / 2, y: 6 };
+    await page.mouse.move(middle.x, middle.y);
+    await wait(page, 1200);
+    const l = await lens(page);
+    expect(Math.abs(l.x - middle.x)).toBeLessThan(1);
+    expect(l.shown).toBe(true);
+    expect(l.y).toBeGreaterThan(Math.min(...tracks.map((t) => t.y)) - 1);
+  });
+
+  test("the lens goes with the mouse past the tracks, over the words, and names nothing there", async ({ page }) => {
     if (phone(page)) return;
     await openPaused(page, OFF_SEASON);
     await wait(page, 2500);
@@ -915,7 +1083,7 @@ test.describe("with motion", () => {
     const foot = Math.max(...tracks.map((t) => t.y));
     const past = [
       { where: "over the headline", x: h1.x + h1.width / 2, y: h1.y + h1.height - 30 },
-      { where: "over the top bar", x: (page.viewportSize()?.width ?? 0) / 2, y: 6 },
+      { where: "between the headline and the ask box", x: h1.x + h1.width + 20, y: h1.y + h1.height / 2 },
     ];
     for (const { where, x, y } of past) {
       // From a track straight there: no edge on the way where the lens stops
@@ -1262,7 +1430,10 @@ test("the label stays inside the lens in a small window, at the window's side, a
         for (const part of [0, 0.25, 0.5]) {
           const y = top + (foot - top) * part;
           await page.mouse.move(x, y);
-          await expect.poll(async () => Math.abs((await lens(page)).y - y)).toBeLessThan(1);
+          await expect.poll(async () => {
+            const l = await lens(page);
+            return l.stopped && l.y > y ? 0 : Math.abs(l.y - y);
+          }).toBeLessThan(1);
           await check(`the mouse at ${x}, ${Math.round(y)}`);
         }
       }

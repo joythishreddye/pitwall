@@ -127,19 +127,20 @@ them, never raw hex in components. Team colours come from `lib/constants/teams.t
 - **Empty and error states say why and what's coming,** never just "No data".
 - **The engineer says only what the data shows.** No guessed reasons, no hype. A reason from the news names the
   outlet. If the data can't answer, say so.
-- **Accessibility:** text at least 4.5:1 (3:1 for large text); a visible focus ring, 2px solid white with a 2px
-  offset (the boards turn off the browser's outline, so the build must add it); touch targets at least 44px on
-  every pointer (the boards size every control to 44px or more); `cursor-pointer` on everything clickable;
-  `prefers-reduced-motion` respected (`respectsReducedMotion()` in `lib/gsap.ts`).
+- **Accessibility:** text at least 4.5:1 (3:1 for large text); a visible focus ring, 2px solid white with a 2px offset
+  (the boards turn off the browser's outline, so the build must add it); touch targets at least 44px on every pointer
+  (the boards size every control to 44px or more; a link inside a sentence, like the homepage's credit, is the
+  exception); `cursor-pointer` on everything clickable; `prefers-reduced-motion` respected (`respectsReducedMotion()`
+  in `lib/gsap.ts`).
 
 ## Don't
 - **No text under 13px on desktop and tablet, or under 12px on a phone.** (Three 11px countdown labels on the
   after-race phone board go up to 12px in the build.)
-- **No LIVE label or pulsing live dot outside a session.** "LIVE" means an F1 session is running now, from the
-  session times (the LIVE nav item is a link to the Live page, not a status label). Outside one, show the next session or nothing. The homepage's race week takes its tags from the
-  briefing, which holds until its `validUntil`: from then until a newer briefing arrives, LIVE and NEXT drop out,
-  "Race under way" or "Results soon" reads UPDATING, and so does THIS WEEKEND. DONE, the times and the countdown stay.
-  A briefing already past its `validUntil` when the page starts from it reads UPDATING from the first paint.
+- **No LIVE label or pulsing live dot outside a session.** "LIVE" means an F1 session is running now, from the session
+  times (the LIVE nav item is a link to the Live page, not a status label). Outside one, show the next session or
+  nothing. The homepage's race week goes by its briefing, which holds until its `validUntil`: past it with no newer
+  one, a race under way or a result coming in reads "Abu Dhabi: checking for the latest." (in the lens "Checking for
+  the latest…"), from the first paint too. Before the race its day and the countdown stay.
 - **No text still fading in or counting up 400ms after it appears.** Entrances (stagger included) finish within
   300ms; counters show the value on load and animate only when the value changes (150ms). The UI check reads
   contrast 400ms after load, and half-faded text fails it. (Lines may take longer to draw: a chart's, and the
@@ -234,18 +235,22 @@ in `lib/season-map.ts`; `npm run look -- home-vs-mockup` sets the two beside eac
   frame. Nothing else on the page comes in.
 - **The lens** is a hole in the page onto the same map at night: `map-night`, every track lit in its winner's team
   colour (a wide glow at 35%, the line at 1.7 times its width, a white core) with its five contours at 22%, grey for a
-  race not yet run. It's one size on every race: its radius is 74% of a cell's smaller side, 84 to 170px. Round it a 5px
-  band of the page and a 1.5px `map-ink` ring, 3px while it stays on a clicked track.
+  race not yet run. It's one size on every race: its radius is 74% of a cell's smaller side, 84 to 170px (a phone's,
+  34% of the screen's width, at most 150px). Round it a 5px band of the page and a 1.5px `map-ink` ring, 3px while it
+  stays on a clicked track.
 - **Its label is there whenever the lens is on a track,** and changes the moment another is nearest, at any speed;
   past the tracks the lens is empty. It says Round n (13px 500, `map-night-text`), the race shortened to "GP" (24px
   800 Barlow Condensed, white), then who won and from where in the team's colour ("Antonelli, from 2nd", 15px 600),
   with a soft night shadow behind the words. Every line stays inside the night: the label moves up, or a long race
   name takes two lines.
-- **Moving.** The lens follows the mouse over the whole page but the ask box, tracks and gaps alike: each frame it
-  covers 14% of the way left (30% on a phone, where it follows the scroll), so it glides, lands without overshoot and
-  never sticks between tracks. With the mouse in the ask box it stays where it was. With the mouse still for 3.5s
-  (9.5s after it last moved in the off-season) it moves on: to the next track, one every 3.5s, or home to the race it
-  parks on (1s after the mouse goes into the ask box or off the page).
+- **Moving.** The lens follows the mouse over the whole page but the ask box and the top bar's words, tracks and gaps
+  alike: each frame it covers 14% of the way left (30% on a phone, where it follows the scroll), so it glides, lands
+  without overshoot and never sticks between tracks. With the mouse in the ask box, on the wordmark or on a link in
+  the top bar it stays where it was. It never covers those words (his catch, Dec 24): it goes no higher than the top
+  row of tracks, and by the wordmark and the links it stops lower, its ring just under them, while its label stays
+  with the track. With the mouse still for 3.5s (9.5s after it last moved in the off-season) it moves on: to the next
+  track, one every 3.5s, or home to the race it parks on (1s after the mouse goes into the ask box, onto the top bar's
+  words or off the page).
 - **Asking.** A click (a tap) on a track asks its question, "How did Antonelli win the Miami Grand Prix from pole?",
   and opens the engineer's saved answer at once (one a race, `lib/constants/race-answers.json`): "Transmitting…" for
   half a second, then a word at a time. A race with none puts its question in the ask box, not sent ("What happened in
@@ -271,9 +276,9 @@ in `lib/season-map.ts`; `npm run look -- home-vs-mockup` sets the two beside eac
   sends: the briefing's first in the off-season, else the parked race's own.
 - **The answer** opens in the box over its field, which keeps the question: 16px, line height 1.5, the box easing
   taller (350ms) to at most 340px of answer. The map and the lens don't move, and it may cover the tracks and the lens
-  under it, as a chat box does (his words, Dec 24: "its fine even if my AI box covers up the content").
-  "Transmitting…" with the waveform until it starts; it scrolls from its first line, and fades at the foot while
-  there's more.
+  under it, as a chat box does (his words, Dec 24: "its fine even if my AI box covers up the content"). At rest the
+  box may cover the foot of a lens on the last row, never its label. "Transmitting…" with the waveform until it
+  starts; it scrolls from its first line, and fades at the foot while there's more.
 - **A phone** (under 760px) has one zigzag column of tracks, rows 60% of the screen's width tall; the lens stays near
   42% of the screen while the page's scroll moves the tracks under it, and settles on the nearest once the scroll
   rests (300ms).
