@@ -112,6 +112,11 @@ describe("raceLaps", () => {
     expect(race.pauses).toEqual([]);
   });
 
+  it("isn't thrown off by a car that stopped just before the stoppage", () => {
+    const cars = [car("A", 1, [90, 90, 1900, 90]), car("B", 2, [91, 90, 1901, 90]), car("C", 3, [89, 89, 89], { status: "Retired" })];
+    expect(raceLaps(replay(4, cars)).pauses).toMatchObject([{ kind: "red", inferred: 3 }]);
+  });
+
   it("finds every real red flag in the lap times alone, and no other", () => {
     for (const season of [2024, 2025, 2026])
       for (const name of readdirSync(new URL(`../../public/replays/${season}`, import.meta.url)).filter((f) => /^\d\d\.json$/.test(f))) {

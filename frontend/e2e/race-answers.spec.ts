@@ -197,6 +197,7 @@ test("a question on offer isn't lost while another's answer is still coming", as
 test("an answer that never begins draws nothing", async ({ page }) => {
   await chat(page, [
     { type: "picture", data: { kind: "gap", drivers: ["VER", "NOR"], from: 30, to: 53 } },
+    { type: "token", data: "" },
     { type: "error", data: "PitWall is busy right now." },
   ]);
   await monza(page);

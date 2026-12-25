@@ -728,6 +728,15 @@ def test_two_long_repairs_are_no_stoppage() -> None:
     assert digest(_race(cars)).red_flag == []
 
 
+def test_a_car_that_stopped_just_before_the_stoppage_doesnt_hide_it() -> None:
+    cars = [
+        _car("AAA", 1, [90.0, 90.0, 1900.0, 90.0, 90.0, 90.0]),
+        _car("BBB", 2, [91.0, 90.0, 1901.0, 90.0, 90.0, 90.0]),
+        _car("CCC", 3, [89.0, 89.0, 89.0], status="Retired", raceTime=None),
+    ]
+    assert digest(_race(cars)).red_flag == [(2, 4)]
+
+
 @pytest.mark.parametrize("path", STORED, ids=_which)
 def test_lap_times_alone_find_each_real_red_flag_and_no_other(path: Path) -> None:
     replay = json.loads(

@@ -140,7 +140,9 @@ function stoodStill(replay: Replay): Pause[] {
   for (let lap = 1; lap <= replay.laps; lap++) {
     const on = replay.drivers.map((d) => d.laptimes).filter((t) => t.length >= lap);
     if (median(on.map((t) => t[lap - 1])) <= STOOD_STILL_S) continue;
-    if (!on.every((t) => Math.max(...t.slice(Math.max(0, lap - 1 - LAPS_DOWN), lap + 1)) > STOOD_STILL_S)) continue;
+    // A car whose race ended on this lap may have got round before the flag
+    const after = on.filter((t) => t.length > lap);
+    if (!(after.length ? after : on).every((t) => Math.max(...t.slice(Math.max(0, lap - 1 - LAPS_DOWN), lap + 1)) > STOOD_STILL_S)) continue;
     const stood = replay.drivers.flatMap((d) => d.stops.filter((s) => Math.abs(s.lap - lap) <= 1 && (s.dur ?? 0) > RED_STOP_S).map((s) => s.dur as number));
     out.push({ kind: "red", inferred: lap, from: Math.max(1, lap - 1), to: Math.min(lap + 1, replay.laps), minutes: stood.length ? Math.round(median(stood) / 60) : null });
   }

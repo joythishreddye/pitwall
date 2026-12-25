@@ -230,8 +230,9 @@ export function useChat({ storageKey = SESSION_KEY }: UseChatOptions = {}) {
             } else if (event.type === "picture") {
               picture = event.data;
             } else if (event.type === "token") {
-              if (!accumulatedContent) onPicture?.(picture);
+              const begins = !accumulatedContent && Boolean(event.data);
               accumulatedContent += event.data as string;
+              if (begins) onPicture?.(picture);
               setMessages((prev) =>
                 prev.map((m) =>
                   m.id === assistantMessage.id

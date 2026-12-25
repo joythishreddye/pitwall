@@ -181,8 +181,11 @@ def _stood_still(drivers: list[dict[str, Any]], laps: int) -> list[tuple[int, in
     out: list[tuple[int, int]] = []
     for lap in range(1, laps + 1):
         on = [d["laptimes"] for d in drivers if len(d["laptimes"]) >= lap]
+        # A car whose race ended on this lap may have got round before the flag
+        after = [t for t in on if len(t) > lap] or on
         if statistics.median(t[lap - 1] for t in on) <= _STOOD_STILL_S or not all(
-            max(t[max(0, lap - 1 - _LAPS_DOWN) : lap + 1]) > _STOOD_STILL_S for t in on
+            max(t[max(0, lap - 1 - _LAPS_DOWN) : lap + 1]) > _STOOD_STILL_S
+            for t in after
         ):
             continue
         first, last = max(1, lap - 1), min(lap + 1, laps)
