@@ -204,6 +204,14 @@ describe("driveLine", () => {
     expect(answersOf(r).map((a) => a.answer).join(" ")).not.toContain("red flag");
   });
 
+  it("says a race that ended under a red flag didn't start again", () => {
+    const cars = [car("Ames", 1, 1, laps(20)), car("Bell", 2, 2, laps(20, { 1: 1 }))];
+    // Stopped a lap after the last one that counts, 20 laps of 90 seconds in
+    const r = race(20, cars, [{ kind: "red", lap: 21, t: 1850 }, { kind: "chequered", lap: 20, t: 2400 }]);
+    expect(r.pauses).toMatchObject([{ kind: "red", from: 20, to: 20, ended: true }]);
+    expect(answer(r, "stopped")).toBe("On lap 20, with a red flag. The race didn't start again after that. The timing data doesn't say why it was stopped.");
+  });
+
   it("says who was faster only when the safety cars are known", () => {
     const cars = [car("Ames", 1, 1, laps(20)), car("Bell", 2, 2, Array.from({ length: 20 }, () => 90.5))];
     expect(answer(race(20, cars, [{ kind: "green" }]), "beat")).toContain("Ames was 0.50 seconds a lap faster.");
@@ -383,6 +391,7 @@ function checker(replay: Replay) {
       return told.length === reds.length && times === (reds.length === 2 ? "Twice" : `${reds.length} times`) && told.every(([l, m], i) => reds[i].lap === l && Math.abs(waits[i].dur! / 60 - m) < 1.5);
     }],
     [`(.+) (?:was|were) already out`, ([v]) => v.split(/, | and /).every((x) => f.by.get(x)!.laptimes.length < replay.rc.find((e) => e.kind === "red")!.lap!)],
+    [`The race didn't start again after that`, () => replay.rc.findLast((e) => e.kind === "red")!.t > Math.min(...[...f.by.values()].filter((d) => d.laptimes.length === n).map((d) => at_(d.last)))],
     [`Everyone still running could change tyres while they waited|The timing data doesn't say why it was stopped`, () => true],
     [`${N}, up (\\d+) places`, ([a, k]) => f.by.get(a)!.grid - f.by.get(a)!.pos === +k && replay.drivers.every((d) => !["Finished", "Lapped"].includes(d.status) || d.grid - d.pos <= +k)],
     [`${S} in the official result, ${N} from ${N}`, ([g, a, b]) => a === W && b === f.second.last && f.leader(n) !== W && near(g, f.gap(a, b, n))],

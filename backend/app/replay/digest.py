@@ -140,11 +140,14 @@ _CRAWL = 1.5
 _ENDS = {"sc": "sc_end", "vsc": "vsc_end", "red": "resume"}
 
 
-def _stoppages(rc: list[dict[str, Any]], laps: int) -> dict[str, list[tuple[int, int]]]:
+def _stoppages(
+    rc: list[dict[str, Any]], laps: int, home: float
+) -> dict[str, list[tuple[int, int]]]:
     """The first and last lap of each safety car (`sc`), virtual safety car (`vsc`) and
     red flag (`red`) period. One that race control never ended ran until the next kind
     took over, or to the end of the race. What came after the chequered flag stopped
-    nothing: Australia 2023 showed a red flag a minute later."""
+    nothing (Australia 2023 showed a red flag a minute later), or after the first car
+    was `home`, in seconds, in the one file without that flag (Italy 2023)."""
     out: dict[str, list[tuple[int, int]]] = {kind: [] for kind in _ENDS}
     kind, start = None, 0
 
@@ -155,10 +158,9 @@ def _stoppages(rc: list[dict[str, Any]], laps: int) -> dict[str, list[tuple[int,
         else:
             periods.append((start, end))
 
+    over = next((row["t"] for row in rc if row["kind"] == "chequered"), home)
     for row in rc:
-        if row["kind"] == "chequered":
-            break
-        if not row["lap"] or row["t"] < 0:
+        if not row["lap"] or not 0 <= row["t"] <= over:
             continue
         lap = min(row["lap"], laps)
         if row["kind"] in _ENDS and row["kind"] != kind:
@@ -275,20 +277,18 @@ def _stops(
     (`laps_known`), a car with no wait on record has no stop under the flag."""
     stints, stops = driver["stints"], driver["stops"]
 
-    # Each red flag and the car's wait in it: the longest of its long stays in reach
-    waits = {
-        (a, b): max(
-            (
-                i
-                for i, s in enumerate(stops)
-                if (s["dur"] or 0) > _RED_FLAG_STOP_S
-                and a - _LAPS_DOWN <= s["lap"] <= b
-            ),
-            key=lambda i: stops[i]["dur"],
-            default=None,
-        )
-        for a, b in reds
-    }
+    # Each red flag and the car's wait in it: the longest of its long stays in reach,
+    # but for one an earlier flag has taken
+    waits: dict[tuple[int, int], int | None] = {}
+    for a, b in reds:
+        reach = [
+            i
+            for i, s in enumerate(stops)
+            if (s["dur"] or 0) > _RED_FLAG_STOP_S
+            and a - _LAPS_DOWN <= s["lap"] <= b
+            and i not in waits.values()
+        ]
+        waits[a, b] = max(reach, key=lambda i: stops[i]["dur"], default=None)
     out = []
     for i, stop in enumerate(stops):
         lap = stop["lap"]
@@ -333,15 +333,15 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
     times = _line_times(drivers)
     orders = _orders(times, laps)
     places = [{c: i for i, c in enumerate(o, start=1)} for o in orders]
-    stoppages = _stoppages(replay["rc"], laps)
+    # When the first car home took the flag, on the road
+    flag = min(t[laps - 1] for t in times.values() if len(t) >= laps)
+    stoppages = _stoppages(replay["rc"], laps, flag)
     if not replay["rc"]:
         stoppages["red"] = _stood_still(drivers, laps)
     no_gap = _laps_without_gaps(drivers, stoppages["red"], laps)
     winner = min(drivers, key=lambda d: d["pos"], default=None)
     added = {r["code"]: r["addedSecs"] for r in replay["resultChanges"]}
     first_lap_on = _first_lap_on(drivers)
-    # When the first car home took the flag, on the road
-    flag = min(t[laps - 1] for t in times.values() if len(t) >= laps)
     quick = [s["dur"] for d in drivers for s in d["stops"] if 0 < (s["dur"] or 0) <= 60]
     second_visit = _SECOND_VISIT * statistics.median(quick or [_LONG_STOP_S])
 

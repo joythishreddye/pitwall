@@ -60,7 +60,8 @@ const list = (v: string[]) => (v.length < 2 ? (v[0] ?? "") : `${v.slice(0, -1).j
 const laps = (n: number) => `${n} ${n === 1 ? "lap" : "laps"}`;
 
 export function pauseAt(race: RaceLaps, lap: number, ...cars: Car[]): Pause | null {
-  if (cars.some((c) => c.held.includes(lap))) return race.pauses.find((p) => p.kind === "red" && p.from > lap) ?? null;
+  const held = cars.flatMap((c) => c.held).find((h) => h.lap === lap);
+  if (held) return held.pause;
   const on = race.pauses.filter((p) => lap >= p.from && lap <= p.to);
   return on.find((p) => p.kind === "red") ?? on[0] ?? null;
 }
@@ -432,7 +433,7 @@ function stoppedWhen(race: RaceLaps, reds: Pause[]): string {
     const when = "when nearly every car took over ten minutes for a lap";
     return reds.length > 1 ? `${times}, ${when}: around laps ${list(reds.map((p) => String(p.inferred)))}.` : `Around lap ${red.inferred}, ${when}.`;
   }
-  const change = "Everyone still running could change tyres while they waited.";
+  const change = reds[reds.length - 1].ended ? "The race didn't start again after that." : "Everyone still running could change tyres while they waited.";
   if (reds.length > 1) return `${times}, each with a red flag: ${list(reds.map((p) => `on lap ${p.from}${long(p)}`))}. ${change}`;
   const before = race.cars.filter((c) => c.out && c.laps < red.from).map((c) => c.last);
   const gone = before.length && before.length < 4 ? ` ${list(before)} ${before.length > 1 ? "were" : "was"} already out.` : "";

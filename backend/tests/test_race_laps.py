@@ -800,6 +800,19 @@ def test_the_longest_stay_is_the_wait_when_a_repair_follows_it() -> None:
     assert race.drivers[0].stops[0].red_flag
 
 
+def test_each_red_flag_has_its_own_wait() -> None:
+    # The second is shorter, and a car a lap down waits it out before the flag's own lap
+    stops = [{"lap": 5, "dur": 1800.0}, {"lap": 7, "dur": 900.0}]
+    rc = [_rc("red", 5), _rc("resume", 6), _rc("red", 8), _rc("resume", 9)]
+    race = digest(_race([_car("AAA", 1, [90.0] * 12, stops=stops)], rc))
+    assert [s.red_flag for s in race.drivers[0].stops] == [True, True]
+
+
+def test_a_red_flag_after_the_finish_in_a_file_with_no_chequered_flag() -> None:
+    race = digest(_race([_car("AAA", 1, [90.0] * 5)], [_rc("red", 5, t=520.0)]))
+    assert race.red_flag == []
+
+
 def test_two_long_repairs_are_no_stoppage() -> None:
     cars = [
         _car("AAA", 1, [90.0] * 6),
