@@ -157,10 +157,23 @@ describe("raceLaps", () => {
       // A lap down: it waits both out a lap earlier than the rest
       car("D", 4, [150, 140, 100, 1470, 100, 700, 90], { status: "Lapped", stops: [{ lap: 4, dur: 1390 }, { lap: 6, dur: 600 }] }),
     ];
-    const race = raceLaps(replay(8, cars, [{ kind: "red", lap: 5, t: 400 }, { kind: "red", lap: 7, t: 1960 }]));
+    const race = raceLaps(replay(8, cars, [{ kind: "red", lap: 5, t: 600 }, { kind: "red", lap: 7, t: 1960 }]));
     expect(race.by.C.held).toEqual([]);
+    expect(race.by.C.stops.map((s) => s.lap)).toEqual([3]);
     expect(race.by.D.held).toMatchObject([{ lap: 4, pause: { from: 5 } }, { lap: 6, pause: { from: 7 } }]);
     expect([...race.by.A.stops, ...race.by.D.stops]).toEqual([]);
+  });
+
+  it("counts a red flag past the last lap that counts, in a file with no chequered flag", () => {
+    const cars = [car("A", 1, [90, 90, 90]), car("B", 2, [91, 90, 400])];
+    const race = raceLaps(replay(3, cars, [{ kind: "red", lap: 4, t: 300 }]));
+    expect(race.pauses).toMatchObject([{ from: 3, to: 3, ended: true, shown: 4 }]);
+    expect(raceLaps(replay(3, cars, [{ kind: "red", lap: 3, t: 300 }])).pauses).toEqual([]);
+  });
+
+  it("tells a long repair on the lap before a wait from the wait", () => {
+    const cars = [car("A", 1, [90, 90, 90, 90, 90, 1500, 90]), car("B", 2, [92, 90, 400, 1500, 90, 90], { status: "Lapped" })];
+    expect(raceLaps(replay(7, cars, [{ kind: "red", lap: 6, t: 600 }])).by.B.held).toMatchObject([{ lap: 4 }]);
   });
 
   it("counts a red flag that ended the race, and the longest stay as the wait", () => {

@@ -434,10 +434,10 @@ function stoppedWhen(race: RaceLaps, reds: Pause[]): string {
     return reds.length > 1 ? `${times}, ${when}: around laps ${list(reds.map((p) => String(p.inferred)))}.` : `Around lap ${red.inferred}, ${when}.`;
   }
   const change = reds[reds.length - 1].ended ? "The race didn't start again after that." : "Everyone still running could change tyres while they waited.";
-  if (reds.length > 1) return `${times}, each with a red flag: ${list(reds.map((p) => `on lap ${p.from}${long(p)}`))}. ${change}`;
+  if (reds.length > 1) return `${times}, each with a red flag: ${list(reds.map((p) => `on lap ${p.shown ?? p.from}${long(p)}`))}. ${change}`;
   const before = race.cars.filter((c) => c.out && c.laps < red.from).map((c) => c.last);
   const gone = before.length && before.length < 4 ? ` ${list(before)} ${before.length > 1 ? "were" : "was"} already out.` : "";
-  return `On lap ${red.from}, with a red flag${red.minutes ? ` that lasted about ${red.minutes} minutes` : ""}.${gone} ${change}`;
+  return `On lap ${red.shown ?? red.from}, with a red flag${red.minutes ? ` that lasted about ${red.minutes} minutes` : ""}.${gone} ${change}`;
 }
 
 /** The questions a race offers, each answered from its laps and drawn on the flag. */

@@ -95,6 +95,8 @@ export interface Pause {
   at?: number;
   /** The race never started again: the result went back to an earlier lap */
   ended?: boolean;
+  /** The lap it was shown on, when that's past the last one that counts */
+  shown?: number;
   /** Nobody kept race control's messages: this lap, when nearly every car took over ten minutes, shows the stoppage */
   inferred?: number;
 }
@@ -177,11 +179,13 @@ function pausesOf(replay: Replay): Pause[] {
   const open: Partial<Record<Pause["kind"], Pause>> = {};
   const lapOf = (e: ReplayEvent) => Math.min(Math.max(e.lap ?? 1, 1), replay.laps);
   const home = firstHome(replay);
-  // One file has no chequered flag (Italy 2023)
-  const over = replay.rc.find((e) => e.kind === "chequered")?.t ?? home;
+  const chequered = replay.rc.find((e) => e.kind === "chequered")?.t;
+  // One file has no chequered flag (Italy 2023): there a red flag counts up to the first car home, or on a lap past the
+  // last one that counts, which only a race stopped for good has
+  const over = (e: ReplayEvent) => e.t > (chequered ?? home) && !(chequered === undefined && (e.lap ?? 0) > replay.laps);
   for (const e of replay.rc) {
     // A delayed start isn't a stoppage of the race (Belgium 2025), and nor is a red flag after the finish (Australia 2023)
-    if (e.t < 0 || e.t > over) continue;
+    if (e.t < 0 || over(e)) continue;
     if (e.kind === "sc" || e.kind === "vsc" || e.kind === "red") {
       const lap = lapOf(e);
       if (e.kind === "red") {
@@ -200,7 +204,8 @@ function pausesOf(replay: Replay): Pause[] {
           to: Math.min(long + 1, replay.laps),
           minutes: stood.length ? Math.round(median(stood) / 60) : null,
           at: e.t,
-          ...(e.t >= home && { ended: true }),
+          ...((e.t >= home || (lap === replay.laps && !replay.rc.some((x) => x.kind === "resume" && x.t > e.t))) && { ended: true }),
+          ...((e.lap ?? 0) > replay.laps && { shown: e.lap as number }),
         });
         // A red flag ends the safety car before it
         for (const k of ["sc", "vsc"] as const) {
@@ -256,7 +261,7 @@ function heldOn(clock: number[], p: Pause): number[] {
   const long = (lap: number) => lap > 0 && lap < clock.length && clock[lap] - clock[lap - 1] > RED_STOP_S;
   const on = clock.findIndex((t) => t > now);
   if (!long(on)) return [];
-  return [on - 1, on, on + 1].filter((lap) => long(lap) && lap < p.from);
+  return [on - 1, on, on + 1].filter((lap) => long(lap) && lap < p.from && clock[lap] > (p.at ?? 0));
 }
 
 export function raceLaps(replay: Replay): RaceLaps {
@@ -269,11 +274,12 @@ export function raceLaps(replay: Replay): RaceLaps {
   // A red flag's own stops are the car's wait, the longest of its long stays in reach, and on the flag's laps a second visit
   // after it. One before the wait is a stop like any other, however long, and so is a quick one after it. When nobody
   // logged the stoppage, a car with no wait on record has no stop under it
-  const waitsOf = (stops: Stop[]) => {
+  const waitsOf = ({ stops, laptimes }: ReplayDriver) => {
+    const end = laptimes.reduce((a, b) => a + b, 0);
     const waits: number[] = [];
     for (const p of reds)
-      // Nobody waits out a flag that ends the race
-      waits.push(p.ended ? -1 : longest(stops.map((x, i) => (x.lap >= p.from - LAPS_DOWN && x.lap < p.to && !waits.includes(i) ? (x.dur ?? 0) : 0)), RED_STOP_S));
+      // Nobody waits out a flag that ends the race, or one shown after the car was out
+      waits.push(p.ended || end <= (p.at ?? 0) ? -1 : longest(stops.map((x, i) => (x.lap >= p.from - LAPS_DOWN && x.lap < p.to && !waits.includes(i) ? (x.dur ?? 0) : 0)), RED_STOP_S));
     return waits;
   };
   const underRed = (s: Stop, i: number, waits: number[]) =>
@@ -297,7 +303,7 @@ export function raceLaps(replay: Replay): RaceLaps {
     const finished = d.laptimes.length > 0 && clock[clock.length - 1] > flag - 0.0005;
     const disqualified = d.status === "Disqualified" && finished;
     const early = !finished || !["Finished", "Lapped", "Disqualified"].includes(d.status);
-    const waits = waitsOf(d.stops);
+    const waits = waitsOf(d);
     const all = d.stops.map((s, i) => ({
       lap: s.lap,
       red: underRed(s, i, waits),

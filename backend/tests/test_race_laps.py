@@ -813,6 +813,26 @@ def test_a_red_flag_after_the_finish_in_a_file_with_no_chequered_flag() -> None:
     assert race.red_flag == []
 
 
+def test_a_red_flag_past_the_last_lap_counts_with_no_chequered_flag() -> None:
+    race = digest(_race([_car("AAA", 1, [90.0] * 5)], [_rc("red", 6, t=520.0)]))
+    assert race.red_flag == [(5, 5)]
+
+
+def test_a_car_out_before_the_flag_or_in_a_race_that_ended_under_it_never_waited() -> (
+    None
+):
+    repair = [{"lap": 3, "dur": 330.0}]
+    cars = [
+        _car("AAA", 1, [90.0] * 4 + [1500.0] + [90.0] * 4),
+        _car("BBB", 2, [92.0, 90.0, 260.0], stops=repair, status="Retired"),
+    ]
+    race = digest(_race(cars, [_rc("red", 6, t=1900.0), _rc("resume", 7, t=3000.0)]))
+    assert [s.red_flag for s in race.drivers[1].stops] == [False]
+
+    ended = _race([_car("AAA", 1, [90.0] * 5, stops=repair)], [_rc("red", 6, t=520.0)])
+    assert [s.red_flag for s in digest(ended).drivers[0].stops] == [False]
+
+
 def test_two_long_repairs_are_no_stoppage() -> None:
     cars = [
         _car("AAA", 1, [90.0] * 6),

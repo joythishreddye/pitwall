@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import logging
 import statistics
-from functools import lru_cache
+from collections.abc import Callable
+from functools import lru_cache, partial
 from itertools import accumulate, pairwise
 from pathlib import Path
 from typing import Any
@@ -158,9 +159,12 @@ def _stoppages(
         else:
             periods.append((start, end))
 
-    over = next((row["t"] for row in rc if row["kind"] == "chequered"), home)
+    over = next((row["t"] for row in rc if row["kind"] == "chequered"), None)
     for row in rc:
-        if not row["lap"] or not 0 <= row["t"] <= over:
+        # With no chequered flag, only a race stopped for good shows one a lap later
+        for_good = over is None and (row["lap"] or 0) > laps
+        late = row["t"] > (home if over is None else over) and not for_good
+        if not row["lap"] or row["t"] < 0 or late:
             continue
         lap = min(row["lap"], laps)
         if row["kind"] in _ENDS and row["kind"] != kind:
@@ -267,6 +271,7 @@ def _stops(
     first_lap_on: int,
     laps_known: bool,
     second_visit: float,
+    waited: Callable[[int, int], bool],
 ) -> list[Stop]:
     """A driver's stops with the tyres before and after each, unknown where no set of
     tyres begins at the stop. A red flag's are the wait itself, on its own laps or the
@@ -274,7 +279,8 @@ def _stops(
     (out and in again before the restart: `second_visit` seconds or more). A stop before
     the car's wait is a pit stop, however long, and so is a long repair in a race that
     ran on. When race control isn't known, and so neither are the flag's own laps
-    (`laps_known`), a car with no wait on record has no stop under the flag."""
+    (`laps_known`), a car with no wait on record has no stop under the flag. `waited`
+    says whether the car was there to wait out the flag of those laps."""
     stints, stops = driver["stints"], driver["stops"]
 
     # Each red flag and the car's wait in it: the longest of its long stays in reach,
@@ -287,6 +293,7 @@ def _stops(
             if (s["dur"] or 0) > _RED_FLAG_STOP_S
             and a - _LAPS_DOWN <= s["lap"] <= b
             and i not in waits.values()
+            and waited(a, b)
         ]
         waits[a, b] = max(reach, key=lambda i: stops[i]["dur"], default=None)
     out = []
@@ -345,6 +352,13 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
     quick = [s["dur"] for d in drivers for s in d["stops"] if 0 < (s["dur"] or 0) <= 60]
     second_visit = _SECOND_VISIT * statistics.median(quick or [_LONG_STOP_S])
 
+    def waited(driver: dict[str, Any], a: int, b: int) -> bool:
+        """Nobody waits out a flag that ends the race, or one shown after the car was
+        out: before the leader began the flag's lap."""
+        mine = times[driver["code"]]
+        began = min(t[a - 2] for t in times.values() if len(t) >= a - 1) if a > 1 else 0
+        return not a == b == laps and bool(mine) and mine[-1] > began
+
     def gap(driver: dict[str, Any], lap: int) -> float | None:
         if lap == laps:
             if driver["raceTime"] is None or winner["raceTime"] is None:
@@ -381,7 +395,12 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
                 place=[places[n][d["code"]] for n in range(len(d["laptimes"]))],
                 gap=[gap(d, n) for n in range(1, len(d["laptimes"]) + 1)],
                 stops=_stops(
-                    d, stoppages["red"], first_lap_on, bool(replay["rc"]), second_visit
+                    d,
+                    stoppages["red"],
+                    first_lap_on,
+                    bool(replay["rc"]),
+                    second_visit,
+                    partial(waited, d),
                 ),
             )
             for d in sorted(drivers, key=lambda d: d["pos"])

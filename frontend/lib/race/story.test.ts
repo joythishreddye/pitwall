@@ -209,7 +209,7 @@ describe("driveLine", () => {
     // Stopped a lap after the last one that counts, 20 laps of 90 seconds in
     const r = race(20, cars, [{ kind: "red", lap: 21, t: 1850 }, { kind: "chequered", lap: 20, t: 2400 }]);
     expect(r.pauses).toMatchObject([{ kind: "red", from: 20, to: 20, ended: true }]);
-    expect(answer(r, "stopped")).toBe("On lap 20, with a red flag. The race didn't start again after that. The timing data doesn't say why it was stopped.");
+    expect(answer(r, "stopped")).toBe("On lap 21, with a red flag. The race didn't start again after that. The timing data doesn't say why it was stopped.");
   });
 
   it("says who was faster only when the safety cars are known", () => {
