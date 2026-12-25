@@ -37,6 +37,9 @@ class Stop(_Frozen):
     # Out again on the tyres it came in on: a penalty, or the whole field led through
     # the pit lane (Azerbaijan 2026, lap 36)
     same_tyres: bool
+    # Where nobody logged the tyres: out again well before the race's usual stop would
+    # be, so not told as one (the field led through at Azerbaijan 2021, lap 47)
+    quick: bool
     # Whole minutes in the pit lane, when that was over a minute and no red flag's wait:
     # a repair (Alonso, Australia 2026, 16 minutes on the tyres he came in on)
     minutes: int | None
@@ -338,8 +341,8 @@ def _stops(
                 before=_tyre(old),
                 after=_tyre(new),
                 red_flag=red,
-                same_tyres=_same_set(old, new, red)
-                or (not stints and 0 < seconds < usual - _DROVE_THROUGH_S),
+                same_tyres=_same_set(old, new, red),
+                quick=not stints and 0 < seconds < usual - _DROVE_THROUGH_S,
                 minutes=round(seconds / 60)
                 if not red and seconds > _LONG_STOP_S
                 else None,

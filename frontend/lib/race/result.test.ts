@@ -46,14 +46,20 @@ describe("resultOf", () => {
     expect(colours.ANT).toBe("#27F4D2");
   });
 
-  it("doesn't believe a race time shorter than the laps the car drove", () => {
-    // Alonso in Portugal in 2021: 1.808 seconds behind in the source, and 1:04.808 by his laps
+  it("doesn't believe a race time shorter than the car's placed ahead", () => {
+    // Alonso, eighth in Portugal in 2021: 1.808 seconds behind in the source, and 1:04.808 by his laps
     const [first, second, third, ...rest] = monza.results;
     const slipped = { ...third, time_millis: (third.time_millis as number) - 63_000 };
     const { race, rows } = resultOf([first, second, slipped, ...rest], laps)!;
     const right = resultOf(monza.results, laps)!;
     expect(rows[2].time).toBe(right.rows[2].time);
     expect(race.cars[2].gaps[race.laps]).toBeCloseTo(right.race.cars[2].gaps[race.laps] as number, 3);
+  });
+
+  it("keeps the official time where it fits the order, whatever the laps add up to", () => {
+    const [first, second, third, ...rest] = monza.results;
+    const file = { ...laps, drivers: laps.drivers.map((d) => (d.code === third.driver.code ? { ...d, laptimes: d.laptimes.map((s, i) => (i === 20 ? s + 10 : s)) } : d)) };
+    expect(resultOf([first, second, third, ...rest], file)!.rows[2].time).toBe(resultOf(monza.results, laps)!.rows[2].time);
   });
 
   it("follows the official order when it has changed since the file was made", () => {

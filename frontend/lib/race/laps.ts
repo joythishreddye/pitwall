@@ -76,8 +76,10 @@ export interface Car {
   /** Stops for tyres or a long repair (a stop under a red flag isn't one): the lap it came in, and the tyres before and
    *  after. `to` is null when they weren't changed, or nobody knows what they were */
   stops: { lap: number; from: Compound | null; to: Compound | null }[];
-  /** Laps it went through the pit lane and soon out on the same tyres: a penalty, a quick repair, or the whole field led that way */
+  /** Laps it went through the pit lane with no real stop: a penalty, a quick repair, or the whole field led that way */
   passes: number[];
+  /** Nobody logged its tyres, so a pass is only known to be quicker than the race's usual stop */
+  noTyres: boolean;
   /** Laps before a stoppage's own on which it waited that stoppage out, being laps down */
   held: { lap: number; pause: Pause }[];
   /** It's known to have changed tyres while a red flag stopped the race */
@@ -378,6 +380,7 @@ export function raceLaps(replay: Replay): RaceLaps {
         .map((v) => ({ lap: v.lap, from: v.old?.[2] ?? null, to: kept(v) ? null : (v.next?.[2] ?? null) })),
       held: reds.flatMap((p) => heldOn(clock, p).map((lap) => ({ lap, pause: p }))),
       passes: visits.filter((v) => !v.long && kept(v)).map((v) => v.lap),
+      noTyres: !d.stints.length,
       // The source's laps slip by one around a red flag, so a set of the same compound isn't surely another
       redTyres: all.some((v) => v.red && v.old && v.next && v.old[2] !== v.next[2]),
     };

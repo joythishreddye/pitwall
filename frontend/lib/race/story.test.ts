@@ -359,7 +359,7 @@ function checker(replay: Replay) {
     [`From the pit lane to ${P}(?:, ${S} behind ${N})?`, ([p, g, b], who, lap) => lap === 1 && f.by.get(who)!.grid === 0 && f.place(who, 1) === +p && (!g || (f.leader(1) === b && near(g, f.gap(b, who, 1))))],
     [`${N} finished ${P}(?:, (\\d+) laps? down)?`, ([a, p, d]) => f.by.get(a)!.pos === +p && n - f.by.get(a)!.laptimes.length === +(d ?? 0) && home(a)],
     [`${N} won by ${S}`, ([a, g]) => a === W && near(g, f.gap(W, f.second.last, n))],
-    [`${N} went through the pit lane on the same tyres(?: and was ${P} at the line)?`, ([a, p], _, lap) => through(a, lap) && (!p || f.place(a, lap) === +p)],
+    [`${N} went through the pit lane (on the same tyres|quicker than a stop takes)(?: and was ${P} at the line)?`, ([a, how, p], _, lap) => (how === "on the same tyres") === f.by.get(a)!.stints.length > 0 && through(a, lap) && (!p || f.place(a, lap) === +p)],
     [`${N} stopped(?: for (\\w+) tyres)? and was ${P} at the line`, ([a, t, p], _, lap) => changed(a, lap, t) && f.place(a, lap) === +p],
     [`${N} stopped(?: for (\\w+) tyres)?`, ([a, t], _, lap) => changed(a, lap, t)],
     [`${N} took the lead from ${N}`, ([a, b], _, lap) => f.leader(lap) === a && f.leader(lap - 1) === b && !lost(b, lap, "was out") && !lost(b, lap, "stopped")],

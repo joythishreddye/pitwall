@@ -18,6 +18,7 @@ from app.replay.build import (
     RaceInput,
     ReplayDataError,
     _mend_laps,
+    _mend_race_times,
     build_replay,
     classify,
     feed_frozen,
@@ -518,6 +519,42 @@ def test_a_disqualification_ahead_doesnt_hide_a_penalty() -> None:
         {"code": "AAA", "crossed": 1, "official": 3, "addedSecs": None},
         {"code": "BBB", "crossed": 2, "official": 2, "addedSecs": 5.0},
     ]
+
+
+def _finisher(code: str, pos: int, laps: list[float], time: float) -> dict[str, Any]:
+    return {
+        "code": code,
+        "pos": pos,
+        "status": "Finished",
+        "laps": len(laps),
+        "laptimes": laps,
+        "raceTime": time,
+    }
+
+
+def test_a_race_time_that_contradicts_the_result_gives_way_to_the_laps() -> None:
+    # Alonso in Portugal in 2021: eighth, 1.808 s behind the winner in the source
+    cars = [
+        _finisher("AAA", 1, [90.0] * 3, 270.0),
+        _finisher("BBB", 2, [100.0] * 3, 300.0),
+        _finisher("CCC", 3, [111.0] * 3, 270.0),
+        _finisher("DDD", 4, [112.0] * 3, 336.0),
+    ]
+    _mend_race_times(cars)
+    assert [c["raceTime"] for c in cars] == [270.0, 300.0, 333.0, 336.0]
+
+
+def test_a_race_time_that_fits_the_result_stands_whatever_the_laps_say() -> None:
+    # BBB's second lap is too long: the fault is the lap's, not the official time's
+    cars = [
+        _finisher("AAA", 1, [90.0] * 3, 270.0),
+        _finisher("BBB", 2, [91.0, 101.0, 91.0], 273.0),
+        _finisher("CCC", 3, [92.0] * 3, 276.0),
+        # Out of order, but so are its laps: nothing says which is right
+        _finisher("DDD", 4, [89.0] * 3, 267.0),
+    ]
+    _mend_race_times(cars)
+    assert [c["raceTime"] for c in cars] == [270.0, 273.0, 276.0, 267.0]
 
 
 def test_a_penalised_car_off_the_lead_lap_has_no_added_seconds() -> None:

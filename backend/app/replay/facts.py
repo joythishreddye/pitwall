@@ -239,9 +239,10 @@ def _tyres(s: Stop) -> str:
 
 
 def _passed(s: Stop) -> bool:
-    """Whether a car was soon out again on the tyres it came in on. The data doesn't say
-    if that was a penalty, a quick repair or the whole field led through."""
-    return s.same_tyres and s.minutes is None
+    """Whether a car was soon out again on the tyres it came in on, or quicker than a
+    stop takes. The data doesn't say if that was a penalty, a quick repair or the whole
+    field led through."""
+    return (s.same_tyres or s.quick) and s.minutes is None
 
 
 def pit_stops(d: DriverLaps) -> list[Stop]:
@@ -284,7 +285,8 @@ def _told(race: RaceLaps, d: DriverLaps, step: int, jump: int) -> str:
                 )
             continue
         if _passed(s):
-            out.append(f"Went through the pit lane on lap {s.lap} on the same tyres.")
+            how = "on the same tyres" if s.same_tyres else "quicker than a stop takes"
+            out.append(f"Went through the pit lane on lap {s.lap}, {how}.")
             continue
         text = f"Pit stop on lap {s.lap}{f', {tyres}' if tyres else ''}"
         if s.minutes:

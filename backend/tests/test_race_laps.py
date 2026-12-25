@@ -254,7 +254,13 @@ def test_stops_say_the_tyres_before_and_after() -> None:
     race = digest(_red_flag_race())
     assert _driver(race, "AAA").stops == [
         Stop(
-            lap=3, before="M", after="H", red_flag=True, same_tyres=False, minutes=None
+            lap=3,
+            before="M",
+            after="H",
+            red_flag=True,
+            same_tyres=False,
+            quick=False,
+            minutes=None,
         )
     ]
     assert _driver(race, "CCC").stops == [
@@ -264,6 +270,7 @@ def test_stops_say_the_tyres_before_and_after() -> None:
             after=None,
             red_flag=True,
             same_tyres=False,
+            quick=False,
             minutes=None,
         )
     ]
@@ -285,6 +292,7 @@ def test_a_stop_without_new_tyres_has_none_after() -> None:
             after=None,
             red_flag=False,
             same_tyres=False,
+            quick=False,
             minutes=None,
         ),
         Stop(
@@ -293,6 +301,7 @@ def test_a_stop_without_new_tyres_has_none_after() -> None:
             after=None,
             red_flag=False,
             same_tyres=False,
+            quick=False,
             minutes=None,
         ),
     ]
@@ -502,7 +511,7 @@ def test_a_pass_through_the_pit_lane_on_the_same_tyres_is_no_pit_stop() -> None:
 
     assert told.count("Pit stop on") == 1
     # Said as it is: a repair or a penalty would look the same in the data
-    assert "Went through the pit lane on lap 36 on the same tyres." in told
+    assert "Went through the pit lane on lap 36, on the same tyres." in told
 
 
 @pytest.mark.parametrize(
@@ -727,8 +736,13 @@ def test_a_car_led_through_the_pit_lane_made_no_stop() -> None:
         _car("DDD", 4, [93.0] * 8, stops=visits((4, 20.2)), stints=[]),
     ]
     race = digest(_race(cars))
-    assert [s.same_tyres for s in race.drivers[0].stops] == [False, True]
-    assert [s.same_tyres for s in race.drivers[2].stops] == [False, False]
+    assert [s.quick for s in race.drivers[0].stops] == [False, True]
+    assert [s.quick for s in race.drivers[2].stops] == [False, False]
+    # Nobody logged the tyres, so nothing is said about them
+    assert "Went through the pit lane on lap 6, quicker than a stop takes." in (
+        race_facts(race)
+    )
+    assert "same tyres" not in race_facts(race)
     assert "Pit stop on lap 2:" in race_facts(race)
     assert "Pit stop on lap 6:" not in race_facts(race)
 

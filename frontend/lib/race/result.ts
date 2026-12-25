@@ -40,12 +40,21 @@ const NO_PLACE: Record<string, string> = { R: "Out", W: "DNS", D: "DSQ", E: "DSQ
 const lapsBehind = (n: number) => `+${n} ${n === 1 ? "lap" : "laps"}`;
 
 /**
- * A car's race time in milliseconds. No race is shorter than its laps, so a time that says so is a slip in the source
- * (Alonso in Portugal, 2021), and the lap file's stands.
+ * Every car's race time in milliseconds. A time shorter than the car's placed ahead is a slip in the source, and the lap
+ * file's stands when it fits the order: Alonso was eighth in Portugal in 2021 with a time that made him second.
  */
-function raceMs(r: RaceResult, d?: ReplayDriver): number | null {
-  const driven = d ? d.laptimes.slice(0, d.laps).reduce((a, b) => a + b, 0) : 0;
-  return d?.raceTime != null && r.time_millis != null && r.time_millis / 1000 < driven - 1 ? Math.round(d.raceTime * 1000) : r.time_millis;
+function raceTimes(results: RaceResult[], files: Map<string, ReplayDriver>): (number | null)[] {
+  let ahead: { laps: number | null | undefined; ms: number } | null = null;
+  return results.map((r) => {
+    let ms = r.time_millis ?? null;
+    if (ms === null || !isClassified(r.position_text)) return ms;
+    if (ahead && ahead.laps === r.laps && ms < ahead.ms) {
+      const file = files.get(r.driver.code ?? "")?.raceTime;
+      if (file != null && file * 1000 > ahead.ms - 0.5) ms = Math.round(file * 1000);
+    }
+    ahead = { laps: r.laps, ms };
+    return ms;
+  });
 }
 
 function timeOf(r: RaceResult, winner: RaceResult, ms: number | null): string {
@@ -83,6 +92,7 @@ function endsOnly(results: RaceResult[], keys: string[]): RaceLaps {
       stops: [],
       held: [],
       passes: [],
+      noTyres: true,
       redTyres: false,
     };
   });
@@ -106,10 +116,9 @@ function endsOnly(results: RaceResult[], keys: string[]): RaceLaps {
  * A lap file's car with the result as it stands now: its place, and the time and disqualification the stewards may have
  * changed since the file was built. Its laps are its own.
  */
-function asItStands(d: ReplayDriver, r: RaceResult, pos: number, winner: RaceResult): ReplayDriver {
+function asItStands(d: ReplayDriver, r: RaceResult, pos: number, winner: RaceResult, ms: number | null): ReplayDriver {
   const gone = NO_PLACE[r.position_text ?? ""] === "DSQ";
   const status = gone ? "Disqualified" : d.status !== "Disqualified" ? d.status : r.laps === winner.laps ? "Finished" : "Lapped";
-  const ms = raceMs(r, d);
   return { ...d, pos, status, raceTime: ms == null ? d.raceTime : ms / 1000 };
 }
 
@@ -125,11 +134,12 @@ export function resultOf(results: RaceResult[], replay: Replay | null): Result |
   const full = replay !== null && codes.length === known.size && codes.every((c) => known.has(c));
   const keys = full ? codes : results.map((r) => r.driver.ref);
   const byCode = new Map(replay?.drivers.map((d) => [d.code, d]));
+  const times = raceTimes(results, full ? byCode : new Map());
   const race = full
-    ? raceLaps({ ...replay, drivers: results.map((r, i) => asItStands(byCode.get(codes[i]) as ReplayDriver, r, i + 1, winner)) })
+    ? raceLaps({ ...replay, drivers: results.map((r, i) => asItStands(byCode.get(codes[i]) as ReplayDriver, r, i + 1, winner, times[i])) })
     : endsOnly(results, keys);
   const rows = results.map((r, i): Row => {
-    const times = full ? (byCode.get(codes[i])?.laptimes ?? []) : [];
+    const driven = full ? (byCode.get(codes[i])?.laptimes ?? []) : [];
     return {
       code: keys[i],
       // The results mark some cars that broke down as withdrawn (Mexico 2019)
@@ -139,9 +149,9 @@ export function resultOf(results: RaceResult[], replay: Replay | null): Result |
       team: r.constructor.name.replace(/ F1 Team$/, ""),
       // A car that withdrew before the start has a grid of 0 too
       start: r.grid == null || (r.grid === 0 && r.position_text === "W" && !r.laps) ? "—" : r.grid === 0 ? "Pits" : String(r.grid),
-      time: timeOf(r, winner, raceMs(r, full ? byCode.get(codes[i]) : undefined)),
+      time: timeOf(r, winner, times[i]),
       points: formatPoints(r.points ?? 0),
-      last: full ? (times.length ? formatLapTime(Math.round(Math.min(...times) * 1000)) : "None") : String(r.laps ?? "—"),
+      last: full ? (driven.length ? formatLapTime(Math.round(Math.min(...driven) * 1000)) : "None") : String(r.laps ?? "—"),
       fastest: full && r.fastest_lap_rank === 1,
     };
   });

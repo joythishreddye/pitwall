@@ -378,12 +378,22 @@ def _mend_laps(
             mended[-1]["or"] = as_well
     off = sum(wrong(did, n) > 0 for n, row in given.items() for did in row)
     uneven = {codes[did]: found[0] for did, found in slips.items() if did not in put}
-    # No car's race is shorter than its laps: Alonso's in Portugal in 2021 has a minute
-    # and three seconds missing from the time itself
-    for did, d in drivers.items():
-        if uneven.get(d["code"], 0) < -1:
-            d["raceTime"] = round(sum(times[did]), 3)
     return mended, off, uneven
+
+
+def _mend_race_times(drivers: list[dict[str, Any]]) -> None:
+    """Replace an official race time that contradicts the official order, when the car's
+    own laps agree with it: Alonso was eighth in Portugal in 2021 with a time that would
+    have made him second, a minute and three seconds shorter than his laps."""
+    ahead = None
+    for d in sorted(drivers, key=lambda d: d["pos"]):
+        if d["status"] not in ("Finished", "Lapped") or d["raceTime"] is None:
+            continue
+        if ahead and d["laps"] == ahead["laps"] and d["raceTime"] < ahead["raceTime"]:
+            driven = round(sum(d["laptimes"]), 3)
+            if len(d["laptimes"]) == d["laps"] and driven >= ahead["raceTime"]:
+                d["raceTime"] = driven
+        ahead = d
 
 
 def _lap_at(laptimes: list[float], now: float) -> tuple[int, float] | None:
@@ -742,6 +752,7 @@ def build_replay(inp: RaceInput) -> dict[str, Any]:
     _stops(inp, drivers)
     _whole_hours(list(drivers.values()))
     mended, off, uneven = _mend_laps(inp, drivers)
+    _mend_race_times(list(drivers.values()))
     _stints(inp, drivers)
     t0, how = lights_out(inp, drivers)
     ordered = sorted(drivers.values(), key=lambda d: d["pos"])
