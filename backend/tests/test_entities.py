@@ -441,6 +441,19 @@ def test_two_different_years_leave_the_season_out() -> None:
         "Who won the most at Barcelona since 2018 and up to the 2022 race?",
         "Who has won the most at Barcelona since 2018, apart from 2019?",
         "Who has won at Barcelona since 2018, not counting 2020 and 2021?",
+        "Who has won the most at Barcelona since 2018, without the 2020 race?",
+        "Who has won the most at Barcelona since 2018 but not 2020?",
+        # When something began, or when it was, isn't a reason
+        "Who has won the most at Barcelona since I started watching in 2018?",
+        "Since I started watching in 2018, who has won the most at Barcelona?",
+        "Who has won the most at Barcelona since we met in 2018?",
+        "Since it came back in 2018, who has won the most at Barcelona?",
+        "Who has won at Barcelona since the cars with the halo came along in 2018?",
+        "Who won the most at Barcelona since 2018 up to and including 2022?",
+        "Who won the most at Barcelona since 2018 until June 2022?",
+        "Who has won at Barcelona since 2018, except the rained-off 2021 race?",
+        "Who has won the most at Barcelona since 2018, including this season?",
+        "Who won the most at Barcelona since 2018 until last year?",
     ],
 )
 def test_since_a_year_is_every_year_from_then_on(guess: dict, question: str) -> None:
@@ -509,6 +522,7 @@ def test_since_that_means_because_keeps_its_year() -> None:
         ("Since it rained at Barcelona in 2022, did anyone crash?", 2022),
         ("I was away. Since there was no TV in 2023, who won at Barcelona?", 2023),
         ("Since I missed last year's race at Barcelona, who won it?", 2025),
+        ("Since I was away in 2021, who won at Barcelona?", 2021),
     ):
         linked = linker.link(_intent({"circuit_ref": "catalunya"}), question)
         assert linked["metadata_filter"]["season"] == season, question
@@ -872,6 +886,8 @@ def test_how_a_race_usually_goes_is_every_running_of_it() -> None:
         "How hard is it to pass at the Monaco GP?",
         "Can you overtake at the Monaco Grand Prix?",
         "Is overtaking possible at the Monaco GP?",
+        "Do you need pole to win the Monaco Grand Prix?",
+        "What does it take to win the Monaco Grand Prix?",
         "Do the leaders tend to stop once at the Monaco GP?",
     ):
         # A season the classifier gave is a guess: the question has no year in it

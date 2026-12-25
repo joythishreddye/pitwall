@@ -213,39 +213,49 @@ class _AliasTable:
 _A_YEAR = r"(?:19[5-9]\d|20[0-9]\d)"
 _YEAR = re.compile(rf"\b({_A_YEAR})\b")
 # "Since 2018" is every year from then on, and so it is with a few words between:
-# "since the start of 2018", "since mid-2018", "since June 2018", "since Hamilton's
-# 2018 win". More words, a comma or a new clause, and the year is another part's own
-_FEW_WORDS = (
-    rf"(?:(?!{_A_YEAR}\b|(?:who|what|which|when|where|how|why|did|do|does|and|but)\b)"
-    r"[^\s.,;:?!]+\s+){0,5}?"
+# "since the start of 2018", "since mid-2018", "since Hamilton's 2018 win", "since I
+# started watching in 2018". A comma or a new clause, and the year is another part's.
+# When it isn't clear, it's every year: that search still finds one race, and a search
+# of one year never finds the others
+_WORD = (
+    rf"(?!{_A_YEAR}\b|(?:who|what|which|when|where|how|why|did|do|does|and|but)\b)"
+    r"[^\s.,;:?!]+\s+"
 )
 _SINCE = re.compile(
-    rf"\bsince\s+{_FEW_WORDS}(?:[a-z]+(?:-|,\s+))?({_A_YEAR})\b", re.IGNORECASE
+    rf"\bsince\s+(?:{_WORD}){{0,8}}?(?:[a-z]+(?:-|,\s+))?({_A_YEAR})\b", re.IGNORECASE
 )
 # "Since last year" is that year and this one
 _SINCE_LAST = re.compile(
-    rf"\bsince\s+{_FEW_WORDS}(?:last|previous)\s+(?:year|season)\b", re.IGNORECASE
+    rf"\bsince\s+(?:{_WORD}){{0,8}}?(?:last|previous)\s+(?:year|season)\b",
+    re.IGNORECASE,
 )
 # "Since I missed the 2021 race, who won it?": because, and its year is the one asked
-# about. "It" and "there" only where a sentence starts: "since it joined in 2021" is
-# every year from then on
+# about
 _BECAUSE = re.compile(
-    r"\bsince(?=\s+(?:i|we|you)\b)|(?:^|(?<=[.!?]))\s*since(?=\s+(?:it|there)\b)",
+    r"\bsince(?=\s+(?:i|we|you|it|there)\s+(?:\w+\s+)?(?:miss(?:ed)?|skipped|slept"
+    r"|forgot|never|cannot|rained|(?:did|do|could|ca|was|were|have|had)n['\u2019]?t"
+    r"|(?:was|were|is)\s+(?:not|no|away|busy|asleep|too|raining|wet|a|the|at|on))\b)",
     re.IGNORECASE,
 )
 # Where the years since then stop, right after them ("since 2018 until 2022", "since the
 # 2018 season and up to 2022"): part of the range, not the year asked about
 _UNTIL = re.compile(
     r",?(?:\s+(?!who|what|how|did)\w+){0,2}?,?\s+(?:until|till?|to|through|before)\s+"
-    rf"(?:the\s+)?(?:(?:start|end)\s+of\s+)?{_A_YEAR}\b",
+    rf"(?:and\s+including\s+)?(?:{_WORD}){{0,3}}?(?:[a-z]+-)?{_A_YEAR}\b",
     re.IGNORECASE,
 )
 # The years left out of it, anywhere: "since 2018, apart from 2019 and 2020"
 _LEFT_OUT = re.compile(
     r"\b(?:apart from|aside from|except(?: for)?|excluding|besides|other than"
-    r"|not counting|not including|ignoring|leaving out)\s+(?:the\s+)?"
-    rf"{_A_YEAR}\b(?:(?:\s*,\s*|\s+)(?:(?:and|or)\s+)?{_A_YEAR}\b)*",
+    r"|not counting|not including|ignoring|leaving out|without|but not)\s+"
+    rf"(?:{_WORD}){{0,3}}?{_A_YEAR}\b"
+    rf"(?:(?:\s*,\s*|\s+)(?:(?:and|or)\s+)?{_A_YEAR}\b)*",
     re.IGNORECASE,
+)
+# A range that runs up to now, or to last year, in normalized text
+_UP_TO_NOW = re.compile(
+    r"\b(?:until|till?|to|through|including|and|even) (?:the end of )?"
+    r"(?:last|previous|this|current) (?:year|season)\b"
 )
 # Years relative to today, in normalized text ("last year's" reads "last year s")
 _RELATIVE_YEAR = re.compile(r"\b(last|previous|this|current) (?:year|season)\b")
@@ -280,7 +290,6 @@ _HISTORY = re.compile(
     # past tense it's one race's ("how hard was it to pass")
     r"|usually|normally|typically|generally|tends? to"
     r"|how often (?:do|does|is|are|has|have)"
-    r"|(?:does|do)(?: (?!to\b)\w+){1,5} (?:win|matter|help|count|decide)"
     r"|is it (?:\w+ ){0,2}(?:hard|difficult|easy|tough|possible) to (?:pass|overtake)"
     r"|how (?:hard|difficult|easy|tough) is it to (?:pass|overtake)"
     r"|can (?:you|they|anyone|cars|drivers) (?:\w+ )?(?:pass|overtake)"
@@ -288,6 +297,19 @@ _HISTORY = re.compile(
     r"|(?:past|previous)" + _GAP + r" " + _PAST_RUNNINGS + r")\b"
     r"|\bfirst(?: \w+){0,3} (?:grand prix|gp)\b"
 )
+# How a race usually goes, asked with "do" or "does": "does pole win", "what does it
+# take to win". Not "what did he do to win", which is one race's
+_HABIT = re.compile(
+    r"^(?!.* did ).*\b(?:does|do)(?! to\b)(?: \w+){1,5}"
+    r" (?:win|matter|help|count|decide)\b"
+)
+
+
+def _every_running(padded: str) -> bool:
+    """Whether normalized text asks about a race's history, or how it usually goes."""
+    return bool(_HISTORY.search(padded) or _HABIT.search(padded))
+
+
 # A question about a race still to come means the next one, which has no race
 # doc yet: "the latest one run" would be last year's. In normalized text
 # ("who's" reads "who s"); a past-tense "who was on pole" stays the latest.
@@ -518,6 +540,8 @@ class EntityLinker:
         season = raw_filter.get("season")
         since, stated_years, since_last = _years_in(question)
         relative_years = self._relative_years(question_text)
+        if since and _UP_TO_NOW.search(question_text):
+            relative_years = set()
         if since_last and len(relative_years) == 1:
             since |= relative_years
             relative_years = set()
@@ -531,7 +555,7 @@ class EntityLinker:
             and not years_on
             and set(circuits) <= {circuit_ref}
             and _names_a_race(question_text)
-            and not _HISTORY.search(question_text)
+            and not _every_running(question_text)
             and not _UPCOMING.search(question_text)
             and circuit_ref in self.latest_races
         )
@@ -552,7 +576,7 @@ class EntityLinker:
             # classifier gave is a guess (2023, for Abu Dhabi): the circuit's
             # races and the race calendar answer it
             season = None
-        elif circuit_ref and not question_years and _HISTORY.search(question_text):
+        elif circuit_ref and not question_years and _every_running(question_text):
             # How a circuit's races go, and the question has no year in it: a season
             # the classifier gave is a guess, and would hide the others
             season = None
