@@ -43,7 +43,7 @@ Without linking, the small model's guesses miss the right page nine times. A rer
 
 Next.js 16, React 19, TypeScript, Tailwind and GSAP on Vercel. Python, FastAPI and Pydantic on Render. Postgres with pgvector on Supabase. Open models through Groq and Hugging Face.
 
-- **Tests:** 1,140 for the backend and 279 for the frontend on every pull request, plus 189 in a real browser before the look changes.
+- **Tests:** 1,147 for the backend and 279 for the frontend on every pull request, plus 189 in a real browser before the look changes.
 - **Outages:** with the small model down, linking alone still hits all 74. With no embeddings, full-text search hits 91%.
 - **Spending:** paid calls, answers and the data it serves each have a cap. Refused requests still use a little, so a check twice a day emails me if they spike.
 - **For everyone:** the keyboard and screen readers reach every track, and with reduced motion nothing glides.
