@@ -129,22 +129,23 @@ def test_the_linkers_and_the_slots_reads_come_from_the_folder(folder: Path) -> N
     assert live.asked == []
 
 
-def test_everything_else_still_reads_the_database(folder: Path) -> None:
+def test_the_other_tables_are_still_the_databases(folder: Path) -> None:
     live = LiveDatabase()
     db = fk.FolderKnowledge(live, folder, Embedder())
 
     db.table("drivers")
-    db.rpc("consume_api_budget", {}).execute()
 
-    assert live.asked == ["drivers", "consume_api_budget"]
+    assert live.asked == ["drivers"]
 
 
-def test_the_word_search_never_answers_from_the_live_pages(folder: Path) -> None:
+# The word search would score the live pages, and the spend guard counts by writing
+@pytest.mark.parametrize("name", ["search_knowledge_text", "consume_api_budget"])
+def test_none_of_the_databases_functions_run(folder: Path, name: str) -> None:
     live = LiveDatabase()
     db = fk.FolderKnowledge(live, folder, Embedder())
 
-    with pytest.raises(NotImplementedError, match="full-text"):
-        db.rpc("search_knowledge_text", {})
+    with pytest.raises(NotImplementedError, match=name):
+        db.rpc(name, {})
     assert live.asked == []
 
 

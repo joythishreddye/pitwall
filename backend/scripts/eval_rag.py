@@ -349,6 +349,10 @@ async def main() -> None:
         "(without the full-text modes); writes nothing to the database",
     )
     args = parser.parse_args()
+    if args.knowledge and "hf" in (args.embedder, args.reranker):
+        parser.error(
+            "--knowledge runs on this machine: hf counts calls in the database"
+        )
     gold_file = json.loads(args.gold.read_text())
     gold_version = gold_file.get("version")
     clock = pinned_clock(gold_file)

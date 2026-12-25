@@ -221,6 +221,13 @@ _SINCE = re.compile(
 )
 # "Since last year" is that year and this one, in normalized text
 _SINCE_LAST = re.compile(r"\bsince (?:\w+ ){0,5}?(?:last|previous) (?:year|season)\b")
+# "Since I missed the 2021 race, who won it?": because, and its year is the one asked
+# about. "It" and "there" only where a sentence starts: "since it joined in 2021" is
+# every year from then on
+_BECAUSE = re.compile(
+    r"\bsince(?=\s+(?:i|we|you)\b)|(?:^|(?<=[.!?]))\s*since(?=\s+(?:it|there)\b)",
+    re.IGNORECASE,
+)
 # Where the years since then stop, and the ones left out ("since 2018 until 2022",
 # "since 2018, apart from 2019 and 2020"): part of the range, not the year asked about
 _RANGE_REST = re.compile(
@@ -497,13 +504,14 @@ class EntityLinker:
         )
 
         season = raw_filter.get("season")
-        since = {int(y) for y in _SINCE.findall(question)}
-        rest = _SINCE.sub(" ", question)
+        dated = _BECAUSE.sub(" because", question)
+        since = {int(y) for y in _SINCE.findall(dated)}
+        rest = _SINCE.sub(" ", dated)
         if since:
             rest = _RANGE_REST.sub(" ", rest)
         stated_years = {int(y) for y in _YEAR.findall(rest)}
         relative_years = self._relative_years(question_text)
-        if _SINCE_LAST.search(question_text) and len(relative_years) == 1:
+        if _SINCE_LAST.search(f" {_norm(dated)} ") and len(relative_years) == 1:
             since |= relative_years
             relative_years = set()
         question_years = stated_years | relative_years

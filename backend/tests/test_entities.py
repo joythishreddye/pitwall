@@ -487,6 +487,25 @@ def test_since_a_year_beside_another_year_keeps_that_one(guess: dict) -> None:
     assert linked["metadata_filter"] == {"circuit_ref": "catalunya", "season": 2024}
 
 
+def test_since_that_means_because_keeps_its_year() -> None:
+    linker = _linker()
+    linker.today = lambda: date(2026, 11, 20)
+    for question, season in (
+        ("Since I missed the 2021 race at Barcelona, who won it?", 2021),
+        ("Who won at Barcelona, since we didn't see the 2024 race?", 2024),
+        ("Since it rained at Barcelona in 2022, did anyone crash?", 2022),
+        ("I was away. Since there was no TV in 2023, who won at Barcelona?", 2023),
+        ("Since I missed last year's race at Barcelona, who won it?", 2025),
+    ):
+        linked = linker.link(_intent({"circuit_ref": "catalunya"}), question)
+        assert linked["metadata_filter"]["season"] == season, question
+    linked = linker.link(
+        _intent({"circuit_ref": "catalunya"}),
+        "Who has won the most at Barcelona since it hosted the 2018 race?",
+    )
+    assert linked["metadata_filter"] == {"circuit_ref": "catalunya"}
+
+
 def test_a_year_far_from_since_or_past_a_full_stop_is_its_own() -> None:
     for question in (
         "I've been a fan since Alonso left. Who won at Barcelona in 2024?",

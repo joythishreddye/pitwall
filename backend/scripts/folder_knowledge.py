@@ -2,9 +2,9 @@
 
 For eval_rag.py --knowledge: it answers the retriever's vector search and its reads of
 knowledge_chunks from the pages in a folder, cut and embedded as an ingest does it, so
-new pages can be scored before anything is written. The database's full-text search
-can't see a folder, so it's refused rather than answered from the live pages.
-Everything else (drivers, teams, circuits) still reads the database.
+new pages can be scored before anything is written. The other tables (drivers, teams,
+circuits) are still read from the database. Its functions are all refused: its full-text
+search can't see a folder, and the spend guard's would write.
 """
 
 from __future__ import annotations
@@ -20,7 +20,6 @@ from app.rag.chunker import chunk_markdown
 
 _TABLE = "knowledge_chunks"
 _SEARCH = "match_knowledge_chunks"
-_WORD_SEARCH = "search_knowledge_text"
 
 
 class EmbedsDocuments(Protocol):
@@ -94,10 +93,8 @@ class FolderKnowledge:
         return _Rows(self.rows) if name == _TABLE else self._db.table(name)
 
     def rpc(self, name: str, params: dict) -> Any:
-        if name == _WORD_SEARCH:
-            raise NotImplementedError("a folder has no full-text search")
         if name != _SEARCH:
-            return self._db.rpc(name, params)
+            raise NotImplementedError(f"{name} would run in the live database")
         return _Call(
             lambda: self._nearest(
                 params["query_embedding"],
