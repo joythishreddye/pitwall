@@ -50,7 +50,7 @@ Next.js 16, React 19, TypeScript, Tailwind and GSAP on Vercel. Python, FastAPI a
 
 ## Run it locally
 
-You'll need Node.js 20.9+, pnpm 10, Python 3.12, a Supabase project and a Groq API key.
+You'll need Node.js 20.19+ or 22.12+, pnpm 10, Python 3.12, a Supabase project and a Groq API key.
 
 ```bash
 git clone https://github.com/joythishreddye/pitwall.git
