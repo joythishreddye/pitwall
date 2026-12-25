@@ -34,10 +34,19 @@ def _timings(*drivers: str) -> list[dict[str, str]]:
 
 class Sites:
     """Jolpica and OpenF1 with one race on them. ``empty`` tables answer with
-    nothing, ``fail`` lists the status of each next answer."""
+    nothing, a file named in ``short`` gets less than its whole table, ``fail``
+    lists the status of each next answer, and ``paging`` replaces what Jolpica
+    says of its pages."""
 
-    def __init__(self, empty: tuple[str, ...] = (), fail: tuple[int, ...] = ()) -> None:
+    def __init__(
+        self,
+        empty: tuple[str, ...] = (),
+        fail: tuple[int, ...] = (),
+        short: str = "",
+        paging: dict[str, str] | None = None,
+    ) -> None:
         self.empty, self.fail = set(empty), list(fail)
+        self.short, self.paging = short, paging or {}
         self.asked: list[str] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -46,7 +55,10 @@ class Sites:
             return httpx.Response(status)
         path, q = request.url.path, request.url.params
         if request.url.host == "api.openf1.org":
-            return httpx.Response(200, json=self._openf1(path.split("/")[-1], q))
+            table = path.split("/")[-1]
+            rows = self._openf1(table, q)
+            whole = self.short != f"openf1-{table}"
+            return httpx.Response(200, json=rows if whole else rows[:-1])
         offset = int(q.get("offset", 0))
         return httpx.Response(200, json=self._jolpica(path, offset))
 
@@ -79,23 +91,21 @@ class Sites:
             race["Results"] = [{"number": "12", "position": "1"}]
         elif table == "pitstops":
             race["PitStops"] = [{"driverId": "a", "lap": "2"}]
-        elif table == "laps":  # lap 2 runs on to the second page
-            total = 150
+        elif table == "laps":  # 102 timings, and lap 2 runs on to the second page
+            total = 102
             first = [
-                {"number": "1", "Timings": _timings("a", "b")},
-                {"number": "2", "Timings": _timings("a")},
+                {"number": "1", "Timings": _timings(*(f"car-{n}" for n in range(98)))},
+                {"number": "2", "Timings": _timings("a", "b")},
             ]
-            second = [
-                {"number": "2", "Timings": _timings("b")},
-                {"number": "3", "Timings": _timings("a", "b")},
-            ]
+            second = [{"number": "2", "Timings": _timings("c", "d")}]
             race["Laps"] = second if offset else first
-        races = [] if table in self.empty else [race]
+        cut = offset > 0 and self.short == f"jolpica-{table}"
         return {
             "MRData": {
                 "limit": "100",
                 "total": "0" if table in self.empty else str(total),
-                "RaceTable": {"Races": races},
+                **self.paging,
+                "RaceTable": {"Races": [] if cut or table in self.empty else [race]},
             }
         }
 
@@ -126,7 +136,7 @@ def test_a_race_is_saved_the_way_the_builder_reads_it(
     assert "01 Made-up GP: all of it" in capsys.readouterr().out
     assert _saved(tmp_path, "jolpica-results")["Results"][0]["number"] == "12"
     [laps] = _saved(tmp_path, "jolpica-laps")
-    assert [len(lap["Timings"]) for lap in laps["Laps"]] == [2, 2, 2]
+    assert [len(lap["Timings"]) for lap in laps["Laps"]] == [98, 4]
     for table in ("stints", "race_control", "weather"):
         assert _saved(tmp_path, f"openf1-{table}") == [
             {"table": table, "session_key": 9}
@@ -180,6 +190,44 @@ def test_an_empty_list_of_sessions_keeps_the_one_it_has(
     sessions = json.loads((tmp_path / "2027" / "openf1-sessions-race.json").read_text())
     assert sessions == [SESSION]
     assert "no OpenF1 session" not in capsys.readouterr().out
+
+
+def test_a_shorter_answer_never_replaces_a_fuller_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _run(Sites(), tmp_path)
+    capsys.readouterr()
+    before = _saved(tmp_path, "openf1-laps")
+    _run(Sites(short="openf1-laps"), tmp_path, "--again")
+    assert _saved(tmp_path, "openf1-laps") == before
+    assert "all of it, with the fuller openf1-laps it had" in capsys.readouterr().out
+
+
+def test_a_shorter_list_of_sessions_keeps_the_one_it_has(tmp_path: Path) -> None:
+    listed = tmp_path / "2027" / "openf1-sessions-race.json"
+    listed.parent.mkdir()
+    both = [SESSION, {**SESSION, "session_key": 10, "date_start": "2027-03-21T17:00"}]
+    listed.write_text(json.dumps(both))
+    _run(Sites(), tmp_path)
+    assert json.loads(listed.read_text()) == both
+
+
+def test_a_table_that_gives_fewer_rows_than_it_says_is_never_saved(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(RuntimeError, match="gave 100 of 102 rows"):
+        _run(Sites(short="jolpica-laps"), tmp_path)
+    assert not (tmp_path / "2027" / "01" / "jolpica-laps.json").exists()
+
+
+@pytest.mark.parametrize("paging", [{"limit": "0"}, {"total": "900000"}])
+def test_pages_that_would_never_end_stop_the_run(
+    tmp_path: Path, paging: dict[str, str]
+) -> None:
+    sites = Sites(paging=paging)
+    with pytest.raises(RuntimeError, match="not a race's table"):
+        _run(sites, tmp_path)
+    assert len(sites.asked) == 3  # the sessions, the calendar and one page
 
 
 def test_a_table_cut_off_part_way_is_never_saved(tmp_path: Path) -> None:

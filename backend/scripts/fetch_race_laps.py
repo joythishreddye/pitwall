@@ -14,14 +14,16 @@ No keys and no database: GETs only, from Jolpica and OpenF1, slower than their f
 limits (500 an hour and 30 a minute), so a race takes about 3 minutes and a season an
 hour. A file already in the cache isn't asked for again, so a run that was cut off picks
 up where it stopped; --again asks for a round's files afresh, for a result the stewards
-changed. OpenF1 answers nobody without an account from 30 minutes before a session until
-30 minutes after it: wait, then run it again.
+changed, and keeps the file it has when the new answer is shorter. OpenF1 answers nobody
+without an account from 30 minutes before a session until 30 minutes after it: wait,
+then run it again.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from collections.abc import Callable
@@ -42,6 +44,8 @@ _GAP_S = {JOLPICA: 7.5, OPENF1: 2.2}
 _ATTEMPTS = 5
 _BACKOFF_S = 30
 _PAGE = 100
+# More rows than any race's table has: 78 laps of 26 cars are 2,028
+_MOST_ROWS = 5000
 # Days after a race when a table still empty is empty for good (no stops at Spa in 2021)
 _SETTLED_DAYS = 3
 CACHE = Path(__file__).resolve().parents[1] / "race_cache"
@@ -105,6 +109,11 @@ class Source:
             if body is None:  # half a table would pass for a whole one
                 raise RuntimeError(f"{path} stopped at {offset}: run it again")
             data = body["MRData"]
+            step, total = int(data["limit"]), int(data["total"])
+            if step < 1 or total > _MOST_ROWS:
+                raise RuntimeError(
+                    f"{path} says {total} rows, {step} a page: not a race's table"
+                )
             for page in data["RaceTable"]["Races"]:
                 if race is None:
                     race = page
@@ -112,8 +121,12 @@ class Source:
                     _join_laps(race["Laps"], page["Laps"])
                 else:
                     race[key] += page[key]
-            offset += int(data["limit"])
-            if offset >= int(data["total"]):
+            offset += step
+            if offset >= total:
+                if (got := _rows(race or {})) < total:
+                    raise RuntimeError(
+                        f"{path} gave {got} of {total} rows: run it again"
+                    )
                 return race
 
 
@@ -124,6 +137,16 @@ def _join_laps(laps: list[dict[str, Any]], more: list[dict[str, Any]]) -> None:
             known["Timings"] += lap["Timings"]
         else:
             laps.append(lap)
+
+
+def _rows(body: Any) -> int:
+    """How much an answer holds: a race's timings, results or stops, a lap's points,
+    or a plain list's own rows."""
+    if isinstance(body, list):
+        return sum(map(_rows, body)) if body and "raceName" in body[0] else len(body)
+    if "Laps" in body:
+        return sum(len(lap["Timings"]) for lap in body["Laps"])
+    return len(body.get("Results") or body.get("PitStops") or body.get("points") or ())
 
 
 def _outline_lap(
@@ -172,7 +195,7 @@ def _outline_lap(
 def _save(path: Path, body: Any) -> None:
     """Whole or not at all: a file cut off part-way would be trusted by the next run."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    part = path.with_suffix(".part")
+    part = path.with_suffix(f".{os.getpid()}.part")  # two runs never share one
     part.write_text(json.dumps(body))
     part.replace(path)
 
@@ -192,19 +215,25 @@ def fetch_round(
 ) -> str:
     """Fill one round's folder and say in a few words what it holds."""
     settled = False
+    fuller: list[str] = []
 
     def kept(name: str, fetch: Callable[[], Any]) -> Any:
-        """A file's content, asked for when it isn't there. An empty answer never
-        replaces a full one, and is kept only once the race is settled: until then
-        the table may be on its way."""
+        """A file's content, asked for when it isn't there. An empty or shorter answer
+        never replaces a fuller one, and an empty one is kept only once the race is
+        settled: until then the table may be on its way."""
         path = folder / f"{name}.json"
         if again or not path.exists():
-            body = fetch()
-            if body or (settled and not _held(path)):
+            body, held = fetch(), _held(path)
+            if held and _rows(body or []) < _rows(held):
+                fuller.append(name)
+            elif body or settled:
                 _save(path, body)
             elif not path.exists():
                 return body
         return _held(path)
+
+    def said(words: str) -> str:
+        return words + (f", with the fuller {', '.join(fuller)} it had" * bool(fuller))
 
     result = kept(
         "jolpica-results", lambda: source.race(f"{season}/{rnd}/results", "Results")
@@ -220,12 +249,11 @@ def fetch_round(
             return [race] if race else []
 
         if not kept(f"jolpica-{name}", table) and not settled:
-            return f"its result, but no {name} yet"
+            return said(f"its result, but no {name} yet")
     session = race_session(sessions, result["date"])
     if session is None:
-        return "lap times and stops" + (
-            "" if season < OPENF1_FROM else ", but no OpenF1 session yet"
-        )
+        later = "" if season < OPENF1_FROM else ", but no OpenF1 session yet"
+        return said(f"lap times and stops{later}")
     key = session["session_key"]
     for name in ("laps", "stints", "race_control", "weather"):
         kept(f"openf1-{name}", lambda name=name: source.openf1(name, session_key=key))
@@ -242,8 +270,8 @@ def fetch_round(
         if not _held(folder / f"openf1-{name}.json")
     ]
     if not missing:
-        return "all of it"
-    return f"no {', '.join(missing)}{'' if settled else ' yet'}"
+        return said("all of it")
+    return said(f"no {', '.join(missing)}{'' if settled else ' yet'}")
 
 
 def main(
@@ -269,10 +297,11 @@ def main(
                 else []
             )
             listed = cache / "openf1-sessions-race.json"
-            if sessions or not _held(listed):
+            held = _held(listed) or []
+            if len(sessions) >= len(held):
                 _save(listed, sessions)
-            else:  # an empty answer never replaces a full one
-                sessions = _held(listed)
+            else:  # an empty or shorter answer never replaces a fuller one
+                sessions = held
             calendar = source.get(JOLPICA, f"{args.season}/races/", {"limit": _PAGE})
             races = calendar["MRData"]["RaceTable"]["Races"] if calendar else []
             wanted = set(args.rounds or [int(r["round"]) for r in races])
