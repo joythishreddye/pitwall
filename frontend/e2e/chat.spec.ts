@@ -115,7 +115,7 @@ test.describe("the chat", () => {
     for (const name of ["DRS RULES", "FASTEST LAP"]) {
       await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
     }
-    // The UI gate photographs only the homepage: the longer labels must
+    // Screenshots cover only the homepage: the longer labels must
     // still wrap inside their row, and the pane that scrolls the empty
     // state must not scroll sideways, at every width
     const fit = await page.locator(".freq-preset").evaluateAll((els) => {

@@ -47,7 +47,7 @@ export function SeasonResultsTable({ results, season }: SeasonResultsTableProps)
     { scope: tableRef, dependencies: [results] }
   );
 
-  // An empty season says why (DESIGN.md), and what to do when the picker offers another season, and only what the
+  // An empty season says why, and what to do when the picker offers another season, and only what the
   // data shows: the page opens at this season even for a driver who no longer races, and the site moves to a new
   // season only once its first results are in, so no empty season here is one whose results are still coming
   if (results.length === 0) {
@@ -112,7 +112,7 @@ export function SeasonResultsTable({ results, season }: SeasonResultsTableProps)
               <span
                 className={cn(
                   "font-mono font-semibold tabular-nums",
-                  // small red text in the brighter red (DESIGN.md); f1-red is 3.69:1 on f1-dark, less on the dark-2 rows
+                  // small red text in the brighter red; f1-red is 3.69:1 on f1-dark, less on the dark-2 rows
                   isDnf ? "text-f1-red-text" : positionColor(r.position)
                 )}
               >

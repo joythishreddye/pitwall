@@ -1,14 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-// The site's shell (DESIGN.md, The shell): the top bar with the wordmark, 7 items and ASK THE ENGINEER, a phone bar
+// The site's shell: the top bar with the wordmark, 7 items and ASK THE ENGINEER, a phone bar
 // with a Menu below 1100px, and the footer. Every page has it but the homepage, whose own light top bar and one-line
 // credit are checked in the second half of this file; the shell's own checks run on the standings page.
-//
-// floor-ok: the sidebar and phone tab bar retired with the old shell (DESIGN.md: they go on every page at once), so
-// their visibility test and baselines became the full bar's and the phone bar's.
-//
-// floor-ok: Joythish picked the Dec 13 mockup on Dec 22, whose homepage has a top bar of its own and no ASK THE ENGINEER
-// So the two tests of the shell's bar as only the homepage wore it went: its quiet outline ASK, and its evenly padded items.
 const SHELL = "header, footer";
 // A page that wears the shell
 const SHELL_PAGE = "/standings";
@@ -38,7 +32,7 @@ async function openPage(page: Page, path: string) {
 const width = (page: Page) => page.viewportSize()?.width ?? 0;
 const wide = (page: Page) => width(page) >= FULL_BAR;
 
-// DESIGN.md's focus ring (Accessibility): 2px solid white, or the page's ink on the light homepage's own shell
+// The focus ring: 2px solid white, or the page's ink on the light homepage's own shell
 const RING = { width: "2px", style: "solid", colour: "rgb(255, 255, 255)" };
 const INK_RING = { ...RING, colour: "rgb(21, 23, 27)" };
 const ring = (el: Locator) =>
@@ -297,7 +291,7 @@ test.describe("the shell", () => {
     expect(askRight).toBeLessThanOrEqual(FULL_BAR - 40);
   });
 
-  // DESIGN.md's gutters: 16px on a phone, 40px from 768px, as the page below the bar uses
+  // The page's gutters: 16px on a phone, 40px from 768px, as the page below the bar uses
   test("the top bar's wordmark lines up with the page's column", async ({ page }) => {
     await openPage(page, SHELL_PAGE);
     const left = await page
@@ -340,7 +334,7 @@ test.describe("the shell", () => {
     expect(live, "live indicators in the shell").toEqual([]);
   });
 
-  // Baselines of the top bar at each width (an approval point: see DESIGN.md, Checks). The page content isn't
+  // Baselines of the top bar at each width. The page content isn't
   // in them, so the standings page can change without touching these.
   test("the top bar matches its approved screenshots", async ({ page }) => {
     await openPage(page, SHELL_PAGE);
@@ -377,7 +371,7 @@ test.describe("the homepage's own top bar, ask box and credit", () => {
     expect(await smallText(page, "header, main, footer", 13), "homepage text under 13 px").toEqual([]);
   });
 
-  // clip-path clips an outline too, so a clipped link or button would hide the 2px focus ring (DESIGN.md call 5):
+  // clip-path clips an outline too, so a clipped link or button would hide the 2px focus ring:
   // a slanted control's fill sits on a clipped face inside it instead (components/ui/slant-face.tsx)
   test("no link or button on the homepage is clipped, so each shows its focus ring", async ({ page }) => {
     await openPage(page, "/");

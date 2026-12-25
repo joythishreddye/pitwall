@@ -19,7 +19,7 @@ const MENU = [
 ] as const;
 
 /**
- * The homepage's top bar (DESIGN.md, The homepage): the wordmark and four links, laid straight on the map with no bar
+ * The homepage's top bar: the wordmark and four links, laid straight on the map with no bar
  * of its own. Every other page keeps the shell's (site-header.tsx). Each link and the wordmark reach 44px by padding
  * their row doesn't show.
  */

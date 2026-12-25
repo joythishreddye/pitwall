@@ -19,7 +19,7 @@ void DrawSVGPlugin;
 // ---------------------------------------------------------------------------
 const SVG_H = 240;
 const PAD = { t: 20, r: 24, b: 44, l: 48 };
-// Axis labels: 11px is DESIGN.md's floor
+// Axis labels: 11px, the smallest text on the site
 const AXIS_FONT_PX = 11;
 const TICK_LABEL_GAP_PX = 8;
 
@@ -101,7 +101,7 @@ export function dashedDriverRefs(progressions: DriverProgression[]): Set<string>
 
 /**
  * A line's mark in the legend: a team-colour square, or a dashed bar for a dashed line. Only /standings' legend
- * squares glow, a departure DESIGN.md lists; the homepage's compact legend and its points list don't.
+ * squares glow; the homepage's compact legend and its points list don't.
  */
 function swatchStyle(hex: string, dash: boolean, glow: boolean): CSSProperties {
   return dash
@@ -161,8 +161,8 @@ export interface ChampionshipChartProps {
    */
   compact?: boolean;
   /**
-   * How long the lines take to draw: 0.3 s, settled before the UI check reads the page (DESIGN.md, Motion),
-   * or longer where DESIGN.md makes an exception (the homepage's title fight draws in 2.4 s).
+   * How long the lines take to draw: 0.3 s, settled before the screenshot checks read the page,
+   * or longer where a page asks for it.
    */
   drawSeconds?: number;
   /**
@@ -264,8 +264,8 @@ export function ChampionshipChart({
   ).filter((r, i, arr) => arr.indexOf(r) === i);
   if (maxRound > 0 && !ticks.includes(1)) ticks.unshift(1);
 
-  // The homepage's compact chart is in the new look (DESIGN.md: Barlow Condensed numbers, 13px at the least, the
-  // pw-* greys); the Standings page keeps the old look until it's rebuilt (Known departures)
+  // The homepage's compact chart is in the new look (Barlow Condensed numbers, 13px at the least, the
+  // pw-* greys); the Standings page keeps the old look until it's rebuilt
   const axisPx = compact ? 13 : AXIS_FONT_PX;
   const axisFamily = compact ? "var(--font-display)" : "var(--font-mono)";
   const axisFill = compact ? "var(--color-pw-muted)" : "var(--color-f1-muted)";
@@ -320,7 +320,7 @@ export function ChampionshipChart({
           // live: in fill mode a line opened beside the chart can change its height, and so the lines' lengths,
           // while they draw
           drawSVG: fillHeight ? "0% live" : "0%",
-          // 0.3 s by default, so the chart is complete when it's judged (DESIGN.md, Motion)
+          // 0.3 s by default, so the chart is complete when a screenshot is taken
           duration: drawSeconds,
           ease: "pitwall-accel",
           // A drawn line keeps no dash, so a later change of size can't cut it short or leave a gap in it. Cleared

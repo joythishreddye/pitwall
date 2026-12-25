@@ -2,9 +2,9 @@ import os from "node:os";
 import path from "node:path";
 import { defineConfig } from "@playwright/test";
 
-// `npm run look`: Claude's own look at a page before Joythish sees it (.claude/rules/design-skills.md). These are
+// `npm run look`: a page as a visitor sees it, checked before a change to it ships. These are
 // shots, not tests: each look/*.look.ts opens a page in its states and saves what it shows at set moments after load,
-// with motion on, at his window size first. It serves the fixture build with e2e/serve.mjs, as the UI gate does, and
+// with motion on, at a large desktop window first. It serves the fixture build with e2e/serve.mjs, as the e2e suite does, and
 // Playwright starts and stops that server. look/guard.mjs runs first and refuses when another Playwright browser or
 // a server on these ports is up, so one server and one headless browser run at a time. look/setup.ts names each run,
 // so its shots land in a folder of their own.
@@ -31,7 +31,7 @@ export default defineConfig({
     serviceWorkers: "block",
   },
   projects: [
-    // His window first (~1910x950, his Dec 14 screenshot), then a common laptop, a tablet and a phone
+    // A large desktop window first, then a common laptop, a tablet and a phone
     { name: "w1910", use: { viewport: { width: 1910, height: 950 } } },
     { name: "w1440", use: { viewport: { width: 1440, height: 900 } } },
     // A tablet held upright: the homepage's middle layout (760px to 1100px)

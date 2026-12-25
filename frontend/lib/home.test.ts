@@ -96,9 +96,6 @@ describe("the weekend", () => {
       .toBeNull();
     expect(weekendZone([])).toBeNull();
   });
-
-  // floor-ok: race week's hero no longer shows what's at stake (DESIGN.md: the stats or the countdown, not both; the
-  // brief's change 2), so the stakes helpers and their test went with it
 });
 
 describe("the hero's words", () => {
@@ -268,7 +265,7 @@ describe("the championships", () => {
       "START ON POLE",
     ]);
     // A round without results leaves podiums and poles uncounted: then none show, and the engineer's line says his
-    // wins (DESIGN.md: three stats). An older API sends none
+    // wins. An older API sends none
     expect(championStats({ wins: 4, podiums: null, poles: null })).toEqual([]);
     expect(championStats({ wins: 4, podiums: 9, poles: null })).toEqual([]);
     expect(championStats({})).toEqual([]);

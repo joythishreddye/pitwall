@@ -1,5 +1,5 @@
-"""The briefing's nine examples from docs/briefs/001-briefing-homepage.md, as
-database rows, for the route tests and the e2e briefing fixtures.
+"""The briefing's nine examples, as database rows, for the route tests and the
+e2e briefing fixtures.
 
 Real, from the e2e fixtures (frontend/e2e/fixtures/api): the 2026 calendar,
 rounds 19 to 21's full results and the standings after round 21.

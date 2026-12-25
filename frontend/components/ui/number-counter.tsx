@@ -27,7 +27,7 @@ export function NumberCounter({
 }: NumberCounterProps) {
   const containerRef = useRef<HTMLSpanElement>(null);
   // The first value shows at once: text must be settled when it appears, so
-  // nothing counts up on load (DESIGN.md, Motion). Later changes animate from
+  // nothing counts up on load. Later changes animate from
   // the last value, which the ref keeps between renders.
   const [display, setDisplay] = useState(() => (paused ? 0 : value).toFixed(decimals));
   const obj = useRef({ val: paused ? 0 : value });

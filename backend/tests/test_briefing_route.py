@@ -1,4 +1,4 @@
-"""GET /api/v1/briefing on the nine examples of brief 001, through the app."""
+"""GET /api/v1/briefing on its nine examples, through the app."""
 
 from collections.abc import Iterator
 from dataclasses import replace
@@ -49,7 +49,7 @@ async def _get(
         return await client.get("/api/v1/briefing", params=params)
 
 
-# Each example's view, phase, header and picture (brief 001's table)
+# Each example's view, phase, header and picture
 EXPECTED = {
     "after-race-las-vegas": (
         "after_race",

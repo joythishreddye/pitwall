@@ -12,7 +12,7 @@ import "./globals.css";
 // The fonts ship in app/fonts/ (Google Fonts' latin subsets, SIL OFL), so a
 // build never downloads them: an offline build works, and a Google update can't move
 // the screenshot baselines. Weights match what next/font/google declared.
-// Inter, IBM Plex Sans and JetBrains Mono serve only the pages not rebuilt yet (DESIGN.md, Known departures), so
+// Inter, IBM Plex Sans and JetBrains Mono serve only the pages not rebuilt yet, so
 // they aren't preloaded: a preload in the root layout goes out on every page, the homepage included, ahead of its
 // scripts. Those pages still load them when they draw text in them, swapping from the fallback font.
 const inter = localFont({
@@ -44,7 +44,7 @@ const jetbrainsMono = localFont({
   preload: false,
 });
 
-// The new look's two families (DESIGN.md): static files, one per weight and style, as Google serves them.
+// The new look's two families: static files, one per weight and style, as Google serves them.
 const barlow = localFont({
   src: [
     { path: "./fonts/barlow-400-latin.woff2", weight: "400", style: "normal" },
@@ -122,10 +122,10 @@ export default function RootLayout({
         <SkipLink />
         <TabFocus />
         <Providers>
-          {/* The new look's shell (DESIGN.md): the top bar over every page, no sidebar, breadcrumb or tab bar */}
+          {/* The new look's shell: the top bar over every page, no sidebar, breadcrumb or tab bar */}
           <div data-frame="" className="flex min-h-screen flex-col">
             <SiteHeader />
-            {/* Inter for the pages not rebuilt yet (DESIGN.md, Known departures); the homepage sets Barlow itself */}
+            {/* Inter for the pages not rebuilt yet; the homepage sets Barlow itself */}
             <main id="main" className="flex-1 font-sans">
               {children}
             </main>

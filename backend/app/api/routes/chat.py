@@ -652,9 +652,10 @@ async def chat(
         db,
     )
 
-    # The weekend's session times, for "When does the race start?" (brief 001's
-    # chips): read from the schedule files, so no wait and no database call;
-    # on the reader's clock too when the browser sent its time zone
+    # The weekend's session times, for "When does the race start?" (one of the
+    # suggested questions): read from the schedule files, so no wait and no
+    # database call; on the reader's clock too when the browser sent its time
+    # zone
     calendar_context = race_calendar_note(reader=reader_zone(body.time_zone))
 
     race_note = None

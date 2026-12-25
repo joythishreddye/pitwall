@@ -3,7 +3,7 @@ import type { Briefing, BriefingLine, SessionSlot } from "@/lib/schemas/briefing
 /** The homepage's question box (TEAM RADIO), which the top bar's ASK jumps to. */
 export const ASK_BOX_ID = "ask";
 
-// Plain helpers for the homepage (components/home/): they read the briefing's own text and numbers, and add nothing
+// Plain helpers for the homepage: they read the briefing's own text and numbers, and add nothing
 // the data doesn't say.
 
 /** "ROUND 22 OF 23" anywhere in a line, as numbers; null when the line names no round. */
@@ -182,7 +182,7 @@ export function championStandfirst(
 
 /**
  * The champion's season in the numbers his sentence doesn't say: Grand Prix wins, podiums and starts from pole (grid
- * 1, not qualifying: a grid penalty moves a pole). All three or none (DESIGN.md: three stats): a round without
+ * 1, not qualifying: a grid penalty moves a pole). All three or none: a round without
  * results leaves podiums and poles uncounted, and an older API sends none, so the engineer's line says his wins.
  */
 export function championStats(

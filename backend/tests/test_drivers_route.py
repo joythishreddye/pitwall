@@ -71,7 +71,7 @@ def test_a_season_over_with_its_schedule_and_every_result_is_his() -> None:
 
 
 def test_a_lead_the_last_race_cant_close_is_his() -> None:
-    # Codex round 1: 30 ahead with one race left and no sprint there (25
+    # 30 ahead with one race left and no sprint there (25
     # points) is decided
     table = _table(400, 370, wins=22)
     run = range(1, 23)
@@ -82,13 +82,13 @@ def test_a_lead_the_last_race_cant_close_is_his() -> None:
 
 
 def test_no_schedule_file_is_no_title() -> None:
-    # Codex round 2: no schedule file, a races table holding only the round
+    # No schedule file, a races table holding only the round
     # run, and a 25-18 lead after round 1
     assert not _decided(1, _table(25, 18, wins=1), [], races=1, results=[1])
 
 
 def test_a_part_calendar_with_no_schedule_file_is_no_title() -> None:
-    # Codex round 3: standings after round 10, the races table through round
+    # Standings after round 10, the races table through round
     # 12, no schedule file, 100 ahead
     table = _table(300, 200, wins=10)
     run = range(1, 11)
@@ -99,7 +99,7 @@ def test_a_part_calendar_with_no_schedule_file_is_no_title() -> None:
 
 
 def test_a_missing_result_or_standings_before_a_grand_prix_is_no_title() -> None:
-    # Codex round 3: standings stored after round 23's sprint hold 22 Grand
+    # Standings stored after round 23's sprint hold 22 Grand
     # Prix wins; round 23's result came in before them and round 1's is
     # missing; 30 ahead with round 24 (no sprint) left
     schedule = _schedule(24, {23})
@@ -146,7 +146,7 @@ def test_only_the_leader_with_a_known_lead_has_it() -> None:
 
 
 def test_a_lead_over_an_unknown_second_place_is_no_title() -> None:
-    # Codex round 4: one race left (25 points) and second's points not stored
+    # One race left (25 points) and second's points not stored
     schedule = _schedule(23)
     run = range(1, 23)
 
@@ -320,7 +320,7 @@ async def test_the_profile_counts_past_titles_not_a_lead(this_season: None) -> N
 async def test_a_past_season_counts_only_at_its_latest_stored_round(
     this_season: None,
 ) -> None:
-    # Codex round 5: 2025 has no schedule file; he led after round 23, and
+    # 2025 has no schedule file; he led after round 23, and
     # round 24's standings came in without their leader's row
     standings = [
         *_standings(2025, 23, [_row(ME, 1, 400, 12), _row(RIVAL, 2, 390, 11)]),
@@ -382,7 +382,7 @@ async def test_the_profile_counts_this_season_once_over_with_every_result(
 async def test_a_season_with_its_file_isnt_a_title_on_jan_1_unfinished(
     this_season: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Codex round 4: data stopped after round 1, and the year turns. The
+    # Data stopped after round 1, and the year turns. The
     # season's file still lists 22 rounds to come
     monkeypatch.setattr(drivers_route, "_this_year", lambda: THIS_YEAR + 1)
     tables = _tables(

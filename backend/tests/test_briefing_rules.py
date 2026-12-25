@@ -27,7 +27,7 @@ def _utc(text: str) -> datetime:
     return datetime.fromisoformat(text.replace("Z", "+00:00"))
 
 
-# The brief's race starts (001, The three views), plus rounds 1 to 19 a week apart
+# The examples' race starts, plus rounds 1 to 19 a week apart
 BRAZIL = _utc("2026-11-08T17:00Z")
 VEGAS = _utc("2026-11-22T04:00Z")
 QATAR = _utc("2026-11-29T16:00Z")
@@ -51,7 +51,7 @@ def _season(results_through: int, with_2027: bool = False) -> list[Race]:
     return races
 
 
-# The brief's fixed-clock table, row by row
+# The fixed-clock table, row by row
 @pytest.mark.parametrize(
     ("clock", "results_through", "with_2027", "view", "round_", "phase"),
     [

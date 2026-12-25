@@ -77,6 +77,27 @@ pip install sentence-transformers==4.1.0          # embeds the documents on your
 python scripts/ingest_knowledge.py                # writes and embeds the knowledge base
 ```
 
+Neither `pytest` in `backend/` nor `pnpm test` in `frontend/` needs a key.
+
+## What's where
+
+```
+backend/
+  app/          the API: races, standings, the briefing, and the engineer's search and answers
+  knowledge/    the 246 documents the engineer reads
+  evals/        the test questions, and the runs behind the numbers above
+  scripts/      fill the database, build the knowledge base, measure the search
+  tests/
+frontend/
+  app/          the pages
+  components/   what they're made of, the homepage's map included
+  lib/          data hooks, schemas and plain functions
+  e2e/          browser tests, with saved API answers to run against
+  look/         takes pictures of a page at four window sizes, to check by eye
+supabase/migrations/
+docs/           how the answers are measured
+```
+
 ## What's next
 
 - **Predictions:** each race and the championship, tested on past seasons first.

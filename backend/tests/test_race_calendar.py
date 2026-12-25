@@ -98,7 +98,7 @@ def test_the_race_is_on_now_until_its_scheduled_end() -> None:
 
 
 def test_the_weekend_stays_until_race_under_way_ends() -> None:
-    # The race's session ends at 2 h (done), but brief 001's race week says
+    # The race's session ends at 2 h (done), but the homepage's race week says
     # RACE UNDER WAY until 2 h 30, and a red-flagged race can run on
     note = calendar_note(_at("2026-11-29T18:10:00Z"), SEASON)
 

@@ -10,7 +10,7 @@ const CREDITS = [
 ] as const;
 
 /**
- * Disclaimer and data credits, required by the sources' licenses (DESIGN.md, The shell: Barlow 13px, muted). The
+ * Disclaimer and data credits, required by the sources' licenses (Barlow 13px, muted). The
  * homepage says them in one line along the map's foot.
  */
 export function SiteFooter() {

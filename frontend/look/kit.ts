@@ -89,8 +89,8 @@ export function momentsFrom(list: string | undefined): number[] {
 }
 
 /**
- * When the shots are taken, from LOOK_AT. The UI gate's motion-on shots catch only the entrance, and its baselines
- * run with reduced motion, so neither shows the settled page with motion on, the way he sees it.
+ * When the shots are taken, from LOOK_AT. The e2e suite's screenshots run
+ * with reduced motion, so they never show the settled page with motion on, the way a visitor sees it.
  */
 export const MOMENTS = momentsFrom(process.env.LOOK_AT);
 

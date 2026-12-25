@@ -95,13 +95,13 @@ export function RaceResultsTable({ results, winnerMs }: RaceResultsTableProps) {
             <span
               className={cn(
                 "font-data text-base font-bold",
-                // 16 px bold is small text by DESIGN.md's rule (large is 24 px, or 18.66 px bold): the brighter red
+                // 16 px bold is small text by the contrast rules (large is 24 px, or 18.66 px bold): the brighter red
                 isDnf ? "text-f1-red-text" : positionColor(r.position)
               )}
             >
               {isDnf ? (
                 <span className="flex items-center gap-1">
-                  {/* an icon keeps the brand red (DESIGN.md: icons f1-red); only the small label takes the brighter red */}
+                  {/* an icon keeps the brand red; only the small label takes the brighter red */}
                   <AlertTriangle size={14} aria-hidden="true" className="hidden lg:block text-f1-red" />
                   {/* DNS, DSQ and NC said DNF too */}
                   <span>{unclassifiedLabel(r.position_text)}</span>

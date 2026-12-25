@@ -26,7 +26,7 @@ describe("isBrowser", () => {
     expect(isBrowser("grep ms-playwright")).toBe(false);
   });
 
-  it("ignores his own Chrome", () => {
+  it("ignores a person's own Chrome", () => {
     expect(isBrowser("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome --type=renderer")).toBe(false);
   });
 });

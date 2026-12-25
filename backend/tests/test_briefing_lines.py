@@ -1,4 +1,4 @@
-"""The briefing's lines and chips for each view (brief 001), on fixed data."""
+"""The briefing's lines and chips for each view, on fixed data."""
 
 import re
 import zoneinfo
@@ -246,7 +246,7 @@ def test_race_week_with_the_title_open() -> None:
         decided.lines[4].detail,
     ]
     assert [line.drivers for line in b.lines] == [(), ("ANT",), ("VER",)]
-    # The brief's four race-week chips stay, second place included: the
+    # The four race-week chips stay, second place included: the
     # engineer can say nobody else can reach it. Only the title chip differs
     # from the decided week's, since the title is still open
     assert b.chips == (
@@ -362,7 +362,7 @@ def test_after_a_race_names_the_teams_champion_once_that_title_is_decided() -> N
 
 def test_after_a_race_reads_the_title_the_climber_and_who_retired() -> None:
     # The podium is in the page's hero and the next race in its own panel, so
-    # the lines say what no panel shows (his answer, Dec 2)
+    # the lines say what no panel shows
     b = build_briefing(View.AFTER_RACE, AFTER_VEGAS, "UTC")
 
     assert _tags(b) == ["TITLE", "CLIMBER", "OUT"]
@@ -549,7 +549,7 @@ def test_a_race_named_for_its_country_is_placed_by_its_town() -> None:
 
 
 def test_a_climber_from_the_pit_lane_reads_as_the_pit_lane() -> None:
-    # floor-ok: the after-race view lost its podium and next-race lines (Dec 2)
+    # The after-race view has no podium or next-race line
     latest = replace(
         AFTER_VEGAS.latest, climber=Climber("LEC", "Leclerc", "Ferrari", 0, 9, 13)
     )

@@ -1,6 +1,6 @@
 """The retrieval eval's metrics: hit@5, recall@5 and MRR@5 for one question,
-and each mode's means across the gold set (scripts/eval_rag.py). CLAUDE.md's
-merge bar for chat and retrieval changes compares these numbers."""
+and each mode's means across the gold set (scripts/eval_rag.py). The merge
+bar for chat and retrieval changes compares these numbers."""
 
 import importlib.util
 import sys

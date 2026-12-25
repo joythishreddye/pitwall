@@ -4,7 +4,7 @@ Driver docs hold a season's totals and race docs one race each, so no page said
 when the champion took the lead or where the title was decided, and the model
 filled the gap: asked "How did Antonelli win the 2026 title?" it called round 13
 the season's finale. This page states the story from the standings stored after
-every round, with brief 001's title maths (app/briefing/title.py) and the
+every round, with the briefing's title maths (app/briefing/title.py) and the
 season's schedule file for its sprints. No language model writes any of it.
 """
 

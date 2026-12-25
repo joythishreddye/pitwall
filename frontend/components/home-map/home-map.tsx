@@ -50,7 +50,7 @@ export interface MapDown {
 }
 
 /**
- * The homepage (DESIGN.md, The homepage): the season's tracks across the whole page under a night lens, with one
+ * The homepage: the season's tracks across the whole page under a night lens, with one
  * headline and its line at the bottom left and the engineer's ask box at the bottom right. The briefing picks the point
  * of the year; the season's calendar brings the tracks and their winners. Until both are in, or when one fails (`down`
  * for the briefing), the headline's room and the ask box keep their places and the map's says what's happening. A click

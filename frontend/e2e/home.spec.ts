@@ -2,17 +2,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
-// The homepage: the season's tracks across the whole page under a night lens (DESIGN.md, The homepage). The briefing
+// The homepage: the season's tracks across the whole page under a night lens. The briefing
 // picks the point of the year, so each test serves one saved example from e2e/fixtures/api/briefing/ and sets the
 // clock to its moment; the season's calendar (seasons-2026-races.json, saved before Qatar) brings the tracks and their
 // winners.
-//
-// floor-ok: Joythish picked the Dec 13 mockup over this page's last version on Dec 22, and what only that version did went with it
-// The tests that went, by group: the engineer's line (its typing, its two lines, its driver's wins lighting), race names
-// in an answer pointing at their tracks, the question typing itself in, the red flashes and sweeps on a click, the
-// Enter to ask chip and its pulse, the rim's pulse while the engineer thinks, the follow-up line under an answer, the
-// answer covering the headline, the two-line field, the band centred under the map, the headline filling two lines at
-// every width, the label kept off its track inside the lens, and the offer changing with the mouse.
 
 test.beforeEach(async ({ context, baseURL }) => {
   const host = new URL(baseURL ?? "http://127.0.0.1").hostname;
