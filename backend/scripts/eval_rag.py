@@ -13,7 +13,7 @@ Usage (from backend/):
 With --knowledge the vector modes search the pages in that folder, cut and embedded
 here as an ingest would, and nothing is written: run it on a refresh's new pages
 before they're swapped in, and again on the live pages to compare. The full-text
-modes still search the database's pages.
+modes are left out: only the database can run them, and it holds the live pages.
 
 Without --intent-cache every question asks Groq's intent model, whose free tier
 allows 100 requests a day from Dec 14, 2026, shared with production. Pass
@@ -258,12 +258,19 @@ async def run_question(
             r.rerank = no_rerank  # type: ignore[method-assign]
         return r
 
+    # The full-text search runs in the database, which can't see a folder's pages
+    by_words = {
+        "fulltext": {},
+        "fulltext+intent(raw)": result.raw_filter,
+        "fulltext+intent": intent_filter,
+    }
+    if isinstance(db, FolderKnowledge):
+        by_words = {}
     runs = {
-        "fulltext": base.fulltext_search(question, TOP_K, {}),
-        "fulltext+intent(raw)": base.fulltext_search(
-            question, TOP_K, result.raw_filter
-        ),
-        "fulltext+intent": base.fulltext_search(question, TOP_K, intent_filter),
+        **{
+            mode: base.fulltext_search(question, TOP_K, wanted)
+            for mode, wanted in by_words.items()
+        },
         "vector": base.vector_search(question, {}, top_k=TOP_K),
         "vector+intent(raw)": pipeline(rerank=False, use_linker=False).retrieve(
             question, race=race
@@ -283,7 +290,9 @@ async def run_question(
 def summarize(results: list[QuestionResult]) -> dict[str, dict[str, float]]:
     summary = {}
     for mode in MODES:
-        rows = [r.modes[mode] for r in results]
+        rows = [r.modes[mode] for r in results if mode in r.modes]
+        if not rows:  # a folder's pages have no full-text modes
+            continue
         summary[mode] = {
             "hit@5": statistics.mean(m.hit for m in rows),
             "recall@5": statistics.mean(m.recall for m in rows),
@@ -337,7 +346,7 @@ async def main() -> None:
         "--knowledge",
         type=Path,
         help="Search the pages in this folder instead of the database's "
-        "(the full-text modes excepted); writes nothing to the database",
+        "(without the full-text modes); writes nothing to the database",
     )
     args = parser.parse_args()
     gold_file = json.loads(args.gold.read_text())

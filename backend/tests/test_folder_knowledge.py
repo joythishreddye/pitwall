@@ -134,9 +134,18 @@ def test_everything_else_still_reads_the_database(folder: Path) -> None:
     db = fk.FolderKnowledge(live, folder, Embedder())
 
     db.table("drivers")
-    db.rpc("search_knowledge_text", {}).execute()
+    db.rpc("consume_api_budget", {}).execute()
 
-    assert live.asked == ["drivers", "search_knowledge_text"]
+    assert live.asked == ["drivers", "consume_api_budget"]
+
+
+def test_the_word_search_never_answers_from_the_live_pages(folder: Path) -> None:
+    live = LiveDatabase()
+    db = fk.FolderKnowledge(live, folder, Embedder())
+
+    with pytest.raises(NotImplementedError, match="full-text"):
+        db.rpc("search_knowledge_text", {})
+    assert live.asked == []
 
 
 def test_it_can_only_read(folder: Path) -> None:

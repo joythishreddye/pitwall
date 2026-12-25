@@ -227,11 +227,14 @@ def _race_shape(circuit: Circuit) -> str:
             md += f"since {since}{years}. "
         if len(logged) < len(races):
             md += "Earlier safety cars aren't in the data. "
-    stopped = [r for r in races if r.red_flag]
+    run = _run(races)
+    # A race called off after a few laps ended under one, with no long lap to show it
+    stopped = [r for r in races if r.red_flag or r not in run]
     if stopped:
         md += f"A red flag stopped {_of(len(stopped), len(races))} "
         md += f"({_years(stopped)}). "
-    run = _run(races)
+    if held := [r for r in races if r.start_held is not None]:
+        md += f"A red flag held up the start in {_years(held)}. "
     if short := [r for r in races if r not in run]:
         laps = max(r.laps for r in short)
         md += f"Averages leave out {_years(short)}, when only {_count(laps)} "

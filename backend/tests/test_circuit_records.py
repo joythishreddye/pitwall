@@ -491,8 +491,14 @@ def test_the_stops_and_stoppages_counted_again(ref: str) -> None:
         if 0 < len(with_car) < len(logged):
             assert said[2].startswith(f"{len(with_car)} of the {len(logged)} races")
 
-    # The winner waited out a red flag in the pit lane, over ten minutes for one lap
-    stopped = [r for r in races if any(t > 600 for t in r["drivers"][0]["laptimes"])]
+    # The winner waited out a red flag in the pit lane, over ten minutes for one lap, or
+    # the race never got going again
+    stopped = [
+        r
+        for r in races
+        if any(t > 600 for t in r["drivers"][0]["laptimes"])
+        or len(r["drivers"][0]["laptimes"]) < 10
+    ]
     said = re.search(r"A red flag stopped (.+?) \((.+?)\)\. ", page)
     assert _told_years(said[2] if said else None) == _seasons(stopped)
     if said and len(stopped) < len(races):
@@ -501,3 +507,36 @@ def test_the_stops_and_stoppages_counted_again(ref: str) -> None:
     full = _full(ref)
     changes = sum(_lead_changes(r) for r in full) / len(full)
     assert f"The lead changed {changes:.1f} times a race, pit stops included." in page
+
+
+# Every race from 2018 to 2022 that a red flag stopped at a circuit with a page: those
+# years have no race control messages, so the pages go by the lap times
+RED_FLAGS_BY_HAND = {
+    "bahrain": {2020},
+    "baku": {2021},
+    "hungaroring": {2021},
+    "imola": {2021},
+    "jeddah": {2021},
+    "monaco": {2022},
+    "monza": {2020},
+    "silverstone": {2021, 2022},
+    "spa": {2021},
+    "suzuka": {2022},
+}
+
+
+@pytest.mark.parametrize("ref", CIRCUITS)
+def test_the_red_flags_of_the_years_without_race_control(ref: str) -> None:
+    said = re.search(r"A red flag stopped .+? \((.+?)\)\. ", _page(ref))
+    years = {int(y) for y in re.findall(r"\d{4}", said[1])} if said else set()
+    assert {y for y in years if y < 2023} == RED_FLAGS_BY_HAND.get(ref, set())
+
+
+def test_a_red_flag_before_the_first_lap_held_up_the_start() -> None:
+    # Belgium: called off after a few laps in 2021, and started late in 2025
+    page = _page("spa")
+    assert (
+        "A red flag stopped 1 of the 9 races (2021). "
+        "A red flag held up the start in 2025. " in page
+    )
+    assert sum("held up the start" in _page(ref) for ref in CIRCUITS) == 1
