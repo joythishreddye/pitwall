@@ -666,6 +666,11 @@ def test_a_lead_taken_in_the_pit_lane_isnt_a_pass(
     name, first = told.split(" was first over")
     own = f"First over{first} so led that lap, then lost the lead to "
     assert own in race_facts(race, f"How did {name} lead?")
+    # And in the paragraph of the driver who lost it so
+    i = next(i for i, run in enumerate(race.leaders) if f"on lap {run.first}," in told)
+    before = next(d for d in race.drivers if d.code == race.leaders[i - 1].code)
+    lost = f"lost the lead to {name}, first over the line in the pit lane, on lap "
+    assert lost in race_facts(race, f"How did {before.last} lose the lead?")
 
 
 def test_two_drivers_gap_at_the_flag_is_the_results() -> None:

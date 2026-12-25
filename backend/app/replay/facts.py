@@ -161,8 +161,11 @@ def _leads(race: RaceLaps, d: DriverLaps) -> str:
             continue
         to = race.leaders[i + 1]
         again = any(r.code == d.code for r in race.leaders[i + 1 :])
+        how = ""
+        if _led_from_the_pit_lane(race, i + 1):
+            how = ", first over the line in the pit lane,"
         out.append(
-            f"{led}, then lost the lead to {by[to.code].last} on lap {to.first}"
+            f"{led}, then lost the lead to {by[to.code].last}{how} on lap {to.first}"
             f"{'' if again else ' for good'}."
         )
     return " ".join(out)
