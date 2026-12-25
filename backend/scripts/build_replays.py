@@ -195,7 +195,10 @@ def main(cache: Path, out: Path) -> int:
             f"rc {len(replay['rc'])}, "
             f"lights out {replay['lightsOutUtc']} ({c['lightsOutFrom']}), "
             f"stored start off {c.get('storedStartOffBy')} s, "
-            f"extra laps {c['extraLaps']}, result changes {replay['resultChanges']}"
+            f"extra laps {c['extraLaps']}, result changes {replay['resultChanges']}, "
+            f"mended laps {c.get('mendedLaps', [])}, "
+            f"places unlike the source's {c.get('placesOff', 0)}, "
+            f"laps that don't make the race time {c.get('unevenLaps', {})}"
         )
     for circuit_id, loc in extras.items():
         if f"outlines/{circuit_id}.json" in files:

@@ -84,6 +84,8 @@ def _driver_problems(d: Any, race_laps: int) -> list[str]:
         out.append(f"{code}: laptimes must be positive seconds")
     elif _int(d.get("laps")) and not d["laps"] <= len(laptimes) <= race_laps:
         out.append(f"{code}: {len(laptimes)} lap times for {d['laps']} laps")
+    if "best" in d and not (_number(d["best"]) and d["best"] > 0):
+        out.append(f"{code}: best must be positive seconds")
     stops = d.get("stops")
     if not isinstance(stops, list) or not all(
         isinstance(s, dict)

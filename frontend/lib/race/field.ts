@@ -428,12 +428,13 @@ export class Field {
     const places = car ? rowPlaces(car) : [];
     // The start is told by the grid, and drawn where the lines begin
     const start = car && n === 0 ? startPlace(car) : places[n];
+    const gone = car?.out && at >= Math.max(1, car.laps);
     const front = this.runners.filter((r) => r.places[at] <= 3 && r.car.laps >= at).sort((a, b) => a.places[at] - b.places[at]);
     if (race.ends) return;
     this.field.setAttribute("aria-valuenow", String(at));
     this.field.setAttribute(
       "aria-valuetext",
-      `${lap < 1 ? "Start" : `Lap ${at}`}. ${front.map((r) => r.car.last).join(", ")} in front.${car ? ` ${car.last} ${start !== null ? ordinal(start) : lap < 1 ? "in the pit lane" : "out"}.` : ""}`,
+      `${lap < 1 ? "Start" : `Lap ${at}`}. ${front.map((r) => r.car.last).join(", ")} in front.${car ? ` ${car.last} ${gone ? "out" : start !== null ? ordinal(start) : "in the pit lane"}.` : ""}`,
     );
     if (quiet || !car) return;
     const out = car.out && lap >= car.laps;

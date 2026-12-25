@@ -261,9 +261,9 @@ def _whole_hours(drivers: list[dict[str, Any]]) -> None:
     if len(stopped) != 1:
         return
     lap = winner.index(max(winner)) + 1
-    ran = [d for d in drivers if len(d["laptimes"]) > lap]
     for n in range(1, len(winner) + 1):
-        stops = sum(any(s["lap"] == n for s in d["stops"]) for d in ran)
+        ran = [d["stops"] for d in drivers if len(d["laptimes"]) >= n]
+        stops = sum(any(s["lap"] == n for s in stops) for stops in ran)
         if abs(n - lap) > 1 and stops >= _NEARLY_ALL * len(ran):
             return
     for d in drivers:
@@ -306,10 +306,11 @@ def _mend_laps(
     given: dict[int, dict[str, int]] = {}
     for race in inp.laps:
         for lap in race.get("Laps", []):
-            for t in lap["Timings"]:
-                given.setdefault(int(lap["number"]), {})[t["driverId"]] = int(
-                    t["position"]
-                )
+            given[int(lap["number"])] = {
+                t["driverId"]: int(t["position"])
+                for t in lap["Timings"]
+                if t["driverId"] in drivers
+            } | given.get(int(lap["number"]), {})
     clocks = {did: list(accumulate(d["laptimes"])) for did, d in drivers.items()}
 
     def wrong(did: str, n: int, shift: float) -> int:
@@ -343,7 +344,7 @@ def _mend_laps(
                 for n in laps
                 if times[n - 1] + secs > 0
             ]
-            least, i, _, n, secs = min(fits)
+            least, i, _, n, secs = min(fits, default=(math.inf, 0, 0, 0, 0))
             if least >= sum(as_is):
                 continue
             same = [f[3] for f in fits if f[:2] == (least, i)]
@@ -353,6 +354,8 @@ def _mend_laps(
             break
     for did, (n, secs, *_) in put.items():
         times = drivers[did]["laptimes"]
+        # Its best lap stays one the source timed
+        drivers[did]["best"] = min(times)
         times[n - 1] = round(times[n - 1] + secs, 3)
     off = sum(wrong(did, n, 0) > 0 for n, row in given.items() for did in row)
     mended = [

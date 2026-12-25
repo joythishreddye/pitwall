@@ -330,6 +330,27 @@ def test_hours_are_left_alone_when_the_field_was_in_the_pits_twice() -> None:
     )
 
 
+def test_hours_are_left_alone_though_some_cars_were_out_by_the_second_stop() -> None:
+    inp = _stopped_race(17, hours=1)
+    inp.pitstops = copy.deepcopy(_load("jolpica-pitstops"))
+    gone = "stroll"
+    running = set()
+    for lap in inp.laps[0]["Laps"]:
+        if int(lap["number"]) > 30:
+            lap["Timings"] = [t for t in lap["Timings"] if t["driverId"] != gone]
+        if int(lap["number"]) == 60:
+            running = {t["driverId"] for t in lap["Timings"]}
+    for r in inp.results["Results"]:
+        if r["Driver"]["driverId"] == gone:
+            r.pop("Time", None)
+            r.update(laps="30", status="Retired")
+    for driver in running:
+        stop = {"driverId": driver, "lap": "60", "duration": "50.1"}
+        inp.pitstops[0]["PitStops"].append(stop)
+    built = build_replay(inp)
+    assert max(secs for d in built["drivers"] for secs in d["laptimes"]) < 3600
+
+
 def test_an_hour_only_some_finishers_miss_is_left_alone() -> None:
     inp = _stopped_race(17, hours=1)
     first = inp.results["Results"][0]
@@ -351,20 +372,41 @@ def _slipped(driver_id: str, lap_number: int, secs: float) -> list[dict[str, Any
     return laps
 
 
-def test_the_second_a_lap_time_lost_is_put_back(replay: dict[str, Any]) -> None:
+@pytest.mark.parametrize(
+    ("driver", "code", "secs"), [("leclerc", "LEC", 21.3), ("lawson", "LAW", -20.3)]
+)
+def test_the_second_a_lap_time_lost_is_put_back(
+    replay: dict[str, Any], driver: str, code: str, secs: float
+) -> None:
     # Austin 2022 had nine cars a second or so out, and a lap Vettel led went to another
     odd = {"mendedLaps", "placesOff", "unevenLaps"}
     assert not odd & set(replay["checks"])
-    built = build_replay(_brazil(laps=_slipped("leclerc", 40, 21.3)))
+    built = build_replay(_brazil(laps=_slipped(driver, 40, secs)))
     (mended,) = built["checks"]["mendedLaps"]
-    assert (mended["code"], mended["secs"]) == ("LEC", 21.3)
+    assert (mended["code"], mended["secs"]) == (code, secs)
     first, last = mended["between"]
     assert first <= 40 <= last and first <= mended["lap"] <= last
     assert not (odd - {"mendedLaps"}) & set(built["checks"])
-    lec = _driver(built, "LEC")
-    # His penalty is still told apart from it
-    assert round(lec["raceTime"] - sum(lec["laptimes"]), 3) == 5.0
+    car = _driver(built, code)
+    # Leclerc's penalty is still told apart from it
+    assert round(car["raceTime"] - sum(car["laptimes"]), 3) == 5.0 * (code == "LEC")
     assert built["resultChanges"] == replay["resultChanges"]
+    # And his best lap is one the source timed, never one that was mended
+    timed = list(car["laptimes"])
+    timed[mended["lap"] - 1] = round(timed[mended["lap"] - 1] - secs, 3)
+    assert car["best"] == min(timed)
+    assert "best" not in _driver(built, "NOR")
+    assert replay_problems(built) == replay_problems(replay)
+
+
+def test_a_race_time_no_lap_can_make_is_noted_and_left_alone() -> None:
+    inp = _brazil(results=copy.deepcopy(_load("jolpica-results")))
+    ver = next(r for r in inp.results["Results"] if r["Driver"]["code"] == "VER")
+    ver["Time"]["millis"] = str(int(ver["Time"]["millis"]) - 900_100)
+    inp.laps = copy.deepcopy(_load("jolpica-laps"))
+    stranger = {"driverId": "nobody", "position": "23", "time": "1:20.000"}
+    inp.laps[0]["Laps"][0]["Timings"].append(stranger)
+    assert build_replay(inp)["checks"]["unevenLaps"] == {"VER": -900.1}
 
 
 def test_an_odd_second_that_moves_no_car_is_noted_and_left_alone() -> None:
