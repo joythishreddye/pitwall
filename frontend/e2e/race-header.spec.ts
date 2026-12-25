@@ -48,6 +48,25 @@ test("the page has the light top bar, with no page of its own marked, and the da
   }
 });
 
+test("the top bar and the credit look the same as on the homepage", async ({ page }) => {
+  // Smoothed the other way, the same words are drawn thinner on a Mac
+  const letters = () =>
+    page.locator("[data-shell]").evaluateAll((parts) =>
+      parts
+        .filter((el) => el.matches("header, footer"))
+        .map((el) => {
+          const css = getComputedStyle(el);
+          return [el.tagName, css.fontFamily, css.color, css.getPropertyValue("-webkit-font-smoothing")];
+        }),
+    );
+  await page.goto("/");
+  await expect(page.getByRole("contentinfo")).toBeVisible();
+  const home = await letters();
+  expect(home.map(([tag]) => tag)).toEqual(["HEADER", "FOOTER"]);
+  await monza(page);
+  expect(await letters()).toEqual(home);
+});
+
 async function readable(page: Page) {
   await monza(page);
   const floor = (page.viewportSize()?.width ?? 0) < 768 ? 12 : 13;

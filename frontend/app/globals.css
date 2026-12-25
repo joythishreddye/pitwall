@@ -125,8 +125,10 @@ body {
 html:has(:is([data-home-map], [data-light])) {
   color-scheme: light;
 }
-html:has([data-home-map]) {
-  /* The mockup's letters at the system's own weight; `antialiased` (app/layout.tsx) thins them on a Mac */
+html:has([data-home-map]),
+html:has([data-light]) [data-shell] {
+  /* The mockup's letters at the system's own weight; `antialiased` (app/layout.tsx) thins them on a Mac. A race's
+     page keeps them thin, as it was drawn, but its top bar and credit are the homepage's, so they look the same */
   -webkit-font-smoothing: auto;
   -moz-osx-font-smoothing: auto;
 }

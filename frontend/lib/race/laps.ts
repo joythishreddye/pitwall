@@ -304,7 +304,8 @@ const setsAt = (d: ReplayDriver, lap: number, fresh: 0 | 1) => ({
  * The laps on which every running car came through the pit lane, each with the middle visit's seconds: the safety car led
  * them past a blocked straight. Not a lap on which half of them or more are known to have changed tyres. One car
  * in ten may have come in and stayed: for over a minute on the source's list or, off it, with a next lap over five minutes
- * longer than theirs, which no car on the track has (Ricciardo at Spa in 2018).
+ * longer than theirs, which no car on the track has (Ricciardo at Spa in 2018). A visit listed without its time could be
+ * either, so with one the lap isn't counted.
  */
 function ledThrough({ drivers, laps }: Replay, fresh: 0 | 1): Map<number, number> {
   const changed = (d: ReplayDriver, lap: number) => {

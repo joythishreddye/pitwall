@@ -315,7 +315,8 @@ def _led_through(
     Not a lap on which half of them or more are known to have changed tyres. One car in
     ten may have come in and stayed: for over a minute on the source's list or, off it,
     with a next lap over five minutes longer than theirs, which no car on the track has
-    (Ricciardo at Spa in 2018)."""
+    (Ricciardo at Spa in 2018). A visit listed without its time could be either, so
+    with one the lap isn't counted."""
 
     def changed(driver: dict[str, Any], lap: int) -> bool:
         old, new = _sets(driver, lap, first_lap_on)
