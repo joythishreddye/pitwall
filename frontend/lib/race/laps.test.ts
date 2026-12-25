@@ -144,7 +144,7 @@ describe("raceLaps", () => {
   });
 
   it("finds every real red flag in the lap times alone, and no other", () => {
-    for (const season of [2024, 2025, 2026])
+    for (const season of [2023, 2024, 2025, 2026])
       for (const name of readdirSync(new URL(`../../public/replays/${season}`, import.meta.url)).filter((f) => /^\d\d\.json$/.test(f))) {
         const real = JSON.parse(readFileSync(new URL(`../../public/replays/${season}/${name}`, import.meta.url), "utf8")) as Replay;
         const red = (r: Replay) => raceLaps(r).pauses.filter((p) => p.kind === "red");
