@@ -128,6 +128,8 @@ _CORNER_ALIASES = {
 
 def _norm(text: str) -> str:
     """Lowercase, strip accents, and collapse punctuation to single spaces."""
+    # Phones type curly apostrophes, and "what's" is "what s" with those too
+    text = text.replace("\u2019", "'").replace("\u2018", "'")
     ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", " ", ascii_text.lower()).strip()
 
@@ -253,6 +255,10 @@ _DAY_TO_COME = re.compile(
     r"\b(?:when (?:do|are)|(?:what|which) (?:date|day) (?:is|s|do|does|are|will)"
     r"|what (?:is|s) the date)\b"
 )
+# In the past tense these two of _UPCOMING's words tell of races already run:
+# "how many starts did he make this season?", "who won the next race?"
+_PAST_TENSE = re.compile(r"\b(?:did|was|were|won)\b")
+_EITHER_TENSE = re.compile(r"\b(?:starts|the next)\b")
 # A question about a season's titles or table, in normalized text
 _TITLE_WORDS = re.compile(
     r"\b(?:titles?|championships?|champions?|standings|crown|wdc|wcc)\b"
@@ -455,7 +461,8 @@ class EntityLinker:
 
         season = raw_filter.get("season")
         stated_years = {int(y) for y in _YEAR.findall(question)}
-        question_years = stated_years | self._relative_years(question_text)
+        relative_years = self._relative_years(question_text)
+        question_years = stated_years | relative_years
         latest_race = bool(
             circuit_ref
             and not question_years
@@ -480,7 +487,7 @@ class EntityLinker:
             # classifier gave is a guess (2023, for Abu Dhabi): the circuit's
             # races and the race calendar answer it
             season = None
-        elif len(question_years) > 1 and not stated_years:
+        elif len(relative_years) > 1:
             # "This year" beside "last year" is two seasons: a single one the
             # classifier gave is a guess, and would hide one of them
             season = None
@@ -543,7 +550,8 @@ class EntityLinker:
         they're two seasons, so "last" is then the one before "this"."""
         this_year = self.today().year
         newest = max(self.latest_races.values(), default=this_year)
-        to_come = _UPCOMING.search(padded) or _DAY_TO_COME.search(padded)
+        ahead = _EITHER_TENSE.sub(" ", padded) if _PAST_TENSE.search(padded) else padded
+        to_come = _UPCOMING.search(ahead) or _DAY_TO_COME.search(ahead)
         this_season = this_year if to_come else min(this_year, newest)
         words = set(_RELATIVE_YEAR.findall(padded))
         this, last = words & {"this", "current"}, words & {"last", "previous"}

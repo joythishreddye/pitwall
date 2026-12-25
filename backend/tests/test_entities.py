@@ -6,6 +6,8 @@ Each case mirrors a miss from the first eval baseline (2026-11-01).
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
 
+import pytest
+
 from app.rag.entities import EntityLinker
 
 KB = [
@@ -909,6 +911,7 @@ def test_a_race_still_to_come_this_season_keeps_the_calendars_year() -> None:
         "When are the Abu Dhabi sessions this year?",
         "What date is the Abu Dhabi GP this year?",
         "What's the date of the Abu Dhabi GP this year?",
+        "What\u2019s the date of the Abu Dhabi GP this year?",
         "Which day does Abu Dhabi race this season?",
         "Will Verstappen win in Abu Dhabi this season?",
     ):
@@ -924,11 +927,25 @@ def test_a_day_already_raced_this_season_is_the_season_just_over() -> None:
         "What day was the Abu Dhabi GP this year?",
         "Which date did Abu Dhabi race on this season?",
         "When did Verstappen win in Abu Dhabi this season?",
+        "How many starts did Verstappen make in Abu Dhabi this season?",
+        "Who won the next race after Abu Dhabi this season?",
     ):
         assert january.link(_intent(), question)["metadata_filter"] == {
             "circuit_ref": "yas_marina",
             "season": 2026,
         }, question
+
+
+def test_a_phones_curly_apostrophe_reads_as_a_typed_one() -> None:
+    for question in (
+        "When's the Abu Dhabi GP?",
+        "Who's on pole for the Abu Dhabi GP?",
+        "What's the date of the Abu Dhabi GP?",
+        "Who won this year's title?",
+    ):
+        typed = _year_linker().link(_intent(), question)
+        phone = _year_linker().link(_intent(), question.replace("'", "\u2019"))
+        assert phone == typed, question
 
 
 def test_the_date_of_a_race_without_a_year_is_the_latest_ones() -> None:
@@ -946,18 +963,24 @@ def test_the_date_of_a_race_without_a_year_is_the_latest_ones() -> None:
         assert out["latest_race"] is True, question
 
 
-def test_this_year_and_last_year_together_stay_two_seasons() -> None:
-    question = "Was Abu Dhabi better this year than last year?"
-    for today in (TODAY, date(2027, 1, 5)):
-        # A season the classifier gave would hide one side of the comparison
-        for guess in ({}, {"season": 2026}, {"season": 2023}):
-            out = _year_linker(today=today).link(
-                _intent({"circuit_ref": "yas_marina", **guess}), question
-            )
-            assert out["metadata_filter"] == {"circuit_ref": "yas_marina"}, (
-                today,
-                guess,
-            )
+@pytest.mark.parametrize("today", [TODAY, date(2027, 1, 5)])
+@pytest.mark.parametrize("guess", [{}, {"season": 2026}, {"season": 2023}])
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Was Abu Dhabi better this year than last year?",
+        "Was Abu Dhabi better this year than last year (2025)?",
+        "Was Abu Dhabi better this year than last year or in 2021?",
+    ],
+)
+def test_this_year_and_last_year_together_stay_two_seasons(
+    question: str, guess: dict, today: date
+) -> None:
+    # A season the classifier gave would hide one side of the comparison
+    out = _year_linker(today=today).link(
+        _intent({"circuit_ref": "yas_marina", **guess}), question
+    )
+    assert out["metadata_filter"] == {"circuit_ref": "yas_marina"}
 
 
 def test_last_year_beats_a_season_the_classifier_guessed() -> None:

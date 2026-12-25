@@ -218,3 +218,13 @@ def test_poles_are_the_races_he_started_first() -> None:
     )
     stats, _ = _compute_career_stats(db, ANT, "antonelli")
     assert stats.poles == 1
+
+
+def test_sao_paulo_2022s_pole_goes_to_magnussen_on_his_page_too() -> None:
+    eighth, first = _result(2022, 0, 1, 21), _result(2022, 0, 1, 21)
+    eighth["grid"], first["grid"] = 8, 1
+    magnussen, _ = _compute_career_stats(
+        _db({"race_results": [eighth]}), ANT, "kevin_magnussen"
+    )
+    russell, _ = _compute_career_stats(_db({"race_results": [first]}), ANT, "russell")
+    assert (magnussen.poles, russell.poles) == (1, 0)
