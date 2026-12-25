@@ -210,10 +210,15 @@ class _AliasTable:
 _YEAR = re.compile(r"\b(19[5-9]\d|20[0-9]\d)\b")
 # Years relative to today, in normalized text ("last year's" reads "last year s")
 _RELATIVE_YEAR = re.compile(r"\b(last|previous|this|current) (?:year|season)\b")
-# The two side by side in short: "this year than last", "this and last season"
+# The two side by side in short: "this year than last", "this and last season",
+# but not "this year and last weekend"
 _THIS_AND_LAST = re.compile(
-    r"\b(?:this|last) (?:year|season) (?:than|and|or|vs|versus|to) (?:this|last)"
-    r"(?= (?:year|season|in|at|for|on|with)\b|\s*$)"
+    r"\bthis (?:year|season)\b.* (?:than|vs|versus|to|with|and|or) last\b"
+    r"(?! (?:weekend|week|month|night|time|minute|laps?|races?|gps?|grand prix"
+    r"|rounds?|sprint|stint|stop|corner|place|few|couple|two|three|four|five"
+    r"|ten|\d+)\b)"
+    r"|\blast (?:year|season) (?:than|vs|versus|to|and|or) this"
+    r"(?= (?:year|season)\b|\s*$)"
     r"|\b(?:this|last) (?:and|or|vs|versus) (?:this|last) (?:year|season)\b"
 )
 # A question across a race's history keeps every season. Lap times are one
