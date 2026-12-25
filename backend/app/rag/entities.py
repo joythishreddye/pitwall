@@ -48,7 +48,10 @@ question means without writing them:
   ("the most", "ever", "every winner", "the first Abu Dhabi GP") or about a
   race still to come ("when does", "will", "this weekend", "who's on pole");
 * "last year" and "last season" mean the calendar year before today's, "this
-  year" and "this season" today's (``today``, UTC);
+  year" and "this season" today's (``today``, UTC), or the newest season with a
+  race doc while the new year has none: in January, "who won the title this
+  season?" is about the one that just ended. A question about something still
+  to come keeps today's year;
 * either beats a season the classifier gave, which can only be a guess, and
   names the circuit's profile for a slot, as a year read from the question
   does;
@@ -239,7 +242,8 @@ _HISTORY = re.compile(
 # doc yet: "the latest one run" would be last year's. In normalized text
 # ("who's" reads "who s"); a past-tense "who was on pole" stays the latest.
 _UPCOMING = re.compile(
-    r"\b(?:when (?:is|s|does|will)|what time (?:is|s|does|will)|will|going to"
+    r"\b(?:when (?:is|s|does|will)|what time (?:is|s|does|will)"
+    r"|(?:what|which) (?:date|day) (?:is|s|does|will)|will|going to"
     r"|the next|next (?:year|season|week|weekend)|upcoming|this weekend"
     r"|tomorrow|tonight|starts|start time|(?:is|s|be) on pole)\b"
 )
@@ -445,7 +449,7 @@ class EntityLinker:
 
         season = raw_filter.get("season")
         stated_years = {int(y) for y in _YEAR.findall(question)}
-        question_years = stated_years | _relative_years(question_text, self.today())
+        question_years = stated_years | self._relative_years(question_text)
         latest_race = bool(
             circuit_ref
             and not question_years
@@ -522,6 +526,20 @@ class EntityLinker:
             },
         }
 
+    def _relative_years(self, padded: str) -> set[int]:
+        """Years that normalized text names relative to today: "last year" and
+        "last season" are the calendar year before, "this season" this one, or
+        the newest with a race doc until this one has its first. Side by side
+        they're two seasons, so "last" is then the one before "this"."""
+        this_year = self.today().year
+        newest = max(self.latest_races.values(), default=this_year)
+        this_season = this_year if _UPCOMING.search(padded) else min(this_year, newest)
+        words = set(_RELATIVE_YEAR.findall(padded))
+        this, last = words & {"this", "current"}, words & {"last", "previous"}
+        if this and last:
+            return {this_season, this_season - 1}
+        return {this_season} if this else {this_year - 1} if last else set()
+
     def _season_page(
         self, padded: str, question_years: set[int], other_season: int | None
     ) -> int | None:
@@ -543,15 +561,6 @@ class EntityLinker:
         else:
             season = max(self.season_pages)
         return season if season in self.season_pages else None
-
-
-def _relative_years(padded: str, today: date) -> set[int]:
-    """Years that normalized text names relative to ``today``: "last year" and
-    "last season" are the calendar year before, "this season" this one."""
-    return {
-        today.year - 1 if word in ("last", "previous") else today.year
-        for word in _RELATIVE_YEAR.findall(padded)
-    }
 
 
 def _classifier_season(raw_filter: dict, raw_entities: dict) -> int | None:

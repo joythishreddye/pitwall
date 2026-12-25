@@ -879,6 +879,47 @@ def test_the_clock_decides_what_last_year_means() -> None:
     assert out["metadata_filter"] == {"circuit_ref": "yas_marina", "season": 2026}
 
 
+def test_this_season_is_the_newest_run_until_the_new_year_has_a_race() -> None:
+    title = "Who won the title this season?"
+    race = "Who was on the podium in Abu Dhabi this year?"
+    january = _year_linker(today=date(2027, 1, 5))
+    assert january.link(_intent(), title)["season_page"] == 2026
+    assert january.link(_intent(), race)["metadata_filter"] == {
+        "circuit_ref": "yas_marina",
+        "season": 2026,
+    }
+    # "Last season" is the same one all winter
+    assert january.link(_intent(), "Who won the title last season?")["season_page"] == (
+        2026
+    )
+    # The new season's first race moves it on
+    opener = {"category": "race", "season": 2027, "circuit_ref": "monaco"}
+    april = _year_linker(today=date(2027, 4, 5), kb=[*YEAR_KB, opener])
+    assert april.link(_intent(), race)["metadata_filter"] == {
+        "circuit_ref": "yas_marina",
+        "season": 2027,
+    }
+
+
+def test_a_race_still_to_come_this_season_keeps_the_calendars_year() -> None:
+    january = _year_linker(today=date(2027, 1, 5))
+    for question in (
+        "When does Abu Dhabi race this season?",
+        "What date is the Abu Dhabi GP this year?",
+    ):
+        assert january.link(_intent(), question)["metadata_filter"] == {
+            "circuit_ref": "yas_marina",
+            "season": 2027,
+        }, question
+
+
+def test_this_year_and_last_year_together_stay_two_seasons() -> None:
+    question = "Was Abu Dhabi better this year than last year?"
+    for today in (TODAY, date(2027, 1, 5)):
+        out = _year_linker(today=today).link(_intent(), question)
+        assert out["metadata_filter"] == {"circuit_ref": "yas_marina"}, today
+
+
 def test_last_year_beats_a_season_the_classifier_guessed() -> None:
     out = _year_linker().link(
         _intent({"circuit_ref": "yas_marina", "season": 2023}),
