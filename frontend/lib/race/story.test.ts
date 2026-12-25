@@ -86,6 +86,10 @@ describe("storyOf, rule by rule", () => {
     expect(storyOf(near)).toMatchObject({ headline: "Ames wins by 1.500 seconds.", line: "From lap 1 to the flag, Bell was never more than 1.5 seconds behind." });
     const far = race(20, [car("Ames", 1, 1, laps(20, { 19: 8 })), car("Bell", 2, 2, laps(20, { 5: 9 }))]);
     expect(storyOf(far).line).toBe("Bell was 9.0 seconds back on lap 5, and right behind at the flag.");
+    // The lead changed after the last stops: close all the way from there, or only by the end
+    const swapped = (lost: number) => race(20, [car("Ames", 1, 2, laps(20, { 1: 1, 19: lost - 1.5 })), car("Bell", 2, 1, laps(20, { 8: lost + 1 }))]);
+    expect(storyOf(swapped(2)).line).toBe("Past Bell on lap 8, with Bell close behind to the flag.");
+    expect(storyOf(swapped(6)).line).toBe("Past Bell on lap 8, with Bell right behind at the flag.");
   });
 
   it("4: opens on another car's climb of twelve places or more to the podium", () => {
@@ -297,9 +301,15 @@ function checker(replay: Replay) {
   const near = (said: string, true_: number) => Math.abs(Number(said) - true_) <= 0.5 * 10 ** -(said.split(".")[1]?.length ?? 0) + 1e-6;
   const changed = (who: string, lap: number, tyres: string | undefined) =>
     f.stopped(who, lap) && !through(who, lap) && (!tyres || f.by.get(who)!.stints.some((x) => (x[0] === lap || x[0] === lap + 1) && TYRE[x[2]] === tyres));
-  // Every car that finished the lap was in the pit lane on it; one there over 4 seconds longer than the middle one stopped too
+  // Every car that finished the lap was in the pit lane on it; one there over 4 seconds longer than the middle one stopped too.
+  // One in ten may have no visit, when its next lap was over a minute longer than the middle one's: it was in its garage
   const withField = (lap: number, dur = 0) => {
-    const on = replay.drivers.filter((d) => d.laptimes[lap - 1] !== undefined).map((d) => d.stops.find((s) => s.lap === lap && (s.dur ?? 99) <= 60)?.dur ?? 0);
+    const timed = replay.drivers.filter((d) => d.laptimes[lap - 1] !== undefined);
+    const afters = timed.map((d) => d.laptimes[lap] ?? 0).filter((t) => t > 0).sort((a, b) => a - b);
+    const garage = (afters[Math.floor((afters.length - 1) / 2)] ?? 0) + 60;
+    const visit = timed.map((d) => ({ dur: d.stops.find((s) => s.lap === lap && (s.dur ?? 99) <= 60)?.dur ?? 0, stood: (d.laptimes[lap] ?? 0) > garage }));
+    const on = visit.filter((v) => v.dur > 0 || !v.stood).map((v) => v.dur);
+    if (10 * visit.filter((v) => v.dur > 0).length < 9 * timed.length) return false;
     const sorted = [...on].sort((a, b) => a - b);
     // A new compound on half of them or more: they all stopped for tyres
     const from = (add: number) => replay.drivers.flatMap((d) => d.stops.filter((s) => d.stints.some((x, i) => i > 0 && x[0] === s.lap + add))).length;
@@ -342,7 +352,8 @@ function checker(replay: Replay) {
     const stood = replay.drivers.flatMap((d) => d.stops.filter((s) => Math.abs(s.lap - lap) <= 3 && s.dur! > 300).map((s) => s.dur!)).sort((a, b) => a - b);
     return stood[Math.floor((stood.length - 1) / 2)] / 60;
   };
-  const lost = (who: string, lap: number, how: string) => (how === "was out" ? f.by.get(who)!.laptimes.length < lap : how === "went through the pit lane" ? through(who, lap) || through(who, lap - 1) : f.stopped(who, lap) || f.stopped(who, lap - 1));
+  /** Whether a car gave its place away like that; a lap the whole field came through the pit lane on cost it none */
+  const lost = (who: string, lap: number, how: string) => (how === "was out" ? f.by.get(who)!.laptimes.length < lap : how === "went through the pit lane" ? [lap, lap - 1].some((l) => through(who, l) && !withField(l)) : [lap, lap - 1].some((l) => f.stopped(who, l) && !(through(who, l) && withField(l))));
   const W = f.winner.last;
   const onlyUnderRed = (who: string) => {
     const { stops, stints } = f.by.get(who)!;
@@ -400,6 +411,7 @@ function checker(replay: Replay) {
     [`Past ${N} on lap (\\d+), with ${N} close behind to the flag`, ([a, l, b]) => forGood(W, +l) && f.leader(+l - 1) === a && f.second.last === b && Array.from({ length: n - +l + 1 }, (_, i) => f.gap(W, b, +l + i)).every((g) => g >= 0 && g < 5)],
     [`All ${n} laps from (?:pole|${P}), with ${N} ${S} back at the flag`, ([p, b, g]) => f.winner.grid === +(p ?? 1) && f.second.last === b && near(g, f.gap(W, b, n)) && Array.from({ length: n }, (_, i) => f.leader(i + 1)).every((x) => x === W)],
     [`From lap (\\d+) to the flag, ${N} was never more than ${S} behind`, ([l, b, g]) => { const all = Array.from({ length: n - +l + 1 }, (_, i) => f.gap(W, b, +l + i)); return all.every((x) => x >= 0 && x <= +g) && Math.max(...all) > +g - 0.11; }],
+    [`Past ${N} on lap (\\d+), with ${N} right behind at the flag`, ([a, l, b]) => forGood(W, +l) && f.leader(+l - 1) === a && f.second.last === b && f.gap(W, b, n) < 2],
     [`${N} was ${S} back on lap (\\d+), and right behind at the flag`, ([b, g, l]) => near(g, f.gap(W, b, +l)) && f.gap(W, b, n) < 2],
     [`${N} won from (?:pole|${P}), ${S} ahead of ${N}`, ([a, p, g, b]) => a === W && f.winner.grid === +(p ?? 1) && near(g, f.gap(W, b, n))],
     [`${N} wins from (?:pole|${P})`, ([a, p]) => a === W && f.winner.grid === +(p ?? 1)],

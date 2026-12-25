@@ -93,7 +93,13 @@ def leaders_line(race: RaceLaps) -> str:
         if len(old.place) < run.first:
             how = f"took the lead on lap {run.first}, when {old.last} was out,"
         elif stop := next(
-            (s for s in old.stops if s.lap in (run.first - 1, run.first)), None
+            (
+                s
+                for s in old.stops
+                # The whole field through the pit lane cost nobody a place
+                if s.lap in (run.first - 1, run.first) and s.through != "field"
+            ),
+            None,
         ):
             did = "went through the pit lane" if _passed(stop) else "stopped"
             how = f"took the lead on lap {run.first}, when {old.last} {did},"

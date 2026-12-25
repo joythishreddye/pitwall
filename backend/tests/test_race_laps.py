@@ -21,6 +21,7 @@ from app.replay.digest import (
 from app.replay.facts import (
     MAX_CHARS,
     last_lead_line,
+    leaders_line,
     movers_line,
     named_drivers,
     pit_stops,
@@ -752,6 +753,45 @@ def test_no_stop_on_a_lap_the_whole_field_came_through_the_pit_lane() -> None:
     assert line in race_facts(race)
     # Four cars aren't a field
     assert digest(_race(cars[:4])).drivers[1].stops[0].through is None
+
+
+def test_the_field_is_led_through_though_one_car_went_to_its_garage() -> None:
+    # Spa 2018: 16 of 17 on lap 1; Ricciardo's visit isn't listed, and his next lap
+    # took eight minutes
+    through = [{"lap": 1, "dur": 20.0}]
+    field = [
+        _car(code * 3, i, [149.0 + i, 180.0, 90.0, 90.0], stops=through, stints=[])
+        for i, code in enumerate("ABCDEFGHI", start=1)
+    ]
+
+    def told(*following: float) -> set[str | None]:
+        rest = [
+            _car(f"X{i}", 10 + i, [160.0 + i, after, 90.0], stints=[])
+            for i, after in enumerate(following)
+        ]
+        race = digest(_race([*field, *rest]))
+        return {s.through for d in race.drivers for s in d.stops}
+
+    assert told(520.0) == {"field"}
+    # One that stayed out on the track is another matter
+    assert told(181.0) == {None}
+    # So are more than one in ten: most likely a stoppage
+    assert told(520.0, 520.0) == {None}
+
+
+def test_a_lead_taken_as_the_field_came_through_the_pits_was_taken_on_the_road() -> (
+    None
+):
+    through = [{"lap": 2, "dur": 20.0}]
+    cars = [
+        _car(code * 3, i, [89.0 + i] * 6, stops=through, stints=[])
+        for i, code in enumerate("ABCDE", start=1)
+    ]
+    # AAA, first on lap 1, loses 2.5 seconds on lap 2
+    cars[0]["laptimes"][1] += 2.5
+    line = leaders_line(digest(_race(cars)))
+    assert "Bbb went past Aaa into the lead on lap 2" in line
+    assert "pit lane" not in line
 
 
 def test_the_tyres_a_car_started_on_arent_new_ones_on_lap_1() -> None:

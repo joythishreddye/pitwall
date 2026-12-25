@@ -99,7 +99,8 @@ function leadFrom(race: RaceLaps, lap: number): { car: Car; how: "past" | keyof 
   if (car.laps < lap) return { car, how: "retired" };
   if (!race.stops) return null;
   if (car.stops.some((s) => near(lap)(s.lap))) return { car, how: "stopped" };
-  return { car, how: car.passes.some(near(lap)) ? "through" : "past" };
+  // A lap the whole field went through the pit lane on cost nobody a place (Spa 2018: Vettel passed Hamilton on the road)
+  return { car, how: car.passes.some((l) => near(lap)(l) && !race.led.includes(l)) ? "through" : "past" };
 }
 
 /** The first lap both cars ran with their last tyres on, clear of any stoppage. */
@@ -244,6 +245,8 @@ export function storyOf(race: RaceLaps): Story {
       const gaps = Array.from({ length: race.laps - from + 1 }, (_, i) => between(second, winner, from + i) ?? 0);
       const ahead = gaps.every((g) => g >= 0);
       const most = Math.max(...gaps);
+      // Close all the way since the winner led for good, or only by the end (Brazil 2018: 5.8 seconds, then 1.5)
+      const close = gaps.slice(Math.max(0, (took ?? from) - from)).every((g) => g >= 0 && g < 5);
       return {
         view: fight(race, winner, second, from),
         headline: `${winner.last} wins by ${s3(margin)}.`,
@@ -251,7 +254,7 @@ export function storyOf(race: RaceLaps): Story {
           ? most > 5
             ? `${second.last} was ${s1(most)} back on lap ${from + gaps.indexOf(most)}, and right behind at the flag.`
             : `From lap ${from} to the flag, ${second.last} was never more than ${s1(Math.ceil(most * 10) / 10)} behind.`
-          : result ?? `${took ? leadLine(race, took) : "In front from the start"}, with ${second.last} close behind to the flag.`,
+          : result ?? `${took ? leadLine(race, took) : "In front from the start"}, with ${second.last} ${close ? "close" : "right"} behind ${close ? "to" : "at"} the flag.`,
         marks: [],
       };
     }
@@ -404,7 +407,7 @@ function drivenIn(race: RaceLaps, car: Car): string {
   else if (car.out) parts.push(`The race ended there after ${laps(car.laps)}.`);
   else if (car.finish > 1) {
     const best = Math.min(...car.places.slice(1));
-    if (best < car.finish) parts.push(`The best place on the way was ${ordinal(best)}, on lap ${car.places.indexOf(best, 1)}.`);
+    if (best < car.finish && best > 1) parts.push(`The best place on the way was ${ordinal(best)}, on lap ${car.places.indexOf(best, 1)}.`);
     parts.push(`The finish was ${ordinal(car.finish)}.`);
   }
   return parts.join(" ");

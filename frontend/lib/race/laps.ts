@@ -300,7 +300,8 @@ const setsAt = (d: ReplayDriver, lap: number, fresh: 0 | 1) => ({
 
 /**
  * The laps on which every running car came through the pit lane, each with the middle visit's seconds: the safety car led
- * them past a blocked straight. Not a lap on which half of them or more are known to have changed tyres.
+ * them past a blocked straight. Not a lap on which half of them or more are known to have changed tyres. One car
+ * in ten may have come in and stayed for a minute or more, on the source's list or not (Ricciardo at Spa in 2018).
  */
 function ledThrough({ drivers, laps }: Replay, fresh: 0 | 1): Map<number, number> {
   const changed = (d: ReplayDriver, lap: number) => {
@@ -309,9 +310,12 @@ function ledThrough({ drivers, laps }: Replay, fresh: 0 | 1): Map<number, number
   };
   const led = new Map<number, number>();
   for (let lap = 1; lap <= laps; lap++) {
-    const running = drivers.filter((d) => d.laptimes.length >= lap);
-    const visits = running.flatMap((d) => d.stops.find((s) => s.lap === lap && s.dur && s.dur <= LONG_STOP_S)?.dur ?? []);
-    const all = running.length >= FIELD && visits.length === running.length;
+    const visit = (d: ReplayDriver) => d.stops.find((s) => s.lap === lap && s.dur && s.dur <= LONG_STOP_S)?.dur;
+    const lapped = drivers.filter((d) => d.laptimes.length >= lap);
+    const next = median(lapped.flatMap((d) => d.laptimes[lap] ?? []));
+    const running = lapped.filter((d) => visit(d) || (d.laptimes[lap] ?? 0) <= next + LONG_STOP_S);
+    const visits = running.flatMap((d) => visit(d) ?? []);
+    const all = visits.length >= Math.max(FIELD, NEARLY_ALL * lapped.length) && visits.length === running.length;
     if (all && 2 * running.filter((d) => changed(d, lap)).length < running.length) led.set(lap, median(visits));
   }
   return led;

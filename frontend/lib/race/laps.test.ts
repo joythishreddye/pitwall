@@ -376,6 +376,19 @@ describe("the 2026 files", () => {
     expect(driveLine(race, race.by.B, 2)).toBe("B went through the pit lane with the whole field and was 2nd at the line.");
   });
 
+  it("still sees the field led through when one car went to its garage, unlisted", () => {
+    // Spa 2018: 16 of 17 on lap 1, and Ricciardo's next lap took eight minutes
+    const through = { stints: [], stops: [{ lap: 1, dur: 20 }] };
+    const field = [..."ABCDEFGHI"].map((code, i) => car(code, i + 1, [150 + i, 180, 90, 90], through));
+    const race = (...next: number[]) => raceLaps(replay(4, [...field, ...next.map((t, i) => car(`X${i}`, 10 + i, [160 + i, t, 90]))]));
+    expect(race(520).led).toEqual([1]);
+    expect(race(520).by.A).toMatchObject({ passes: [1], stops: [] });
+    // One that stayed out on the track is another matter
+    expect(race(181).led).toEqual([]);
+    // So are more than one in ten: most likely a stoppage
+    expect(race(520, 520).led).toEqual([]);
+  });
+
   it("doesn't take the tyres a car started on for new ones, on a lap 1 through the pit lane", () => {
     const through = { stops: [{ lap: 1, dur: 22 }], stints: [[1, 8, "H", 0]] as ReplayDriver["stints"] };
     const race = raceLaps(replay(8, [..."ABCDE"].map((code, i) => car(code, i + 1, Array(8).fill(90 + i), through))));

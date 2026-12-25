@@ -172,6 +172,38 @@ class ReplayDataError(ValueError):
     """The raw data can't make a correct replay (a lap time missing, say)."""
 
 
+# Laps the source wrote another car's time over, for cars it gives no race time to mend
+# them from: the lap, the time stored, and an estimate. At Bahrain in 2018 six cars a
+# lap down each have the next one's fastest lap, which puts Leclerc 9th for 20 laps he
+# ran between 14th and 18th. The source's places on the later laps leave each lap a few
+# seconds to be in; the estimate is that car's usual pace (or usual lap in or out of the
+# pits) inside them. A lap the source has since put right is left alone.
+_ESTIMATED: dict[tuple[int, int], dict[str, tuple[int, float, float]]] = {
+    (2018, 2): {
+        "perez": (32, 95.266, 100.6),
+        "leclerc": (35, 95.075, 116.8),
+        "stroll": (40, 95.058, 96.0),
+        "brendon_hartley": (42, 94.563, 101.1),
+        "grosjean": (44, 94.689, 96.5),
+        "sirotkin": (47, 94.053, 95.4),
+    },
+}
+
+
+def _estimate_laps(
+    inp: RaceInput, drivers: dict[str, dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Put in the estimates for this race's laps, and return them for its checks."""
+    race = int(inp.results["season"]), int(inp.results["round"])
+    done = []
+    for did, (n, stored, secs) in _ESTIMATED.get(race, {}).items():
+        laps = drivers[did]["laptimes"] if did in drivers else []
+        if len(laps) >= n and laps[n - 1] == stored:
+            laps[n - 1] = secs
+            done.append({"code": drivers[did]["code"], "lap": n, "secs": secs})
+    return done
+
+
 def _lap_times(inp: RaceInput, drivers: dict[str, dict[str, Any]]) -> int:
     """Fill each driver's lap times in lap order; return the race's lap count.
 
@@ -774,6 +806,7 @@ def build_replay(inp: RaceInput) -> dict[str, Any]:
     """One race's replay file, plus `checks` on its start."""
     drivers = _drivers(inp)
     laps = _lap_times(inp, drivers)
+    estimated = _estimate_laps(inp, drivers)
     _stops(inp, drivers)
     _whole_hours(list(drivers.values()))
     mended, off, uneven = _mend_laps(inp, drivers)
@@ -797,6 +830,8 @@ def build_replay(inp: RaceInput) -> dict[str, Any]:
         "trackDirection": track_direction(circuit_id, track),
         "extraLaps": extra_laps(ordered),
     }
+    if estimated:
+        checks["estimatedLaps"] = estimated
     if mended:
         checks["mendedLaps"] = mended
     if off:
