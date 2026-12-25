@@ -210,17 +210,6 @@ class _AliasTable:
 _YEAR = re.compile(r"\b(19[5-9]\d|20[0-9]\d)\b")
 # Years relative to today, in normalized text ("last year's" reads "last year s")
 _RELATIVE_YEAR = re.compile(r"\b(last|previous|this|current) (?:year|season)\b")
-# The two side by side in short: "this year than last", "this and last season".
-# Only a comparison counts: "who finished first and last this year", "last
-# weekend" and "how long did the tyres have to last" name no other season.
-_THIS_AND_LAST = re.compile(
-    r"\bthis (?:year|season)\b.* (?:than|vs|versus|compared (?:to|with)) last\b"
-    r"(?! (?:weekend|week|month|night|time|laps?|races?|place)\b)"
-    r"|\bthis (?:year|season) (?:and|or) last(?= (?:year|season)\b|\s*$)"
-    r"|\blast (?:year|season) (?:than|vs|versus|and|or) this"
-    r"(?= (?:year|season)\b|\s*$)"
-    r"|\b(?:this|last) (?:and|or|vs|versus) (?:this|last) (?:year|season)\b"
-)
 # A question across a race's history keeps every season. Lap times are one
 # race's, and only "the first <race>" is its first running, not its first lap.
 # "Every", "the last five" and "past" count only before years, races or
@@ -563,7 +552,7 @@ class EntityLinker:
         this_season = this_year if to_come else min(this_year, newest)
         words = set(_RELATIVE_YEAR.findall(padded))
         this, last = words & {"this", "current"}, words & {"last", "previous"}
-        if (this and last) or _THIS_AND_LAST.search(padded):
+        if this and last:
             return {this_season, this_season - 1}
         return {this_season} if this else {this_year - 1} if last else set()
 
