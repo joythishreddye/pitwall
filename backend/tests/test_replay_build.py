@@ -795,6 +795,17 @@ _LIGHTS = "2026-10-04T14:20:00+00:00"
             ],
             [],
         ),
+        # The same, its start logged a second after the first lap's own clock
+        ([("14:10:02", 1, "SAFETY CAR LIGHTS ON"), ("14:20:01", 1, _AWAY[1])], []),
+        # A red flag on lap 1, then a new start: that one isn't the race's own
+        (
+            [
+                ("14:10:02", 1, "SAFETY CAR LIGHTS ON"),
+                ("14:21:00", 1, "RED FLAG - RACE SUSPENDED"),
+                ("14:50:00", 2, "STANDING START"),
+            ],
+            [("red", 60.0, 1)],
+        ),
         # After a red flag the same words end no safety car (São Paulo 2024)
         ([("15:02:36", 33, "ROLLING START")], []),
         ([("14:58:11", 3, "SAFETY CAR LIGHTS ON"), ("15:01:10", 3, _AWAY[1])], []),

@@ -638,7 +638,8 @@ def _race_control(rows: list[dict[str, Any]], t0: float) -> list[dict[str, Any]]
         if msg == _LIGHTS_ON and t < 0:
             lit = {"t": 0.0, "lap": 1, "kind": "sc", "msg": msg}
         elif msg in _AWAY:
-            if lit and t > 0:  # the cars got away only after the first lap began
+            # Away only on lap 2 or later, so the laps before it were behind the car
+            if lit and (row.get("lap_number") or 1) > 1:
                 out.append(lit)
                 behind = True
             kind, behind, lit = "sc_end" if behind else None, False, None
@@ -646,6 +647,8 @@ def _race_control(rows: list[dict[str, Any]], t0: float) -> list[dict[str, Any]]
             behind, t = True, max(t, 0.0)  # called minutes before the lights
         elif kind == "sc_end":
             behind = False
+        elif kind == "red":
+            lit = None  # whatever starts after a stoppage isn't the race's own start
         if kind is None:
             continue
         out.append(
