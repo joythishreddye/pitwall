@@ -16,7 +16,7 @@ MAX_CHARS = 6000
 
 # How much detail to try, most first, until the block fits: the lap step between places,
 # and the places won or lost in one lap that always show
-_DETAIL = ((5, 3), (10, 4), (20, 6))
+_DETAIL = ((10, 3), (15, 4), (20, 6), (30, 9))
 
 # Drivers whose race is told in words, at most
 _TOLD = 3
@@ -61,16 +61,9 @@ def _and(parts: list[str]) -> str:
     return " and ".join([", ".join(parts[:-1]), parts[-1]] if parts[1:] else parts)
 
 
-def _runs(laps: list[int]) -> str:
-    """Laps as spans: "laps 18-22 and 50-53"."""
-    spans: list[list[int]] = []
-    for lap in laps:
-        if spans and spans[-1][1] == lap - 1:
-            spans[-1][1] = lap
-        else:
-            spans.append([lap, lap])
-    one = "lap" if len(laps) == 1 else "laps"
-    return f"{one} {_and([str(a) if a == b else f'{a}-{b}' for a, b in spans])}"
+def _stops_known(race: RaceLaps) -> bool:
+    """Whether the race's stops are known: nobody's means the source has none."""
+    return any(d.stops for d in race.drivers)
 
 
 def leaders_line(race: RaceLaps) -> str:
@@ -96,23 +89,63 @@ def leaders_line(race: RaceLaps) -> str:
             how = f"took the lead on lap {run.first}, when {old.last} was out,"
         elif any(s.lap in (run.first - 1, run.first) for s in old.stops):
             how = f"took the lead on lap {run.first}, when {old.last} stopped,"
-        else:
+        elif _stops_known(race):
             how = f"went past {old.last} into the lead on lap {run.first}"
+        else:
+            how = f"took the lead from {old.last} on lap {run.first}"
         out.append(f"{name} {how} and {held}.")
+    return " ".join(out)
+
+
+def last_lead_line(race: RaceLaps) -> str:
+    """The lead's last change of hands, or that it never changed."""
+    if len(race.leaders) < 2:
+        return "The lead never changed after lap 1."
+    by = {d.code: d for d in race.drivers}
+    old, new = race.leaders[-2:]
+    return (
+        f"The lead changed for the last time on lap {new.first}, from "
+        f"{by[old.code].last} to {by[new.code].last}."
+    )
+
+
+def _leads(race: RaceLaps, d: DriverLaps) -> str:
+    """When one driver took the lead and lost it, and to whom."""
+    by = {x.code: x for x in race.drivers}
+    out = []
+    for i, run in enumerate(race.leaders):
+        if run.code != d.code:
+            continue
+        led = f"Led {_span(run.first, run.last)}"
+        if i + 1 == len(race.leaders):
+            out.append(f"{led}, to the finish.")
+            continue
+        to = race.leaders[i + 1]
+        again = any(r.code == d.code for r in race.leaders[i + 1 :])
+        out.append(
+            f"{led}, then lost the lead to {by[to.code].last} on lap {to.first}"
+            f"{'' if again else ' for good'}."
+        )
     return " ".join(out)
 
 
 def stoppages_line(race: RaceLaps) -> str:
     """The safety car, virtual safety car and red flag periods."""
+    if not race.race_control:
+        return "Whether there was a safety car or a red flag isn't known."
     kinds = (
         ("Safety car", race.safety_car),
         ("Virtual safety car", race.virtual_safety_car),
-        ("Red flag (race stopped, then restarted)", race.red_flag),
     )
     parts = [
         f"{name}: {', '.join(_span(a, b) for a, b in periods)}."
         for name, periods in kinds
         if periods
+    ]
+    parts += [
+        f"Red flag: race stopped on lap {a}"
+        + (f", running again after lap {b}." if b < race.laps else ".")
+        for a, b in race.red_flag
     ]
     return " ".join(parts) or "No safety car and no red flag."
 
@@ -189,8 +222,8 @@ def _told(race: RaceLaps, d: DriverLaps, step: int, jump: int) -> str:
     if not d.place:
         return f"{d.name} {_result(race, d)}."
     out = [f"{d.name}'s race: {_start(d)}, {_result(race, d)}."]
-    if led := [lap for lap, place in enumerate(d.place, start=1) if place == 1]:
-        out.append(f"Led {_runs(led)}.")
+    if led := _leads(race, d):
+        out.append(led)
     for s in d.stops:
         tyres = _tyres(s)
         if s.red_flag:
@@ -205,7 +238,7 @@ def _told(race: RaceLaps, d: DriverLaps, step: int, jump: int) -> str:
         if before and after:
             text += f": {before} on lap {s.lap - 1}, {after} on lap {s.lap + 1}"
         out.append(text + ".")
-    if all(s.red_flag for s in d.stops):
+    if all(s.red_flag for s in d.stops) and _stops_known(race):
         out.append("No pit stop.")
 
     last = len(d.place)
@@ -304,7 +337,8 @@ def race_facts(race: RaceLaps, question: str = "", max_chars: int = MAX_CHARS) -
     told = _in_words(race, question)
     pair = _pair(race, *told) if len(told) == 2 else ""
     others = [
-        f"- {d.last} {_start(d)}, {_result(race, d)}; {_stops(d)}"
+        f"- {d.last} {_start(d)}, {_result(race, d)}"
+        + (f"; {_stops(d)}" if _stops_known(race) else "")
         if d.place
         else f"- {d.last} {_result(race, d)}"
         for d in race.drivers

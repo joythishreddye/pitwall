@@ -10,7 +10,13 @@ from typing import Any
 import pytest
 
 from app.replay.digest import DATA_DIR, RaceLaps, Stop, digest, load_race_laps
-from app.replay.facts import MAX_CHARS, movers_line, named_drivers, race_facts
+from app.replay.facts import (
+    MAX_CHARS,
+    last_lead_line,
+    movers_line,
+    named_drivers,
+    race_facts,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures" / "replay"
 SCRIPT = Path(__file__).parents[1] / "scripts" / "write_race_laps.py"
@@ -326,14 +332,15 @@ def test_the_facts_say_who_led_the_stoppages_and_every_drivers_race() -> None:
         "led to the finish." in lines
     )
     assert (
-        "Safety car: lap 3. Red flag (race stopped, then restarted): laps 3-4." in lines
+        "Safety car: lap 3. Red flag: race stopped on lap 3, running again after lap 4."
+        in lines
     )
     # The first two home in words, the rest in a line each
     assert (
         "Aaa Driver's race: started 1st, finished 1st, 6.0 s ahead of Bbb. Led laps "
-        "4-10. Tyres changed while the race was stopped on lap 3, which isn't a pit "
-        "stop: mediums to hards. No pit stop. On the way: 2nd on lap 1, 2.0 s off the "
-        "lead." in lines
+        "4-10, to the finish. Tyres changed while the race was stopped on lap 3, which "
+        "isn't a pit stop: mediums to hards. No pit stop. On the way: 2nd on lap 1, "
+        "2.0 s off the lead." in lines
     )
     assert "- Ccc started 3rd, finished 3rd, 1 lap down; no pit stop" in lines
     assert "- Ddd started 4th, retired after 2 laps; no pit stop" in lines
@@ -344,11 +351,57 @@ def test_a_named_drivers_race_is_told_in_words() -> None:
 
     told = _line(text, "Andrea Kimi Antonelli's race")
     assert "started 19th, finished 1st, 3.9 s ahead of Russell." in told
-    assert "Led laps 18-22 and 50-53." in told
+    assert (
+        "Led laps 18-22, then lost the lead to Russell on lap 23. Led laps 50-53, to "
+        "the finish." in told
+    )
     assert "Pit stop on lap 28, new mediums: 2nd on lap 27, 6th on lap 29." in told
-    assert "12th on lap 5;" in told
+    assert "5th on lap 10, 4.1 s off the lead;" in told
     assert _line(text, "- Russell").endswith("3.9 s behind the winner; no pit stop")
     assert "George Russell's race" not in text
+
+
+def test_a_lead_lost_for_good_is_said() -> None:
+    race = load_race_laps(2026, 13)
+    told = _line(race_facts(race, "Why did Russell lose the lead?"), "George Russell")
+
+    assert "Led laps 23-49, then lost the lead to Antonelli on lap 50 for good." in told
+    assert last_lead_line(race) == (
+        "The lead changed for the last time on lap 50, from Russell to Antonelli."
+    )
+    assert last_lead_line(load_race_laps(2026, 17)) == (
+        "The lead never changed after lap 1."
+    )
+
+
+def test_a_race_with_no_stops_or_race_control_claims_neither() -> None:
+    # Lap times alone, as for a race before race control's messages were kept
+    a = _car("AAA", 1, [91.0, 90.0, 90.0, 90.0])
+    b = _car("BBB", 2, [90.0, 92.0, 92.0, 92.0])
+    race = digest(_race([a, b]))
+    text = race_facts(race)
+
+    assert race.race_control is False
+    assert "Whether there was a safety car or a red flag isn't known." in text
+    assert "Aaa took the lead from Bbb on lap 2" in text
+    assert "o pit stop" not in text
+    assert "o safety car" not in text
+
+
+def test_a_red_flag_that_ends_the_race_has_no_restart() -> None:
+    race = digest(_race([_car("AAA", 1, [90.0] * 4)], [_rc("red", 3)]))
+
+    assert race.red_flag == [(3, 4)]
+    assert "Red flag: race stopped on lap 3. " in race_facts(race).replace("\n", " ")
+
+
+def test_a_long_repair_is_a_pit_stop_and_not_a_red_flag() -> None:
+    laps = [90.0] * 9 + [420.0] + [90.0] * 5
+    car = _car("AAA", 1, laps, stops=[{"lap": 10, "dur": 330.0}])
+    repaired = digest(_race([car], [_rc("green", 1), _rc("red", 2), _rc("resume", 3)]))
+
+    assert [s.red_flag for s in repaired.drivers[0].stops] == [False]
+    assert "Pit stop on lap 10" in race_facts(repaired)
 
 
 def test_two_named_drivers_are_compared() -> None:

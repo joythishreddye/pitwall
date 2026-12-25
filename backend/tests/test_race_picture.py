@@ -45,6 +45,7 @@ RACE = RaceLaps(
     round=3,
     race="Made-up Grand Prix",
     laps=53,
+    race_control=True,
     leaders=[Leader(code="ANT", first=1, last=53)],
     safety_car=[(3, 6)],
     virtual_safety_car=[],

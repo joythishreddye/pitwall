@@ -57,6 +57,17 @@ async function fits(page: Page) {
   );
   expect(overflow).toBeLessThanOrEqual(0);
   expect(await cutShort(rows(page).getByRole("link"))).toEqual([]);
+  // a team shows whole beside its name, or not at all where there's no room for it (its line is then below the row's)
+  const teams = await rows(page).evaluateAll((els) =>
+    els.flatMap((row) => {
+      const team = row.querySelector("a + small")!;
+      const cell = team.parentElement!.getBoundingClientRect();
+      const box = team.getBoundingClientRect();
+      const whole = box.right <= cell.right + 0.5 && box.bottom <= cell.bottom + 0.5;
+      return box.width === 0 || whole || box.top > cell.bottom + 6 ? [] : [team.textContent];
+    }),
+  );
+  expect(teams).toEqual([]);
   // a row's numbers never run into its name, or past the row
   const spills = await rows(page).evaluateAll((els) =>
     els.flatMap((row) => {
@@ -135,6 +146,14 @@ test("the arrow keys drive every car, and up and down pick one", async ({ page }
   await page.keyboard.press("Escape");
   await expect(lines).toHaveAttribute("aria-valuenow", "71");
 });
+
+// Where the list changes shape, and the widths between the three projects' own
+for (const width of [761, 820, 900, 901, 1121, 1280]) {
+  test(`every name, team and number fits at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await fits(page);
+  });
+}
 
 // Most Android phones are 360 px wide, the iPhone SE and mini 375
 for (const width of [360, 375]) {

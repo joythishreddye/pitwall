@@ -20,9 +20,12 @@ from app.replay.build import (
     build_replay,
     classify,
     feed_frozen,
+    instant,
+    iso,
     lap_closes,
     lights_out,
     line_order,
+    missed_stoppages,
     order_at_lap,
     outline,
     pit_loss,
@@ -952,6 +955,44 @@ def test_a_stoppage_the_builder_doesnt_read_writes_nothing(
     assert _script().main(cache, out) == 1
     assert not out.exists()
     assert f"round 20: race control has a '{kind}'" in capsys.readouterr().out
+
+
+def test_a_second_stoppage_the_builder_doesnt_read_is_missed_too() -> None:
+    read = {"date": "2026-11-08T17:20:00+00:00", "message": "RED FLAG - RACE SUSPENDED"}
+    unread = {"date": "2026-11-08T17:50:00+00:00", "message": "RED FLAG - STOPPED"}
+    undated = {"message": "RED FLAG - RACE SUSPENDED"}
+
+    assert missed_stoppages([read]) == []
+    assert missed_stoppages([read, unread]) == ["red"]
+    assert missed_stoppages([read, undated]) == ["red"]
+
+
+@pytest.mark.parametrize("status", ["+1 Lap", "+12 Laps", "Lapped"])
+def test_a_lapped_car_has_one_status(status: str) -> None:
+    results = copy.deepcopy(_load("jolpica-results"))
+    results["Results"][-1]["status"] = status
+
+    cars = build_replay(_brazil(results=results))["drivers"]
+    assert cars[-1]["status"] == "Lapped"
+
+
+def test_lights_out_comes_from_a_later_lap_when_the_feed_came_in_late() -> None:
+    # Miami 2025's timing starts at lap 25: any lap gives the same start
+    whole = _brazil()
+    drivers = {d["code"]: d for d in build_replay(whole)["drivers"]}
+    number = {d["number"]: d for d in drivers.values()}
+    late = []
+    for lap in whole.openf1_laps:
+        car = number.get(str(lap["driver_number"]))
+        if lap["lap_number"] == 2 and lap["date_start"] and car:
+            third = instant(lap["date_start"]) + car["laptimes"][1]
+            late.append({**lap, "lap_number": 3, "date_start": iso(third)})
+    assert late
+
+    early_at, _ = lights_out(whole, drivers)
+    late_at, how = lights_out(_brazil(openf1_laps=late), drivers)
+    assert how == "timing"
+    assert late_at == pytest.approx(early_at, abs=0.01)
 
 
 def test_a_stewards_note_naming_a_red_flag_builds(tmp_path: Path) -> None:

@@ -15,7 +15,7 @@ import { Ribbon } from "./ribbon";
  * there's no room for that, so they go above it and each row draws its own car.
  */
 const GRID =
-  "grid grid-cols-[46px_minmax(0,1fr)_48%] items-center gap-x-2.5 min-[901px]:ml-[calc(var(--chart)+14px)] max-[900px]:grid-cols-[46px_68px_minmax(0,1fr)_44%]";
+  "grid grid-cols-[46px_minmax(0,1fr)_48%] items-center gap-x-2.5 min-[901px]:ml-[calc(var(--chart)+14px)] max-[900px]:grid-cols-[46px_68px_minmax(0,1fr)_39%]";
 const NUMBERS =
   "grid grid-cols-[.6fr_1.5fr_.75fr_1.2fr] items-baseline text-right text-[16px] leading-[1.2] font-medium tracking-[-.01em] tabular-nums max-[1120px]:text-[14px] max-[900px]:text-[15px]";
 
@@ -145,7 +145,11 @@ function ResultRow({ row, colour, columns }: { row: Row; colour: string; columns
         {row.place}
       </span>
       <CarArt colour={colour} className="hidden h-[30px] w-[68px] max-[900px]:block max-[760px]:h-[42px]" />
-      <span role="cell" className="flex min-w-0 items-baseline gap-2.5 whitespace-nowrap max-[760px]:flex-col max-[760px]:items-start max-[760px]:gap-[3px]">
+      <span
+        role="cell"
+        // A team with no room beside a long name wraps to a line that's cut off, so it shows whole or not at all
+        className="flex h-(--rh) min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-3 overflow-clip whitespace-nowrap [overflow-clip-margin:6px] max-[760px]:h-auto max-[760px]:flex-col max-[760px]:flex-nowrap max-[760px]:items-start max-[760px]:gap-[3px] max-[760px]:overflow-visible"
+      >
         <Link
           href={row.href}
           // 22 of them at once: a page is fetched when its driver is asked for
@@ -154,7 +158,7 @@ function ResultRow({ row, colour, columns }: { row: Row; colour: string; columns
         >
           {row.name}
         </Link>
-        <small className="truncate text-[14px] leading-none font-medium text-map-soft min-[901px]:max-[1120px]:hidden max-[760px]:text-[13px]">
+        <small className="text-[14px] leading-none font-medium text-map-soft min-[901px]:max-[1120px]:hidden max-[760px]:text-[13px]">
           {row.team}
         </small>
       </span>

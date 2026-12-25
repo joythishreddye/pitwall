@@ -62,6 +62,9 @@ class RaceLaps(_Frozen):
     race: str
     laps: int
     leaders: list[Leader]
+    # Whether race control's messages are known: without them no period below means
+    # nothing is known, not that nothing happened
+    race_control: bool
     # First and last lap of each period
     safety_car: list[tuple[int, int]]
     virtual_safety_car: list[tuple[int, int]]
@@ -104,6 +107,9 @@ def _leaders(orders: list[list[str]]) -> list[Leader]:
 
 # A stop this long was spent waiting out a red flag, not changing tyres
 _RED_FLAG_STOP_S = 300
+
+# How far down a car may be and still be told as waiting out the race's red flag
+_LAPS_DOWN = 5
 
 # Behind the safety car the leader's laps run up to about 1.45 times the race's usual
 # one; the crawl to a standing restart, about 1.8 and more
@@ -168,8 +174,11 @@ def _tyre(stint: list[Any] | None) -> str | None:
     return stint[2] if stint and stint[2] in "SMHIW" else None
 
 
-def _stops(driver: dict[str, Any]) -> list[Stop]:
-    """A driver's stops with the tyres before and after each."""
+def _stops(driver: dict[str, Any], reds: list[tuple[int, int]]) -> list[Stop]:
+    """A driver's stops with the tyres before and after each. One long enough to have
+    waited out a red flag is marked only when race control stopped the race around
+    then: a car a few laps down waits on an earlier lap of its own, and a long repair is
+    a pit stop."""
     stints = driver["stints"]
     stops = driver["stops"]
     paired = len(stints) == len(stops) + 1
@@ -187,7 +196,8 @@ def _stops(driver: dict[str, Any]) -> list[Stop]:
                 lap=lap,
                 before=_tyre(old),
                 after=_tyre(new) if new is not old else None,
-                red_flag=(stop["dur"] or 0) > _RED_FLAG_STOP_S,
+                red_flag=(stop["dur"] or 0) > _RED_FLAG_STOP_S
+                and any(a - _LAPS_DOWN <= lap <= b for a, b in reds),
             )
         )
     return out
@@ -228,6 +238,7 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
         race=replay["race"],
         laps=laps,
         leaders=_leaders(orders),
+        race_control=bool(replay["rc"]),
         safety_car=stoppages["sc"],
         virtual_safety_car=stoppages["vsc"],
         red_flag=stoppages["red"],
@@ -243,7 +254,7 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
                 added=added.get(d["code"]),
                 place=[places[n][d["code"]] for n in range(len(d["laptimes"]))],
                 gap=[gap(d, n) for n in range(1, len(d["laptimes"]) + 1)],
-                stops=_stops(d),
+                stops=_stops(d, stoppages["red"]),
             )
             for d in sorted(drivers, key=lambda d: d["pos"])
         ],

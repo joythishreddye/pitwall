@@ -17,7 +17,12 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from app.llm.base import LLMError, LLMProvider, Message
 from app.replay.digest import RaceLaps
-from app.replay.facts import leaders_line, movers_line, stoppages_line
+from app.replay.facts import (
+    last_lead_line,
+    leaders_line,
+    movers_line,
+    stoppages_line,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -98,6 +103,7 @@ def race_list(race: RaceLaps) -> str:
     lines = [
         f"{race.season} {race.race}, {race.laps} laps.",
         leaders_line(race),
+        last_lead_line(race),
         stoppages_line(race),
         movers_line(race),
     ]

@@ -118,6 +118,10 @@ class RaceInput:
 # ── Drivers, laps and stops ──────────────────────────────────────────────────
 
 
+# A car a lap or more down at the flag: "Lapped" now, "+1 Lap" in older answers
+_LAPS_DOWN = re.compile(r"\+\d+ Laps?")
+
+
 def _drivers(inp: RaceInput) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for r in inp.results["Results"]:
@@ -131,7 +135,7 @@ def _drivers(inp: RaceInput) -> dict[str, dict[str, Any]]:
             "number": r["number"],
             "pos": int(r["position"]),
             "grid": int(r["grid"]),
-            "status": r["status"],
+            "status": "Lapped" if _LAPS_DOWN.fullmatch(r["status"]) else r["status"],
             "laps": int(r["laps"]),
             # The official race time in seconds over the car's own laps, penalties
             # included; None when Jolpica gives none (a car that didn't finish)
@@ -251,19 +255,26 @@ def lights_out(
 ) -> tuple[float | None, str]:
     """Lights out as Unix seconds, and how it was found.
 
-    From the cars' own timing: when each car started lap 2 (OpenF1) minus its lap 1 time
-    (Jolpica), the median over the field. It's checked against OpenF1's scheduled start;
-    when the timing is missing or far off, the scheduled start is used.
+    From the cars' own timing: when each car started its first timed lap after lap 1
+    (OpenF1) minus the time of the laps before it (Jolpica), the median over the field.
+    That lap is lap 2 but for a feed that came in late (Miami 2025's starts at lap 25).
+    It's checked against OpenF1's scheduled start; when the timing is missing or far
+    off, the scheduled start is used.
     """
     scheduled = instant(inp.session["date_start"]) if inp.session else None
     by_number = {d["number"]: d for d in drivers.values()}
-    starts = []
+    first: dict[str, tuple[int, float]] = {}  # car number -> its first lap, and when
     for lap in inp.openf1_laps:
-        if lap.get("lap_number") != 2 or not lap.get("date_start"):
+        number, n = str(lap.get("driver_number")), lap.get("lap_number")
+        if not n or n < 2 or not lap.get("date_start"):
             continue
-        d = by_number.get(str(lap.get("driver_number")))
-        if d and d["laptimes"]:
-            starts.append(instant(lap["date_start"]) - d["laptimes"][0])
+        if number not in first or n < first[number][0]:
+            first[number] = (n, instant(lap["date_start"]))
+    starts = [
+        when - sum(by_number[number]["laptimes"][: n - 1])
+        for number, (n, when) in first.items()
+        if number in by_number and len(by_number[number]["laptimes"]) >= n - 1
+    ]
     if starts:
         found = statistics.median(starts)
         lo, hi = _START_WINDOW_S
@@ -343,17 +354,20 @@ _STOPPAGES = {
 _ABOUT = ("INCIDENT", "STEWARDS", "INFRINGEMENT", "PENALTY")
 
 
-def missed_stoppages(rows: list[dict[str, Any]], rc: list[dict[str, Any]]) -> list[str]:
-    """The stoppage kinds the raw race control messages name but the file has no event
-    for: a wording `classify` doesn't read.
+def missed_stoppages(rows: list[dict[str, Any]]) -> list[str]:
+    """The stoppage kinds a raw race control message calls in a wording `classify`
+    doesn't read, or without a time: the file would drop that stoppage, even with
+    another of its kind read.
     """
-    messages = [r.get("message") or "" for r in rows]
-    calls = [m for m in messages if not any(w in m for w in _ABOUT)]
-    kinds = {e["kind"] for e in rc}
+    calls = [r for r in rows if not any(w in (r.get("message") or "") for w in _ABOUT)]
     return [
         kind
         for kind, words in _STOPPAGES.items()
-        if kind not in kinds and any(words.search(m) for m in calls)
+        if any(
+            words.search(r.get("message") or "")
+            and (classify(r)[0] != kind or not r.get("date"))
+            for r in calls
+        )
     ]
 
 
@@ -558,7 +572,7 @@ def build_replay(inp: RaceInput) -> dict[str, Any]:
         raise ReplayDataError("the position feed froze on the outline lap")
     track = outline(inp.outline_lap)
     rc = _race_control(inp.race_control, t0) if t0 is not None else []
-    missed = missed_stoppages(inp.race_control, rc) if t0 is not None else []
+    missed = missed_stoppages(inp.race_control) if t0 is not None else []
     if missed:
         raise ReplayDataError(
             f"race control has a {', '.join(map(repr, missed))} the file would drop"
