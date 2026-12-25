@@ -1418,6 +1418,19 @@ def test_the_script_writes_the_seasons_index_and_compact_files(tmp_path: Path) -
     assert sorted(p.name for p in out.iterdir()) == ["2026"]
 
 
+def test_a_cache_with_one_new_race_adds_it_to_the_season(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    folder = out / "2026" / "outlines"
+    folder.mkdir(parents=True)
+    (out / "2026" / "03.json").write_text("{}")
+    (folder / "suzuka.json").write_text("{}")
+    assert _script().main(_cache(tmp_path), out) == 0
+    index = json.loads((out / "2026" / "index.json").read_text())
+    assert index["rounds"] == [3, 20]
+    assert index["outlines"] == ["interlagos", "suzuka", "vegas"]
+    assert (out / "2026" / "03.json").read_text() == "{}"
+
+
 def test_a_cache_with_no_raced_round_writes_nothing(tmp_path: Path) -> None:
     cache, out = _cache(tmp_path), tmp_path / "out"
     (cache / "20" / "jolpica-results.json").write_text("[]")

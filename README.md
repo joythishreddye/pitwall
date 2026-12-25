@@ -77,6 +77,8 @@ pip install sentence-transformers==4.1.0          # embeds the documents on your
 python scripts/ingest_knowledge.py                # writes and embeds the knowledge base
 ```
 
+The race page's lap files are in the repo. After a new race, `scripts/fetch_race_laps.py` downloads its data, and the top of that file lists the three commands that turn it into the page's files.
+
 Neither `pytest` in `backend/` nor `pnpm test` in `frontend/` needs a key.
 
 ## What's where

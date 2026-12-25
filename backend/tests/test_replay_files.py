@@ -270,6 +270,15 @@ def test_the_script_reports_a_circuit_without_an_outline(tmp_path: Path) -> None
     assert any("no outline for losail" in p for p in _script().check(str(base), 2026))
 
 
+def test_a_season_under_way_needs_outlines_only_for_the_races_it_has(
+    tmp_path: Path,
+) -> None:
+    base = _copy(tmp_path)
+    index = {"season": 2026, "rounds": [1], "outlines": ["albert_park"]}
+    (base / "2026" / "index.json").write_text(json.dumps(index))
+    assert _script().check(str(base), 2026) == []
+
+
 def test_the_script_reads_the_site_over_https() -> None:
     def answer(request: httpx.Request) -> httpx.Response:
         rel = request.url.path.removeprefix("/replays/")

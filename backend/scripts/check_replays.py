@@ -4,9 +4,9 @@ Usage: python scripts/check_replays.py <base> [season]
 <base> is the folder the files ship in (frontend/public/replays) or the site that serves
 them (https://pitwall-teal.vercel.app/replays). The script reads
 <base>/<season>/index.json, then every replay file and outline it lists, and checks
-each one's shape. It also checks that every circuit on the season's calendar has an
-outline, that every round listed in the index has its file, and that each file is its
-round's circuit drawn with that circuit's outline. Prints one line per problem and exits
+each one's shape. It also checks that every circuit raced so far has an outline, that
+every round listed in the index has its file, and that each file is its round's circuit
+drawn with that circuit's outline. Prints one line per problem and exits
 1 on any; prints one summary line and exits 0 when all are good.
 """
 
@@ -68,7 +68,8 @@ def check(base: str, season: int, client: httpx.Client | None = None) -> list[st
     # Empty for a season whose schedule the app doesn't ship (before 2026): its files
     # are then checked against its own outlines alone
     calendar = {r.round: r.circuit_ref for r in load_schedule(season)}
-    missing = sorted(set(calendar.values()) - set(index["outlines"]))
+    raced = {calendar[n] for n in index["rounds"] if n in calendar}
+    missing = sorted(raced - set(index["outlines"]))
     if missing:
         problems.append(f"index.json: no outline for {', '.join(missing)}")
     outlines: dict[str, Any] = {}  # circuit id -> its outline's points

@@ -16,6 +16,8 @@ checks included. Then, only if every round built and no outline would be drawn m
 writes <out_dir>/<season>/<round>.json (two-digit round),
 <out_dir>/<season>/outlines/<circuitId>.json and <out_dir>/<season>/index.json (the
 season, its rounds and its outlines), all compact; otherwise writes nothing and exits 1.
+The index also keeps the season's files already there and not in the cache, so a cache
+with one new race adds it to the season.
 A round with no result is skipped. The Jolpica files are required for a round with a
 result; the OpenF1 ones are optional (the file's checks say what was missing). A season
 before 2023 has none, so its files hold lap times and stops alone.
@@ -229,13 +231,16 @@ def main(cache: Path, out: Path) -> int:
     if not rounds and not failed:
         failed.append("no round with a result")
     season = min(seasons, default=0)
+    folder = out / str(season)
+    before = {int(p.stem) for p in folder.glob("*.json") if p.stem.isdigit()}
+    drawn = {f"outlines/{p.name}" for p in (folder / "outlines").glob("*.json")}
     # written last, so it never lists a file that isn't there yet
     files["index.json"] = {
         "season": season,
-        "rounds": sorted(rounds),
+        "rounds": sorted(before | set(rounds)),
         "outlines": sorted(
             n.removeprefix("outlines/").removesuffix(".json")
-            for n in files
+            for n in drawn | set(files)
             if n.startswith("outlines/")
         ),
     }
@@ -248,7 +253,6 @@ def main(cache: Path, out: Path) -> int:
     if failed:
         print(f"NOTHING WRITTEN: {failed}")
         return 1
-    folder = out / str(season)
     (folder / "outlines").mkdir(parents=True, exist_ok=True)
     for name, text in texts.items():
         (folder / name).write_text(text)
