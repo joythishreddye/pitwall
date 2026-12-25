@@ -71,6 +71,7 @@ function endsOnly(results: RaceResult[], keys: string[]): RaceLaps {
       gaps: [null, ms != null && winner.time_millis != null && level ? (ms - winner.time_millis) / 1000 : null],
       clock: [0, ms == null ? 0 : ms / 1000],
       stops: [],
+      passes: [],
     };
   });
   [...cars].sort((a, b) => a.start - b.start).forEach((c, i) => (c.places = [i + 1, c.finish]));
@@ -80,6 +81,7 @@ function endsOnly(results: RaceResult[], keys: string[]): RaceLaps {
     by: Object.fromEntries(cars.map((c) => [c.code, c])),
     leaders: [cars.find((c) => c.places[0] === 1)?.code ?? cars[0].code, cars[0].code],
     pauses: [],
+    stops: false,
     ends: true,
   };
 }

@@ -5,6 +5,9 @@
 
 export type Compound = "S" | "M" | "H" | "I" | "W" | "U" | "T";
 
+/** One set of tyres: its first and last lap, the compound, and how many laps it had done before */
+type Stint = [number, number, Compound, number];
+
 export interface ReplayDriver {
   code: string;
   name: string;
@@ -22,7 +25,7 @@ export interface ReplayDriver {
   laptimes: number[];
   stops: { lap: number; dur: number | null }[];
   /** [first lap, last lap, compound, the tyres' age at the start] */
-  stints: [number, number, Compound, number][];
+  stints: Stint[];
 }
 
 export interface ReplayEvent {
@@ -67,6 +70,8 @@ export interface Car {
   clock: number[];
   /** Stops for tyres (a stop under a red flag isn't one): the lap it came in, and the tyres before and after */
   stops: { lap: number; from: Compound | null; to: Compound | null }[];
+  /** Laps it went through the pit lane and out on the same tyres: a penalty, or the whole field led that way */
+  passes: number[];
 }
 
 export interface Pause {
@@ -86,6 +91,8 @@ export interface RaceLaps {
   /** Who led at the end of each lap; index 0 is whoever started first */
   leaders: string[];
   pauses: Pause[];
+  /** Its stops are known. Nobody's means the source has none, so no car is said to have stopped or not */
+  stops: boolean;
   /** Only its start and finish are known, nothing between them (endsOnly) */
   ends: boolean;
 }
@@ -93,12 +100,28 @@ export interface RaceLaps {
 /** A stop around a red flag longer than this was the stoppage itself */
 const RED_STOP_S = 600;
 
+/** With no race control to say so, a lap this long for the middle of the field was a stoppage: no safety car lap is */
+const STOOD_STILL_S = 600;
+
 const median = (v: number[]) => {
   const s = [...v].sort((a, b) => a - b);
   return s.length ? s[Math.floor((s.length - 1) / 2)] : 0;
 };
 
+/** The laps the race stood still on, from the lap times alone: 2018 to 2022 have no race control messages. */
+function stoodStill(replay: Replay): Pause[] {
+  const out: Pause[] = [];
+  for (let lap = 1; lap <= replay.laps; lap++) {
+    const time = median(replay.drivers.map((d) => d.laptimes[lap - 1]).filter((t) => t > 0));
+    if (time < STOOD_STILL_S) continue;
+    const stood = replay.drivers.flatMap((d) => d.stops.filter((s) => Math.abs(s.lap - lap) <= 1 && (s.dur ?? 0) > RED_STOP_S).map((s) => s.dur as number));
+    out.push({ kind: "red", from: Math.max(1, lap - 1), to: Math.min(lap + 1, replay.laps), minutes: stood.length ? Math.round(median(stood) / 60) : null });
+  }
+  return out;
+}
+
 function pausesOf(replay: Replay): Pause[] {
+  if (!replay.rc.length) return stoodStill(replay);
   const out: Pause[] = [];
   const open: Partial<Record<Pause["kind"], Pause>> = {};
   const lapOf = (e: ReplayEvent) => Math.min(Math.max(e.lap ?? 1, 1), replay.laps);
@@ -151,6 +174,16 @@ function tyresFrom(replay: Replay): 0 | 1 {
   return starts(0) > starts(1) ? 0 : 1;
 }
 
+/**
+ * Whether a stint went on with the last one's tyres: the same compound, as old as they were by then. The source counts
+ * some a lap out, so a set two laps old or more may differ by one.
+ */
+function sameSet(old: Stint | undefined, next: Stint | undefined): boolean {
+  if (!old || !next || old[2] !== next[2]) return false;
+  const outBy = next[3] - (old[3] + old[1] - old[0] + 1);
+  return (outBy === 0 && next[3] > 0) || (Math.abs(outBy) === 1 && next[3] >= 2);
+}
+
 export function raceLaps(replay: Replay): RaceLaps {
   const n = replay.laps;
   const pauses = pausesOf(replay);
@@ -168,6 +201,13 @@ export function raceLaps(replay: Replay): RaceLaps {
     for (const t of d.laptimes) clock.push(clock[clock.length - 1] + t);
     const fromPits = !(d.grid > 0);
     const early = d.status !== "Finished" && d.status !== "Lapped";
+    const visits = d.stops
+      .filter((s) => !underRed(s))
+      .map((s) => ({
+        lap: s.lap,
+        old: d.stints.find((x) => x[1] === s.lap - 1 + fresh),
+        next: d.stints.find((x) => x[0] === s.lap + fresh),
+      }));
     return {
       code: d.code,
       name: d.name,
@@ -182,13 +222,10 @@ export function raceLaps(replay: Replay): RaceLaps {
       places: [],
       gaps: [null],
       clock,
-      stops: d.stops
-        .filter((s) => !underRed(s))
-        .map((s) => ({
-          lap: s.lap,
-          from: d.stints.find((x) => x[1] === s.lap - 1 + fresh)?.[2] ?? null,
-          to: d.stints.find((x) => x[0] === s.lap + fresh)?.[2] ?? null,
-        })),
+      stops: visits
+        .filter((v) => !sameSet(v.old, v.next))
+        .map((v) => ({ lap: v.lap, from: v.old?.[2] ?? null, to: v.next?.[2] ?? null })),
+      passes: visits.filter((v) => sameSet(v.old, v.next)).map((v) => v.lap),
     };
   });
   // Places on the grid run from 1 with no holes, so a line never starts off the picture
@@ -209,7 +246,7 @@ export function raceLaps(replay: Replay): RaceLaps {
       cars[i].gaps[n] = d.raceTime - winner.raceTime;
     }
   }
-  return { laps: n, cars, by: Object.fromEntries(cars.map((c) => [c.code, c])), leaders, pauses, ends: false };
+  return { laps: n, cars, by: Object.fromEntries(cars.map((c) => [c.code, c])), leaders, pauses, stops: drivers.some((d) => d.stops.length > 0), ends: false };
 }
 
 /** How far `a` is behind `b` at the end of a lap, in seconds (negative when ahead), or null when it can't be said. */

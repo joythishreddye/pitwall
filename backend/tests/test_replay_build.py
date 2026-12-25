@@ -521,7 +521,7 @@ def test_a_cancelled_session_isnt_the_race() -> None:
     assert race_session([off], "2026-04-12") is None
 
 
-# ── Outlines (criterion 2) ───────────────────────────────────────────────────
+# ── Outlines ─────────────────────────────────────────────────────────────────
 
 
 def _outline_fixture(circuit_id: str) -> list[dict[str, Any]]:

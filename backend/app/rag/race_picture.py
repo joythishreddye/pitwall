@@ -21,6 +21,7 @@ from app.replay.facts import (
     last_lead_line,
     leaders_line,
     movers_line,
+    pit_stops,
     stoppages_line,
 )
 
@@ -108,7 +109,7 @@ def race_list(race: RaceLaps) -> str:
         movers_line(race),
     ]
     for d in race.drivers:
-        stops = ", ".join(str(s.lap) for s in d.stops) or "none"
+        stops = ", ".join(str(s.lap) for s in pit_stops(d)) or "none"
         lines.append(
             f"{d.code} {d.name}: grid {d.grid}, result {d.finish}, "
             f"last lap driven {len(d.place)}, stops on laps {stops}"

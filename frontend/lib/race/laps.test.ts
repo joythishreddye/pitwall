@@ -126,4 +126,21 @@ describe("the 2026 files", () => {
     expect(abuDhabi.by.NOR).toMatchObject({ finish: 5 });
     expect(abuDhabi.by.NOR.places[58]).toBe(4);
   });
+
+  it("finds a stoppage in the lap times when no race control message is kept", () => {
+    const stood = [90, 90, 1500, 100, 90, 90];
+    const race = raceLaps(replay(6, [
+      car("A", 1, stood, { stops: [{ lap: 3, dur: 1410 }, { lap: 5, dur: 22 }] }),
+      car("B", 2, stood.map((t) => t + 1), { stops: [{ lap: 3, dur: 1400 }] }),
+    ]));
+    expect(race.pauses).toEqual([{ kind: "red", from: 2, to: 4, minutes: 23 }]);
+    // Waiting out the stoppage isn't a stop, and the field was bunched, so no gap is told
+    expect(race.by.A.stops.map((s) => s.lap)).toEqual([5]);
+    expect(race.by.B.gaps.slice(2, 5)).toEqual([null, null, null]);
+    expect(race.stops).toBe(true);
+  });
+
+  it("says no stop is known when nobody has one", () => {
+    expect(raceLaps(replay(1, [car("A", 1, [90])])).stops).toBe(false);
+  });
 });

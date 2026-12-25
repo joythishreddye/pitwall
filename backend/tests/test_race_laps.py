@@ -9,7 +9,14 @@ from typing import Any
 
 import pytest
 
-from app.replay.digest import DATA_DIR, RaceLaps, Stop, digest, load_race_laps
+from app.replay.digest import (
+    DATA_DIR,
+    RaceLaps,
+    Stop,
+    _same_set,
+    digest,
+    load_race_laps,
+)
 from app.replay.facts import (
     MAX_CHARS,
     last_lead_line,
@@ -238,10 +245,10 @@ def test_caution_periods_that_touch_are_one() -> None:
 def test_stops_say_the_tyres_before_and_after() -> None:
     race = digest(_red_flag_race())
     assert _driver(race, "AAA").stops == [
-        Stop(lap=3, before="M", after="H", red_flag=True)
+        Stop(lap=3, before="M", after="H", red_flag=True, same_tyres=False)
     ]
     assert _driver(race, "CCC").stops == [
-        Stop(lap=3, before=None, after=None, red_flag=True)
+        Stop(lap=3, before=None, after=None, red_flag=True, same_tyres=False)
     ]
 
 
@@ -255,8 +262,8 @@ def test_a_stop_without_new_tyres_has_none_after() -> None:
         stints=[[1, 12, "M", 0], [13, 20, "U", 0]],
     )
     assert digest(_race([car])).drivers[0].stops == [
-        Stop(lap=5, before="M", after=None, red_flag=False),
-        Stop(lap=12, before="M", after=None, red_flag=False),
+        Stop(lap=5, before="M", after=None, red_flag=False, same_tyres=False),
+        Stop(lap=12, before="M", after=None, red_flag=False, same_tyres=False),
     ]
 
 
@@ -402,6 +409,45 @@ def test_a_long_repair_is_a_pit_stop_and_not_a_red_flag() -> None:
 
     assert [s.red_flag for s in repaired.drivers[0].stops] == [False]
     assert "Pit stop on lap 10" in race_facts(repaired)
+
+
+def test_a_pass_through_the_pit_lane_on_the_same_tyres_is_no_pit_stop() -> None:
+    # The safety car led the whole field through it on lap 36
+    race = load_race_laps(2026, 15)
+    told = _line(race_facts(race, "How did Russell win?"), "George Russell's race")
+
+    assert told.count("Pit stop on") == 1
+    assert (
+        "Went through the pit lane on lap 36 on the same tyres, which isn't a pit "
+        "stop." in told
+    )
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "same"),
+    [
+        ([1, 20, "M", 0], [21, 50, "M", 20], True),
+        ([1, 2, "I", 0], [3, 40, "I", 3], True),  # the formation lap counted
+        ([1, 20, "M", 0], [21, 50, "M", 0], False),  # a new set
+        ([1, 20, "M", 0], [21, 50, "M", 3], False),  # used, but another set
+        ([1, 20, "M", 0], [21, 50, "H", 20], False),
+        ([1, 1, "S", 0], [2, 30, "S", 0], False),  # changed after one lap
+        (None, [2, 30, "S", 0], False),
+    ],
+)
+def test_the_same_set_of_tyres(old: list | None, new: list, same: bool) -> None:
+    assert _same_set(old, new) is same
+
+
+@pytest.mark.parametrize("path", STORED, ids=lambda p: p.stem)
+def test_a_stop_is_a_red_flags_only_when_the_race_was_stopped(path: Path) -> None:
+    race = load_race_laps(2026, int(path.stem))
+
+    for d in race.drivers:
+        for s in d.stops:
+            near = any(a - 5 <= s.lap <= b for a, b in race.red_flag)
+            during = any(a <= s.lap <= b for a, b in race.red_flag)
+            assert near if s.red_flag else not during
 
 
 def test_two_named_drivers_are_compared() -> None:

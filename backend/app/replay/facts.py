@@ -87,8 +87,11 @@ def leaders_line(race: RaceLaps) -> str:
         old = by[race.leaders[i - 1].code]
         if len(old.place) < run.first:
             how = f"took the lead on lap {run.first}, when {old.last} was out,"
-        elif any(s.lap in (run.first - 1, run.first) for s in old.stops):
-            how = f"took the lead on lap {run.first}, when {old.last} stopped,"
+        elif stop := next(
+            (s for s in old.stops if s.lap in (run.first - 1, run.first)), None
+        ):
+            did = "went through the pit lane" if stop.same_tyres else "stopped"
+            how = f"took the lead on lap {run.first}, when {old.last} {did},"
         elif _stops_known(race):
             how = f"went past {old.last} into the lead on lap {run.first}"
         else:
@@ -203,13 +206,15 @@ def _tyres(s: Stop) -> str:
     return f"new {new}" if old in ("", new) else f"{old} to {new}"
 
 
+def pit_stops(d: DriverLaps) -> list[Stop]:
+    """The stops made while the race ran, for tyres or a repair."""
+    return [s for s in d.stops if not s.red_flag and not s.same_tyres]
+
+
 def _stops(d: DriverLaps) -> str:
-    """The pit stops in a few words, without the tyres changed under a red flag."""
-    pits = [
-        f"lap {s.lap}{f' ({t})' if (t := _tyres(s)) else ''}"
-        for s in d.stops
-        if not s.red_flag
-    ]
+    """The pit stops in a few words, without the tyres changed under a red flag or a
+    pass through the pit lane on the same tyres."""
+    pits = [f"lap {s.lap}{f' ({t})' if (t := _tyres(s)) else ''}" for s in pit_stops(d)]
     return f"pit stop{'s' * (len(pits) > 1)} on {_and(pits)}" if pits else "no pit stop"
 
 
@@ -227,18 +232,24 @@ def _told(race: RaceLaps, d: DriverLaps, step: int, jump: int) -> str:
     for s in d.stops:
         tyres = _tyres(s)
         if s.red_flag:
-            if tyres:
+            if tyres and not s.same_tyres:
                 out.append(
                     f"Tyres changed while the race was stopped on lap {s.lap}, "
                     f"which isn't a pit stop: {tyres}."
                 )
+            continue
+        if s.same_tyres:
+            out.append(
+                f"Went through the pit lane on lap {s.lap} on the same tyres, which "
+                "isn't a pit stop."
+            )
             continue
         text = f"Pit stop on lap {s.lap}{f', {tyres}' if tyres else ''}"
         before, after = _place(d, s.lap - 1), _place(d, s.lap + 1)
         if before and after:
             text += f": {before} on lap {s.lap - 1}, {after} on lap {s.lap + 1}"
         out.append(text + ".")
-    if all(s.red_flag for s in d.stops) and _stops_known(race):
+    if not pit_stops(d) and _stops_known(race):
         out.append("No pit stop.")
 
     last = len(d.place)

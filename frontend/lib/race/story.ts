@@ -72,7 +72,9 @@ export function tookLead(race: RaceLaps, car: Car): number | null {
   return lap;
 }
 
-const stoppedNear = (car: Car, lap: number) => car.stops.some((s) => s.lap === lap || s.lap === lap - 1);
+const near = (lap: number) => (at: number) => at === lap || at === lap - 1;
+/** In the pit lane on that lap or the one before, for tyres or only through it. */
+const inPitsNear = (car: Car, lap: number) => car.stops.map((s) => s.lap).concat(car.passes).some(near(lap));
 
 /** A winner who crossed the line behind another car: how the result came to stand, or null for any other winner. */
 function byResult(race: RaceLaps, winner: Car): string | null {
@@ -82,12 +84,17 @@ function byResult(race: RaceLaps, winner: Car): string | null {
   return `${road.last} crossed the line first. The official result puts ${winner.last} ahead${margin == null ? "" : ` by ${s3(margin)}`}.`;
 }
 
-/** How the lead came at `lap`: a car still running and not in the pits was passed on the road. */
-function leadFrom(race: RaceLaps, lap: number): { car: Car; how: "past" | "stopped" | "retired" } | null {
+/** What the car in front did, for a lead that came without passing it on the road */
+const GAVE_WAY = { retired: "was out", stopped: "stopped", through: "went through the pit lane" };
+
+/** How the lead came at `lap`: a car still running and not in the pits was passed on the road. Null when no stop is known. */
+function leadFrom(race: RaceLaps, lap: number): { car: Car; how: "past" | keyof typeof GAVE_WAY } | null {
   const car = race.by[race.leaders[lap - 1]];
   if (!car) return null;
   if (car.laps < lap) return { car, how: "retired" };
-  return { car, how: stoppedNear(car, lap) ? "stopped" : "past" };
+  if (!race.stops) return null;
+  if (car.stops.some((s) => near(lap)(s.lap))) return { car, how: "stopped" };
+  return { car, how: car.passes.some(near(lap)) ? "through" : "past" };
 }
 
 /** The first lap both cars ran with their last tyres on, clear of any stoppage. */
@@ -101,7 +108,7 @@ function lastRun(race: RaceLaps, a: Car, b: Car): number {
 export function pace(race: RaceLaps, a: Car, b: Car, from: number, to: number): { perLap: number; from: number; to: number } | null {
   const clean: number[] = [];
   for (let n = Math.max(2, from); n <= to; n++) {
-    if (n > a.laps || n > b.laps || pauseAt(race, n) || stoppedNear(a, n) || stoppedNear(b, n)) continue;
+    if (n > a.laps || n > b.laps || pauseAt(race, n) || inPitsNear(a, n) || inPitsNear(b, n)) continue;
     clean.push(n);
   }
   if (clean.length < 5) return null;
@@ -165,7 +172,7 @@ function leadLine(race: RaceLaps, took: number, ofLaps = false): string {
   const lap = `lap ${took}${ofLaps ? ` of ${race.laps}` : ""}`;
   if (!from) return `In front for good from ${lap}`;
   if (from.how === "past") return `Past ${from.car.last} on ${lap}`;
-  return `In front for good from ${lap}, when ${from.car.last} ${from.how === "retired" ? "was out" : "stopped"}`;
+  return `In front for good from ${lap}, when ${from.car.last} ${GAVE_WAY[from.how]}`;
 }
 
 /** The same as a whole sentence, for the answers. */
@@ -173,7 +180,7 @@ function leadSentence(race: RaceLaps, car: Car, took: number): string {
   const from = leadFrom(race, took);
   if (!from) return `${car.last} was in front for good from lap ${took}`;
   if (from.how === "past") return `${car.last} went past ${from.car.last} on lap ${took}`;
-  return `${car.last} was in front for good from lap ${took}, when ${from.car.last} ${from.how === "retired" ? "was out" : "stopped"}`;
+  return `${car.last} was in front for good from lap ${took}, when ${from.car.last} ${GAVE_WAY[from.how]}`;
 }
 
 /** The race's story: which picture the flag opens on, and the words under it. */
@@ -274,6 +281,7 @@ export function driveLine(race: RaceLaps, car: Car, lap: number): string {
   }
   const stop = car.stops.find((s) => s.lap === n);
   if (stop) return `${car.last} stopped${stop.to ? ` for ${TYRES[stop.to]}` : ""} and was ${ordinal(place)} at the line.`;
+  if (car.passes.includes(n)) return `${car.last} went through the pit lane on the same tyres and was ${ordinal(place)} at the line.`;
   if (n === race.laps) {
     if (car.finish === 1) return `${car.last} won${race.cars[1]?.gaps[n] != null ? ` by ${s3(race.cars[1].gaps[n] as number)}` : ""}.`;
     return `${car.last} finished ${ordinal(car.finish)}.`;
@@ -285,7 +293,7 @@ export function driveLine(race: RaceLaps, car: Car, lap: number): string {
     if (was !== 1) {
       const from = leadFrom(race, n);
       if (from?.how === "past") return `${car.last} took the lead from ${from.car.last}.${status}`;
-      return `${car.last} took the lead${from ? ` when ${from.car.last} ${from.how === "retired" ? "was out" : "stopped"}` : ""}.${status}`;
+      return `${car.last} took the lead${from ? ` when ${from.car.last} ${GAVE_WAY[from.how]}` : ""}.${status}`;
     }
     const next = race.cars.find((c) => c.places[n] === 2);
     return `${car.last} led${next?.gaps[n] != null ? `, ${s1(next.gaps[n] as number)} ahead of ${next.last}` : ""}.${status}`;
@@ -310,6 +318,7 @@ export function gapLine(race: RaceLaps, a: Car, b: Car, lap: number): string {
   for (const car of [back, front]) {
     const stop = car.stops.find((s) => s.lap === lap);
     if (stop) return `${car.last} stopped${stop.to ? ` for ${TYRES[stop.to]}` : ""}. ${front.last} was ${s1(g)} ahead at the line.`;
+    if (car.passes.includes(lap)) return `${car.last} went through the pit lane on the same tyres. ${front.last} was ${s1(g)} ahead at the line.`;
   }
   if (lap === race.laps && front.places[lap] > back.places[lap]) {
     return `${back.last} crossed the line first. The official result puts ${front.last} ahead by ${s1(g)}.`;
@@ -332,7 +341,7 @@ function drivenIn(race: RaceLaps, car: Car): string {
     const gaps = (second?.gaps ?? []).slice(1).map((g, i) => ({ g: g ?? Infinity, lap: i + 1 }));
     const near = gaps.reduce((a, b) => (b.g < a.g ? b : a), { g: Infinity, lap: 0 });
     parts.push(`${start} and led all ${race.laps} laps.`);
-    parts.push(car.stops.length ? `${car.stops.length === 1 ? "The only stop was" : "The stops were"} on ${car.stops.length === 1 ? "lap" : "laps"} ${list(car.stops.map((s) => String(s.lap)))}, without losing the lead.` : "There was no stop.");
+    if (race.stops) parts.push(car.stops.length ? `${car.stops.length === 1 ? "The only stop was" : "The stops were"} on ${car.stops.length === 1 ? "lap" : "laps"} ${list(car.stops.map((s) => String(s.lap)))}, without losing the lead.` : "There was no stop.");
     if (near.lap && near.lap < race.laps) parts.push(`${second.last} was closest on lap ${near.lap}, ${s1(near.g)} back.`);
     if (second?.gaps[race.laps] != null) parts.push(`It was ${s3(second.gaps[race.laps] as number)} at the flag.`);
     return parts.join(" ");

@@ -32,6 +32,9 @@ class Stop(_Frozen):
     after: str | None
     # Made while the race was stopped. A lapped car's lap may be before the flag's
     red_flag: bool
+    # Out again on the tyres it came in on: a penalty, or the whole field led through
+    # the pit lane (Azerbaijan 2026, lap 36)
+    same_tyres: bool
 
 
 class DriverLaps(_Frozen):
@@ -174,11 +177,20 @@ def _tyre(stint: list[Any] | None) -> str | None:
     return stint[2] if stint and stint[2] in "SMHIW" else None
 
 
+def _same_set(old: list[Any] | None, new: list[Any] | None) -> bool:
+    """Whether a stint went on with the last one's tyres: the same compound, as old as
+    they were by then. The source counts some a lap out, so a set two laps old or more
+    may differ by one."""
+    if not old or not new or old[2] != new[2]:
+        return False
+    out_by = new[3] - (old[3] + old[1] - old[0] + 1)
+    return (out_by == 0 and new[3] > 0) or (abs(out_by) == 1 and new[3] >= 2)
+
+
 def _stops(driver: dict[str, Any], reds: list[tuple[int, int]]) -> list[Stop]:
-    """A driver's stops with the tyres before and after each. One long enough to have
-    waited out a red flag is marked only when race control stopped the race around
-    then: a car a few laps down waits on an earlier lap of its own, and a long repair is
-    a pit stop."""
+    """A driver's stops with the tyres before and after each. A red flag's are the ones
+    on its own laps, and a wait long enough to be its on the few laps before, where a
+    car laps down waits; a long repair in a race that ran on is a pit stop."""
     stints = driver["stints"]
     stops = driver["stops"]
     paired = len(stints) == len(stops) + 1
@@ -191,13 +203,17 @@ def _stops(driver: dict[str, Any], reds: list[tuple[int, int]]) -> list[Stop]:
             # A stint may be stored as starting on the stop's lap or the one after
             old = next((s for s in stints if s[0] <= max(1, lap - 1) <= s[1]), None)
             new = next((s for s in stints if s[0] <= lap + 1 <= s[1]), None)
+        long = (stop["dur"] or 0) > _RED_FLAG_STOP_S
         out.append(
             Stop(
                 lap=lap,
                 before=_tyre(old),
                 after=_tyre(new) if new is not old else None,
-                red_flag=(stop["dur"] or 0) > _RED_FLAG_STOP_S
-                and any(a - _LAPS_DOWN <= lap <= b for a, b in reds),
+                red_flag=any(
+                    a <= lap <= b or (long and a - _LAPS_DOWN <= lap < a)
+                    for a, b in reds
+                ),
+                same_tyres=new is not old and _same_set(old, new),
             )
         )
     return out

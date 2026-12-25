@@ -34,7 +34,7 @@ def _driver(code: str, finish: int, laps: int) -> DriverLaps:
         added=None,
         place=[finish] * laps,
         gap=[0.0] * laps,
-        stops=[Stop(lap=28, before="M", after="H", red_flag=False)]
+        stops=[Stop(lap=28, before="M", after="H", red_flag=False, same_tyres=False)]
         if laps > 28
         else [],
     )
