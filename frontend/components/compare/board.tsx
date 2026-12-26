@@ -12,7 +12,6 @@ import { ordinal } from "@/lib/race/story";
 import { displayFont, widthOf } from "@/lib/races/measure";
 import { count, fullName, type Season } from "@/lib/standings/season";
 import { cn } from "@/lib/utils";
-import { Step } from "./bar";
 
 /** A season on the scales, and what a hand has done to it */
 export interface Weighing {
@@ -112,7 +111,7 @@ export function Board({ weighing, waiting = false, onView }: {
         <Notes weighing={weighing} room={room} />
       ) : weighing || waiting ? (
         // On a small screen the notes stand over the words: their room is kept, so the words stay put when the season comes
-        <div aria-hidden="true" className="hidden h-[94px] max-[1181px]:block" />
+        <div aria-hidden="true" className="hidden h-[39px] max-[1181px]:block" />
       ) : null}
     </div>
   );
@@ -278,7 +277,7 @@ const Small = ({ className, children }: { className?: string; children: React.Re
   <small className={cn("mt-[3px] block text-[15px] leading-[1.35] font-medium text-map-soft", className)}>{children}</small>
 );
 
-/** What a disc is, and the steps: each beside its thing, or all of them in a list under the scales on a small screen. */
+/** What a disc is, and the two hints: each beside its thing, or in one line under the scales on a small screen. */
 function Notes({ weighing, room }: { weighing: Weighing; room: Room }) {
   const { view, racers } = weighing;
   const { middle, arm, weight, pad, rail, height, width, dial, narrow } = room;
@@ -300,18 +299,10 @@ function Notes({ weighing, room }: { weighing: Weighing; room: Room }) {
         className="pointer-events-none absolute left-(--edge) text-[18px] leading-[1.3] font-semibold text-balance max-[1501px]:text-[16px] max-[1181px]:static max-[1181px]:px-(--edge) max-[1181px]:text-[14px]"
       >
         <p className="max-[1181px]:hidden">
-          <Step n={2} />
           <span className="whitespace-nowrap">{first ? "Now pick one more" : "Pick two drivers"}</span>
           <Small>{first ? `to put against ${first}.` : "Tap a name, or pull a weight up."}</Small>
         </p>
-        <ol className="min-[1181px]:hidden">
-          {["Pick a season", first ? `Tap one more, to put against ${first}` : "Tap two drivers", "Swipe the dial to replay it"].map((step, i) => (
-            <li key={i} className="mt-[5px]">
-              <Step n={i + 1} />
-              {step}
-            </li>
-          ))}
-        </ol>
+        <p className="mt-[3px] min-[1181px]:hidden">{first ? `Tap one more, to put against ${first}.` : "Tap two drivers. Swipe the dial to replay it."}</p>
       </div>
       {narrow ? null : (
         <p
@@ -323,7 +314,16 @@ function Notes({ weighing, room }: { weighing: Weighing; room: Room }) {
           }}
           className="pointer-events-none absolute text-right text-[18px] leading-[1.3] font-semibold text-balance max-[1501px]:text-[16px] max-[1501px]:whitespace-nowrap"
         >
-          <Step n={3} className="max-[1501px]:mr-0 max-[1501px]:mb-1.5 max-[1501px]:ml-auto max-[1501px]:grid" />
+          <svg
+            viewBox="0 0 16 34"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            aria-hidden="true"
+            className="mr-2.5 inline-block h-[26px] w-3 align-[-7px] max-[1501px]:mr-0 max-[1501px]:mb-1.5 max-[1501px]:ml-auto max-[1501px]:block"
+          >
+            <path d="M8 1V33M1 8L8 1 15 8M1 26L8 33 15 26" />
+          </svg>
           Run down the dial
           <Small className="max-[1501px]:whitespace-normal">to replay their season.</Small>
         </p>

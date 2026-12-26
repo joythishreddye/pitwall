@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GEARED, lean, NARROW, numbersOf, PHONE, roomOf, SECTOR, TIP_MOST, type Room } from "./room";
+import { GEARED, lean, marksUp, NARROW, numbersOf, PHONE, roomOf, SECTOR, TIP_MOST, type Room } from "./room";
 
 /** The windows the scales are drawn in, with the room each leaves them */
 const SIZES: [width: number, height: number, window?: number][] = [
@@ -142,5 +142,20 @@ describe("lean", () => {
   it("never takes the needle off the dial, nor the beam past its stop", () => {
     expect(lean(MOST)).toBeLessThan(SECTOR);
     expect(lean(MOST) / GEARED).toBeLessThan(TIP_MOST);
+  });
+});
+
+describe("marksUp", () => {
+  it("has no mark for the beam's ends among the years over them, however wide the window", () => {
+    each((room, _, at) => {
+      const up = marksUp(room);
+      if (room.narrow) return expect(up, at).toBe(12);
+      expect(room.pivot - (room.arm + 24) * Math.sin((up * Math.PI) / 180), at).toBeGreaterThanOrEqual(48);
+      expect(up, at).toBeGreaterThanOrEqual(6);
+    });
+  });
+
+  it("keeps them all on a laptop, where the highest stands clear", () => {
+    expect(marksUp(roomOf(1440, 560, { drivers: 25, races: 23, most: 33 }))).toBe(12);
   });
 });

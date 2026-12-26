@@ -201,7 +201,7 @@ test("two picks on the rail put two on the scales, and the address goes with the
   await expect(headline(page)).toHaveText("Hamilton beat Leclerc by 21.");
 });
 
-/** The step that names who the next one is put against, or none of them */
+/** The hint that names who the next one is put against, or nobody */
 const against = (page: Page, who: string | null) =>
   who
     ? expect(page.getByText(width(page) > 1180 ? `to put against ${who}.` : `Tap one more, to put against ${who}`).filter({ visible: true })).toBeVisible()
@@ -930,7 +930,7 @@ test("every control has room for a finger, no text is under 13 px (12 on a phone
   }
 });
 
-test("the names, the dial, the rail, the steps and the words keep clear of each other", async ({ page }) => {
+test("the names, the dial, the rail, the hints and the words keep clear of each other", async ({ page }) => {
   await whole(page, "/compare?season=2026&drivers=max_verstappen,hulkenberg");
   const small = width(page) <= 1180;
   const sizes = small ? (width(page) <= 760 ? [[360, 780], [390, 844], [760, 900]] : [[761, 900], [1000, 900], [1180, 900]]) : [[1181, 650], [1181, 900], [1240, 900], [1300, 900], [1440, 650], [1440, 900], [1501, 700], [1910, 950], [2560, 1300]];
@@ -941,8 +941,8 @@ test("the names, the dial, the rail, the steps and the words keep clear of each 
       left: side(page, 0),
       right: side(page, 1),
       dial: dial(page),
-      // On a small screen the steps are a list under the scales
-      ...(small ? { steps: page.locator("main ol") } : { "step 2": told("Pick two drivers"), "step 3": told("Run down the dial") }),
+      // On a small screen the two hints are one line under the scales
+      ...(small ? { hints: told("Tap two drivers. Swipe the dial to replay it.") } : { "how to pick": told("Pick two drivers"), "how to replay": told("Run down the dial") }),
       discs: told("Each disc is a race"),
       rail: rail(page).locator("li").first().locator("a"),
       headline: headline(page),

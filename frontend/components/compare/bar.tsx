@@ -10,19 +10,7 @@ import { cn } from "@/lib/utils";
 
 const SEASONS = Array.from({ length: CURRENT_SEASON - FIRST_SEASON + 1 }, (_, i) => FIRST_SEASON + i);
 
-/** A step's number, in a disc like the ones on the scales */
-export const Step = ({ n, className }: { n: number; className?: string }) => (
-  <i
-    className={cn(
-      "mr-[9px] inline-grid size-6 place-items-center rounded-full bg-map-ink align-[1px] font-display text-[16px] leading-none font-extrabold text-white not-italic max-[1181px]:mr-1.5 max-[1181px]:size-5 max-[1181px]:text-[14px]",
-      className,
-    )}
-  >
-    {n}
-  </i>
-);
-
-/** The first step: a season, with the same two drivers on the scales if they both raced in it. */
+/** The seasons, with the same two drivers on the scales if they both raced in it. */
 export function Bar({ season, pair }: { season: number | null; pair: Pair | null }) {
   const { data } = useSeasons();
   const years = useMemo(() => [...new Set([...SEASONS, ...(data ?? []).map((s) => s.year)])].sort((a, b) => a - b), [data]);
@@ -32,10 +20,9 @@ export function Bar({ season, pair }: { season: number | null; pair: Pair | null
     <div className="pointer-events-none relative z-2 flex min-h-11 items-center px-(--edge) max-[761px]:px-0">
       <b
         aria-hidden="true"
-        className="mr-5 text-[18px] leading-[1.3] font-semibold whitespace-nowrap max-[1501px]:text-[16px] max-[1181px]:text-[14px] max-[1000px]:hidden"
+        className="mr-5 text-[15px] leading-[1.3] font-medium text-map-soft max-[1000px]:hidden"
       >
-        <Step n={1} />
-        Pick a season
+        Season
       </b>
       <nav aria-label="Seasons" className={cn("pointer-events-auto flex max-[761px]:w-full", tenth && "max-[761px]:grid max-[761px]:grid-cols-5")}>
         {years.map((year) => {

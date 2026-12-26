@@ -1,6 +1,6 @@
 /** The scales on their canvas, in ink: the beam, the dial and its needle, and every driver's season as a turned weight. */
 import { bodyFont, displayFont } from "@/lib/races/measure";
-import { clamp, GEARED, lean, numbersOf, SECTOR, type Place, type Room } from "./room";
+import { clamp, GEARED, lean, MARKS, marksUp, numbersOf, SECTOR, type Place, type Room } from "./room";
 
 const INK = "#15171B";
 const SOFT = "#4A5058";
@@ -155,8 +155,8 @@ function trails({ ink, room }: Pen, { leans, time }: Scene, eased: number) {
   }
   ink.stroke();
   ink.beginPath();
-  for (let q = -12; q <= 12; q++) {
-    if (Math.abs(q) > 12 * eased) continue;
+  for (let q = -marksUp(room); q <= MARKS; q++) {
+    if (Math.abs(q) > MARKS * eased) continue;
     const from = arm + 13 * scale;
     const to = from + (q % 4 ? 6 : 11) * scale;
     for (const side of SIDES) {

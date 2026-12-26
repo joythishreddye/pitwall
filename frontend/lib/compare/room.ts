@@ -19,6 +19,14 @@ const NAMES = 40;
 /** Where the beam turns on a big screen: low enough for its ends to stay under the seasons */
 const HIGH = 151;
 
+/** The years over the scales on a big screen reach this far down */
+const YEARS = 48;
+/** The beam's ends move past a mark a degree, this many each way */
+export const MARKS = 12;
+/** How many of them stand over the beam: on a wide screen the highest would be among the years, so it has fewer. */
+export const marksUp = ({ narrow, arm, pivot, scale }: Room) =>
+  narrow ? MARKS : Math.min(MARKS, Math.floor(Math.asin(Math.min(1, (pivot - YEARS) / (arm + 24 * scale))) / RAD));
+
 /** How far the needle leans for a lead, in radians: a lot for the first few points, less and less after. */
 export const lean = (lead: number) => ((lead < 0 ? -1 : 1) * LEAN_MOST * Math.abs(lead)) / (Math.abs(lead) + LEAN_HALF);
 
