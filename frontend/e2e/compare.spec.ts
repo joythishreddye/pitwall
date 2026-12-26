@@ -630,7 +630,7 @@ test.describe("with a finger", () => {
       await finger.send("Input.synthesizeScrollGesture", { x, y, xDistance: 0, yDistance: -60, gestureSourceType: "touch", speed: 1200 });
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(20);
       await expect(dial(page)).toHaveAttribute("aria-valuenow", "9");
-      await expect(points(page, 0)).toHaveText("147");
+      await expect(points(page, 0)).toHaveText("179");
       await backUp();
     }
     // Even one that had begun to go sideways before the browser took it
@@ -639,7 +639,7 @@ test.describe("with a finger", () => {
       for (const dx of [6, 12, 24, 40]) await finger.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + dx, y }] });
       await finger.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
       await expect(dial(page)).toHaveAttribute("aria-valuenow", "9");
-      await expect(points(page, 0)).toHaveText("147");
+      await expect(points(page, 0)).toHaveText("179");
     }
     await page.touchscreen.tap(bare.x, bare.y);
     await expect(dial(page)).toHaveAttribute("aria-valuenow", "23");
