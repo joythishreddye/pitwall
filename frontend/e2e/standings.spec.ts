@@ -174,6 +174,11 @@ test("a season left on an earlier race comes back on it, marker and words alike"
   expect(await marked(page)).toBe(MONACO + 1);
   await page.getByRole("link", { name: "2021", exact: true }).click();
   await expect(headline(page)).toHaveText("Verstappen won by 8 points.");
+  // A look at somebody in the other season, and a race gone to in it, are that season's
+  await name(page, "hamilton").focus();
+  await scale(page).focus();
+  await page.keyboard.press("Home");
+  await expect(scale(page)).toHaveAttribute("aria-valuenow", "1");
   await page.goBack();
   await expect(page.getByText("Antonelli won in Monte Carlo and took 25 points from the weekend.")).toBeVisible();
   await expect(scale(page)).toHaveAttribute("aria-valuenow", String(MONACO + 1));
@@ -270,6 +275,15 @@ test("a driver under the mouse is on the car while it's there; a click keeps him
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/\/standings\?season=2026$/);
   await expect(name(page, "piastri")).not.toHaveAttribute("aria-current");
+});
+
+test("a race a driver wasn't in isn't told as one he scored nothing in", async ({ page }) => {
+  await whole(page, "/standings?driver=piastri");
+  await scale(page).focus();
+  await page.keyboard.press("Home");
+  await expect(scale(page)).toHaveAttribute("aria-valuetext", /Melbourne|Australian/);
+  await expect(scale(page)).toHaveAttribute("aria-valuetext", /Oscar Piastri didn’t race that weekend\.$/);
+  await expect(page.getByText(/ pts$/)).toHaveCount(0);
 });
 
 test("a line in the air belongs to a driver: a click on it keeps him", async ({ page }) => {

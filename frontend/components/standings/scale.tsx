@@ -14,7 +14,8 @@ export function Scale({ hand, step }: { hand: Hand | null; step: (by: number) =>
   const run = hand?.season.tables.length ?? 0;
   const at = hand?.race ?? 0;
   const race = hand?.season.races[at];
-  const gain = hand?.shown.gain ?? 0;
+  // Null for one who wasn't in that weekend, which isn't the same as one who scored nothing
+  const took = hand?.shown.driver.weekends[at]?.points ?? null;
   const inset = { left: `calc(50% / ${races.length})`, right: `calc(50% / ${races.length})` };
   return (
     <div className="relative col-span-full row-start-2 grid min-w-0 grid-cols-[var(--rail)_minmax(0,1fr)_var(--rail)] items-center max-[1001px]:order-4 max-[1001px]:row-start-auto max-[1001px]:grid-cols-2 max-[1001px]:grid-rows-[31px_45px] max-[760px]:grid-rows-[28px_44px]">
@@ -37,7 +38,7 @@ export function Scale({ hand, step }: { hand: Hand | null; step: (by: number) =>
               "aria-valuemin": 1,
               "aria-valuemax": run,
               "aria-valuenow": at + 1,
-              "aria-valuetext": `Race ${at + 1} of ${races.length}, ${race.name}, ${race.day}. ${fullName(hand.shown.driver)} took ${count(gain, "point")} that weekend.`,
+              "aria-valuetext": `Race ${at + 1} of ${races.length}, ${race.name}, ${race.day}. ${fullName(hand.shown.driver)} ${took === null ? "didn’t race" : `took ${count(took, "point")}`} that weekend.`,
               "aria-describedby": "star-keys",
             }
           : {})}
@@ -76,7 +77,7 @@ export function Scale({ hand, step }: { hand: Hand | null; step: (by: number) =>
               {" "}
               · {at + 1} / {races.length}
             </span>
-            <span className="min-[1001px]:hidden"> · {formatPoints(gain)} pts</span>
+            {took === null ? null : <span className="min-[1001px]:hidden"> · {formatPoints(took)} pts</span>}
           </small>
         </div>
         <Step way="Next" off={at >= run - 1} onClick={() => step(1)} />

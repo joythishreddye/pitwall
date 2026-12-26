@@ -121,6 +121,17 @@ describe("seasonOf", () => {
     expect(season?.tables[1].line).toBe("After Shanghai, Russell had 51 points.");
   });
 
+  it("ends on a last weekend whose Grand Prix was never run", () => {
+    // Abu Dhabi, as if a sprint there had been 2026's last race
+    const table = SeasonTableSchema.parse(read("standings-2026-table-final"));
+    const drivers = table.drivers.map((d) => ({ ...d, results: d.results.with(-1, null) }));
+    const season = seasonOf({ ...table, drivers }, RaceCalendarSchema.parse(read("seasons-2026-races-final")), AFTER);
+    expect(season).toMatchObject({ over: true });
+    expect(season?.races.at(-1)).toMatchObject({ city: "Abu Dhabi", state: "in", winner: null });
+    expect(season?.tables.at(-1)).toMatchObject({ headline: ["Antonelli won", "by 101 points."], line: "Antonelli took the lead from Russell in Suzuka and kept it." });
+    expect(season && factOf(season, "russell", 22)).toMatch(/\.$/);
+  });
+
   it("is nothing without standings", () => {
     const empty: SeasonTable = { season: 2027, rounds: [], sprints: [], drivers: [], teams: [] };
     expect(seasonOf(empty, calendarOf("2026"), AFTER)).toBeNull();
