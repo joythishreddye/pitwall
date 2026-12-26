@@ -722,6 +722,21 @@ def test_each_change_between_two_drivers_is_told_with_both_places() -> None:
             "How did Verstappen beat Piastri?",
             "On lap 36 Verstappen got ahead of Piastri: Verstappen 2nd,",
         ),
+        # Both stopped, but the other's took over a minute (a nose and wrong tyres)
+        (
+            2019,
+            11,
+            "How did Verstappen beat Hamilton?",
+            "On lap 30 Verstappen got ahead of Hamilton, whose stop took longer: "
+            "Verstappen 1st, Hamilton 5th.",
+        ),
+        # Both stops were long ones
+        (
+            2026,
+            16,
+            "Hülkenberg or Stroll?",
+            "On lap 3 Hülkenberg got ahead of Stroll: Hülkenberg",
+        ),
         # Eight minutes in the garage that no list of stops has, and the other pitted
         (
             2018,

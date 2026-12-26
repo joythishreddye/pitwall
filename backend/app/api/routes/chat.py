@@ -6,6 +6,7 @@ import logging
 import math
 import time
 from collections.abc import AsyncIterator, Callable, Sequence
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -20,9 +21,15 @@ from app.db.supabase import get_supabase
 from app.llm.base import LLMError, LLMProvider, Message
 from app.rag.budget import ApiBudget, DailyBudget, seconds_to_next_day
 from app.rag.entities import EntityLinker
+from app.rag.how_it_went import laps_for
 from app.rag.prompt import build_rag_prompt
 from app.rag.query_embedder import QueryEmbedder
-from app.rag.race_calendar import race_calendar_note, reader_zone, season_rounds
+from app.rag.race_calendar import (
+    last_year_note,
+    race_calendar_note,
+    reader_zone,
+    season_rounds,
+)
 from app.rag.race_picture import choose_picture
 from app.rag.retriever import RaceRef, Retriever
 from app.rag.title_note import team_title_note, title_note
@@ -663,6 +670,12 @@ async def chat(
         chunks = []
         retriever.last_mode = "none"
 
+    # A question from another page about how one race went ("How did Verstappen win
+    # the Abu Dhabi Grand Prix from fourth?") gets that race's laps too: its report
+    # has only the grid and the result
+    if body.race is None:
+        race_laps = await asyncio.to_thread(laps_for, body.message, retriever.last_race)
+
     # 2. Fetch current standings for live context (sync → thread)
     standings_context = await asyncio.to_thread(
         _fetch_current_standings_sync,
@@ -696,6 +709,7 @@ async def chat(
         race_note=race_note,
         calendar_context=calendar_context,
         race_facts=race_facts(race_laps, body.message) if race_laps else None,
+        year_note=last_year_note(body.message, datetime.now(UTC).date()),
     )
 
     # 5. Detect knowledge level

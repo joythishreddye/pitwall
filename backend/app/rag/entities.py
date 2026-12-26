@@ -55,6 +55,9 @@ question means without writing them:
 * either beats a season the classifier gave, which can only be a guess, and
   names the circuit's profile for a slot, as a year read from the question
   does;
+* "since 2018" means every year from then on, never 2018 alone: it gives no
+  season, and a season the classifier took from it is dropped. "Since 1980"
+  starts before the race docs, so it filters no circuit either;
 * a question about a title, a championship, a champion or the standings names
   its season's page (``season_page``) for a slot: the year in the question,
   else a latest race's season, else the classifier's, else the newest page; a
@@ -67,7 +70,7 @@ import logging
 import re
 import unicodedata
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Set
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 
@@ -207,7 +210,58 @@ class _AliasTable:
         return found, padded
 
 
-_YEAR = re.compile(r"\b(19[5-9]\d|20[0-9]\d)\b")
+_A_YEAR = r"(?:19[5-9]\d|20[0-9]\d)"
+_YEAR = re.compile(rf"\b({_A_YEAR})\b")
+# "Since 2018" is every year from then on, and so it is with a few words between:
+# "since the start of 2018", "since mid-2018", "since Hamilton's 2018 win", "since I
+# started watching in 2018". A comma or a new clause, and the year is another part's.
+# When it isn't clear, it's every year: that search still finds one race, and a search
+# of one year never finds the others
+_WORD = (
+    rf"(?!{_A_YEAR}\b|(?:who|what|which|when|where|how|why|did|do|does|and|but|tell"
+    r"|explain|describe|compare)\b)"
+    r"[^\s.,;:?!]+\s+"
+)
+_SINCE = re.compile(
+    rf"\bsince\s+(?:{_WORD}){{0,8}}?(?:[a-z]+(?:-|,\s+))?({_A_YEAR})\b", re.IGNORECASE
+)
+# "Since last year" is that year and this one
+_SINCE_LAST = re.compile(
+    rf"\bsince\s+(?:{_WORD}){{0,8}}?(?:last|previous)\s+(?:year|season)\b",
+    re.IGNORECASE,
+)
+# "Since I missed the 2021 race, who won it?", "since I'm new": because, and its year is
+# the one asked about
+_BECAUSE = re.compile(
+    r"\bsince(?=\s+(?:(?:i|we|you|it|there)\s+(?:just\s+)?(?:miss(?:ed)?|skipped|slept"
+    r"|forgot|never|cannot|(?:did|do|could|ca|was|were|have|had)n['\u2019]?t"
+    r"|(?:was|were|is)\s+(?:not|no|away|busy|asleep))"
+    r"|i['\u2019]?m|i\s+am|(?:you|we|they)['\u2019]re|(?:you|we|they)\s+are)\b)",
+    re.IGNORECASE,
+)
+# Where a range stops, or the years left out of it, anywhere beside its "since": "up to
+# 2022", "apart from 2019 and 2020". Part of the range, not the year asked about
+_YEARS_MORE = (
+    rf"{_A_YEAR}\b(?:(?:\s*[,&/\u2013-]\s*|\s+)(?:(?:and|or|to)\s+)?{_A_YEAR}\b)*"
+)
+_RANGE_REST = re.compile(
+    r"\b(?:until|till?|up to|through|apart from|aside from|except(?: for)?|excluding"
+    r"|besides|other than|not counting|not including|ignoring|leaving out|without"
+    rf"|but not)\s+(?:and\s+including\s+)?(?:{_WORD}){{0,3}}?(?:[a-z]+-)?{_YEARS_MORE}",
+    re.IGNORECASE,
+)
+# "Since 2018 to 2022": a bare "to" is one only right after its "since"
+_TO = re.compile(rf"\s+(?:season\s+)?to\s+(?:the\s+)?{_A_YEAR}\b", re.IGNORECASE)
+# A range that runs up to now, or to last year, in normalized text.
+# Or one with that year left out of it
+_UP_TO_NOW = re.compile(
+    r"\b(?:until|till?|to|up to|through|before|and|even|including|apart from"
+    r"|aside from|except(?: for)?|excluding|besides|other than|not counting"
+    r"|not including|ignoring|leaving out|without|but not)"
+    r"(?: the)?(?: (?:start|end|races?|winners?|results?)(?: (?:of|from|in|at))?)?"
+    r"(?: the)? (?:last|previous|this|current) (?:year|season)\b"
+    r"|\b(?:last|previous|this|current) (?:year|season) (?:included|excluded|aside)\b"
+)
 # Years relative to today, in normalized text ("last year's" reads "last year s")
 _RELATIVE_YEAR = re.compile(r"\b(last|previous|this|current) (?:year|season)\b")
 # A question across a race's history keeps every season. Lap times are one
@@ -237,9 +291,39 @@ _HISTORY = re.compile(
     + r" (?:"
     + _PAST_RUNNINGS
     + r"|grand prix|gp)"
+    # How a race usually goes: "how often does pole win", "is it hard to pass". In the
+    # past tense it's one race's ("how hard was it to pass")
+    r"|usually|normally|typically|generally|tends? to"
+    r"|how often (?:do|does|is|are|has|have)"
+    r"|is it (?:\w+ ){0,2}(?:hard|difficult|easy|tough|possible) to (?:pass|overtake)"
+    r"|how (?:hard|difficult|easy|tough) is"
+    r" (?:it to (?:pass|overtake)|passing|overtaking)"
+    r"|can (?:you|they|anyone|cars|drivers) (?:\w+ )?(?:pass|overtake)"
+    r"|is (?:passing|overtaking)(?: \w+){0,6} (?:hard|difficult|easy|tough|possible)"
     r"|(?:past|previous)" + _GAP + r" " + _PAST_RUNNINGS + r")\b"
     r"|\bfirst(?: \w+){0,3} (?:grand prix|gp)\b"
 )
+# How a race usually goes, asked with "do" or "does": "does pole win", "what does it
+# take to win". Not "what did he do to win", nor a win already had ("how do you rate his
+# win", "what does the Ferrari win mean"), which are one race's. A wording it misses
+# costs little: the circuit's page of every running has a slot beside the latest race
+_HABIT = re.compile(
+    r"^(?!.* did )(?!.* s win\b)"
+    r"(?!.* s (?:(?!(?:to|help) )\w+ ){1,5}win\b(?! (?:the|a|an|it|this|that)\b))"
+    r"(?!.*(?<! decide)(?<! for) (?:the|his|her|their|this|that|my) win\b)"
+    r"(?!.* win\b(?! (?:the|a|an|it)\b).* (?:mean|say|tell|show|prove|change|matter"
+    r"|help|affect|decide|make|put|give)\b)"
+    r".*\b(?:does|do)"
+    r"(?! (?:to|(?:you|we) (?!(?:\w+ )?(?:need|have|win)\b)\w+)\b)(?: \w+){1,6}"
+    r" (?:win|matter|help|count|decide)\b"
+)
+
+
+def _every_running(padded: str) -> bool:
+    """Whether normalized text asks about a race's history, or how it usually goes."""
+    return bool(_HISTORY.search(padded) or _HABIT.search(padded))
+
+
 # A question about a race still to come means the next one, which has no race
 # doc yet: "the latest one run" would be last year's. In normalized text
 # ("who's" reads "who s"); a past-tense "who was on pole" stays the latest.
@@ -260,6 +344,16 @@ _STILL_TO_COME = re.compile(
 # A question about a season's titles or table, in normalized text
 _TITLE_WORDS = re.compile(
     r"\b(?:titles?|championships?|champions?|standings|crown|wdc|wcc)\b"
+)
+
+# All a question about a title says when it's told by nothing else, in normalized text
+_ONLY_A_TITLE = frozenset(
+    "who which what how when is are was were s the a an of in for has have did do does"
+    " won win wins winning winner got get take took clinched decided lead leads leading"
+    " led top tops driver drivers constructor constructors team teams world"
+    " formula f1 one 1 current currently reigning latest now right today tell me about"
+    " show title titles championship championships champion champions standings crown"
+    " wdc wcc table and".split()
 )
 
 
@@ -407,10 +501,15 @@ class EntityLinker:
         several mean a comparison, which entity searches cover instead.
         ``circuit_profile`` names the circuit whose profile needs a slot,
         when the filter's season came from the question or the linker rather
-        than the classifier; else it is None. ``latest_race`` says the season
+        than the classifier; else it is None. ``circuit_records`` names it when
+        the season is a guess (the question has no year, or counts from one): its
+        page of every running since 2018 needs a slot too, or a question about how
+        the race usually goes, read as one race's, would never see it.
+        ``latest_race`` says the season
         is the circuit's latest race, chosen because the question named the
         race without a year. ``season_page`` is the season whose own page
-        needs a slot, or None.
+        needs a slot, or None. ``circuits_said`` are the ones the question's own
+        words name, without those only the classifier gave.
         """
         raw_filter = intent.get("metadata_filter")
         raw_filter = raw_filter if isinstance(raw_filter, dict) else {}
@@ -458,15 +557,37 @@ class EntityLinker:
         )
 
         season = raw_filter.get("season")
-        stated_years = {int(y) for y in _YEAR.findall(question)}
+        if not isinstance(season, int) or isinstance(season, bool):
+            season = None
+        since, stated_years, since_last = _years_in(question)
         relative_years = self._relative_years(question_text)
+        page_years = relative_years
+        if since and _UP_TO_NOW.search(question_text):
+            relative_years = set()
+        if since_last and len(relative_years) == 1:
+            since |= relative_years
+            relative_years = set()
+        if since:
+            # Beside "since 2018", another year is the one asked about only when the
+            # classifier picked it too: wordings for the end of a range never run out.
+            # "Last year" stays, since the classifier can't know which year that is,
+            # but not when it's compared with such a year
+            picked = _classifier_season(raw_filter, raw_entities, but=since)
+            unpicked = stated_years - {picked} - relative_years
+            if _beside_last_year(question) & unpicked:
+                relative_years = set()
+            stated_years &= {picked}
         question_years = stated_years | relative_years
+        years_on = bool(since) and not question_years
+        if isinstance(season, int) and season in since - question_years:
+            season = None
         latest_race = bool(
             circuit_ref
             and not question_years
+            and not years_on
             and set(circuits) <= {circuit_ref}
             and _names_a_race(question_text)
-            and not _HISTORY.search(question_text)
+            and not _every_running(question_text)
             and not _UPCOMING.search(question_text)
             and circuit_ref in self.latest_races
         )
@@ -475,6 +596,8 @@ class EntityLinker:
             # classifier gave is a guess, however old: the question has no
             # year in it
             season = self.latest_races[circuit_ref]
+        elif years_on:
+            season = None
         elif (
             circuit_ref
             and not question_years
@@ -485,6 +608,10 @@ class EntityLinker:
             # classifier gave is a guess (2023, for Abu Dhabi): the circuit's
             # races and the race calendar answer it
             season = None
+        elif circuit_ref and not question_years and _every_running(question_text):
+            # How a circuit's races go, and the question has no year in it: a season
+            # the classifier gave is a guess, and would hide the others
+            season = None
         elif len(relative_years) > 1:
             # "This year" beside "last year" is two seasons: a single one the
             # classifier gave is a guess, and would hide one of them
@@ -493,7 +620,7 @@ class EntityLinker:
         # the classifier guessed for "last year" (say 2017) mustn't drop the
         # circuit that year names
         years = question_years or ({season} if isinstance(season, int) else set())
-        if any(y < self.first_season for y in years):
+        if any(y < self.first_season for y in years | (since if years_on else set())):
             # No race docs that old: let unfiltered search find the history
             circuit_ref = None
         season_from_question = False
@@ -521,17 +648,27 @@ class EntityLinker:
         page_season = (
             season if latest_race else _classifier_season(raw_filter, raw_entities)
         )
+        if not latest_race and set(question_text.split()) <= _ONLY_A_TITLE:
+            # "Who won the championship?" is the newest one: the classifier doesn't
+            # know the date. A question that says more ("his first title", "the year
+            # Covid came") gives its season something to go by
+            page_season = None
         return {
             **intent,
             "metadata_filter": metadata_filter,
             "circuit_profile": circuit_ref
             if (season_from_question or latest_race) and "season" in metadata_filter
             else None,
+            "circuit_records": circuit_ref
+            if (since or not question_years) and "season" in metadata_filter
+            else None,
             "latest_race": latest_race,
-            "season_page": self._season_page(
-                question_text,
-                question_years,
-                page_season,
+            "circuits_said": found_circuits,
+            # A "last year" that isn't the filter's still names its season's page
+            "season_page": None
+            if years_on and not page_years
+            else self._season_page(
+                question_text, question_years or page_years, page_season
             ),
             "entities": {
                 "drivers": drivers,
@@ -562,7 +699,8 @@ class EntityLinker:
         """The season whose own page a title or standings question needs.
 
         The year in the question (stated or relative), else ``other_season``
-        (a latest race's, or the classifier's), else the newest page. A season
+        (a latest race's, or the classifier's when the question says more than a
+        title), else the newest page. A season
         with no page names none: "How did Hamilton win his first title?" (2008)
         mustn't get the newest season's page, about someone else.
         """
@@ -579,8 +717,39 @@ class EntityLinker:
         return season if season in self.season_pages else None
 
 
-def _classifier_season(raw_filter: dict, raw_entities: dict) -> int | None:
-    """The one season the classifier gave: its filter's, else its only entity."""
+def _years_in(question: str) -> tuple[set[int], set[int], bool]:
+    """The years a question counts from ("since 2018"), the other years it names, and
+    whether it counts from last year."""
+    text = _BECAUSE.sub(" because", question)
+    since: set[int] = set()
+    rest, at = "", 0
+    for found in _SINCE.finditer(text):
+        since.add(int(found[1]))
+        rest += text[at : found.start()] + " "
+        to = _TO.match(text, found.end())
+        at = to.end() if to else found.end()
+    rest += text[at:]
+    if since:
+        rest = _RANGE_REST.sub(" ", rest)
+    others = {int(y) for y in _YEAR.findall(rest)}
+    return since, others, bool(_SINCE_LAST.search(text))
+
+
+def _beside_last_year(question: str) -> set[int]:
+    """The years in the same sentence as a "last year" or "this season"."""
+    return {
+        int(year)
+        for sentence in re.split(r"[.!?;]\s", question)
+        if _RELATIVE_YEAR.search(f" {_norm(sentence)} ")
+        for year in _YEAR.findall(sentence)
+    }
+
+
+def _classifier_season(
+    raw_filter: dict, raw_entities: dict, but: Set[int] = frozenset()
+) -> int | None:
+    """The one season the classifier gave: its filter's, else its only entity, the
+    years in ``but`` aside."""
     season = raw_filter.get("season")
     if isinstance(season, int) and not isinstance(season, bool):
         return season
@@ -588,7 +757,7 @@ def _classifier_season(raw_filter: dict, raw_entities: dict) -> int | None:
     found = {
         s
         for s in (named if isinstance(named, list) else [])
-        if isinstance(s, int) and not isinstance(s, bool)
+        if isinstance(s, int) and not isinstance(s, bool) and s not in but
     }
     return next(iter(found)) if len(found) == 1 else None
 

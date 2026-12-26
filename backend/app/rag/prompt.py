@@ -128,12 +128,14 @@ def build_rag_prompt(
     race_note: str | None = None,
     calendar_context: str | None = None,
     race_facts: str | None = None,
+    year_note: str | None = None,
 ) -> list[Message]:
     """Assemble the full message list for the LLM.
 
     Order: system prompt → race note (a question from a race page) → that
-    race's lap facts, when it has them → context block → conversation history (last
-    3 exchanges) → current user query.
+    race's lap facts, when it has them → context block → which year "last year" is (a
+    question that says it) → conversation history (last 3 exchanges) → current
+    user query.
     """
     # Build context block from retrieved chunks
     context_parts = []
@@ -158,6 +160,8 @@ def build_rag_prompt(
         system_content += f"\n\n<race_facts>\n{race_facts}\n</race_facts>"
     if context_block:
         system_content += f"\n\n<context>\n{context_block}\n</context>"
+    if year_note:
+        system_content += f"\n\n{year_note}"
 
     messages: list[Message] = [Message(role="system", content=system_content)]
 

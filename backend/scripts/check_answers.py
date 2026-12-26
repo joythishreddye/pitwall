@@ -232,9 +232,11 @@ async def main() -> int:
     from app.llm.factory import create_llm
     from app.rag.embedder import Embedder
     from app.rag.entities import EntityLinker
+    from app.rag.how_it_went import laps_for
     from app.rag.prompt import build_rag_prompt
-    from app.rag.race_calendar import race_calendar_note
+    from app.rag.race_calendar import last_year_note, race_calendar_note
     from app.rag.retriever import Retriever
+    from app.replay.facts import race_facts
 
     logging.basicConfig(
         level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s"
@@ -270,6 +272,7 @@ async def main() -> int:
             )
             chunks = await retriever.retrieve(check.question)
             standings = await asyncio.to_thread(_fetch_current_standings_sync, db)
+            laps = laps_for(check.question, retriever.last_race)
             messages = build_rag_prompt(
                 query=check.question,
                 chunks=[
@@ -278,6 +281,8 @@ async def main() -> int:
                 ],
                 standings_context=standings,
                 calendar_context=race_calendar_note(),
+                race_facts=race_facts(laps, check.question) if laps else None,
+                year_note=last_year_note(check.question, asked_on),
             )
             try:
                 answer = await answer_llm.generate(

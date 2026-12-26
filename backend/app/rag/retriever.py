@@ -17,6 +17,7 @@ from app.config import settings
 from app.llm.base import LLMError, LLMProvider, Message
 from app.rag.budget import ApiBudget
 from app.rag.entities import EntityLinker
+from app.rag.how_it_went import AskedRace, asked_race
 from app.rag.prompt import INTENT_CLASSIFICATION_PROMPT
 from app.rag.query_embedder import EmbeddingUnavailable
 from app.rag.race_calendar import season_rounds
@@ -58,8 +59,18 @@ class RaceRef(BaseModel):
 _RACE_KEY = "race"
 # The coverage key for a circuit's own profile, which carries no season
 _PROFILE_KEY = "circuit_profile"
+# The coverage key for a circuit's page of every running (knowledge/records/)
+_RECORDS_KEY = "circuit_records"
 # The coverage key for a season's own page (knowledge/seasons/)
 _SEASON_KEY = "season_page"
+# The coverage key for the race the filter names, so it's never crowded out
+_FILTER_KEY = "filter"
+# How many chunks a key gets when there's room; every other gets one. A season's page
+# has who won in one piece and how, or who led when, in the others
+_PIECES = {_SEASON_KEY: 2}
+# The keys whose places the others give way to: the race asked about, and the
+# circuit's page of every running
+_FIRST = {_RACE_KEY, _FILTER_KEY, _RECORDS_KEY}
 
 
 def _race_filter(race: RaceRef) -> dict:
@@ -124,6 +135,8 @@ class Retriever:
         # How the last retrieve() found its context: "vector+rerank", "vector",
         # "fulltext" or "none". Sent to clients and recorded by evals.
         self.last_mode = "none"
+        # The race the last question was about, if the linker read it as about one
+        self.last_race: AskedRace | None = None
         self.reranked = False
 
     async def classify_intent(self, query: str) -> dict:
@@ -349,16 +362,22 @@ class Retriever:
         ]
 
     async def _fulltext_page(
-        self, query: str, page_filter: dict, label: str
+        self, query: str, page_filter: dict, label: str, pieces: int = 1
     ) -> list[RetrievedChunk]:
         """A page's full-text hits for its guaranteed slot. Full text needs a
-        word of the question in the page; with none ("Who triumphed?"), the
-        page's first chunk is read instead."""
+        word of the question in the page; with none ("Who triumphed?"), or fewer
+        than the page has places for, its first chunks are read too."""
         hits = await self._fulltext_rpc(query, 5, page_filter)
-        return hits or await self._page_chunks(page_filter, label)
+        if len(hits) >= pieces:
+            return hits
+        first = await self._page_chunks(page_filter, label, pieces)
+        found = {c.content for c in hits}
+        return [*hits, *(c for c in first if c.content not in found)]
 
-    async def _page_chunks(self, page_filter: dict, label: str) -> list[RetrievedChunk]:
-        """A page read by its metadata (one chunk, its first).
+    async def _page_chunks(
+        self, page_filter: dict, label: str, pieces: int
+    ) -> list[RetrievedChunk]:
+        """A page read by its metadata (its first ``pieces`` chunks).
 
         Uses no embeddings and needs no word of the question. If the read
         fails, only the page's slot is lost.
@@ -369,7 +388,7 @@ class Retriever:
                 .select("content, metadata, source")
                 .contains("metadata", page_filter)
                 .order("id")
-                .limit(1)
+                .limit(pieces)
                 .execute(),
             )
         except Exception:
@@ -402,6 +421,7 @@ class Retriever:
         standings question, with embeddings or without.
         """
         self.last_mode = "none"
+        self.last_race = None
         self.reranked = False
 
         # Stage 1: Intent classification
@@ -409,6 +429,7 @@ class Retriever:
         if self.linker is not None:
             # Repair refs and drop filters the eval showed to hurt
             intent_result = self.linker.link(intent_result, query)
+            self.last_race = asked_race(intent_result)
         # Without a linker these come straight from the model: check shapes
         metadata_filter = intent_result.get("metadata_filter")
         if not isinstance(metadata_filter, dict):
@@ -419,6 +440,7 @@ class Retriever:
         # Set only by the linker, never read from the model's own JSON
         linked = intent_result if self.linker is not None else {}
         profile = linked.get("circuit_profile")
+        records = linked.get("circuit_records")
         season_page = linked.get("season_page")
         latest_race = linked.get("latest_race") is True
 
@@ -436,7 +458,8 @@ class Retriever:
                 top_k=5,
                 metadata_filter=metadata_filter,
             )
-            # The race page's race first, then the season page, as below
+            # The race page's race first, then the season page, then the circuit's
+            # page of every running, as below
             pages: dict[tuple[str, str], list[RetrievedChunk]] = {}
             if race is not None:
                 pages[(_RACE_KEY, _race_ref(race))] = await self._fulltext_page(
@@ -447,6 +470,13 @@ class Retriever:
                     query,
                     {"category": "season", "season": season_page},
                     f"{season_page} season",
+                    _PIECES[_SEASON_KEY],
+                )
+            if isinstance(records, str) and records:
+                pages[(_RECORDS_KEY, records)] = await self._fulltext_page(
+                    query,
+                    {"category": "circuit_records", "circuit_ref": records},
+                    f"{records} records",
                 )
             if pages:
                 chunks = self._ensure_entity_coverage(chunks, pages, top_k=5)
@@ -508,6 +538,13 @@ class Retriever:
                 query, {"circuit_ref": profile, "category": "circuits"}, top_k=5
             )
             entity_hits = {(_PROFILE_KEY, profile): profile_hits, **entity_hits}
+        if isinstance(records, str) and records:
+            # The filter's season is a guess: the circuit's page of every running
+            # answers the question if it was about more than that one race
+            records_hits = await self._safe_search(
+                query, {"circuit_ref": records, "category": "circuit_records"}, top_k=5
+            )
+            entity_hits = {(_RECORDS_KEY, records): records_hits, **entity_hits}
         if isinstance(season_page, int) and not isinstance(season_page, bool):
             # A title or standings question: the season's own page tells how
             # its titles were won and who led when, which no other page holds
@@ -521,6 +558,11 @@ class Retriever:
             entity_hits = {(_RACE_KEY, _race_ref(race)): race_hits, **entity_hits}
         for chunks in entity_hits.values():
             add(chunks)
+        if metadata_filter.get("circuit_ref") and metadata_filter.get("season"):
+            # The slots above and the entities' can come to five: the race the
+            # question is about keeps one of its own chunks
+            ref = f"{metadata_filter['circuit_ref']} {metadata_filter['season']}"
+            entity_hits = {(_FILTER_KEY, ref): primary, **entity_hits}
 
         # Stage 3: Rerank
         if self.rerank_enabled:
@@ -589,6 +631,13 @@ class Retriever:
         meta = chunk.metadata
         if key == _PROFILE_KEY:
             return meta.get("category") == "circuits" and meta.get("circuit_ref") == ref
+        if key == _FILTER_KEY:
+            return f"{meta.get('circuit_ref')} {meta.get('season')}" == ref
+        if key == _RECORDS_KEY:
+            return (
+                meta.get("category") == "circuit_records"
+                and meta.get("circuit_ref") == ref
+            )
         if key == _SEASON_KEY:
             return meta.get("category") == "season" and str(meta.get("season")) == ref
         if key == _RACE_KEY:
@@ -623,21 +672,28 @@ class Retriever:
         about one race can make room for a second race.
         """
         result = list(ranked[:top_k])
-        for key, ref in entity_hits:
-            if any(self._covers(c, key, ref) for c in result):
-                continue
-            best = next(
-                (c for c in entity_hits[(key, ref)] if self._covers(c, key, ref)), None
-            )
-            if best is None:
-                continue
-            if len(result) >= top_k:
-                victim = self._eviction_victim(result, entity_hits)
-                if victim is None:
+        # Everyone's first chunk before anyone's second
+        for pieces in range(1, max(_PIECES.values()) + 1):
+            for (key, ref), hits in entity_hits.items():
+                has = [c for c in result if self._covers(c, key, ref)]
+                if len(has) >= min(pieces, _PIECES.get(key, 1)):
                     continue
-                result.pop(victim)
-            result.append(best)
-            logger.info("Injected entity chunk for '%s'", ref)
+                best = next(
+                    (c for c in hits if self._covers(c, key, ref) and c not in has),
+                    None,
+                )
+                if best is None:
+                    continue
+                if len(result) >= top_k:
+                    victim = self._eviction_victim(result, entity_hits)
+                    if victim is None and key in _FIRST:
+                        first = {k: h for k, h in entity_hits.items() if k[0] in _FIRST}
+                        victim = self._eviction_victim(result, first)
+                    if victim is None:
+                        continue
+                    result.pop(victim)
+                result.append(best)
+                logger.info("Injected entity chunk for '%s'", ref)
         return result
 
     def _eviction_victim(

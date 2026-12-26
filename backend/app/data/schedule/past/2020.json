@@ -1,0 +1,567 @@
+{
+  "season": 2020,
+  "source": "Jolpica F1 API (api.jolpi.ca), CC BY-NC-SA 4.0",
+  "rounds": [
+    {
+      "round": 1,
+      "race_name": "Austrian Grand Prix",
+      "circuit_ref": "red_bull_ring",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2020-07-03",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2020-07-03",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2020-07-04",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2020-07-04",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2020-07-05",
+          "start": "2020-07-05T13:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "race_name": "Styrian Grand Prix",
+      "circuit_ref": "red_bull_ring",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2020-07-10",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2020-07-10",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2020-07-11",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2020-07-11",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2020-07-12",
+          "start": "2020-07-12T13:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "race_name": "Hungarian Grand Prix",
+      "circuit_ref": "hungaroring",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2020-07-17",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2020-07-17",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2020-07-18",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2020-07-18",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2020-07-19",
+          "start": "2020-07-19T13:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 4,
+      "race_name": "British Grand Prix",
+      "circuit_ref": "silverstone",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2020-07-31",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2020-07-31",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2020-08-01",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2020-08-01",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2020-08-02",
+          "start": "2020-08-02T13:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 5,
+      "race_name": "70th Anniversary Grand Prix",
+      "circuit_ref": "silverstone",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2020-08-07",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2020-08-07",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2020-08-08",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2020-08-08",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2020-08-09",
+          "start": "2020-08-09T13:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 6,
+      "race_name": "Spanish Grand Prix",
+      "circuit_ref": "catalunya",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2020-08-14",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2020-08-14",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2020-08-15",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2020-08-15",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2020-08-16",
+          "start": "2020-08-16T13:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 7,
+      "race_name": "Belgian Grand Prix",
+      "circuit_ref": "spa",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2020-08-28",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2020-08-28",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2020-08-29",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2020-08-29",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2020-08-30",
+          "start": "2020-08-30T13:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 8,
+      "race_name": "Italian Grand Prix",
+      "circuit_ref": "monza",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2020-09-04",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2020-09-04",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2020-09-05",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2020-09-05",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2020-09-06",
+          "start": "2020-09-06T13:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 9,
+      "race_name": "Tuscan Grand Prix",
+      "circuit_ref": "mugello",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2020-09-11",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2020-09-11",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2020-09-12",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2020-09-12",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2020-09-13",
+          "start": "2020-09-13T13:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 10,
+      "race_name": "Russian Grand Prix",
+      "circuit_ref": "sochi",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2020-09-25",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2020-09-25",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2020-09-26",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2020-09-26",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2020-09-27",
+          "start": "2020-09-27T11:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 11,
+      "race_name": "Eifel Grand Prix",
+      "circuit_ref": "nurburgring",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2020-10-09",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2020-10-09",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2020-10-10",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2020-10-10",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2020-10-11",
+          "start": "2020-10-11T13:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 12,
+      "race_name": "Portuguese Grand Prix",
+      "circuit_ref": "portimao",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2020-10-23",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2020-10-23",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2020-10-24",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2020-10-24",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2020-10-25",
+          "start": "2020-10-25T12:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 13,
+      "race_name": "Emilia Romagna Grand Prix",
+      "circuit_ref": "imola",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2020-10-30",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2020-10-30",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2020-10-31",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2020-10-31",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2020-11-01",
+          "start": "2020-11-01T12:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 14,
+      "race_name": "Turkish Grand Prix",
+      "circuit_ref": "istanbul",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2020-11-13",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2020-11-13",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2020-11-14",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2020-11-14",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2020-11-15",
+          "start": "2020-11-15T10:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 15,
+      "race_name": "Bahrain Grand Prix",
+      "circuit_ref": "bahrain",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2020-11-27",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2020-11-27",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2020-11-28",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2020-11-28",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2020-11-29",
+          "start": "2020-11-29T14:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 16,
+      "race_name": "Sakhir Grand Prix",
+      "circuit_ref": "bahrain",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2020-12-04",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2020-12-04",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2020-12-05",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2020-12-05",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2020-12-06",
+          "start": "2020-12-06T17:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 17,
+      "race_name": "Abu Dhabi Grand Prix",
+      "circuit_ref": "yas_marina",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2020-12-11",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2020-12-11",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2020-12-12",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2020-12-12",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2020-12-13",
+          "start": "2020-12-13T13:10:00Z"
+        }
+      ]
+    }
+  ]
+}

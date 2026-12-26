@@ -7,6 +7,13 @@ Usage (from backend/):
     python scripts/eval_rag.py --limit 10         # quick smoke run
     python scripts/eval_rag.py --gold evals/rag_heldout.json \
         --intent-cache evals/intent_cache_heldout.json        # held-out set
+    python scripts/eval_rag.py --knowledge knowledge \
+        --intent-cache evals/intent_cache.json                # pages not live yet
+
+With --knowledge the vector modes search the pages in that folder, cut and embedded
+here as an ingest would, and nothing is written: run it on a refresh's new pages
+before they're swapped in, and again on the live pages to compare. The full-text
+modes are left out: only the database can run them, and it holds the live pages.
 
 Without --intent-cache every question asks Groq's intent model, whose free tier
 allows 100 requests a day from Dec 14, 2026, shared with production. Pass
@@ -56,6 +63,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from folder_knowledge import FolderKnowledge
 from intent_cache import IntentCache, PatientLLM
 
 from app.config import settings
@@ -250,12 +258,19 @@ async def run_question(
             r.rerank = no_rerank  # type: ignore[method-assign]
         return r
 
+    # The full-text search runs in the database, which can't see a folder's pages
+    by_words = {
+        "fulltext": {},
+        "fulltext+intent(raw)": result.raw_filter,
+        "fulltext+intent": intent_filter,
+    }
+    if isinstance(db, FolderKnowledge):
+        by_words = {}
     runs = {
-        "fulltext": base.fulltext_search(question, TOP_K, {}),
-        "fulltext+intent(raw)": base.fulltext_search(
-            question, TOP_K, result.raw_filter
-        ),
-        "fulltext+intent": base.fulltext_search(question, TOP_K, intent_filter),
+        **{
+            mode: base.fulltext_search(question, TOP_K, wanted)
+            for mode, wanted in by_words.items()
+        },
         "vector": base.vector_search(question, {}, top_k=TOP_K),
         "vector+intent(raw)": pipeline(rerank=False, use_linker=False).retrieve(
             question, race=race
@@ -275,7 +290,9 @@ async def run_question(
 def summarize(results: list[QuestionResult]) -> dict[str, dict[str, float]]:
     summary = {}
     for mode in MODES:
-        rows = [r.modes[mode] for r in results]
+        rows = [r.modes[mode] for r in results if mode in r.modes]
+        if not rows:  # a folder's pages have no full-text modes
+            continue
         summary[mode] = {
             "hit@5": statistics.mean(m.hit for m in rows),
             "recall@5": statistics.mean(m.recall for m in rows),
@@ -325,7 +342,17 @@ async def main() -> None:
         help="Question file (default evals/rag_gold.json; evals/rag_heldout.json"
         " is the held-out set, reported only)",
     )
+    parser.add_argument(
+        "--knowledge",
+        type=Path,
+        help="Search the pages in this folder instead of the database's "
+        "(without the full-text modes); writes nothing to the database",
+    )
     args = parser.parse_args()
+    if args.knowledge and "hf" in (args.embedder, args.reranker):
+        parser.error(
+            "--knowledge runs on this machine: hf counts calls in the database"
+        )
     gold_file = json.loads(args.gold.read_text())
     gold_version = gold_file.get("version")
     clock = pinned_clock(gold_file)
@@ -354,6 +381,12 @@ async def main() -> None:
         from app.rag.query_embedder import QueryEmbedder
 
         embedder = QueryEmbedder(budget=ApiBudget(db, settings.hf_monthly_call_limit))
+
+    if args.knowledge:
+        from app.rag.embedder import Embedder
+
+        db = FolderKnowledge(db, args.knowledge, Embedder.get())
+        print(f"{len(db.rows)} chunks from {args.knowledge}, none written", flush=True)
 
     linker = None if args.no_linker else EntityLinker.from_db(db)
     if linker is not None and clock is not None:
@@ -398,6 +431,8 @@ async def main() -> None:
     tag = "raw" if args.no_linker else "linked"
     if args.gold.resolve() != GOLD_PATH.resolve():
         tag += f"-{args.gold.stem}"
+    if args.knowledge:
+        tag += "-folder"  # never the baseline: these pages aren't live
     out = RESULTS_DIR / f"{stamp}-{args.embedder}-{args.reranker}-{tag}.json"
     out.write_text(
         json.dumps(
@@ -407,6 +442,7 @@ async def main() -> None:
                 "reranker": args.reranker,
                 "intent_model": settings.llm_intent_model,
                 "linker": not args.no_linker,
+                "knowledge": str(args.knowledge) if args.knowledge else "live",
                 "intent_cache": (
                     {
                         "file": args.intent_cache.name,

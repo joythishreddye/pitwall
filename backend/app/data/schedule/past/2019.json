@@ -1,0 +1,699 @@
+{
+  "season": 2019,
+  "source": "Jolpica F1 API (api.jolpi.ca), CC BY-NC-SA 4.0",
+  "rounds": [
+    {
+      "round": 1,
+      "race_name": "Australian Grand Prix",
+      "circuit_ref": "albert_park",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2019-03-15",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2019-03-15",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2019-03-16",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2019-03-16",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2019-03-17",
+          "start": "2019-03-17T05:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "race_name": "Bahrain Grand Prix",
+      "circuit_ref": "bahrain",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2019-03-29",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2019-03-29",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2019-03-30",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2019-03-30",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2019-03-31",
+          "start": "2019-03-31T15:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "race_name": "Chinese Grand Prix",
+      "circuit_ref": "shanghai",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2019-04-12",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2019-04-12",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2019-04-13",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2019-04-13",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2019-04-14",
+          "start": "2019-04-14T06:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 4,
+      "race_name": "Azerbaijan Grand Prix",
+      "circuit_ref": "baku",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2019-04-26",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2019-04-26",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2019-04-27",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2019-04-27",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2019-04-28",
+          "start": "2019-04-28T12:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 5,
+      "race_name": "Spanish Grand Prix",
+      "circuit_ref": "catalunya",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2019-05-10",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2019-05-10",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2019-05-11",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2019-05-11",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2019-05-12",
+          "start": "2019-05-12T13:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 6,
+      "race_name": "Monaco Grand Prix",
+      "circuit_ref": "monaco",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2019-05-23",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2019-05-23",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2019-05-25",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2019-05-25",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2019-05-26",
+          "start": "2019-05-26T13:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 7,
+      "race_name": "Canadian Grand Prix",
+      "circuit_ref": "villeneuve",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2019-06-07",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2019-06-07",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2019-06-08",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2019-06-08",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2019-06-09",
+          "start": "2019-06-09T18:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 8,
+      "race_name": "French Grand Prix",
+      "circuit_ref": "ricard",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2019-06-21",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2019-06-21",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2019-06-22",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2019-06-22",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2019-06-23",
+          "start": "2019-06-23T13:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 9,
+      "race_name": "Austrian Grand Prix",
+      "circuit_ref": "red_bull_ring",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2019-06-28",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2019-06-28",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2019-06-29",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2019-06-29",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2019-06-30",
+          "start": "2019-06-30T13:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 10,
+      "race_name": "British Grand Prix",
+      "circuit_ref": "silverstone",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2019-07-12",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2019-07-12",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2019-07-13",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2019-07-13",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2019-07-14",
+          "start": "2019-07-14T13:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 11,
+      "race_name": "German Grand Prix",
+      "circuit_ref": "hockenheimring",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2019-07-26",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2019-07-26",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2019-07-27",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2019-07-27",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2019-07-28",
+          "start": "2019-07-28T13:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 12,
+      "race_name": "Hungarian Grand Prix",
+      "circuit_ref": "hungaroring",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2019-08-02",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2019-08-02",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2019-08-03",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2019-08-03",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2019-08-04",
+          "start": "2019-08-04T13:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 13,
+      "race_name": "Belgian Grand Prix",
+      "circuit_ref": "spa",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2019-08-30",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2019-08-30",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2019-08-31",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2019-08-31",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2019-09-01",
+          "start": "2019-09-01T13:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 14,
+      "race_name": "Italian Grand Prix",
+      "circuit_ref": "monza",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2019-09-06",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2019-09-06",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2019-09-07",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2019-09-07",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2019-09-08",
+          "start": "2019-09-08T13:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 15,
+      "race_name": "Singapore Grand Prix",
+      "circuit_ref": "marina_bay",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2019-09-20",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2019-09-20",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2019-09-21",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2019-09-21",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2019-09-22",
+          "start": "2019-09-22T12:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 16,
+      "race_name": "Russian Grand Prix",
+      "circuit_ref": "sochi",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2019-09-27",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2019-09-27",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2019-09-28",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2019-09-28",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2019-09-29",
+          "start": "2019-09-29T11:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 17,
+      "race_name": "Japanese Grand Prix",
+      "circuit_ref": "suzuka",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2019-10-11",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2019-10-11",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2019-10-12",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2019-10-12",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2019-10-13",
+          "start": "2019-10-13T05:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 18,
+      "race_name": "Mexican Grand Prix",
+      "circuit_ref": "rodriguez",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2019-10-25",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2019-10-25",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2019-10-26",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2019-10-26",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2019-10-27",
+          "start": "2019-10-27T19:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 19,
+      "race_name": "United States Grand Prix",
+      "circuit_ref": "americas",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2019-11-01",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2019-11-01",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2019-11-02",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2019-11-02",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2019-11-03",
+          "start": "2019-11-03T19:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 20,
+      "race_name": "Brazilian Grand Prix",
+      "circuit_ref": "interlagos",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2019-11-15",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2019-11-15",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2019-11-16",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2019-11-16",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2019-11-17",
+          "start": "2019-11-17T17:10:00Z"
+        }
+      ]
+    },
+    {
+      "round": 21,
+      "race_name": "Abu Dhabi Grand Prix",
+      "circuit_ref": "yas_marina",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2019-11-29",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2019-11-29",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2019-11-30",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2019-11-30",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2019-12-01",
+          "start": "2019-12-01T13:10:00Z"
+        }
+      ]
+    }
+  ]
+}

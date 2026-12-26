@@ -68,8 +68,11 @@ class GroqProvider(LLMProvider):
         *,
         reasoning_effort: str = "low",
         api_key: str | None = None,
+        max_retries: int = groq.DEFAULT_MAX_RETRIES,
     ) -> None:
-        self.client = AsyncGroq(api_key=api_key or settings.groq_api_key)
+        self.client = AsyncGroq(
+            api_key=api_key or settings.groq_api_key, max_retries=max_retries
+        )
         self.model = model
         self.reasoning_effort = reasoning_effort
 
@@ -140,7 +143,9 @@ class GroqProvider(LLMProvider):
         _log_usage(self.model, usage)
 
     async def health_check(self) -> None:
+        # Retried whatever the answers do: one dropped call here emails the owner
+        client = self.client.with_options(max_retries=groq.DEFAULT_MAX_RETRIES)
         try:
-            await self.client.models.retrieve(self.model)
+            await client.models.retrieve(self.model)
         except groq.GroqError as exc:
             raise _to_llm_error(exc) from exc

@@ -4,6 +4,7 @@ stream that carries it."""
 import asyncio
 import json
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -13,8 +14,10 @@ from app.api.rate_limit import SlidingWindowLimiter
 from app.api.routes import chat as chat_route
 from app.llm.base import LLMError
 from app.main import app
-from app.rag import race_picture
+from app.rag import how_it_went, race_picture
+from app.rag.how_it_went import AskedRace
 from app.rag.prompt import build_rag_prompt
+from app.rag.race_calendar import last_year_note
 from app.rag.race_picture import check_picture, choose_picture, race_list
 from app.replay.digest import DriverLaps, Leader, RaceLaps, Stop
 from app.replay.facts import race_facts
@@ -317,6 +320,78 @@ async def test_a_race_with_no_lap_facts_is_asked_as_before(chat: _Chat) -> None:
         "A question that names no race is about this race."
     )
     assert chat.asked == [build_rag_prompt("Who won?", [], race_note=note)]
+
+
+def _about(monkeypatch: pytest.MonkeyPatch, season: int | None) -> None:
+    """The retriever as it is after a question about one race, or about none."""
+
+    async def retrieve(self, _message, race=None):
+        self.last_race = asked
+        return []
+
+    asked = season and AskedRace(
+        season=season, circuit="test", latest=False, driver=True
+    )
+    monkeypatch.setattr(chat_route.Retriever, "retrieve", retrieve)
+    monkeypatch.setattr(how_it_went, "_calendar", lambda _season: {3: "test"})
+    monkeypatch.setattr(
+        how_it_went,
+        "load_race_laps",
+        lambda season, rnd: RACE if (season, rnd) == (2030, 3) else None,
+    )
+
+
+async def test_how_a_race_went_gets_its_laps_from_any_page(
+    chat: _Chat, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _about(monkeypatch, 2030)
+    question = "How did Ant win the Test Grand Prix from tenth?"
+
+    events = await chat.events(question)
+
+    # No picture: only the race's own page has the race to draw it on
+    assert [e["type"] for e in events] == ["sources", "token", "done"]
+    assert chat.picture_calls == 0
+    facts = race_facts(RACE, question)
+    assert chat.asked == [build_rag_prompt(question, [], race_facts=facts)]
+
+
+@pytest.mark.parametrize(
+    ("question", "season"),
+    [
+        ("Who won the Test GP?", 2030),
+        ("How did Ant win the title?", None),
+        ("How did Ant win the 1950 Test GP?", 1950),
+    ],
+    ids=["only-who-won", "no-one-race", "no-laps"],
+)
+async def test_any_other_question_is_asked_as_before(
+    chat: _Chat,
+    monkeypatch: pytest.MonkeyPatch,
+    question: str,
+    season: int | None,
+) -> None:
+    _about(monkeypatch, season)
+    await chat.events(question)
+    assert chat.asked == [build_rag_prompt(question, [])]
+
+
+async def test_a_question_on_a_race_page_keeps_that_pages_race(
+    chat: _Chat, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _about(monkeypatch, 2029)
+    question = "How did Ant win?"
+    await chat.events(question, **ON_THE_PAGE)
+    assert "<race_facts>" in chat.asked[0][0].content
+
+
+async def test_the_chat_says_which_year_last_year_is(chat: _Chat) -> None:
+    question = "Who won last year's championship?"
+    await chat.events(question)
+
+    note = last_year_note(question, datetime.now(UTC).date())
+    assert note is not None
+    assert chat.asked == [build_rag_prompt(question, [], year_note=note)]
 
 
 def test_a_prompt_without_lap_facts_is_unchanged() -> None:
