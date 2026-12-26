@@ -1,7 +1,7 @@
 /** What the scales say in words: two drivers against each other after any race, and one true thing about anybody. */
 import { formatPoints, isClassified } from "@/lib/format";
 import { ordinal } from "@/lib/race/story";
-import { count, fullName, shortTeam, teamName, type Driver, type Race, type Season } from "@/lib/standings/season";
+import { count, fullName, shortTeam, teamName, tookPart, type Driver, type Race, type Season } from "@/lib/standings/season";
 
 /** One driver's season as the scales weigh it, race by race */
 export interface Racer {
@@ -12,10 +12,12 @@ export interface Racer {
   gains: number[];
   /** How each race ended for him: a place, a letter, or null when he wasn't in it */
   ended: (string | null)[];
+  /** Whether he had a part in the weekend: its race, or the sprint before a race he didn't start */
+  there: boolean[];
 }
 
 /** Everybody, in championship order. */
-export function racersOf({ drivers, tables }: Season): Racer[] {
+export function racersOf({ drivers, races, tables }: Season): Racer[] {
   return drivers.map((driver) => {
     const rows = tables.map(({ order }) => order.find((s) => s.driver.ref === driver.ref));
     return {
@@ -23,6 +25,7 @@ export function racersOf({ drivers, tables }: Season): Racer[] {
       after: rows.map((s) => s?.points ?? 0),
       gains: rows.map((s) => s?.gain ?? 0),
       ended: rows.map((s) => (s && s.ended !== "W" ? s.ended : null)),
+      there: rows.map((s, k) => s !== undefined && tookPart(s.ended, races[k].sprint)),
     };
   });
 }

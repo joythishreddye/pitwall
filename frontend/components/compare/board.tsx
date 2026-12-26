@@ -29,13 +29,13 @@ const BARE = { drivers: 22, races: 24, most: 25 };
 function weightsOf(season: Season, racers: Racer[]): Weights {
   return {
     year: season.year,
-    loads: racers.map(({ driver, after, gains, ended }) => ({
+    loads: racers.map(({ driver, after, gains, ended, there }) => ({
       ref: driver.ref,
       colour: getTeamHexColor(driver.team),
       after,
       gains,
       won: ended.map((e) => e === "1"),
-      raced: ended.map((e) => e !== null),
+      raced: there,
     })),
     races: season.races.map(({ label, day }) => ({ label, day })),
     run: season.tables.length,

@@ -225,16 +225,16 @@ test("another season keeps the two if both raced in it, and the browser's back b
 });
 
 test("one season after another as long as the last is weighed whole too", async ({ page }) => {
-  // Both have 22 races, and neither page is loaded afresh
+  // Both have 22 races, the same two are first, and the page isn't loaded afresh
   await page.goto("/compare?season=2021");
   await expect(points(page, 0)).toHaveText("395.5");
   await year(page, 2023).click();
-  await expect(headline(page)).toHaveText(/^Verstappen beat Pérez by /);
+  await expect(headline(page)).toHaveText("Verstappen beat Hamilton by 341.");
   await expect(points(page, 0)).toHaveText("575");
-  await expect(page).toHaveTitle("Verstappen and Pérez, 2023 · PitWall");
+  await expect(page).toHaveTitle("Verstappen and Hamilton, 2023 · PitWall");
 });
 
-test("a hand on the dial keeps it when the season is read again", async ({ page }) => {
+test("a hand on the dial keeps it when new results come in", async ({ page }) => {
   await page.clock.install({ time: PART_WAY });
   await page.goto("/compare");
   await expect(headline(page)).toHaveText("Antonelli leads Verstappen by 98.");
@@ -244,21 +244,24 @@ test("a hand on the dial keeps it when the season is read again", async ({ page 
   await page.clock.fastForward("02:00");
   let answer = () => {};
   const held = new Promise<void>((resolve) => (answer = resolve));
-  await page.route("**/api/v1/seasons/2026/races", async (route) => {
-    await held;
-    await route.continue();
-  });
+  for (const [asked, file] of [["seasons/2026/races", "seasons-2026-races-final.json"], ["standings/2026/table", "standings-2026-table-final.json"]]) {
+    await page.route(`**/api/v1/${asked}`, async (route) => {
+      await held;
+      await route.fulfill({ path: api(file) });
+    });
+  }
   await page.goBack();
   await expect(headline(page)).toHaveText("Antonelli leads Verstappen by 98.");
   const britain = await arc(page, 9);
   await page.mouse.move(britain.x, britain.y);
   await expect(dial(page)).toHaveAttribute("aria-valuenow", "9");
-  const came = page.waitForResponse("**/api/v1/seasons/2026/races");
   answer();
-  await came;
-  await page.waitForTimeout(200);
+  await expect(headline(page)).toHaveText("Antonelli beat Verstappen by 101.");
+  await expect(dial(page)).toHaveAttribute("aria-valuemax", "23");
   await expect(dial(page)).toHaveAttribute("aria-valuenow", "9");
   await expect(points(page, 0)).toHaveText("179");
+  await page.mouse.move(2, 2);
+  await expect(points(page, 0)).toHaveText("442");
 });
 
 test("a mouse on the dial runs the season, and leaving it brings the end back", async ({ page }) => {
@@ -499,13 +502,39 @@ test("a season that doesn't load says so, and loads on another try", async ({ pa
   await page.goBack();
   await expect(headline(page)).toHaveText("Couldn’t load the season.");
   const before = await boxOf(stage(page));
+  // It fails again, and the keyboard is where it was
+  const again = page.getByRole("button", { name: "Try again" });
+  await again.focus();
+  const failed = page.waitForResponse("**/api/v1/standings/2026/table");
+  await page.keyboard.press("Enter");
+  await failed;
+  await expect(again).toBeFocused();
   down = false;
-  await page.getByRole("button", { name: "Try again" }).click();
+  await page.keyboard.press("Enter");
   await expect(headline(page)).toHaveText("Norris leads Leclerc by 14.");
+  await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page).toHaveURL(/\?season=2026&drivers=norris,leclerc$/);
   const after = await boxOf(stage(page));
   expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(4);
+});
+
+test("next season's year has room of its own once its races are listed", async ({ page }) => {
+  await page.route("**/api/v1/seasons", (route) => route.fulfill({ json: [{ year: 2027, race_count: 24 }, { year: 2026, race_count: 23 }] }));
+  await page.route("**/api/v1/standings/2027/table", (route) => route.fulfill({ json: nobody(2027) }));
+  await page.route("**/api/v1/seasons/2027/races", (route) => route.fulfill({ json: [] }));
+  await whole(page);
+  await expect(year(page, 2027)).toBeVisible();
+  // This window, and the narrowest there is of its kind
+  for (const size of [width(page), width(page) >= 1440 ? 1181 : width(page) >= 768 ? 761 : 360]) {
+    await page.setViewportSize({ width: size, height: 900 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), { message: `${size} px` }).toBeLessThanOrEqual(0);
+    const [next, left] = [await boxOf(year(page, 2027)), await boxOf(side(page, 0))];
+    expect(next.width, `${size} px`).toBeGreaterThanOrEqual(43.9);
+    expect(next.y + next.height, `${size} px`).toBeLessThanOrEqual(left.y);
+  }
+  await year(page, 2027).click();
+  await expect(headline(page)).toHaveText("No standings for 2027.");
 });
 
 test("a season not begun, and one nobody has, say so and lead to one that's there", async ({ page }) => {
@@ -577,7 +606,6 @@ test("the names, the dial, the rail, the steps and the words keep clear of each 
   const sizes = small ? (width(page) <= 760 ? [[360, 780], [390, 844], [760, 900]] : [[761, 900], [1000, 900], [1180, 900]]) : [[1181, 650], [1181, 900], [1440, 650], [1440, 900], [1501, 700], [1910, 950], [2560, 1300]];
   for (const [wide, tall] of sizes) {
     await page.setViewportSize({ width: wide, height: tall });
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     const told = (words: string) => page.locator("main p", { hasText: words }).filter({ visible: true });
     const parts: Record<string, Locator> = {
       left: side(page, 0),
@@ -590,15 +618,18 @@ test("the names, the dial, the rail, the steps and the words keep clear of each 
       headline: headline(page),
       words: words(page),
     };
-    const boxes = await Promise.all(Object.entries(parts).map(async ([name, it]) => ({ name, ...(await boxOf(it)) })));
-    const over = boxes.flatMap((a, i) =>
-      boxes.slice(i + 1).flatMap((b) => {
-        const across = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
-        const down = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
-        return across > 0.5 && down > 0.5 ? [`${a.name} and ${b.name} by ${across.toFixed(0)}x${down.toFixed(0)}`] : [];
-      }),
-    );
-    expect(over, `${wide}x${tall}`).toEqual([]);
+    const over = async () => {
+      const boxes = await Promise.all(Object.entries(parts).map(async ([name, it]) => ({ name, ...(await boxOf(it)) })));
+      return boxes.flatMap((a, i) =>
+        boxes.slice(i + 1).flatMap((b) => {
+          const across = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+          const down = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+          return across > 0.5 && down > 0.5 ? [`${a.name} and ${b.name} by ${across.toFixed(0)}x${down.toFixed(0)}`] : [];
+        }),
+      );
+    };
+    // The page is laid out again a moment after its window changes
+    await expect.poll(over, { message: `${wide}x${tall}` }).toEqual([]);
   }
 });
 

@@ -76,10 +76,6 @@ interface Press extends Place {
   time: number | null;
 }
 
-/** The same races for the same drivers in the same order. */
-const sameRaces = (a: Weights, b: Weights | null) =>
-  b !== null && a.year === b.year && a.run === b.run && a.races.length === b.races.length && a.loads.map((l) => l.ref).join() === b.loads.map((l) => l.ref).join();
-
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const other = (side: 0 | 1): 0 | 1 => (side ? 0 : 1);
 
@@ -150,15 +146,40 @@ export class Scales {
 
   /** The room there is, and the season on the scales in it, or none yet, with these two on the beam. */
   lay(room: Room, season: Weights | null, on: Two) {
-    // The same season read again: whatever a hand is doing goes on
-    if (season && sameRaces(season, this.season)) {
-      this.season = season;
-      this.paired(false);
-    }
-    const another = season !== this.season;
+    const another = season !== this.season && !(season && this.renew(season));
     if (another) this.keepOld(season);
     this.size(room);
     if (another) this.show(season, on);
+  }
+
+  /**
+   * The same season read again, with a new result or without: whatever a hand is doing goes on, and everybody is found again
+   * where he hangs now. False when it's another season, or somebody has gone from it.
+   */
+  private renew(season: Weights): boolean {
+    const was = this.season;
+    if (was?.year !== season.year) return false;
+    const now = was.loads.map(({ ref }) => season.loads.findIndex((l) => l.ref === ref));
+    if (now.includes(-1)) return false;
+    const moved = (i: number | null) => (i === null ? null : now[i]);
+    const kept = (each: number[]) => season.loads.map(({ ref }) => each[was.loads.findIndex((l) => l.ref === ref)] ?? 0);
+    this.season = season;
+    this.on = [now[this.on[0]], now[this.on[1]]];
+    for (const it of this.bodies) it.i = now[it.i];
+    this.picked = this.picked.map((i) => now[i]);
+    this.touched = moved(this.touched);
+    this.chosen = moved(this.chosen);
+    const spot = this.press?.spot;
+    if (spot && (spot.on === "rail" || spot.on === "hung")) spot.i = now[spot.i];
+    this.swing = kept(this.swing);
+    this.swinging = kept(this.swinging);
+    if (!this.running && !this.pinned) this.sent = season.run;
+    this.view = "";
+    this.paired(false);
+    if (this.still.matches && !this.held && !this.pulled) this.settle();
+    this.tell();
+    this.wake();
+    return true;
   }
 
   /** Another season fades in over the one before it. */
@@ -794,6 +815,11 @@ export class Scales {
   }
 
   private move(e: PointerEvent, at: Place, ms: number) {
+    // The button came up where nothing heard it, over a menu or another window
+    if (!e.buttons) {
+      if (this.held || this.pulled) this.drop();
+      this.press = null;
+    }
     const { press } = this;
     if (press && !this.held && !this.pulled && Math.hypot(at.x - press.x, at.y - press.y) > 5) this.pull(e, press);
     if (this.held || this.pulled) {
@@ -818,7 +844,8 @@ export class Scales {
 
   private down(e: PointerEvent) {
     this.eatClick = false;
-    if (e.button) return;
+    // Control and a click is a Mac's right click
+    if (e.button || e.ctrlKey) return;
     this.place();
     const at = this.whereIs(e);
     const spot = this.spot(at);

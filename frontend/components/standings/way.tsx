@@ -25,8 +25,8 @@ export function WayToCompare({ hand, className }: { hand: Hand; className: strin
   return way ? (
     <Link href={way.address} prefetch={false} className={cn("group", className, "max-[1001px]:hidden")}>
       <span className="group-hover:underline group-hover:underline-offset-4">
-        <span className="max-[1201px]:hidden">{way.words}</span>
-        <span className="min-[1201px]:hidden">Compare two drivers</span>
+        <span className="max-[1280px]:hidden">{way.words}</span>
+        <span className="min-[1280px]:hidden">Compare</span>
       </span>
       <Arrow strokeWidth={1.9} className="size-[18px]" />
     </Link>

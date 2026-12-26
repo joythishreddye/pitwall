@@ -32,8 +32,10 @@ export function useChampionship(year: number): Championship {
   if (season) return { state: "here", season };
 
   const nobodys = calendar.error instanceof ApiError && calendar.error.status === 404;
+  // One asked again after it failed has failed until it answers, so its Try again stays where it is
+  const down = (q: typeof table | typeof calendar) => q.error !== null || (q.data === undefined && q.errorUpdateCount > 0);
   // Standings whose races aren't in the calendar are standings that didn't load, never a season without any
-  if (table.error || (calendar.error && !nobodys) || (table.data?.rounds.length && (calendar.data || nobodys))) {
+  if (down(table) || (down(calendar) && !nobodys) || (table.data?.rounds.length && (calendar.data || nobodys))) {
     const retry = () => {
       // One that failed may still have an old answer
       if (table.error || !table.data) void table.refetch();

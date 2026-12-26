@@ -52,8 +52,10 @@ function RaceCredit({ outline }: { outline: boolean }) {
       data-shell=""
       className="px-[clamp(16px,3vw,44px)] pt-[18px] pb-[19px] font-body text-[13px] leading-[1.45] text-map-soft max-[760px]:px-4 max-[760px]:pt-[21px] max-[760px]:pb-6 max-[760px]:text-[12px]"
     >
-      Unofficial fan project, not affiliated with Formula 1. Data: OpenF1 and Jolpica F1 (CC BY-NC-SA 4.0).{" "}
-      {outline ? "Track outline: julesr0y/f1-circuits-svg (CC BY 4.0). " : null}
+      {/* Each in one piece: a line put together from two sets its letters a hair apart from one */}
+      {outline
+        ? "Unofficial fan project, not affiliated with Formula 1. Data: OpenF1 and Jolpica F1 (CC BY-NC-SA 4.0). Track outline: julesr0y/f1-circuits-svg (CC BY 4.0)."
+        : "Unofficial fan project, not affiliated with Formula 1. Data: OpenF1 and Jolpica F1 (CC BY-NC-SA 4.0)."}{" "}
       <a
         href="https://github.com/joythishreddye/pitwall/blob/main/DATA_LICENSE.md"
         target="_blank"

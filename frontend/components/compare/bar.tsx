@@ -35,7 +35,8 @@ export function Bar({ season, pair }: { season: number | null; pair: Pair | null
         <Step n={1} />
         Pick a season
       </b>
-      <nav aria-label="Seasons" className="pointer-events-auto flex max-[761px]:w-full">
+      {/* On a phone nine stand in a row; a tenth, once its races are listed, makes it two */}
+      <nav aria-label="Seasons" className={cn("pointer-events-auto flex max-[761px]:w-full", years.length > 9 && "max-[761px]:grid max-[761px]:grid-cols-5")}>
         {years.map((year) => {
           const address = compareAddress(year, pair);
           return (
@@ -50,7 +51,7 @@ export function Bar({ season, pair }: { season: number | null; pair: Pair | null
               }}
               aria-current={year === season ? "page" : undefined}
               className={cn(
-                "relative grid h-11 place-items-center px-3.5 font-display text-[24px] leading-none font-semibold max-[901px]:px-2 max-[761px]:min-w-0 max-[761px]:flex-1 max-[761px]:px-0 max-[761px]:text-[18px]",
+                "relative grid h-11 place-items-center px-3.5 font-display text-[24px] leading-none font-semibold max-[1181px]:px-2.5 max-[901px]:px-1.5 max-[761px]:min-w-0 max-[761px]:flex-1 max-[761px]:px-0 max-[761px]:text-[18px]",
                 year === season ? "text-white" : "text-map-soft hover:text-map-ink",
               )}
             >

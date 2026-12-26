@@ -528,18 +528,33 @@ test("the full list says what each weekend gave where there's room, and whose ra
 
 test("the way into Compare names the driver shown and who he's up against, and opens on them", async ({ page }) => {
   await whole(page);
-  const way = page.getByRole("link", { name: /^Compare / }).filter({ visible: true });
+  const way = page.locator('main a[href^="/compare"]').filter({ visible: true });
   // The season's first against its second
   await expect(way).toHaveAttribute("href", "/compare?season=2026&drivers=max_verstappen,antonelli");
   await name(page, "piastri").click();
   // A window with no room for the names says what it's for
-  await expect(way).toHaveText(width(page) > 1000 && width(page) <= 1200 ? "Compare two drivers" : "Compare Piastri with Antonelli");
+  await expect(way).toHaveAccessibleName(width(page) > 1000 && width(page) < 1280 ? "Compare" : "Compare Piastri with Antonelli");
   if (width(page) <= 1000) await expect(corner(page)).toContainText("Compare Piastri with Antonelli");
   await way.click();
   await expect(page).toHaveURL(/\/compare\?season=2026&drivers=antonelli,piastri$/);
   await expect(headline(page)).toHaveText(/^Antonelli beat Piastri by \d+\.$/);
   await page.goBack();
   await expect(page).toHaveURL(/driver=piastri$/);
+});
+
+test("the longest two names and ten seasons keep out of each other's way", async ({ page }) => {
+  await page.route("**/api/v1/seasons", (route) => route.fulfill({ json: [{ year: 2027, race_count: 24 }, { year: 2026, race_count: 23 }] }));
+  await whole(page, "/standings?driver=hulkenberg");
+  const last = page.getByRole("link", { name: "2027", exact: true });
+  const way = page.locator('main a[href^="/compare"]').filter({ visible: true });
+  for (const size of width(page) >= 1440 ? [1001, 1200, 1279, 1280, 1440] : width(page) >= 768 ? [760, 1000] : [360, 390]) {
+    await page.setViewportSize({ width: size, height: 900 });
+    await expect(way).toHaveAccessibleName(size > 1000 && size < 1280 ? "Compare" : "Compare Hülkenberg with Verstappen");
+    await expect.poll(() => sideways(page), { message: `${size} px` }).toBeLessThanOrEqual(0);
+    const [year, words] = [await boxOf(last), await boxOf(way)];
+    expect(words.x + words.width, `${size} px`).toBeLessThanOrEqual(size);
+    if (size > 1000) expect(words.x - year.x - year.width, `${size} px`).toBeGreaterThanOrEqual(8);
+  }
 });
 
 test("every control is at least 44 by 44 px, no text is under 13 px (12 on a phone), and nothing runs off the screen", async ({ page }) => {
