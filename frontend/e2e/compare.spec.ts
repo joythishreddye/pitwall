@@ -496,6 +496,21 @@ test.describe("with a finger", () => {
       await page.evaluate(() => window.scrollTo(0, 0));
     }
     await expect(page).toHaveURL(/\/compare$/);
+
+    // A race the finger left the season on stays too, from the rail and from a bare place, until a tap
+    const race = await arc(page, 9);
+    await page.touchscreen.tap(race.x, race.y);
+    await expect(dial(page)).toHaveAttribute("aria-valuenow", "9");
+    const bare = { x: race.x, y: (await stage(page).boundingBox())!.y + 6 };
+    for (const { x, y } of [from[0], bare]) {
+      await finger.send("Input.synthesizeScrollGesture", { x, y, xDistance: 0, yDistance: -160, gestureSourceType: "touch", speed: 1200 });
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(30);
+      await expect(dial(page)).toHaveAttribute("aria-valuenow", "9");
+      await expect(points(page, 0)).toHaveText("147");
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
+    await page.touchscreen.tap(bare.x, bare.y);
+    await expect(dial(page)).toHaveAttribute("aria-valuenow", "23");
   });
 });
 

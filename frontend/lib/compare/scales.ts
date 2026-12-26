@@ -865,11 +865,8 @@ export class Scales {
         this.running = false;
         this.pinned = true;
       }
-      if (spot.on !== "dial") {
-        if (this.pinned || this.running) this.leaveTime();
-        this.touched = spot.on === "rail" || spot.on === "hung" ? spot.i : null;
-        if (spot.on === null) this.chosen = null;
-      }
+      // It may only be scrolling the page: a race it was left on stays until the finger lifts or goes along the rail
+      if (spot.on !== "dial") this.touched = spot.on === "rail" || spot.on === "hung" ? spot.i : null;
       return this.wake();
     }
     if (e.target instanceof Element && e.target.closest("[data-side]")) return;
@@ -991,8 +988,11 @@ export class Scales {
       return this.wake();
     }
     if (press.spot.on !== "rail") return;
-    if (Math.abs(dx) > 8) this.strum = true;
-    if (!this.strum) return;
+    if (!this.strum) {
+      if (Math.abs(dx) <= 8) return;
+      this.strum = true;
+      this.leaveTime();
+    }
     const along = { x: at.x, y: press.y };
     const spot = this.spot(along);
     this.brush(along, 16);
@@ -1013,6 +1013,9 @@ export class Scales {
       }
       this.running = false;
       this.pinned = true;
+    } else {
+      this.leaveTime();
+      if (press.spot.on === null) this.chosen = null;
     }
     if (press.spot.on === "rail") {
       this.touched = null;
