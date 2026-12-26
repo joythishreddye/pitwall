@@ -39,7 +39,8 @@ def main() -> None:
             f"Generated: {counts['drivers']} drivers,"
             f" {counts['teams']} teams,"
             f" {counts['races']} races,"
-            f" {counts['seasons']} seasons"
+            f" {counts['seasons']} seasons,"
+            f" {counts['records']} circuits"
         )
 
     print("\n=== Phase 2: Chunking, embedding, and ingesting ===")

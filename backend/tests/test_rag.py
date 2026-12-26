@@ -232,6 +232,15 @@ class TestPromptBuilder:
         assert sys_content.index("[Race Calendar]") > sys_content.index("Verstappen")
         assert sys_content.index("[Race Calendar]") < sys_content.index("</context>")
 
+    def test_which_year_last_year_is_comes_after_the_context(self) -> None:
+        messages = build_rag_prompt(
+            query="Who won last year's championship?",
+            chunks=[],
+            standings_context="Drivers' standings, Season 2026",
+            year_note='"last year" is 2025',
+        )
+        assert messages[0].content.endswith('</context>\n\n"last year" is 2025')
+
     def test_history_included(self) -> None:
         history = [
             Message(role="user", content="Hi"),
@@ -978,6 +987,51 @@ class TestRetrieverResilience:
         assert sources[0] == "races/2019-bahrain.md"  # the best cover stays
         assert "races/2026-r16-sepang.md" in sources
 
+    def test_the_race_and_the_circuits_records_come_before_the_entities(
+        self, retriever: Retriever
+    ) -> None:
+        # Every chunk is an entity's only one, and the race asked about has none
+        race = _chunk("races/r3.md", circuit_ref="suzuka", season=2026)
+        records = _chunk("records/suzuka.md", category="circuit_records")
+        records.metadata["circuit_ref"] = "suzuka"
+        ranked = [_chunk(f"drivers/d{i}.md", driver_ref=f"d{i}") for i in range(5)]
+        hits = {
+            ("filter", "suzuka 2026"): [race],
+            ("circuit_records", "suzuka"): [records],
+            **{("driver_ref", f"d{i}"): [ranked[i]] for i in range(5)},
+        }
+        assert retriever._ensure_entity_coverage(ranked, hits) == [
+            *ranked[:3],
+            race,
+            records,
+        ]
+
+    def test_a_seasons_second_piece_waits_for_everyones_first(
+        self, retriever: Retriever
+    ) -> None:
+        # Nothing needs the general chunks: they make room, not the season's second
+        general = [_chunk(f"races/r{i}.md") for i in range(5)]
+        season = [
+            _chunk("seasons/2021-season.md", 0.6 - i / 10, category="season")
+            for i in range(3)
+        ]
+        for piece in season:
+            piece.metadata["season"] = 2021
+        drivers = {
+            ("driver_ref", ref): [_chunk(f"drivers/{ref}.md", driver_ref=ref)]
+            for ref in ("max_verstappen", "hamilton")
+        }
+        result = retriever._ensure_entity_coverage(
+            general, {("season_page", "2021"): season, **drivers}
+        )
+        assert [c.source for c in result] == [
+            "races/r0.md",
+            "seasons/2021-season.md",
+            "drivers/max_verstappen.md",
+            "drivers/hamilton.md",
+            "seasons/2021-season.md",
+        ]
+
     def test_the_only_chunk_of_an_entity_is_never_evicted(
         self, retriever: Retriever
     ) -> None:
@@ -1262,6 +1316,87 @@ class TestRetrieverResilience:
             *["races/2026-r03-suzuka.md"] * 4,
             "circuits/suzuka.md",
         ]
+
+    @pytest.mark.asyncio()
+    async def test_a_guessed_season_keeps_the_circuits_page_of_every_running(
+        self, retriever: Retriever
+    ) -> None:
+        # "Suzuka GP" is read as the latest one, but the question may be about them all
+        records = _row(
+            "records/suzuka.md", 0.4, category="circuit_records", circuit_ref="suzuka"
+        )
+        kb = self._suzuka(retriever, {"circuit_ref": "suzuka"})
+        kb.rows.append(records)
+
+        chunks = await retriever.retrieve("Is pole a must at the Suzuka GP?")
+
+        assert kb.filters[0] == {"circuit_ref": "suzuka", "season": 2026}
+        sources = [c.source for c in chunks]
+        assert sources[:3] == ["races/2026-r03-suzuka.md"] * 3
+        assert set(sources[3:]) == {"records/suzuka.md", "circuits/suzuka.md"}
+
+        # Without embeddings too
+        embed = retriever.embedder.embed_query
+        embed.side_effect = EmbeddingUnavailable("402")
+        chunks = await retriever.retrieve("Is pole a must at the Suzuka GP?")
+        assert retriever.last_mode == "fulltext"
+        assert "records/suzuka.md" in [c.source for c in chunks]
+        embed.side_effect = None
+
+        # A year the question states is no guess
+        kb.filters.clear()
+        chunks = await retriever.retrieve("Who won the 2026 Suzuka GP?")
+        assert "records/suzuka.md" not in [c.source for c in chunks]
+
+    @pytest.mark.asyncio()
+    async def test_the_race_asked_about_is_never_crowded_out(
+        self, retriever: Retriever
+    ) -> None:
+        # The circuit's two pages, two drivers and their team make five
+        named = [
+            _row("records/suzuka.md", 0.4, category="circuit_records"),
+            _row("drivers/leclerc.md", 0.3, driver_ref="leclerc"),
+            _row("drivers/hamilton.md", 0.3, driver_ref="hamilton"),
+            _row("teams/ferrari.md", 0.3, category="team", constructor_ref="ferrari"),
+        ]
+        named[0]["metadata"]["circuit_ref"] = "suzuka"
+        kb = self._suzuka(retriever, {"circuit_ref": "suzuka"})
+        kb.rows.extend(named)
+        retriever.linker = EntityLinker.from_rows(
+            [r["metadata"] for r in kb.rows],
+            [
+                {"ref": "leclerc", "forename": "Charles", "surname": "Leclerc"},
+                {"ref": "hamilton", "forename": "Lewis", "surname": "Hamilton"},
+            ],
+            [{"ref": "ferrari", "name": "Ferrari"}],
+            SUZUKA_CIRCUITS,
+        )
+
+        chunks = await retriever.retrieve(
+            "How did Leclerc and Hamilton do for Ferrari at the Suzuka GP?"
+        )
+
+        sources = [c.source for c in chunks]
+        assert len(sources) == 5
+        assert "races/2026-r03-suzuka.md" in sources
+
+    @pytest.mark.asyncio()
+    @pytest.mark.parametrize("embeddings", [True, False])
+    async def test_it_says_which_one_race_a_question_was_about(
+        self, retriever: Retriever, embeddings: bool
+    ) -> None:
+        self._suzuka(retriever, {"circuit_ref": "suzuka"})
+        if not embeddings:
+            retriever.embedder.embed_query.side_effect = EmbeddingUnavailable("down")
+
+        await retriever.retrieve("How did Antonelli win the 2026 Suzuka GP?")
+        race = retriever.last_race
+        assert race is not None
+        assert (race.season, race.circuit, race.latest) == (2026, "suzuka", False)
+
+        # The race before mustn't stay for a question about none
+        await retriever.retrieve("How often does pole win the Suzuka GP?")
+        assert retriever.last_race is None
 
     @pytest.mark.asyncio()
     async def test_a_classifier_season_gets_no_profile_slot(
@@ -1621,10 +1756,11 @@ class TestSeasonsAndYears:
 
         chunks = await retriever.retrieve("How did Antonelli win the 2026 title?")
 
+        # Two pieces of it: who won is in one, how and who led when in the others
         assert {"category": "season", "season": 2026} in kb.filters
         assert [c.source for c in chunks] == [
-            *["drivers/antonelli.md"] * 4,
-            "seasons/2026-season.md",
+            *["drivers/antonelli.md"] * 3,
+            *["seasons/2026-season.md"] * 2,
         ]
 
     @pytest.mark.asyncio()
@@ -1641,8 +1777,8 @@ class TestSeasonsAndYears:
         assert retriever.last_mode == "fulltext"
         assert {"category": "season", "season": 2026} in kb.filters
         assert [c.source for c in chunks] == [
-            *["drivers/antonelli.md"] * 4,
-            "seasons/2026-season.md",
+            *["drivers/antonelli.md"] * 3,
+            *["seasons/2026-season.md"] * 2,
         ]
 
     @pytest.mark.asyncio()
@@ -1676,6 +1812,13 @@ class TestSeasonsAndYears:
         ]
         # full text found no word of the question in it, so it was read directly
         assert kb.table_reads == [{"category": "season", "season": 2026}]
+
+        # Two pieces of it when it has them, found by a word of the question or not
+        for second in ("Final table", "The final table"):
+            rows[6:] = [{**rows[5], "content": second}]
+            chunks = await retriever.retrieve("How did Antonelli win the 2026 title?")
+            pieces = {c.content for c in chunks if c.source.startswith("seasons/")}
+            assert pieces == {"Points after every round", second}
 
     @pytest.mark.asyncio()
     async def test_a_seasons_page_that_ranks_on_its_own_is_not_repeated(

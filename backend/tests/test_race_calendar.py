@@ -7,7 +7,12 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.rag.race_calendar import calendar_note, race_calendar_note, reader_zone
+from app.rag.race_calendar import (
+    calendar_note,
+    last_year_note,
+    race_calendar_note,
+    reader_zone,
+)
 from app.schedule import RoundSchedule, Session
 
 
@@ -542,3 +547,38 @@ def test_a_circuit_day_and_the_readers_time_both_show() -> None:
         "- Race: Sun 22 Nov 2026, 04:00 UTC (Sat 21 Nov 2026, 20:00 at the circuit) "
         "(reader's time: Sun 22 Nov 2026, 13:00 JST)\n" in note
     )
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Who won last year's championship?",
+        "Who\u2019s last year\u2019s champion?",
+        "who won last years championship",
+        "Is Norris quicker this year than LAST  YEAR?",
+        "Who won the last year's championship?",
+        "Who was his last year\u2019s team-mate?",
+    ],
+)
+def test_last_year_is_said_as_a_year(question: str) -> None:
+    assert last_year_note(question, date(2026, 12, 25)) == (
+        'Today is Fri 25 Dec 2026, so "last year" is 2025, not 2026.'
+    )
+    # New Year's Day moves it on
+    assert '"last year" is 2026, not 2027' in last_year_note(question, date(2027, 1, 1))
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Who won the 2025 championship?",
+        "Who won last season?",
+        "What was the last year Ferrari won the title?",
+        # Someone's final year
+        "When was Hamilton's last year at Mercedes?",
+        "When was Hamilton\u2019s last year at Mercedes?",
+        "What were the last years of the V8s like?",
+    ],
+)
+def test_no_line_for_a_question_without_last_year(question: str) -> None:
+    assert last_year_note(question, date(2026, 12, 25)) is None

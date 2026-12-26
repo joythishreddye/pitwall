@@ -290,6 +290,28 @@ def test_points_left_for_drivers_and_teams() -> None:
         points_left("driver", races_left=1, sprints_left=2)
 
 
+@pytest.mark.parametrize(
+    ("season", "driver", "team"),
+    [
+        (2018, 58, 101),
+        (2019, 60, 103),  # a point for the fastest lap, to 2024
+        (2021, 55, 93),  # and its sprints paid 3, 2 and 1
+        (2024, 60, 103),
+        (2025, 58, 101),
+    ],
+)
+def test_points_left_go_by_the_seasons_own_rules(
+    season: int, driver: int, team: int
+) -> None:
+    assert points_left("driver", 2, 1, season) == driver
+    assert points_left("constructor", 2, 1, season) == team
+
+
+def test_points_left_refuses_a_season_whose_points_it_doesnt_know() -> None:
+    with pytest.raises(ValueError, match="2014"):
+        points_left("driver", 2, 0, 2014)
+
+
 def test_a_title_is_decided_only_when_the_lead_beats_the_points_left() -> None:
     left = points_left("driver", races_left=2, sprints_left=0)  # 50
     decided = [Standing("antonelli", 402), Standing("russell", 351)]

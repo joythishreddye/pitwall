@@ -72,6 +72,20 @@ def test_each_mode_averages_over_the_questions() -> None:
     assert summary["fulltext"]["hit@5"] == 0.0
 
 
+def test_a_mode_no_question_ran_is_left_out() -> None:
+    # A folder's pages have no full-text search, so no question has those modes
+    questions = [_question(q) for q in ("q1", "q2")]
+    for question in questions:
+        for mode in ("fulltext", "fulltext+intent(raw)", "fulltext+intent"):
+            del question.modes[mode]
+    summary = ev.summarize(questions)
+    assert set(ev.MODES) - set(summary) == {
+        "fulltext",
+        "fulltext+intent(raw)",
+        "fulltext+intent",
+    }
+
+
 def test_the_gold_file_pins_the_day_last_year_is_read_against() -> None:
     # Gold v8's story-03 asks "What happened in Abu Dhabi last year?" on Dec 11,
     # 2026: in 2027 the linker's own clock would read it as 2026

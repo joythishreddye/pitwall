@@ -75,24 +75,27 @@ def _plural(n: int, word: str) -> str:
     return f"{n} {word}" if n == 1 else f"{n} {word}s"
 
 
-def _left_after(kind: Kind, rnd: int, schedule: Sequence[RoundSchedule]) -> int:
+def _left_after(
+    kind: Kind, rnd: int, schedule: Sequence[RoundSchedule], season: int
+) -> int:
     """The most one entry could still score after round ``rnd``: the races
-    after it, and their sprints."""
+    after it, and their sprints, by the season's own points."""
     later = [r for r in schedule if r.round > rnd]
-    return points_left(kind, len(later), sum(1 for r in later if r.sprint))
+    return points_left(kind, len(later), sum(1 for r in later if r.sprint), season)
 
 
 def decided_round(
     kind: Kind,
     by_round: Mapping[int, Sequence[Entry]],
     schedule: Sequence[RoundSchedule],
+    season: int,
 ) -> int | None:
     """The first round after which the leader's lead was bigger than the points
     left, or None while nobody is out of reach (and for a title settled level on
     points, on countback)."""
     for rnd in sorted(by_round):
         table = [Standing(e.ref, e.points) for e in ranked(by_round[rnd])]
-        if title_decided(table, _left_after(kind, rnd, schedule)):
+        if title_decided(table, _left_after(kind, rnd, schedule, season)):
             return rnd
     return None
 
@@ -137,6 +140,13 @@ class _Ctx:
 
     def race(self, rnd: int) -> str:
         return f"round {rnd}, the {self.names.get(rnd, 'race')}"
+
+    def weekend(self, rnd: int) -> str:
+        """A round a title was decided at. The standings are stored once a round is
+        over, so on a sprint weekend the sprint may have settled it already
+        (Verstappen, Qatar 2023)."""
+        sprint = any(r.round == rnd and r.sprint for r in self.data.schedule)
+        return self.race(rnd) + (" weekend, its sprint included" if sprint else "")
 
     def team_of(self, ref: str) -> str:
         """' (Team)' from the driver's latest result, '' without one."""
@@ -230,29 +240,31 @@ def _drivers_story(ctx: _Ctx) -> str:
     elif start == 1:
         md += f"{surname} led after every round, from round 1. "
 
-    decided = decided_round("driver", data.drivers, data.schedule)
+    decided = decided_round("driver", data.drivers, data.schedule, season)
     if decided is not None:
         rows = ranked(data.drivers[decided])
         later = [r for r in data.schedule if r.round > decided]
         if later:
             sprints = sum(1 for r in later if r.sprint)
             left = _plural(len(later), "race")
+            worth = _left_after("driver", decided, data.schedule, season)
             if sprints:
                 left += f" and {_plural(sprints, 'sprint')}"
             md += (
-                f"The title was decided at {ctx.race(decided)}: after it "
+                f"The title was decided at {ctx.weekend(decided)}: after it "
                 f"{rows[0].name} was {rows[0].points - rows[1].points:g} points "
-                f"ahead of {rows[1].name} with {left} left, worth "
-                f"{_left_after('driver', decided, data.schedule)} points at most, "
+                f"ahead of {rows[1].name} with {left} left, worth {worth} points at "
+                "most, "
                 "so nobody could catch up. "
             )
         else:
-            md += f"The title was decided at the last round, {ctx.race(decided)}. "
+            where = ctx.weekend(decided)
+            md += f"The title was decided at the last round, {where}. "
     elif not ctx.complete:
+        worth = _left_after("driver", ctx.latest, data.schedule, season)
         md += (
             f"The title isn't decided yet: {_plural(ctx.total - ctx.latest, 'round')} "
-            f"left, worth {_left_after('driver', ctx.latest, data.schedule)} points "
-            "at most. "
+            f"left, worth {worth} points at most. "
         )
 
     gaps = [
@@ -267,24 +279,27 @@ def _drivers_story(ctx: _Ctx) -> str:
 
 
 def _teams_story(ctx: _Ctx) -> str:
+    """How the teams' title was won, or stands. A ### section, as the final tables
+    are: the page is cut at each ##, and one piece has to answer who won, who came
+    third and which team won, since a question about a title is given one."""
     if not ctx.teams_ok or len(ctx.team_final) < 2:
         return ""
     season = ctx.data.season
     first, second = ctx.team_final[0], ctx.team_final[1]
     margin = first.points - second.points
     if ctx.complete:
-        md = f"## How {first.name} won the {season} teams' title\n\n"
+        md = f"### How {first.name} won the {season} teams' title\n\n"
         md += f"{first.name} won the {season} teams' championship with "
         md += f"{_pts(first.points)}, {margin:g} more than {second.name}, "
         md += f"second with {second.points:g}."
     else:
-        md = f"## The {season} teams' title after round {ctx.latest}\n\n"
+        md = f"### The {season} teams' title after round {ctx.latest}\n\n"
         md += f"After round {ctx.latest}, {first.name} lead the {season} teams' "
         md += f"championship with {_pts(first.points)}, {margin:g} ahead of "
         md += f"{second.name}."
-    decided = decided_round("constructor", ctx.data.teams, ctx.data.schedule)
+    decided = decided_round("constructor", ctx.data.teams, ctx.data.schedule, season)
     if decided is not None:
-        md += f" The teams' title was decided at {ctx.race(decided)}."
+        md += f" The teams' title was decided at {ctx.weekend(decided)}."
     return md + "\n\n"
 
 
@@ -336,7 +351,7 @@ def _winners(ctx: _Ctx) -> str:
 def _tables(ctx: _Ctx) -> str:
     season = ctx.data.season
     heading = "Final" if ctx.complete else f"After round {ctx.latest}:"
-    md = f"## {heading} {season} standings\n\n"
+    md = f"### {heading} {season} standings\n\n"
     md += "Drivers: "
     md += ", ".join(
         f"{i}. {e.name} {e.points:g}" for i, e in enumerate(ctx.final[:10], 1)
@@ -348,7 +363,7 @@ def _tables(ctx: _Ctx) -> str:
             f"{i}. {e.name} {e.points:g}" for i, e in enumerate(ctx.team_final, 1)
         )
         md += ".\n"
-    return md
+    return md + "\n"
 
 
 def _has_its_grand_prix(data: SeasonData, rnd: int) -> bool:
@@ -424,9 +439,9 @@ def season_page(data: SeasonData) -> str | None:
     return (
         _frontmatter(ctx)
         + _header(ctx)
-        + _drivers_story(ctx)
+        + _tables(ctx)
         + _teams_story(ctx)
+        + _drivers_story(ctx)
         + _leaders(ctx)
         + _winners(ctx)
-        + _tables(ctx)
     )

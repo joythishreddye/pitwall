@@ -1,0 +1,732 @@
+{
+  "season": 2021,
+  "source": "Jolpica F1 API (api.jolpi.ca), CC BY-NC-SA 4.0",
+  "rounds": [
+    {
+      "round": 1,
+      "race_name": "Bahrain Grand Prix",
+      "circuit_ref": "bahrain",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2021-03-26",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2021-03-26",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2021-03-27",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2021-03-27",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2021-03-28",
+          "start": "2021-03-28T15:00:00Z"
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "race_name": "Emilia Romagna Grand Prix",
+      "circuit_ref": "imola",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2021-04-16",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2021-04-16",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2021-04-17",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2021-04-17",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2021-04-18",
+          "start": "2021-04-18T13:00:00Z"
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "race_name": "Portuguese Grand Prix",
+      "circuit_ref": "portimao",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2021-04-30",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2021-04-30",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2021-05-01",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2021-05-01",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2021-05-02",
+          "start": "2021-05-02T14:00:00Z"
+        }
+      ]
+    },
+    {
+      "round": 4,
+      "race_name": "Spanish Grand Prix",
+      "circuit_ref": "catalunya",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2021-05-07",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2021-05-07",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2021-05-08",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2021-05-08",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2021-05-09",
+          "start": "2021-05-09T13:00:00Z"
+        }
+      ]
+    },
+    {
+      "round": 5,
+      "race_name": "Monaco Grand Prix",
+      "circuit_ref": "monaco",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2021-05-21",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2021-05-21",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2021-05-22",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2021-05-22",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2021-05-23",
+          "start": "2021-05-23T13:00:00Z"
+        }
+      ]
+    },
+    {
+      "round": 6,
+      "race_name": "Azerbaijan Grand Prix",
+      "circuit_ref": "baku",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2021-06-04",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2021-06-04",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2021-06-05",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2021-06-05",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2021-06-06",
+          "start": "2021-06-06T12:00:00Z"
+        }
+      ]
+    },
+    {
+      "round": 7,
+      "race_name": "French Grand Prix",
+      "circuit_ref": "ricard",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2021-06-18",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2021-06-18",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2021-06-19",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2021-06-19",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2021-06-20",
+          "start": "2021-06-20T13:00:00Z"
+        }
+      ]
+    },
+    {
+      "round": 8,
+      "race_name": "Styrian Grand Prix",
+      "circuit_ref": "red_bull_ring",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2021-06-25",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2021-06-25",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2021-06-26",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2021-06-26",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2021-06-27",
+          "start": "2021-06-27T13:00:00Z"
+        }
+      ]
+    },
+    {
+      "round": 9,
+      "race_name": "Austrian Grand Prix",
+      "circuit_ref": "red_bull_ring",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2021-07-02",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2021-07-02",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2021-07-03",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2021-07-03",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2021-07-04",
+          "start": "2021-07-04T13:00:00Z"
+        }
+      ]
+    },
+    {
+      "round": 10,
+      "race_name": "British Grand Prix",
+      "circuit_ref": "silverstone",
+      "sprint": true,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2021-07-16",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2021-07-16",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2021-07-17",
+          "start": null
+        },
+        {
+          "name": "sprint",
+          "date": "2021-07-17",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2021-07-18",
+          "start": "2021-07-18T14:00:00Z"
+        }
+      ]
+    },
+    {
+      "round": 11,
+      "race_name": "Hungarian Grand Prix",
+      "circuit_ref": "hungaroring",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2021-07-30",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2021-07-30",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2021-07-31",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2021-07-31",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2021-08-01",
+          "start": "2021-08-01T13:00:00Z"
+        }
+      ]
+    },
+    {
+      "round": 12,
+      "race_name": "Belgian Grand Prix",
+      "circuit_ref": "spa",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2021-08-27",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2021-08-27",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2021-08-28",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2021-08-28",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2021-08-29",
+          "start": "2021-08-29T13:00:00Z"
+        }
+      ]
+    },
+    {
+      "round": 13,
+      "race_name": "Dutch Grand Prix",
+      "circuit_ref": "zandvoort",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2021-09-03",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2021-09-03",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2021-09-04",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2021-09-04",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2021-09-05",
+          "start": "2021-09-05T13:00:00Z"
+        }
+      ]
+    },
+    {
+      "round": 14,
+      "race_name": "Italian Grand Prix",
+      "circuit_ref": "monza",
+      "sprint": true,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2021-09-10",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2021-09-10",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2021-09-11",
+          "start": null
+        },
+        {
+          "name": "sprint",
+          "date": "2021-09-11",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2021-09-12",
+          "start": "2021-09-12T13:00:00Z"
+        }
+      ]
+    },
+    {
+      "round": 15,
+      "race_name": "Russian Grand Prix",
+      "circuit_ref": "sochi",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2021-09-24",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2021-09-24",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2021-09-25",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2021-09-25",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2021-09-26",
+          "start": "2021-09-26T12:00:00Z"
+        }
+      ]
+    },
+    {
+      "round": 16,
+      "race_name": "Turkish Grand Prix",
+      "circuit_ref": "istanbul",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2021-10-08",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2021-10-08",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2021-10-09",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2021-10-09",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2021-10-10",
+          "start": "2021-10-10T12:00:00Z"
+        }
+      ]
+    },
+    {
+      "round": 17,
+      "race_name": "United States Grand Prix",
+      "circuit_ref": "americas",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2021-10-22",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2021-10-22",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2021-10-23",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2021-10-23",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2021-10-24",
+          "start": "2021-10-24T19:00:00Z"
+        }
+      ]
+    },
+    {
+      "round": 18,
+      "race_name": "Mexico City Grand Prix",
+      "circuit_ref": "rodriguez",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2021-11-05",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2021-11-05",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2021-11-06",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2021-11-06",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2021-11-07",
+          "start": "2021-11-07T19:00:00Z"
+        }
+      ]
+    },
+    {
+      "round": 19,
+      "race_name": "S\u00e3o Paulo Grand Prix",
+      "circuit_ref": "interlagos",
+      "sprint": true,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2021-11-12",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2021-11-12",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2021-11-13",
+          "start": null
+        },
+        {
+          "name": "sprint",
+          "date": "2021-11-13",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2021-11-14",
+          "start": "2021-11-14T17:00:00Z"
+        }
+      ]
+    },
+    {
+      "round": 20,
+      "race_name": "Qatar Grand Prix",
+      "circuit_ref": "losail",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2021-11-19",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2021-11-19",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2021-11-20",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2021-11-20",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2021-11-21",
+          "start": "2021-11-21T14:00:00Z"
+        }
+      ]
+    },
+    {
+      "round": 21,
+      "race_name": "Saudi Arabian Grand Prix",
+      "circuit_ref": "jeddah",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2021-12-03",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2021-12-03",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2021-12-04",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2021-12-04",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2021-12-05",
+          "start": "2021-12-05T17:30:00Z"
+        }
+      ]
+    },
+    {
+      "round": 22,
+      "race_name": "Abu Dhabi Grand Prix",
+      "circuit_ref": "yas_marina",
+      "sprint": false,
+      "sessions": [
+        {
+          "name": "practice_1",
+          "date": "2021-12-10",
+          "start": null
+        },
+        {
+          "name": "practice_2",
+          "date": "2021-12-10",
+          "start": null
+        },
+        {
+          "name": "practice_3",
+          "date": "2021-12-11",
+          "start": null
+        },
+        {
+          "name": "qualifying",
+          "date": "2021-12-11",
+          "start": null
+        },
+        {
+          "name": "race",
+          "date": "2021-12-12",
+          "start": "2021-12-12T13:00:00Z"
+        }
+      ]
+    }
+  ]
+}

@@ -56,6 +56,22 @@ describe("a race whose stops aren't known", () => {
   });
 });
 
+describe("a lead that changed while the race was stopped", () => {
+  it("isn't called a pass: the laps don't show how it came", () => {
+    // Mugello 2020: Bottas led into the stoppage on laps 8 to 10, Hamilton out of it
+    const mugello = raceLaps(file(9, 2020));
+    expect(storyOf(mugello).line).toBe("In front for good from lap 10, and 4.881 seconds clear at the flag.");
+    const answers = answersOf(mugello).map((a) => a.answer).join(" ");
+    expect(answers).toContain("Hamilton was in front for good from lap 10");
+    expect(answers).not.toContain("past Bottas");
+  });
+
+  it("still says who had stopped", () => {
+    // Monza 2020: Hamilton led out of the stoppage, then served his penalty in the pits
+    expect(storyOf(raceLaps(file(8, 2020))).line).toBe("In front for good from lap 28, when Hamilton stopped, and 0.415 seconds clear at the flag.");
+  });
+});
+
 describe("storyOf, rule by rule", () => {
   it("1: opens on the winner's climb from sixth or lower, before a close finish", () => {
     const r = race(20, [car("Ames", 1, 6, laps(20, { 1: 5 })), car("Bell", 2, 1, laps(20, { 10: 6 })), ...others(20, 3, [2, 3, 4, 5])]);
@@ -345,6 +361,8 @@ function checker(replay: Replay) {
   const home = (who: string) => f.by.get(who)!.laptimes.length > 0 && at_(who) >= Math.min(...[...f.by.values()].filter((d) => d.laptimes.length === n).map((d) => at_(d.last))) - 1e-3;
   const at_ = (who: string) => f.at(who, f.by.get(who)!.laptimes.length)!;
   const redLap = (lap: number) => replay.rc.some((e) => e.kind === "red" && lap >= e.lap! && lap <= e.lap! + 3);
+  /** A car took over ten minutes for this lap or the one before (Mugello 2020: Bottas, on lap 9): the race was stopped on it */
+  const halted = (lap: number) => replay.drivers.some((d) => d.laptimes.slice(Math.max(0, lap - 2), lap).some((t) => t > 600));
   /** A car laps down waited on a lap of its own, a few before the winner's */
   const stoodWith = (who: string, lap: number) => !replay.rc.length && f.by.get(who)!.laptimes[lap - 1] > 600 && [1, 2, 3, 4, 5].some((n) => f.winner.laptimes[lap - 1 + n] > 600);
   /** With no race control: the winner or the leader took over ten minutes on this lap, or on one beside it (Mugello 2020: Bottas led, a lap later than the rest) */
@@ -409,7 +427,8 @@ function checker(replay: Replay) {
     [`Up to ${P}`, ([p], who, lap) => f.place(who, lap) === +p && Array.from({ length: lap }, (_, i) => f.place(who, i)!).every((x) => x > +p)],
     [`Into the top ten`, (_, who, lap) => f.place(who, lap)! <= 10 && Array.from({ length: lap }, (_, i) => f.place(who, i)!).every((x) => x > 10)],
     // the story and the answers
-    [`(?:Past|${N} went past) ${N} on lap (\\d+)(?: of ${n})?(?:, (?:and|then) ${S} clear at the flag)?`, ([a, b, l, g]) => (!a || a === W) && forGood(W, +l) && f.leader(+l - 1) === b && !lost(b, +l, "was out") && !lost(b, +l, "stopped") && (!g || near(g, f.gap(W, f.second.last, n)))],
+    [`(?:In front|${N} was in front) for good from lap (\\d+)(?:, (?:and|then) ${S} clear at the flag)?`, ([a, l, g]) => (!a || a === W) && forGood(W, +l) && halted(+l) && (!g || near(g, f.gap(W, f.second.last, n)))],
+    [`(?:Past|${N} went past) ${N} on lap (\\d+)(?: of ${n})?(?:, (?:and|then) ${S} clear at the flag)?`, ([a, b, l, g]) => (!a || a === W) && !halted(+l) && forGood(W, +l) && f.leader(+l - 1) === b && !lost(b, +l, "was out") && !lost(b, +l, "stopped") && (!g || near(g, f.gap(W, f.second.last, n)))],
     [`(?:In|${N} was in) front for good from lap (\\d+)(?: of ${n})?, when ${N} (stopped|was out|went through the pit lane)(?:, (?:and|then) ${S} clear at the flag)?`, ([a, l, b, how, g]) => (!a || a === W) && forGood(W, +l) && f.leader(+l - 1) === b && lost(b, +l, how) && (!g || near(g, f.gap(W, f.second.last, n)))],
     [`Past ${N} on lap (\\d+), with ${N} close behind to the flag`, ([a, l, b]) => forGood(W, +l) && f.leader(+l - 1) === a && f.second.last === b && Array.from({ length: n - +l + 1 }, (_, i) => f.gap(W, b, +l + i)).every((g) => g >= 0 && g < 5)],
     [`All ${n} laps from (?:pole|${P}), with ${N} ${S} back at the flag`, ([p, b, g]) => f.winner.grid === +(p ?? 1) && f.second.last === b && near(g, f.gap(W, b, n)) && Array.from({ length: n }, (_, i) => f.leader(i + 1)).every((x) => x === W)],
