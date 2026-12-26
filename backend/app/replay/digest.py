@@ -7,6 +7,7 @@ stored one. A race with no file has no lap facts, which is never an error.
 
 from __future__ import annotations
 
+import json
 import logging
 import statistics
 from collections.abc import Callable
@@ -537,6 +538,20 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
             for d in sorted(drivers, key=lambda d: d["pos"])
         ],
     )
+
+
+@lru_cache(maxsize=16)
+def race_names(season: int, data_dir: Path = DATA_DIR) -> dict[int, str]:
+    """The names of a season's races that have lap facts, by round. A file that can't
+    be read is left out, and logged."""
+    names = {}
+    for file in sorted((data_dir / str(season)).glob("*.json")):
+        try:
+            race = json.loads(file.read_text())
+            names[int(race["round"])] = str(race["race"])
+        except (OSError, ValueError, KeyError, TypeError):
+            logger.exception("Couldn't read a race's name in %s", file)
+    return names
 
 
 @lru_cache(maxsize=64)

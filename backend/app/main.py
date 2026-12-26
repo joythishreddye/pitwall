@@ -36,8 +36,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     supabase = get_supabase()
     app.state.supabase = supabase
     app.state.redis = get_redis()
-    app.state.llm = create_llm()
-    app.state.intent_llm = create_llm(settings.llm_intent_model)
+    app.state.llm = create_llm(backup_model=settings.llm_backup_model)
+    app.state.intent_llm = create_llm(
+        settings.llm_intent_model, backup_model=settings.llm_backup_intent_model
+    )
     app.state.budget = ApiBudget(supabase, settings.hf_monthly_call_limit)
     app.state.answer_budget = DailyBudget(
         supabase, settings.chat_daily_answer_limit, "groq-chat"

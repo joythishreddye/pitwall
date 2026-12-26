@@ -206,6 +206,25 @@ def calendar_note(
     return "\n".join(lines)
 
 
+# "last year's", and typed without its apostrophe, "last years". "The last year Ferrari
+# won" is another year
+_LAST_YEAR = re.compile(r"(?<!\bthe )\blast\s+years?\b", re.IGNORECASE)
+
+
+def last_year_note(question: str, today: date) -> str | None:
+    """Which year "last year" is, for a question that says it; None for any other.
+
+    The prompt has today's date, and the model still answered "Who won last year's
+    championship?" from the standings beside it, this year's. The line says what the
+    calendar says and nothing of what the reader means.
+    """
+    if not _LAST_YEAR.search(question):
+        return None
+    return (
+        f'Today is {_day(today)}, so "last year" is {today.year - 1}, not {today.year}.'
+    )
+
+
 @cache
 def _season(season: int, data_dir: Path) -> tuple[RoundSchedule, ...]:
     """One season's rounds. The files ship with the code, so each is read once

@@ -18,6 +18,7 @@ def _provider(model: str = "openai/gpt-oss-120b") -> GroqProvider:
     provider = GroqProvider(model=model, reasoning_effort="low", api_key="gsk_test")
     provider.client = MagicMock()
     provider.client.chat.completions.create = AsyncMock()
+    provider.client.with_options.return_value = provider.client
     provider.client.models.retrieve = AsyncMock()
     return provider
 
@@ -184,6 +185,23 @@ async def test_stream_errors_become_llm_error() -> None:
     with pytest.raises(LLMError):
         async for _ in provider.stream_chat([Message("user", "hi")]):
             pass
+
+
+async def test_health_check_is_retried_even_when_answers_arent() -> None:
+    tries = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        tries.append(request)
+        return httpx.Response(500 if len(tries) == 1 else 200, json={"id": "m"})
+
+    provider = GroqProvider("m", api_key="gsk_test", max_retries=0)
+    provider.client = groq.AsyncGroq(
+        api_key="gsk_test",
+        max_retries=0,
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(answer)),
+    )
+    await provider.health_check()
+    assert len(tries) == 2
 
 
 async def test_health_check_reports_retired_model() -> None:

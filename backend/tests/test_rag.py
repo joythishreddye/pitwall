@@ -232,6 +232,15 @@ class TestPromptBuilder:
         assert sys_content.index("[Race Calendar]") > sys_content.index("Verstappen")
         assert sys_content.index("[Race Calendar]") < sys_content.index("</context>")
 
+    def test_which_year_last_year_is_comes_after_the_context(self) -> None:
+        messages = build_rag_prompt(
+            query="Who won last year's championship?",
+            chunks=[],
+            standings_context="Drivers' standings, Season 2026",
+            year_note='"last year" is 2025',
+        )
+        assert messages[0].content.endswith('</context>\n\n"last year" is 2025')
+
     def test_history_included(self) -> None:
         history = [
             Message(role="user", content="Hi"),
@@ -1370,6 +1379,27 @@ class TestRetrieverResilience:
         sources = [c.source for c in chunks]
         assert len(sources) == 5
         assert "races/2026-r03-suzuka.md" in sources
+
+    @pytest.mark.asyncio()
+    @pytest.mark.parametrize("embeddings", [True, False])
+    async def test_it_says_which_one_race_a_question_was_about(
+        self, retriever: Retriever, embeddings: bool
+    ) -> None:
+        kb = self._suzuka(retriever, {"circuit_ref": "suzuka"})
+        for row in kb.rows:
+            if row["metadata"].get("season") == 2026:
+                row["metadata"]["round"] = 3
+        if not embeddings:
+            retriever.embedder.embed_query.side_effect = EmbeddingUnavailable("down")
+
+        await retriever.retrieve("How did Antonelli win the 2026 Suzuka GP?")
+        race = retriever.last_race
+        assert race is not None
+        assert (race.season, race.here, race.latest) == (2026, (3,), False)
+
+        # The race before mustn't stay for a question about none
+        await retriever.retrieve("How often does pole win the Suzuka GP?")
+        assert retriever.last_race is None
 
     @pytest.mark.asyncio()
     async def test_a_classifier_season_gets_no_profile_slot(

@@ -1,10 +1,34 @@
-from typing import Annotated, Literal
+import re
+from typing import Annotated, Literal, Self
 
-from pydantic import Field, StringConstraints
+import httpx
+from pydantic import BeforeValidator, Field, StringConstraints, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # A model id from env: trimmed, and never blank.
 ModelId = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+def _trimmed_or_none(value: object) -> object:
+    return (value.strip() or None) if isinstance(value, str) else value
+
+
+# An optional value from env: trimmed, and unset when it's left blank
+OrUnset = Annotated[str | None, BeforeValidator(_trimmed_or_none)]
+
+
+# What a header or an address can hold: a pasted space or "…" fails only when it's sent
+_SENDABLE = re.compile(r"[!-~]+")
+
+
+def _is_https(address: str) -> bool:
+    if not _SENDABLE.fullmatch(address):
+        return False
+    try:
+        url = httpx.URL(address)
+    except httpx.InvalidURL:
+        return False
+    return url.scheme == "https" and bool(url.host)
 
 
 class Settings(BaseSettings):
@@ -43,6 +67,17 @@ class Settings(BaseSettings):
     # as long as the call takes (the eval, which waits out limits on purpose).
     intent_timeout_seconds: float = Field(default=8.0, ge=0)
     groq_api_key: str | None = None
+    # A second service for when Groq's minute or day is used up, or it's down: any
+    # that speaks OpenAI's chat completions. Unset, a failure ends in "try again" as
+    # before. Cloudflare Workers AI's free plan: base URL
+    # https://api.cloudflare.com/client/v4/accounts/<account id>/ai/v1, models
+    # @cf/openai/gpt-oss-120b and @cf/openai/gpt-oss-20b, a token with Workers AI
+    # Read and Edit. Its 10,000 free neurons a day are about 40 answers, so with it
+    # set the chat's two overall limits below double unless they're set by hand.
+    llm_backup_base_url: OrUnset = None
+    llm_backup_api_key: OrUnset = None
+    llm_backup_model: OrUnset = None
+    llm_backup_intent_model: OrUnset = None
     anthropic_api_key: str | None = None
 
     # Embeddings (HuggingFace Inference Providers, query time)
@@ -92,6 +127,29 @@ class Settings(BaseSettings):
         "https://pitwall.vercel.app",
         "https://pitwall-teal.vercel.app",
     ]
+
+    @model_validator(mode="after")
+    def _whole_backup(self) -> Self:
+        """A backup is set whole or not at all: a half-set one would fail only on
+        the day it's needed."""
+        parts = {
+            "LLM_BACKUP_BASE_URL": self.llm_backup_base_url,
+            "LLM_BACKUP_API_KEY": self.llm_backup_api_key,
+            "LLM_BACKUP_MODEL": self.llm_backup_model,
+            "LLM_BACKUP_INTENT_MODEL": self.llm_backup_intent_model,
+        }
+        missing = [name for name, value in parts.items() if not value]
+        if missing and len(missing) < len(parts):
+            raise ValueError(f"the backup model also needs {', '.join(missing)}")
+        if self.llm_backup_base_url:
+            if not _is_https(self.llm_backup_base_url):
+                raise ValueError("LLM_BACKUP_BASE_URL must be an https:// address")
+            if not _SENDABLE.fullmatch(self.llm_backup_api_key or ""):
+                raise ValueError("LLM_BACKUP_API_KEY has a space or an odd character")
+            for limit in ("chat_rate_limit_global", "chat_daily_answer_limit"):
+                if limit not in self.model_fields_set:
+                    setattr(self, limit, 2 * getattr(self, limit))
+        return self
 
 
 settings = Settings()

@@ -17,6 +17,7 @@ from app.config import settings
 from app.llm.base import LLMError, LLMProvider, Message
 from app.rag.budget import ApiBudget
 from app.rag.entities import EntityLinker
+from app.rag.how_it_went import AskedRace, asked_race
 from app.rag.prompt import INTENT_CLASSIFICATION_PROMPT
 from app.rag.query_embedder import EmbeddingUnavailable
 from app.rag.race_calendar import season_rounds
@@ -134,6 +135,8 @@ class Retriever:
         # How the last retrieve() found its context: "vector+rerank", "vector",
         # "fulltext" or "none". Sent to clients and recorded by evals.
         self.last_mode = "none"
+        # What the last question's search knew of the race it was about, if about one
+        self.last_race: AskedRace | None = None
         self.reranked = False
 
     async def classify_intent(self, query: str) -> dict:
@@ -418,6 +421,7 @@ class Retriever:
         standings question, with embeddings or without.
         """
         self.last_mode = "none"
+        self.last_race = None
         self.reranked = False
 
         # Stage 1: Intent classification
@@ -476,6 +480,12 @@ class Retriever:
             if pages:
                 chunks = self._ensure_entity_coverage(chunks, pages, top_k=5)
             self.last_mode = "fulltext" if chunks else "none"
+            self.last_race = asked_race(
+                chunks,
+                metadata_filter,
+                latest=latest_race,
+                driver=bool(entities.get("drivers")),
+            )
             return chunks
 
         candidates: list[RetrievedChunk] = []
@@ -569,6 +579,12 @@ class Retriever:
         if entity_hits:
             reranked = self._ensure_entity_coverage(reranked, entity_hits, top_k=5)
 
+        self.last_race = asked_race(
+            reranked,
+            metadata_filter,
+            latest=latest_race,
+            driver=bool(entities.get("drivers")),
+        )
         if reranked:
             self.last_mode = "vector+rerank" if self.reranked else "vector"
         return reranked
