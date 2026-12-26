@@ -231,6 +231,14 @@ def test_the_table_stops_before_a_race_whose_results_went_missing(
     ]
 
 
+def test_the_table_stops_before_a_race_whose_winner_went_missing() -> None:
+    """The rest of its results are there, and it would be told as nobody's win."""
+    results = [r for r in RESULTS if r["race_id"] != 12 or r["position_text"] != "1"]
+    assert len(results) == len(RESULTS) - 1
+
+    assert get_season_table(2026, _db(TABLES, results)).rounds == [1]
+
+
 @pytest.mark.parametrize("after_its_sprint", [False, True])
 def test_a_race_that_was_never_run_has_no_round(after_its_sprint: bool) -> None:
     """Its sprint may have been, and then the round has standings of its own."""

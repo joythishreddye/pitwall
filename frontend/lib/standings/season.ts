@@ -105,7 +105,8 @@ function gainOf(after: (number | null)[], k: number): number {
 
 /**
  * Whether he had a part in the weekend, by how its Grand Prix ended for him. One who was entered and didn't start had none,
- * unless it had a sprint: he may have raced that.
+ * unless it had a sprint: everyone since 2018 who sat out a sprint weekend's Grand Prix had raced its sprint
+ * (season.test.ts has them all).
  */
 export const tookPart = (ended: string | null, sprint: boolean) => ended !== null && (ended !== "W" || sprint);
 

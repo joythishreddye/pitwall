@@ -84,6 +84,8 @@ test("a season opens on how it was won, its champion on the car", async ({ page 
   }
   await expect(car(page).locator("text")).toHaveText("ANT");
   await expect(car(page).locator("g[data-slot]")).toHaveCount(25);
+  // Nothing waits to be drawn with reduced motion, the light on his line included
+  await expect(car(page).locator("[data-glint]")).toBeVisible();
   await expect(scale(page)).toHaveAttribute("aria-valuetext", /^Race 23 of 23, Abu Dhabi Grand Prix, Dec 6\. Andrea Kimi Antonelli took \d+ points that weekend\.$/);
   // His name goes to his own page
   await corner(page).getByRole("link", { name: "Andrea Kimi Antonelli" }).click();

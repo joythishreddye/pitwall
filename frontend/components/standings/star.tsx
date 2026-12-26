@@ -265,8 +265,9 @@ const AirLine = memo(function AirLine({ slot, line, layout, shown, writing, onWr
         strokeWidth={shown ? s.shown : s.core}
         className={cn("pointer-events-none", drawing.className)}
       />
-      {shown && !writing ? (
-        <path data-glint="" d={d} stroke="#FFFFFF" strokeWidth={s.glint} strokeDasharray="3 43" opacity="0.75" className="pointer-events-none" />
+      {/* Once the line is drawn, which it is from the start with reduced motion */}
+      {shown ? (
+        <path data-glint="" d={d} stroke="#FFFFFF" strokeWidth={s.glint} strokeDasharray="3 43" opacity="0.75" className={cn("pointer-events-none", writing && "motion-safe:invisible")} />
       ) : null}
       <path d={d} stroke="transparent" strokeWidth={s.tap} className="[pointer-events:stroke]" />
       <circle

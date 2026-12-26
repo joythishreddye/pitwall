@@ -52,6 +52,27 @@ describe("seasonOf", () => {
     for (const s of tables[tables.length - 1].order) expect(s.wins).toBe(s.driver.wins);
   });
 
+  it("counts a sprint weekend for whoever didn't start its Grand Prix: each of them raced the sprint", () => {
+    // His place in that sprint, from Jolpica's sprint results. A new one is looked up there before it's added here
+    const sprints: Record<string, string> = {
+      "2021 14 tsunoda": "16",
+      "2023 17 sainz": "6",
+      "2023 20 leclerc": "5",
+      "2024 21 albon": "10",
+      "2024 21 stroll": "19",
+      "2026 2 albon": "16",
+      "2026 2 bortoleto": "13",
+      "2026 2 norris": "4",
+      "2026 2 piastri": "6",
+      "2026 5 arvid_lindblad": "8",
+    };
+    const found = YEARS.flatMap((year) => {
+      const { drivers, rounds, sprints } = year === 2026 ? SeasonTableSchema.parse(read("standings-2026-table-final")) : tableOf(String(year));
+      return drivers.flatMap((d) => rounds.filter((round, k) => d.results[k] === "W" && sprints.includes(round)).map((round) => `${year} ${round} ${d.ref}`));
+    });
+    expect(found.sort()).toEqual(Object.keys(sprints));
+  });
+
   it("tells a race he had no part in from one that gave him nothing", () => {
     const season = whole(2026);
     const weekends = (last: string) => season.drivers.find((d) => d.last === last)?.weekends.map((w) => w.points) ?? [];
