@@ -1264,6 +1264,29 @@ class TestRetrieverResilience:
         ]
 
     @pytest.mark.asyncio()
+    async def test_a_guessed_season_keeps_the_circuits_page_of_every_running(
+        self, retriever: Retriever
+    ) -> None:
+        # "Suzuka GP" is read as the latest one, but the question may be about them all
+        records = _row(
+            "records/suzuka.md", 0.4, category="circuit_records", circuit_ref="suzuka"
+        )
+        kb = self._suzuka(retriever, {"circuit_ref": "suzuka"})
+        kb.rows.append(records)
+
+        chunks = await retriever.retrieve("Is pole a must at the Suzuka GP?")
+
+        assert kb.filters[0] == {"circuit_ref": "suzuka", "season": 2026}
+        sources = [c.source for c in chunks]
+        assert sources[:3] == ["races/2026-r03-suzuka.md"] * 3
+        assert set(sources[3:]) == {"records/suzuka.md", "circuits/suzuka.md"}
+
+        # A year the question states is no guess
+        kb.filters.clear()
+        chunks = await retriever.retrieve("Who won the 2026 Suzuka GP?")
+        assert "records/suzuka.md" not in [c.source for c in chunks]
+
+    @pytest.mark.asyncio()
     async def test_a_classifier_season_gets_no_profile_slot(
         self, retriever: Retriever
     ) -> None:

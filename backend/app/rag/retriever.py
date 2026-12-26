@@ -58,6 +58,8 @@ class RaceRef(BaseModel):
 _RACE_KEY = "race"
 # The coverage key for a circuit's own profile, which carries no season
 _PROFILE_KEY = "circuit_profile"
+# The coverage key for a circuit's page of every running (knowledge/records/)
+_RECORDS_KEY = "circuit_records"
 # The coverage key for a season's own page (knowledge/seasons/)
 _SEASON_KEY = "season_page"
 
@@ -419,6 +421,7 @@ class Retriever:
         # Set only by the linker, never read from the model's own JSON
         linked = intent_result if self.linker is not None else {}
         profile = linked.get("circuit_profile")
+        records = linked.get("circuit_records")
         season_page = linked.get("season_page")
         latest_race = linked.get("latest_race") is True
 
@@ -508,6 +511,13 @@ class Retriever:
                 query, {"circuit_ref": profile, "category": "circuits"}, top_k=5
             )
             entity_hits = {(_PROFILE_KEY, profile): profile_hits, **entity_hits}
+        if isinstance(records, str) and records:
+            # The filter's season is a guess: the circuit's page of every running
+            # answers the question if it was about more than that one race
+            records_hits = await self._safe_search(
+                query, {"circuit_ref": records, "category": "circuit_records"}, top_k=5
+            )
+            entity_hits = {(_RECORDS_KEY, records): records_hits, **entity_hits}
         if isinstance(season_page, int) and not isinstance(season_page, bool):
             # A title or standings question: the season's own page tells how
             # its titles were won and who led when, which no other page holds
@@ -589,6 +599,11 @@ class Retriever:
         meta = chunk.metadata
         if key == _PROFILE_KEY:
             return meta.get("category") == "circuits" and meta.get("circuit_ref") == ref
+        if key == _RECORDS_KEY:
+            return (
+                meta.get("category") == "circuit_records"
+                and meta.get("circuit_ref") == ref
+            )
         if key == _SEASON_KEY:
             return meta.get("category") == "season" and str(meta.get("season")) == ref
         if key == _RACE_KEY:
