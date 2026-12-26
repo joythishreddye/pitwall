@@ -837,7 +837,8 @@ export class Scales {
     else this.brushedAt = null;
     if (spot.on === "dial") {
       this.enterTime(spot.time);
-      this.touched = null;
+      // From the keys, if they had it
+      this.touched = this.byKeys = null;
       this.cursor("ns-resize");
     } else {
       if ((this.running || this.pinned) && this.byKeys === null) this.leaveTime();

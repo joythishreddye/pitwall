@@ -326,6 +326,14 @@ test("a mouse on the dial runs the season, and leaving it brings the end back", 
   await page.mouse.move(2, 2);
   await expect(words(page)).not.toContainText("Charles Leclerc");
   await expect(headline(page)).toHaveText("Antonelli beat Verstappen by 101.");
+  // The keys go on from where the mouse has it
+  await dial(page).focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(dial(page)).toHaveAttribute("aria-valuenow", "22");
+  await page.mouse.move(britain.x, britain.y);
+  await expect(dial(page)).toHaveAttribute("aria-valuenow", "9");
+  await page.keyboard.press("ArrowDown");
+  await expect(dial(page)).toHaveAttribute("aria-valuenow", "10");
 });
 
 test("the keys run the season on the dial", async ({ page }) => {
