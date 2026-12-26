@@ -4,11 +4,15 @@ import { memo, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useS
 import { useRoom } from "@/lib/hooks/use-room";
 import { airOf, layoutOf, type Air, type Layout, type Line } from "@/lib/standings/air";
 import { Rewind } from "@/lib/standings/rewind";
-import type { Season, Standing } from "@/lib/standings/season";
+import { ordinal } from "@/lib/race/story";
+import { count, type Season, type Standing } from "@/lib/standings/season";
 import { cn } from "@/lib/utils";
 import { SideCar } from "./drawings";
 import { Names } from "./names";
 import { Scale } from "./scale";
+
+/** What's on a driver: a mouse, or the keys, on his name beside the car or on the link to his page */
+export type By = "pointer" | "keys";
 
 /** What the page is showing of a season, and what a hand can do to it. */
 export interface Hand {
@@ -16,10 +20,12 @@ export interface Hand {
   /** The race it's on, counted from 0 */
   race: number;
   shown: Standing;
+  /** Whoever the keys are on, whose name has the focus when it's one of the names */
+  keys: string | null;
   /** The driver he picked, whose name stays marked */
   chosen: string | null;
   /** Somebody else for as long as the hand is on them; null when it leaves */
-  look: (ref: string | null, by: "pointer" | "keys") => void;
+  look: (ref: string | null, by: By) => void;
   choose: (ref: string) => void;
   toRace: (race: number) => void;
   /** Escape: nobody picked */
@@ -44,8 +50,9 @@ export function Star({ hand }: { hand: Hand | null }) {
   const layout = room ? layoutOf(room.window) : "wide";
   // The lines draw in once a season, until they're done or a hand comes
   const [drawn, setDrawn] = useState<number | null>(null);
-  // The last to move the season was the button before it or after it, which has nothing of its own to say where it went
-  const [stepped, setStepped] = useState(false);
+  // What the last move left unsaid to a reader: the race a button beside the scale went to, or how he stood once the keys on
+  // his name moved the season. The scale and a name each say their own.
+  const [told, setTold] = useState<{ year: number; by: "button" | "name" } | null>(null);
 
   const onRace = useEffectEvent((race: number) => hand?.toRace(race));
   const onTap = useEffectEvent((slot: number) => {
@@ -55,7 +62,7 @@ export function Star({ hand }: { hand: Hand | null }) {
   const onLetGo = useEffectEvent(() => hand?.look(null, "pointer"));
   const onTouch = useEffectEvent(() => {
     setDrawn(season?.year ?? null);
-    setStepped(false);
+    setTold(null);
   });
   useLayoutEffect(() => {
     if (!stage.current) return;
@@ -89,21 +96,18 @@ export function Star({ hand }: { hand: Hand | null }) {
     if (!seat && !e.target.closest("[role=slider]")) return;
     const { tables } = hand.season;
     const ref = seat?.dataset.driver ?? hand.shown.driver.ref;
-    const focus = (race: number, whom: string) => {
-      const slot = tables[race].order.findIndex((s) => s.driver.ref === whom);
-      stage.current?.querySelector<HTMLElement>(`a[data-slot="${slot}"]`)?.focus({ preventScroll: true });
-      hand.look(whom, "keys");
-    };
     const toRace = (to: number) => {
-      const race = Math.min(tables.length - 1, Math.max(0, to));
-      rewind.current?.go(race);
-      // The names change places, and the focus stays with his
-      if (seat) focus(race, ref);
+      rewind.current?.go(Math.min(tables.length - 1, Math.max(0, to)));
+      if (!seat) return;
+      // The names change places, and the focus goes with his (names.tsx)
+      hand.look(ref, "keys");
+      setTold({ year: hand.season.year, by: "name" });
     };
     const toDriver = (by: number) => {
       const { order } = tables[hand.race];
-      const to = order.findIndex((s) => s.driver.ref === ref) + by;
-      focus(hand.race, order[Math.min(order.length - 1, Math.max(0, to))].driver.ref);
+      const to = Math.min(order.length - 1, Math.max(0, order.findIndex((s) => s.driver.ref === ref) + by));
+      stage.current?.querySelector<HTMLElement>(`a[data-slot="${to}"]`)?.focus({ preventScroll: true });
+      hand.look(order[to].driver.ref, "keys");
     };
     const does: Record<string, () => void> = {
       ArrowLeft: () => toRace(hand.race - 1),
@@ -122,7 +126,7 @@ export function Star({ hand }: { hand: Hand | null }) {
     if (!act) return;
     e.preventDefault();
     setDrawn(hand.season.year);
-    setStepped(false);
+    setTold(null);
     act();
   };
 
@@ -169,11 +173,11 @@ export function Star({ hand }: { hand: Hand | null }) {
         step={(by) => {
           if (!hand) return;
           rewind.current?.go(hand.race + by);
-          setStepped(true);
+          setTold({ year: hand.season.year, by: "button" });
         }}
       />
       <p role="status" className="sr-only">
-        {stepped && hand ? `${hand.season.races[hand.race].name}. ${hand.season.tables[hand.race].headline.join(" ")}` : ""}
+        {hand && told?.year === hand.season.year ? (told.by === "button" ? raceTold(hand) : driverTold(hand)) : ""}
       </p>
       <p id="star-keys" className="sr-only">
         Left and right arrows go to the race before or after, up and down to the driver before or after. Enter keeps a driver, Escape lets go.
@@ -182,6 +186,10 @@ export function Star({ hand }: { hand: Hand | null }) {
     </div>
   );
 }
+
+const raceTold = ({ season, race }: Hand) => `${season.races[race].name}. ${season.tables[race].headline.join(" ")}`;
+const driverTold = ({ season, race, shown: { driver, place, points } }: Hand) =>
+  `After ${season.races[race].where}, ${driver.last}: ${place === null ? "yet to race" : `${ordinal(place)}, ${count(points, "point")}`}.`;
 
 function overLine(e: React.PointerEvent, hand: Hand | null) {
   if (!hand || e.pointerType === "touch" || e.buttons || !(e.target instanceof Element)) return;

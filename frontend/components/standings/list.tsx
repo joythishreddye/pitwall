@@ -28,7 +28,15 @@ const CELL =
 export const FullStandings = memo(function FullStandings({ season, chosen }: { season: Season; chosen: string | null }) {
   // Where the two lists don't fit side by side with every weekend (1340 to 1700px), one shows at a time
   const [kind, setKind] = useState<Kind>("drivers");
-  const [over, setOver] = useState<number | null>(null);
+  // The weekend a mouse is on, and the one the keys are on: a mouse that goes by leaves them theirs
+  const [pointed, setPointed] = useState<number | null>(null);
+  const [keyed, setKeyed] = useState<number | null>(null);
+  const over = pointed ?? keyed;
+  const onKeys = (race: number | null) => {
+    setKeyed(race);
+    // The last to move has its say
+    if (race !== null) setPointed(null);
+  };
   const { drivers, teams, races } = season;
   return (
     <section id="list" aria-labelledby="list-title" className="mx-(--edge) scroll-mt-3 border-t border-map-line pt-[38px] pb-[46px] max-[760px]:pt-[26px] max-[760px]:pb-7">
@@ -51,9 +59,9 @@ export const FullStandings = memo(function FullStandings({ season, chosen }: { s
       <div
         onPointerOver={(e) => {
           const cell = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-weekend]") : null;
-          setOver(cell ? Number(cell.dataset.weekend) : null);
+          setPointed(cell ? Number(cell.dataset.weekend) : null);
         }}
-        onPointerLeave={() => setOver(null)}
+        onPointerLeave={() => setPointed(null)}
         className="grid grid-cols-[minmax(0,1.54fr)_minmax(0,1fr)] items-start gap-[clamp(38px,5vw,100px)] min-[1340px]:grid-cols-[minmax(0,1fr)] min-[1340px]:gap-0 min-[1700px]:grid-cols-[minmax(0,1fr)_384px] min-[1700px]:gap-[62px] max-[1001px]:grid-cols-1 max-[1001px]:gap-[45px]"
       >
         <div role="group" aria-label="Which standings" className="hidden items-end gap-[30px] border-b-2 border-map-ink min-[1340px]:max-[1700px]:flex">
@@ -85,7 +93,7 @@ export const FullStandings = memo(function FullStandings({ season, chosen }: { s
                 <th scope="col" className={cn(HEAD, "text-left min-[1340px]:w-[46px]")}>Place</th>
                 <th scope="col" className={cn(HEAD, "text-left min-[1340px]:w-[clamp(296px,17.6vw,340px)] min-[1700px]:w-[264px]")}>Driver</th>
                 <th scope="col" className={cn(HEAD, "text-left min-[1340px]:hidden max-[760px]:hidden")}>Team</th>
-                <WeekendHeads races={races} over={over} onOver={setOver} className={WEEKEND} />
+                <WeekendHeads races={races} over={over} onKeys={onKeys} className={WEEKEND} />
                 <th scope="col" className={cn(HEAD, "min-[1340px]:w-[58px] min-[1700px]:w-[50px]")}>Wins</th>
                 <th scope="col" className={cn(HEAD, "min-[1340px]:w-[clamp(82px,5.4vw,104px)] min-[1700px]:w-[84px]")}>Points</th>
                 <th scope="col" className={cn(HEAD, "min-[1340px]:w-[clamp(76px,5vw,96px)] min-[1700px]:w-[74px]")}>Behind</th>
@@ -108,7 +116,7 @@ export const FullStandings = memo(function FullStandings({ season, chosen }: { s
               <tr>
                 <th scope="col" className={cn(HEAD, "text-left min-[1340px]:w-[46px] min-[1700px]:w-9")}>Place</th>
                 <th scope="col" className={cn(HEAD, "text-left min-[1340px]:w-[clamp(296px,17.6vw,340px)] min-[1700px]:w-auto")}>Team</th>
-                <WeekendHeads races={races} over={over} onOver={setOver} className={TEAMS_WEEKEND} />
+                <WeekendHeads races={races} over={over} onKeys={onKeys} className={TEAMS_WEEKEND} />
                 <th scope="col" className={cn(HEAD, "min-[1340px]:w-[58px]")}>Wins</th>
                 <th scope="col" className={cn(HEAD, "min-[1340px]:w-[clamp(82px,5.4vw,104px)] max-[1340px]:pr-0 max-[760px]:pr-0 min-[1700px]:pr-0")}>Points</th>
                 <th scope="col" className={cn(HEAD, "w-[clamp(76px,5vw,96px)]", TEAMS_WEEKEND)}>Behind</th>
@@ -169,7 +177,7 @@ function Columns({ races, over, cell }: { races: Race[]; over: number | null; ce
 }
 
 /** The weekends' numbers and circuits. One stop for the keyboard, whose arrows go from one to the next as a pointer would. */
-function WeekendHeads({ races, over, onOver, className }: { races: Race[]; over: number | null; onOver: (race: number | null) => void; className: string }) {
+function WeekendHeads({ races, over, onKeys, className }: { races: Race[]; over: number | null; onKeys: (race: number | null) => void; className: string }) {
   const [at, setAt] = useState(0);
   const stop = Math.min(at, races.length - 1);
   const onKeyDown = (e: React.KeyboardEvent<HTMLTableCellElement>) => {
@@ -184,11 +192,11 @@ function WeekendHeads({ races, over, onOver, className }: { races: Race[]; over:
       scope="col"
       data-weekend={k}
       tabIndex={k === stop ? 0 : -1}
-      onFocus={() => {
+      onFocus={(e) => {
         setAt(k);
-        onOver(k);
+        if (e.currentTarget.matches(":focus-visible")) onKeys(k);
       }}
-      onBlur={() => onOver(null)}
+      onBlur={() => onKeys(null)}
       onKeyDown={onKeyDown}
       aria-label={`Round ${race.round}, ${race.city}, ${race.day}. ${toldOf(race)}`}
       className={cn(className, "h-[66px] cursor-default pb-[9px] text-center align-bottom text-[13px] leading-none font-medium", k === over ? "text-map-ink" : "text-map-soft")}

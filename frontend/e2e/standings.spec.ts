@@ -185,6 +185,14 @@ test("a season left on an earlier race comes back on it, marker and words alike"
   expect(await marked(page)).toBe(MONACO + 1);
 });
 
+test("a season pressed twice is one step for the browser's back", async ({ page }) => {
+  await whole(page);
+  await page.getByRole("link", { name: "2021", exact: true }).dblclick();
+  await expect(headline(page)).toHaveText("Verstappen won by 8 points.");
+  await page.goBack();
+  await expect(headline(page)).toHaveText("Antonelli won by 101 points.");
+});
+
 test("a season is one click away, and the browser's back brings the last one", async ({ page }) => {
   await whole(page);
   const years = page.getByRole("navigation", { name: "Seasons" });
@@ -277,6 +285,67 @@ test("a driver under the mouse is on the car while it's there; a click keeps him
   await expect(name(page, "piastri")).not.toHaveAttribute("aria-current");
 });
 
+/** Puts the mouse on a driver's name, as one going by does. */
+async function over(page: Page, ref: string) {
+  const { x, y, width: wide, height } = await boxOf(name(page, ref));
+  await page.mouse.move(x + wide / 2, y + height / 2);
+}
+
+test("a mouse going by doesn't put another driver's page behind the name the keys are on", async ({ page }) => {
+  await whole(page);
+  const his = corner(page).getByRole("link", { name: /Lewis Hamilton/ });
+  await over(page, "hamilton");
+  await expect(his).toBeVisible();
+  await scale(page).focus();
+  while (!(await his.evaluate((el) => el === document.activeElement))) await page.keyboard.press("Tab");
+  await over(page, "russell");
+  await expect(his).toBeFocused();
+  await page.mouse.move(2, 2);
+  await expect(his).toBeFocused();
+  // Once the focus has left it, he's gone too, and the mouse has its say again
+  await page.keyboard.press("Shift+Tab");
+  await expect(corner(page)).toContainText("Andrea Kimi Antonelli");
+  await over(page, "russell");
+  await expect(corner(page)).toContainText("George Russell");
+});
+
+test("a mouse going by gives the keys their driver back when it has gone", async ({ page }) => {
+  await whole(page);
+  await name(page, "antonelli").focus();
+  await page.keyboard.press("ArrowDown");
+  const second = names(page).nth(1);
+  const his = (await second.getAttribute("data-driver")) ?? "";
+  await expect(corner(page)).toContainText(/^2nd/);
+  await over(page, "piastri");
+  await expect(corner(page)).toContainText("Oscar Piastri");
+  // The one stop for Tab stays with the keys
+  await expect(second).toBeFocused();
+  await expect(second).toHaveAttribute("tabindex", "0");
+  await page.mouse.move(2, 2);
+  await expect(corner(page)).toContainText(/^2nd/);
+  // The last to move has its say, wherever the mouse rests
+  await over(page, "piastri");
+  await page.keyboard.press("Home");
+  await expect(name(page, his)).toBeFocused();
+  await expect(corner(page).getByRole("link").first()).toHaveAttribute("href", `/drivers/${his}`);
+});
+
+test("Escape straight after Enter lets go of the driver", async ({ page }) => {
+  await whole(page);
+  await name(page, "antonelli").focus();
+  await page.keyboard.press("ArrowDown");
+  // Closer together than the address takes to reach the page
+  await names(page).nth(1).evaluate(async (el) => {
+    for (const key of ["Enter", "Escape"]) {
+      el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+  });
+  await expect(page).toHaveURL(/\/standings\?season=2026$/);
+  await expect(names(page).locator("[aria-current]")).toHaveCount(0);
+  await expect(corner(page)).toContainText("Andrea Kimi Antonelli");
+});
+
 test("a race a driver wasn't in isn't told as one he scored nothing in", async ({ page }) => {
   await whole(page, "/standings?driver=piastri");
   await scale(page).focus();
@@ -286,7 +355,7 @@ test("a race a driver wasn't in isn't told as one he scored nothing in", async (
   await expect(page.getByText(/ pts$/)).toHaveCount(0);
 });
 
-test("a line in the air belongs to a driver: a click on it keeps him", async ({ page }) => {
+test("a line in the air belongs to a driver: a click on it keeps him, in the season he was picked in", async ({ page }) => {
   await whole(page);
   // Where the third line is on its own, out in front of the car
   const at = await car(page).locator('g[data-slot="2"] path').last().evaluate((el) => {
@@ -301,6 +370,11 @@ test("a line in the air belongs to a driver: a click on it keeps him", async ({ 
   await page.mouse.up();
   const third = await names(page).nth(2).getAttribute("data-driver");
   await expect(page).toHaveURL(new RegExp(`driver=${third}$`));
+  // Another season asks for nobody, and so does this one when it's come back to by its year
+  await page.getByRole("link", { name: "2021", exact: true }).click();
+  await expect(headline(page)).toHaveText("Verstappen won by 8 points.");
+  await page.getByRole("link", { name: "2026", exact: true }).click();
+  await expect(corner(page)).toContainText("Andrea Kimi Antonelli");
 });
 
 test("the arrow keys go from race to race and driver to driver, and Enter keeps one", async ({ page }) => {
@@ -318,6 +392,12 @@ test("the arrow keys go from race to race and driver to driver, and Enter keeps 
   await page.keyboard.press("Home");
   await expect(name(page, second ?? "")).toBeFocused();
   await expect(page.getByRole("status").filter({ hasText: "After Melbourne" })).toBeAttached();
+  // The scale says its own race, so nothing else does
+  await scale(page).focus();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("status").filter({ hasText: "After" })).toHaveCount(0);
+  await page.keyboard.press("Home");
+  await name(page, second ?? "").focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`driver=${second}$`));
   // The browser's own keys are left alone
@@ -393,8 +473,8 @@ test("part-way through a season: who leads, the races to go, and none of them re
   await told(22, "Still to come.");
 });
 
-/** Goes to a hand that's just pressed the car at 2026's 21st race, with `answer` to bring the last two in. */
-async function pressed(page: Page) {
+/** Goes to 2026 after its 21st race, and gives back what brings the last two in. */
+async function waiting(page: Page) {
   await page.clock.install({ time: PART_WAY });
   await page.goto("/standings");
   await expect(headline(page)).toHaveText("Antonelli leads by 98 points.");
@@ -412,11 +492,31 @@ async function pressed(page: Page) {
   }
   await page.goBack();
   await expect(headline(page)).toHaveText("Antonelli leads by 98 points.");
+  return () => answer();
+}
+
+test("the focus goes with its driver when new results change his place", async ({ page }) => {
+  const answer = await waiting(page);
+  await scale(page).focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(name(page, "hamilton")).toBeFocused();
+  await expect(corner(page)).toContainText(/^3rd/);
+  answer();
+  await expect(scale(page)).toHaveAttribute("aria-valuemax", "23");
+  await expect(corner(page)).toContainText(/^5th/);
+  await expect(corner(page)).toContainText("Lewis Hamilton");
+  await expect(name(page, "hamilton")).toBeFocused();
+});
+
+/** Goes to a hand that's just pressed the car at 2026's 21st race, with `answer` to bring the last two in. */
+async function pressed(page: Page) {
+  const answer = await waiting(page);
   const { x, y, width: wide, height } = await boxOf(car(page));
   const [from, down] = [x + wide * 0.75, y + height * 0.5];
   await page.mouse.move(from, down);
   await page.mouse.down();
-  return { answer: () => answer(), to: (part: number, steps: number) => page.mouse.move(from - wide * part, down, { steps }) };
+  return { answer, to: (part: number, steps: number) => page.mouse.move(from - wide * part, down, { steps }) };
 }
 
 test("a hand on the car keeps it when new results come in", async ({ page }) => {
@@ -606,6 +706,11 @@ test("the full list says what each weekend gave where there's room, and whose ra
   for (let k = 0; k < MONACO; k++) await page.keyboard.press("ArrowRight");
   await expect(heads.nth(MONACO)).toBeFocused();
   await expect(heads.nth(MONACO)).toHaveAccessibleName("Round 6, Monte Carlo, Jun 7. Antonelli won.");
+  await expect(monaco).toBeVisible();
+  // A mouse that goes by has its say while it's there, and no longer
+  await weekend("drivers", 1, 0).hover();
+  await expect(monaco).toHaveCount(0);
+  await page.mouse.move(0, 0);
   await expect(monaco).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(monaco).toHaveCount(0);

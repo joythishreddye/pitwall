@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { getTeamHexColor } from "@/lib/constants/teams";
 import { formatPoints } from "@/lib/format";
 import { leftOf } from "@/lib/standings/air";
@@ -9,10 +10,20 @@ import type { Hand } from "./star";
 /** Everyone in the order of the table: half down each side of the car, or in rows under it where there's no room. */
 export function Names({ hand }: { hand: Hand }) {
   const { order } = hand.season.tables[hand.race];
+  const { keys } = hand;
   const half = leftOf(order.length);
+  const box = useRef<HTMLDivElement>(null);
+  // The names stay in their places and the drivers go through them, so the focus follows the one the keys are on
+  useLayoutEffect(() => {
+    const on = document.activeElement;
+    const slot = order.findIndex((s) => s.driver.ref === keys);
+    if (slot < 0 || !(on instanceof HTMLElement) || !box.current?.contains(on) || on.dataset.slot === String(slot)) return;
+    box.current.querySelector<HTMLElement>(`[data-slot="${slot}"]`)?.focus({ preventScroll: true });
+  }, [order, keys]);
   const names = order.map((standing, slot) => <Name key={slot} slot={slot} standing={standing} right={slot >= half} hand={hand} />);
   return (
     <div
+      ref={box}
       role="group"
       aria-label="Drivers in championship order"
       onPointerLeave={(e) => e.pointerType !== "touch" && hand.look(null, "pointer")}
@@ -37,12 +48,15 @@ function Name({ slot, standing, right, hand }: { slot: number; standing: Standin
       data-slot={slot}
       data-driver={driver.ref}
       draggable={false}
-      // The names are one stop for Tab, at the driver shown; the arrow keys go through them
-      tabIndex={shown ? 0 : -1}
+      // The names are one stop for Tab, at the one the keys are on or the driver shown; the arrow keys go through them
+      tabIndex={(hand.keys ? driver.ref === hand.keys : shown) ? 0 : -1}
       aria-current={hand.chosen === driver.ref ? "true" : undefined}
       aria-label={`${waiting ? "Yet to race" : ordinal(place)}, ${fullName(driver)}, ${count(points, "point")}, ${count(wins, "win")}`}
       onPointerEnter={(e) => e.pointerType !== "touch" && !e.buttons && hand.look(driver.ref, "pointer")}
-      onFocus={(e) => e.currentTarget.matches(":focus-visible") && hand.look(driver.ref, "keys")}
+      onFocus={(e) => {
+        if (e.currentTarget.matches(":focus-visible")) hand.look(driver.ref, "keys");
+        else if (hand.keys !== driver.ref) hand.look(null, "keys");
+      }}
       onClick={(e) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();

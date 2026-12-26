@@ -6,7 +6,7 @@ import { Down } from "@/components/races/arrows";
 import { JumpLink } from "@/components/ui/jump-link";
 import { CURRENT_SEASON } from "@/lib/constants/season";
 import { useSeasons } from "@/lib/hooks/use-races";
-import { FIRST_SEASON, standingsAddress } from "@/lib/standings/address";
+import { FIRST_SEASON, seasonIn, standingsAddress } from "@/lib/standings/address";
 import { cn } from "@/lib/utils";
 
 const SEASONS = Array.from({ length: CURRENT_SEASON - FIRST_SEASON + 1 }, (_, i) => FIRST_SEASON + i);
@@ -62,7 +62,8 @@ function Years({ years, season }: { years: number[]; season: number | null }) {
           scroll={false}
           onNavigate={(e) => {
             e.preventDefault();
-            if (year !== season) window.history.pushState(null, "", standingsAddress(year));
+            // The address is a moment ahead of the page: a second press in that moment isn't another step for Back
+            if (year !== seasonIn(new URLSearchParams(window.location.search).get("season"))) window.history.pushState(null, "", standingsAddress(year));
           }}
           aria-current={year === season ? "page" : undefined}
           className="group h-11 min-w-[clamp(49px,3.6vw,69px)] py-1 max-[1001px]:min-w-[46px] max-[760px]:min-w-0 max-[760px]:px-1 max-[760px]:py-[5px]"

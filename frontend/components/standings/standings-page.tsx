@@ -11,9 +11,8 @@ import { raceDay } from "@/lib/format";
 import { useRaceCalendar } from "@/lib/hooks/use-races";
 import { useSeasonTable } from "@/lib/hooks/use-season-table";
 import { shortDay } from "@/lib/races/season";
-import { ordinal } from "@/lib/race/story";
 import { FIRST_SEASON, seasonIn, standingsAddress } from "@/lib/standings/address";
-import { count, hasStarted, seasonOf } from "@/lib/standings/season";
+import { hasStarted, seasonOf } from "@/lib/standings/season";
 import type { RaceCalendarItem } from "@/lib/schemas/races";
 import { Fold } from "./fold";
 import { FullStandings } from "./list";
@@ -40,11 +39,11 @@ export function StandingsWaiting() {
 /** Under 1001px the driver shown and the names come below the car: their room is kept, so it stays put when they arrive. */
 const Kept = () => <div aria-hidden="true" className="hidden max-[1001px]:order-5 max-[1001px]:block max-[1001px]:h-[291px] max-[760px]:h-[335px]" />;
 
-/** Whoever the hand is on for now, in its season. */
-interface Over {
+/** Whoever a mouse and the keys are on for now, each on its own, in the season they're in. */
+interface On {
   year: number;
-  ref: string;
-  by: "pointer" | "keys";
+  pointer: string | null;
+  keys: string | null;
 }
 
 /** One season, then the next in the same place: the links stay, so a keyboard keeps its focus on the one it pressed. */
@@ -57,40 +56,54 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
 
   // The race each season was left on: one gone back to comes back on it
   const [left, setLeft] = useState<Readonly<Record<number, number>>>({});
-  const [on, setOver] = useState<Over | null>(null);
-  // A hand on another season isn't on this one
-  const over = on?.year === year ? on : null;
+  const [on, setOn] = useState<On>({ year, pointer: null, keys: null });
+  // The driver just picked, or nobody, until the address has caught up
+  const [asked, setAsked] = useState<{ ref: string | null } | null>(null);
+  // A hand on another season isn't on this one, and isn't again when it comes back
+  if (on.year !== year) {
+    setOn({ year, pointer: null, keys: null });
+    setAsked(null);
+  } else if (asked && asked.ref === picked) setAsked(null);
 
   const hand = useMemo((): Hand | null => {
     if (!season) return null;
     const race = Math.min(left[season.year] ?? Infinity, season.tables.length - 1);
     const { order } = season.tables[race];
     const find = (ref: string | null | undefined) => (ref ? order.find((s) => s.driver.ref === ref) : undefined);
-    const chosen = find(picked)?.driver.ref ?? null;
-    const pick = (ref: string | null) => window.history.replaceState(null, "", standingsAddress(season.year, ref));
+    const chosen = find(asked ? asked.ref : picked)?.driver.ref ?? null;
+    const keys = find(on.keys);
+    const pick = (ref: string | null) => {
+      window.history.replaceState(null, "", standingsAddress(season.year, ref));
+      setAsked({ ref });
+    };
     return {
       season,
       race,
-      shown: find(over?.ref) ?? find(chosen) ?? order[0],
+      shown: find(on.pointer) ?? keys ?? find(chosen) ?? order[0],
+      keys: keys?.driver.ref ?? null,
       chosen,
-      look: (ref, by) =>
-        setOver((o) => {
-          if (ref) return o?.year === season.year && o.ref === ref && o.by === by ? o : { year: season.year, ref, by };
-          // A pointer that leaves doesn't take away what the keys are on
-          return o?.by === by ? null : o;
-        }),
+      look: (ref, by) => {
+        // The keys are on his name, which goes to his page: a mouse going by doesn't put somebody else's there
+        if (ref && by === "pointer" && document.activeElement?.matches("[data-his-name]:focus-visible")) return;
+        setOn((o) => {
+          // The last to move has its say: the keys take over from a mouse that rests, and a mouse that leaves gives them back theirs
+          const pointer = by === "pointer" ? ref : ref ? null : o.pointer;
+          const now = by === "keys" ? ref : o.keys;
+          return o.pointer === pointer && o.keys === now ? o : { ...o, pointer, keys: now };
+        });
+      },
       choose: (ref) => {
         pick(ref);
-        setOver({ year: season.year, ref, by: "keys" });
+        setOn((o) => ({ ...o, pointer: o.pointer && ref, keys: o.keys && ref }));
       },
       toRace: (to) => setLeft((l) => ({ ...l, [season.year]: to })),
       letGo: () => {
         if (chosen) pick(null);
-        setOver(null);
+        setOn((o) => ({ ...o, pointer: null, keys: null }));
       },
       address: (ref) => standingsAddress(season.year, ref),
     };
-  }, [season, left, over, picked]);
+  }, [season, left, on, asked, picked]);
 
   // The calendar says a season isn't there by a 404, and that holds while it's asked again
   const missing = calendar.error instanceof ApiError && calendar.error.status === 404;
@@ -138,11 +151,6 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
         )}
       </Fold>
       {hand ? <FullStandings season={hand.season} chosen={hand.chosen} /> : null}
-      <p role="status" className="sr-only">
-        {shown && over?.by === "keys" && left[year] !== undefined
-          ? `After ${hand.season.races[hand.race].where}, ${shown.driver.last}: ${shown.place === null ? "yet to race" : `${ordinal(shown.place)}, ${count(shown.points, "point")}`}.`
-          : ""}
-      </p>
     </div>
   );
 }
