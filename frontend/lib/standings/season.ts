@@ -2,7 +2,7 @@
 import { formatPoints, isClassified, raceDay } from "@/lib/format";
 import { raceStart } from "@/lib/hooks/use-countdown";
 import { ordinal } from "@/lib/race/story";
-import { shortDay } from "@/lib/races/season";
+import { labelOf, shortDay } from "@/lib/races/season";
 import type { RaceCalendarItem } from "@/lib/schemas/races";
 import type { SeasonTable } from "@/lib/schemas/season-table";
 
@@ -12,6 +12,8 @@ export interface Race {
   name: string;
   /** "Monte Carlo": two races in one country are told apart by it */
   city: string;
+  /** "Monaco", the shortest name that tells it from the season's others */
+  label: string;
   circuit: string;
   /** "May 24", its day at the circuit */
   day: string;
@@ -126,6 +128,7 @@ export function seasonOf(table: SeasonTable, calendar: RaceCalendarItem[], now: 
       round: race.round,
       name: race.name,
       city: race.circuit.location ?? race.circuit.country ?? race.name.replace(/ Grand Prix$/, ""),
+      label: labelOf(race, calendar),
       circuit: race.circuit.name,
       day: shortDay(raceDay(race)),
       winner: k === undefined ? null : (winners[k]?.surname ?? null),

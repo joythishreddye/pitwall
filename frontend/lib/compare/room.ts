@@ -1,0 +1,110 @@
+/** Where everything on the scales stands, for the room there is and the season on them. No page is needed to work it out. */
+
+/** Up to this width it's laid out for a thumb: the dial and the scales over two rows of drivers, the words above */
+export const NARROW = 1180;
+export const PHONE = 760;
+
+const RAD = Math.PI / 180;
+/** The needle turns this many times as far as the beam */
+export const GEARED = 4;
+/** Half of the dial's opening */
+export const SECTOR = 50 * RAD;
+/** The furthest the needle leans, and the lead at which it's half-way there */
+const LEAN_MOST = 46 * RAD;
+const LEAN_HALF = 45;
+/** The furthest the beam tips */
+export const TIP_MOST = 12.5 * RAD;
+/** The room the two names over the scales take on a small screen, down to the beam */
+const NAMES = 40;
+
+/** How far the needle leans for a lead, in radians: a lot for the first few points, less and less after. */
+export const lean = (lead: number) => ((lead < 0 ? -1 : 1) * LEAN_MOST * Math.abs(lead)) / (Math.abs(lead) + LEAN_HALF);
+
+export const clamp = (v: number, least: number, most: number) => Math.min(most, Math.max(least, v));
+
+export interface Place {
+  x: number;
+  y: number;
+}
+
+export interface Room {
+  width: number;
+  height: number;
+  narrow: boolean;
+  phone: boolean;
+  /** The page's gutter */
+  pad: number;
+  /** How many drivers hang in a row of the rail, how many rows, and how far apart they are */
+  rows: number;
+  per: number;
+  pitch: number;
+  rowHeight: number;
+  /** Each driver's hook on the rail */
+  hooks: Place[];
+  /** A driver's letters under his weight: his name where there's room, else his code */
+  letters: { size: number; name: boolean };
+  /** Everything's scale against a laptop's */
+  scale: number;
+  middle: number;
+  /** The rail, the beam's pivot, and the way between them */
+  rail: number;
+  pivot: number;
+  fall: number;
+  /** Half of the beam, and the cord a weight hangs by */
+  arm: number;
+  cord: number;
+  /** A weight on the scales: its widest and its height, one race's disc, half a point's width; and how small it is on the rail */
+  weight: { width: number; height: number; disc: number; point: number; small: number };
+  /** The dial: its middle, its first and last arc, and one race's step */
+  dial: { y: number; first: number; last: number; step: number };
+}
+
+/** The room on the scales for this many drivers and races. `most` is the most points a weekend gave anybody. */
+export function roomOf(width: number, height: number, { drivers, races, most }: { drivers: number; races: number; most: number }): Room {
+  const pad = clamp(width * 0.03, 16, 44);
+  const narrow = width <= NARROW;
+  const phone = width <= PHONE;
+  const rows = (width - 2 * pad) / drivers < 40 ? 2 : 1;
+  const per = Math.ceil(drivers / rows);
+  const pitch = (width - 2 * pad) / per;
+  const scale = phone ? 0.55 : narrow ? 0.8 : 1;
+  const small = rows === 2 ? (phone ? 42 : 58) : clamp(height * 0.132, 64, 100);
+  const rowHeight = small + 12 + 22;
+  const rail = height - rows * rowHeight - 2;
+  const widest = clamp(width * 0.095, 62, 230);
+  const arm = narrow ? width / 2 - pad - widest / 2 + 3 : width * 0.315;
+  // As far as an end of the beam goes up or down
+  const rise = arm * Math.sin(LEAN_MOST / GEARED);
+  // On a small screen the names stand over the beam's ends, and the highest end stays under them
+  const pivot = narrow ? Math.max(46 + 45 * scale, NAMES + rise) : 106 + 45 * scale;
+  const fall = rail - pivot;
+  const cord = 26 * scale;
+  const tall = fall - rise - cord - 24;
+  const shrink = small / (tall + 12);
+  const wide = Math.min(widest, (pitch * 0.88) / shrink);
+  const off = 52.5 * scale;
+  const last = Math.min(fall - off - 60, (arm - wide / 2 - (narrow ? 4 : 150)) / Math.sin(SECTOR));
+  const first = last * 0.13;
+  return {
+    width,
+    height,
+    narrow,
+    phone,
+    pad,
+    rows,
+    per,
+    pitch,
+    rowHeight,
+    hooks: Array.from({ length: drivers }, (_, i) => ({ x: pad + pitch * ((i % per) + 0.5), y: rail + Math.floor(i / per) * rowHeight })),
+    letters: pitch < 46 ? { size: phone ? 12 : 14, name: false } : { size: pitch < 66 ? 13 : 15, name: true },
+    scale,
+    middle: width / 2,
+    rail,
+    pivot,
+    fall,
+    arm,
+    cord,
+    weight: { width: wide, height: tall, disc: tall / races, point: wide / 2 / Math.max(1, most), small: shrink },
+    dial: { y: pivot + off, first, last, step: (last - first) / races },
+  };
+}
