@@ -117,6 +117,8 @@ export class Scales {
   private swinging: number[] = [];
 
   private touched: number | null = null;
+  /** The keys put it on him, not a pointer */
+  private keyed = false;
   private chosen: number | null = null;
   private held: Body | null = null;
   private pulled: { side: 0 | 1; arm: number; from: number } | null = null;
@@ -290,7 +292,10 @@ export class Scales {
     // A race a finger left the season on gives way to him
     if (i !== null && this.pinned) this.leaveTime();
     this.touched = i;
+    this.keyed = i !== null;
     if (i !== null && way && !this.still.matches) this.swinging[i] -= way * 1.3;
+    // Before the next key, which may come before the next frame: Tab goes on from the driver the page has it on
+    this.tell();
     this.wake();
   }
 
@@ -314,7 +319,6 @@ export class Scales {
   /** The keys left the dial. */
   endRun() {
     if (this.byKeys === null) return;
-    this.byKeys = null;
     this.leaveTime();
     this.wake();
   }
@@ -418,6 +422,8 @@ export class Scales {
 
   /** Everything where it ends up, at once. */
   private settle() {
+    // One off the beam goes back to where he hung
+    if (this.held && this.held.from !== null) this.settleOn(this.held, this.held.from);
     this.time = this.running || this.pinned ? this.sent : (this.season?.run ?? 0);
     this.lag = this.tipping = 0;
     this.leans = [...this.goal];
@@ -756,6 +762,7 @@ export class Scales {
 
   private leaveTime() {
     this.running = this.pinned = false;
+    this.byKeys = null;
     this.sent = this.season?.run ?? 0;
     this.lag = 0;
   }
@@ -792,10 +799,13 @@ export class Scales {
     const { signal } = this.off;
     const { stage } = this;
     const on = <K extends "pointermove" | "pointerdown" | "pointerup" | "pointerleave" | "pointerenter">(kind: K, act: (e: PointerEvent) => void) =>
-      stage.addEventListener(kind, act, { signal });
+      stage.addEventListener(kind, (e) => {
+        // One finger at a time: a second one is no part of what the first is doing
+        if (e.isPrimary) act(e);
+      }, { signal });
     // His name in the words is the next stop after the rail, so they stay his until the focus has left them too
     document.addEventListener("focusout", (e) => {
-      if (inWords(e.target) && !inWords(e.relatedTarget) && document.hasFocus()) this.touch(null);
+      if (this.keyed && inWords(e.target) && !inWords(e.relatedTarget) && document.hasFocus()) this.touch(null);
     }, { signal });
     on("pointerenter", () => this.place());
     on("pointermove", (e) => {
@@ -814,13 +824,18 @@ export class Scales {
     on("pointerdown", (e) => this.down(e));
     on("pointerup", (e) => {
       if (e.pointerType === "touch") return this.lift();
-      if (this.held || this.pulled) return this.drop();
+      if (this.held || this.pulled) {
+        // A hand that stopped first throws nothing
+        if (e.timeStamp - this.movedAt > 80) this.flung = { x: 0, y: 0 };
+        return this.drop();
+      }
       if (this.press?.spot.on === "hung") this.pickSide(this.press.spot.i);
       this.press = null;
     });
     stage.addEventListener(
       "pointercancel",
-      () => {
+      (e) => {
+        if (!e.isPrimary) return;
         if (this.held || this.pulled) this.drop();
         if (this.press?.was !== undefined) this.takeBack(this.press.was);
         this.press = null;
@@ -845,7 +860,11 @@ export class Scales {
       "keydown",
       (e) => {
         if (e.key !== "Escape") return;
-        this.byKeys = this.chosen = this.touched = null;
+        // The words go back to nobody, and his name with the focus on it would go with them: it's on the rail again
+        if (this.who !== null && inWords(document.activeElement)) {
+          this.stage.querySelector<HTMLElement>(`[data-i="${this.who}"]`)?.focus({ preventScroll: true });
+        }
+        this.chosen = this.touched = null;
         this.leaveTime();
         this.wake();
       },
@@ -887,7 +906,13 @@ export class Scales {
       this.cursor("ns-resize");
     } else {
       if ((this.running || this.pinned) && this.byKeys === null) this.leaveTime();
-      this.touched = spot.on === "rail" || spot.on === "hung" ? spot.i : null;
+      if (spot.on === "rail" || spot.on === "hung") {
+        this.touched = spot.i;
+        this.keyed = false;
+      } else if (!inWords(document.activeElement)) {
+        // While the keys are on his name in the words, a mouse going by doesn't take it from under them
+        this.touched = null;
+      }
       this.cursor(spot.on ? "grab" : "");
     }
     this.wake();
@@ -901,7 +926,7 @@ export class Scales {
     const at = this.whereIs(e);
     const spot = this.spot(at);
     if (e.pointerType === "touch") {
-      this.strum = false;
+      this.strum = this.keyed = false;
       // The season is the finger's now, where the keys had it: their going doesn't take it to the end
       if (this.byKeys !== null) {
         this.byKeys = null;

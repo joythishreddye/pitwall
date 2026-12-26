@@ -91,9 +91,11 @@ export function Board({ weighing, waiting = false, onView }: {
     if (room) scales.current?.lay(room, weights, [left, right]);
   });
   useLayoutEffect(() => lay(), [room, weights]);
-  useLayoutEffect(() => {
-    if (weights) scales.current?.hang([left, right]);
-  }, [weights, left, right]);
+  // Only when the address changes: the two a visitor has up outlive new results, and what's asked here hasn't heard of them yet
+  const hang = useEffectEvent((two: Two) => {
+    if (weights) scales.current?.hang(two);
+  });
+  useLayoutEffect(() => hang([left, right]), [left, right]);
 
   return (
     <div className="relative flex min-w-0 flex-auto flex-col max-[1181px]:flex-none">

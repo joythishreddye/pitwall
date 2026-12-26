@@ -84,6 +84,12 @@ async function arc(page: Page, race: number) {
   return { x: box.x + room.middle, y: box.y + room.dial.y + room.dial.first + race * room.dial.step };
 }
 
+/** A place on the scales with nothing under the hand: over the rail, below the dial. */
+async function bareOf(page: Page) {
+  const { box, room } = await laidOut(page);
+  return { x: box.x + room.middle, y: box.y + room.rail - 14 };
+}
+
 /** Where a weight hangs, half-way down it, with the left one this many points ahead. */
 async function weight(page: Page, which: 0 | 1, lead: number) {
   const { box, room } = await laidOut(page);
@@ -274,7 +280,8 @@ test("one season after another as long as the last is weighed whole too", async 
   await expect(page).toHaveTitle("Verstappen and Hamilton, 2023 · PitWall");
 });
 
-test("a hand on the dial keeps it when new results come in", async ({ page }) => {
+/** 2026 part-way through, shown at once while it's asked for again; what it returns lets the answer in. */
+async function newsComing(page: Page, table: { path: string } | { json: SeasonTable }) {
   await page.clock.install({ time: PART_WAY });
   await page.goto("/compare");
   await expect(headline(page)).toHaveText("Antonelli leads Verstappen by 98.");
@@ -284,14 +291,19 @@ test("a hand on the dial keeps it when new results come in", async ({ page }) =>
   await page.clock.fastForward("02:00");
   let answer = () => {};
   const held = new Promise<void>((resolve) => (answer = resolve));
-  for (const [asked, file] of [["seasons/2026/races", "seasons-2026-races-final.json"], ["standings/2026/table", "standings-2026-table-final.json"]]) {
+  for (const [asked, reply] of [["seasons/2026/races", { path: api("seasons-2026-races-final.json") }], ["standings/2026/table", table]] as const) {
     await page.route(`**/api/v1/${asked}`, async (route) => {
       await held;
-      await route.fulfill({ path: api(file) });
+      await route.fulfill(reply);
     });
   }
   await page.goBack();
   await expect(headline(page)).toHaveText("Antonelli leads Verstappen by 98.");
+  return answer;
+}
+
+test("a hand on the dial keeps it when new results come in", async ({ page }) => {
+  const answer = await newsComing(page, { path: api("standings-2026-table-final.json") });
   const britain = await arc(page, 9);
   await page.mouse.move(britain.x, britain.y);
   await expect(dial(page)).toHaveAttribute("aria-valuenow", "9");
@@ -304,6 +316,25 @@ test("a hand on the dial keeps it when new results come in", async ({ page }) =>
   await expect(page.getByText(/^A balance with a weight for each of two drivers: Andrea Kimi Antonelli on the left, with 179 points/)).toBeAttached();
   await page.mouse.move(2, 2);
   await expect(points(page, 0)).toHaveText("442");
+});
+
+test("half a pick outlives new results, even when somebody else is second now", async ({ page }) => {
+  const table = await saved("standings-2026-table-final.json");
+  const [, verstappen, russell] = table.drivers;
+  Object.assign(russell, { position: 2, points: 345, after: [...russell.after.slice(0, -1), 345], places: [...russell.places.slice(0, -1), 2] });
+  Object.assign(verstappen, { position: 3, places: [...verstappen.places.slice(0, -1), 3] });
+  table.drivers.splice(1, 2, russell, verstappen);
+  const answer = await newsComing(page, { json: table });
+  await driver(page, 0).click();
+  await against(page, "Antonelli");
+  await expect(page).toHaveURL(/\/compare$/);
+  answer();
+  await expect(driver(page, 1)).toHaveAccessibleName("George Russell, 2nd, 345 points");
+  await expect(headline(page)).toHaveText("Antonelli beat Verstappen by 101.");
+  await expect(words(page)).toContainText("Andrea Kimi Antonelli");
+  await against(page, "Antonelli");
+  await driver(page, HAMILTON).click();
+  await expect(page).toHaveURL(/drivers=antonelli,hamilton$/);
 });
 
 test("a mouse on the dial runs the season, and leaving it brings the end back", async ({ page }) => {
@@ -388,6 +419,25 @@ test("the keys run the season on the dial", async ({ page }) => {
   await expect(dial(page)).toHaveAttribute("aria-valuenow", "23");
 });
 
+test("a mouse that takes hold of a weight has the whole season back, and the keys go on from there", async ({ page }) => {
+  await whole(page);
+  await dial(page).focus();
+  await page.keyboard.press("Home");
+  for (let i = 0; i < 9; i++) await page.keyboard.press("ArrowDown");
+  await expect(dial(page)).toHaveAttribute("aria-valuenow", "9");
+  const lead = Number(await points(page, 0).textContent()) - Number(await points(page, 1).textContent());
+  const his = await weight(page, 0, lead);
+  await page.mouse.move(his.x, his.y);
+  await page.mouse.down();
+  await page.mouse.move(his.x + 6, his.y + 8, { steps: 4 });
+  await page.mouse.up();
+  await expect(dial(page)).toHaveAttribute("aria-valuenow", "23");
+  await expect(headline(page)).toHaveText("Antonelli beat Verstappen by 101.");
+  await expect(dial(page)).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(dial(page)).toHaveAttribute("aria-valuenow", "22");
+});
+
 test("the keys go through the drivers, and Enter or Space puts one on the scales", async ({ page }) => {
   await whole(page);
   // Past the dial and the driver on the right is the rail, one stop for all of it
@@ -453,7 +503,21 @@ test("with nobody picked, the keys can go from a driver on the rail to his name 
   await expect(words(page)).toContainText("Andrea Kimi Antonelli");
   await page.keyboard.press("Tab");
   await twoFrames(page);
-  await expect(words(page).getByRole("link", { name: "Andrea Kimi Antonelli" })).toBeFocused();
+  const name = words(page).getByRole("link", { name: "Andrea Kimi Antonelli" });
+  await expect(name).toBeFocused();
+  // Escape is back to nobody: the focus is on the rail again, not lost with his name
+  await page.keyboard.press("Escape");
+  await expect(words(page)).toContainText("A close one");
+  await expect(driver(page, 0)).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Tab");
+  await expect(name).toBeFocused();
+  // A mouse going by over nobody doesn't take his name from under the keys
+  const bare = await bareOf(page);
+  await page.mouse.move(bare.x, bare.y);
+  await page.mouse.move(bare.x + 8, bare.y);
+  await twoFrames(page);
+  await expect(name).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/drivers\/antonelli$/);
 });
@@ -536,14 +600,24 @@ test.describe("with a finger", () => {
     await whole(page);
     await expect(stage(page)).toHaveCSS("touch-action", "pan-y pinch-zoom");
     const finger = await page.context().newCDPSession(page);
+    /** To the top again, once the browser has done with the finger's scroll: that goes on for some frames after the finger's gone. */
+    const backUp = async () => {
+      await expect.poll(() => page.evaluate(async () => {
+        const then = window.scrollY;
+        for (let k = 0; k < 8; k++) await new Promise(requestAnimationFrame);
+        return window.scrollY === then;
+      })).toBe(true);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    };
     const from = [await middleOf(driver(page, HAMILTON)), await arc(page, 9)];
     for (const { x, y } of from) {
-      await finger.send("Input.synthesizeScrollGesture", { x, y, xDistance: 0, yDistance: -160, gestureSourceType: "touch", speed: 1200 });
-      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(30);
+      await finger.send("Input.synthesizeScrollGesture", { x, y, xDistance: 0, yDistance: -60, gestureSourceType: "touch", speed: 1200 });
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(20);
       await expect(headline(page)).toHaveText("Antonelli beat Verstappen by 101.");
       await expect(dial(page)).toHaveAttribute("aria-valuenow", "23");
       await expect(words(page)).toContainText("A close one");
-      await page.evaluate(() => window.scrollTo(0, 0));
+      await backUp();
     }
     await expect(page).toHaveURL(/\/compare$/);
 
@@ -551,13 +625,13 @@ test.describe("with a finger", () => {
     const race = await arc(page, 9);
     await page.touchscreen.tap(race.x, race.y);
     await expect(dial(page)).toHaveAttribute("aria-valuenow", "9");
-    const bare = { x: race.x, y: (await stage(page).boundingBox())!.y + 6 };
+    const bare = await bareOf(page);
     for (const { x, y } of [from[0], bare]) {
-      await finger.send("Input.synthesizeScrollGesture", { x, y, xDistance: 0, yDistance: -160, gestureSourceType: "touch", speed: 1200 });
-      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(30);
+      await finger.send("Input.synthesizeScrollGesture", { x, y, xDistance: 0, yDistance: -60, gestureSourceType: "touch", speed: 1200 });
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(20);
       await expect(dial(page)).toHaveAttribute("aria-valuenow", "9");
       await expect(points(page, 0)).toHaveText("147");
-      await page.evaluate(() => window.scrollTo(0, 0));
+      await backUp();
     }
     // Even one that had begun to go sideways before the browser took it
     for (const { x, y } of [from[0], race]) {
@@ -569,6 +643,33 @@ test.describe("with a finger", () => {
     }
     await page.touchscreen.tap(bare.x, bare.y);
     await expect(dial(page)).toHaveAttribute("aria-valuenow", "23");
+  });
+
+  test("a second finger is no part of what the first is doing", async ({ page }) => {
+    await whole(page);
+    const finger = await page.context().newCDPSession(page);
+    const send = (type: "touchStart" | "touchMove" | "touchEnd", touchPoints: { x: number; y: number; id: number }[]) => finger.send("Input.dispatchTouchEvent", { type, touchPoints });
+    // Two resting on the rail, and the first gives a little: nobody was picked
+    const [one, two] = [await middleOf(driver(page, HAMILTON)), await middleOf(driver(page, 9))];
+    await send("touchStart", [{ ...one, id: 0 }]);
+    await send("touchStart", [{ ...one, id: 0 }, { ...two, id: 1 }]);
+    await send("touchMove", [{ x: one.x + 1, y: one.y, id: 0 }, { ...two, id: 1 }]);
+    await send("touchEnd", []);
+    await twoFrames(page);
+    await expect(headline(page)).toHaveText("Antonelli beat Verstappen by 101.");
+    await expect(page).toHaveURL(/\/compare$/);
+    // One runs the season while another comes down on a bare place
+    const race = await arc(page, 9);
+    const bare = await bareOf(page);
+    await send("touchStart", [{ ...race, id: 0 }]);
+    for (const dx of [4, 8, 12]) await send("touchMove", [{ x: race.x - dx, y: race.y, id: 0 }]);
+    await send("touchStart", [{ x: race.x - 12, y: race.y, id: 0 }, { ...bare, id: 1 }]);
+    await send("touchEnd", [{ x: race.x - 12, y: race.y, id: 0 }]);
+    await twoFrames(page);
+    expect(Number(await dial(page).getAttribute("aria-valuenow"))).toBeLessThan(12);
+    await send("touchEnd", []);
+    await twoFrames(page);
+    expect(Number(await dial(page).getAttribute("aria-valuenow"))).toBeLessThan(12);
   });
 });
 
@@ -869,5 +970,21 @@ test.describe("with motion", () => {
     await expect(headline(page)).toHaveText("Antonelli beat Hamilton by 159.");
     await driver(page, LECLERC).click();
     await expect(page).toHaveURL(/drivers=hamilton,leclerc$/);
+  });
+
+  test("a quick hand that stops before it lets go throws nothing: he hangs on the side he's over", async ({ page }) => {
+    await whole(page);
+    await atRest(page);
+    const { box, room } = await laidOut(page);
+    const from = await middleOf(driver(page, HAMILTON));
+    const to = { x: box.x + room.middle - Math.min(40, room.arm * 0.2), y: box.y + room.pivot + room.fall * 0.4 };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x - room.arm * 0.6, to.y, { steps: 4 });
+    await page.mouse.move(to.x, to.y, { steps: 3 });
+    await page.waitForTimeout(300);
+    await page.mouse.up();
+    await expect(page).toHaveURL(/drivers=hamilton,max_verstappen$/);
+    await expect(headline(page)).toHaveText("Verstappen beat Hamilton by 58.");
   });
 });
