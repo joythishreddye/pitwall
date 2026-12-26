@@ -298,7 +298,11 @@ test("a line in the air belongs to a driver: a click on it keeps him", async ({ 
     const p = line.getPointAtLength(line.getTotalLength() * 0.03).matrixTransform(line.getScreenCTM() as DOMMatrix);
     return { x: p.x, y: p.y };
   });
-  await page.mouse.click(at.x, at.y);
+  // A hand is on it first, and sees whose it is: in the frame a line is drawn in, the browser can still miss it
+  await page.mouse.move(at.x, at.y);
+  await expect(corner(page)).toContainText("3rd");
+  await page.mouse.down();
+  await page.mouse.up();
   const third = await names(page).nth(2).getAttribute("data-driver");
   await expect(page).toHaveURL(new RegExp(`driver=${third}$`));
 });
