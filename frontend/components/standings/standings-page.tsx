@@ -38,7 +38,7 @@ export function StandingsWaiting() {
 }
 
 /** Under 1001px the driver shown and the names come below the car: their room is kept, so it stays put when they arrive. */
-const Kept = () => <div aria-hidden="true" className="hidden max-[1001px]:order-5 max-[1001px]:block max-[1001px]:h-[300px] max-[760px]:h-[328px]" />;
+const Kept = () => <div aria-hidden="true" className="hidden max-[1001px]:order-5 max-[1001px]:block max-[1001px]:h-[291px] max-[760px]:h-[335px]" />;
 
 /** Where the hand is: the race it went to, and whoever it's on for now. */
 interface Held {

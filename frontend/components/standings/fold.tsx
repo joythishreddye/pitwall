@@ -66,11 +66,11 @@ function Years({ years, season }: { years: number[]; season: number | null }) {
           aria-current={year === season ? "page" : undefined}
           className="group h-11 min-w-[clamp(49px,3.6vw,69px)] py-1 max-[1001px]:min-w-[46px] max-[760px]:min-w-0 max-[760px]:px-1 max-[760px]:py-[5px]"
         >
-          {/* The plate carries the slant, so the link keeps its focus ring */}
+          {/* The plate carries the slant, so the link keeps its focus ring; where the years stand close it's wider than its link, clear of its digits */}
           <span
             className={cn(
               "slant grid h-full place-items-center font-display text-[clamp(21px,1.25vw,25px)] leading-none tabular-nums [--slant:7px] max-[1001px]:text-[20px]",
-              year === season ? "bg-map-ink font-extrabold text-white" : "font-semibold text-map-soft group-hover:bg-map-ink/8 group-hover:text-map-ink",
+              year === season ? "bg-map-ink font-extrabold text-white min-[760px]:max-[1700px]:-mx-1" : "font-semibold text-map-soft group-hover:bg-map-ink/8 group-hover:text-map-ink",
             )}
           >
             {year}

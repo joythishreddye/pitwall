@@ -20,7 +20,10 @@ function headlineSize([a, b]: [string, string], { width, height, window }: Room,
   return Math.min(most, ((width - 3) * 100) / Math.max(1, phone ? Math.max(wide(a), wide(b)) : wide(`${a} ${b}`.trim())));
 }
 
-/** What the championship came to after the race under the hand, or why there's nothing to say. */
+/**
+ * What the championship came to after the race under the hand, or why there's nothing to say. On a phone and a tablet it
+ * and the driver's corner stand round the car, so each keeps the room its longest words take and the car never moves.
+ */
 export function Story({ headline, more = false, children }: {
   headline: [string, string];
   /** Under it stands more than one line */
@@ -29,20 +32,17 @@ export function Story({ headline, more = false, children }: {
 }) {
   const box = useRef<HTMLElement>(null);
   const room = useRoom(box);
-  // With nothing to say yet it keeps a headline's room
-  const [first, second] = headline.map((part) => part || "\u00a0");
   return (
     <section
       ref={box}
       aria-label="The championship"
-      className="row-start-3 flex min-w-0 flex-col justify-center self-stretch pb-2.5 low:pb-1 max-[1001px]:order-2 max-[1001px]:row-start-auto max-[1001px]:min-h-[118px] max-[1001px]:pt-3.5 max-[1001px]:pb-2 max-[760px]:min-h-[138px] max-[760px]:pt-[7px] max-[760px]:pb-1"
+      className="row-start-3 flex min-w-0 flex-col justify-center self-stretch pb-2.5 low:pb-1 max-[1001px]:order-2 max-[1001px]:row-start-auto max-[1001px]:min-h-[127px] max-[1001px]:pt-3.5 max-[1001px]:pb-2 max-[760px]:min-h-[154px] max-[760px]:pt-[7px] max-[760px]:pb-1"
     >
       <h1
-        aria-hidden={headline[0] ? undefined : true}
         className="font-display leading-[.95] font-extrabold tracking-[-.038em] whitespace-nowrap max-[760px]:leading-[.92] max-[760px]:tracking-[-.031em]"
         style={room ? { fontSize: headlineSize(headline, room, more ? 0.5 : 0.7) } : { visibility: "hidden" }}
       >
-        <span className="max-[760px]:block">{first}</span> <span className="max-[760px]:block">{second}</span>
+        <span className="max-[760px]:block">{headline[0]}</span> <span className="max-[760px]:block">{headline[1]}</span>
       </h1>
       <div className="mt-[clamp(9px,1.35vh,14px)] text-[clamp(16px,1.06vw,21px)] leading-[1.22] font-medium text-map-soft max-[1351px]:text-[15px] low:mt-[7px] max-[1001px]:mt-2.5 max-[1001px]:text-[16px] max-[760px]:mt-[7px] max-[760px]:min-h-[34px] max-[760px]:text-[14px] max-[760px]:leading-[1.2] max-[360px]:text-[13px]">
         {children}
@@ -65,7 +65,7 @@ export function DriverCorner({ hand }: { hand: Hand }) {
         <Link
           href={`/drivers/${driver.ref}`}
           prefetch={false}
-          className="group -my-2 inline-flex max-w-full items-baseline gap-[9px] py-2 font-display text-[clamp(26px,1.84vw,37px)] leading-none font-extrabold tracking-[-.015em] whitespace-nowrap max-[1351px]:text-[25px] max-[1001px]:text-[30px] max-[760px]:gap-1.5 max-[760px]:text-[26px] max-[360px]:text-[23px]"
+          className="group -my-[11px] inline-flex max-w-full items-baseline gap-[9px] py-[11px] font-display text-[clamp(26px,1.84vw,37px)] leading-none font-extrabold tracking-[-.015em] whitespace-nowrap max-[1351px]:text-[25px] max-[1001px]:text-[30px] max-[760px]:gap-1.5 max-[760px]:text-[26px] max-[360px]:text-[23px]"
         >
           <span className="text-[.68em] font-semibold tracking-normal text-map-soft">{place === null ? "Yet to race" : ordinal(place)}</span>
           <span className="group-hover:underline group-hover:decoration-2 group-hover:underline-offset-4">{fullName(driver)}</span>
@@ -73,7 +73,7 @@ export function DriverCorner({ hand }: { hand: Hand }) {
         <p className="mt-1.5 text-[clamp(14px,.87vw,17px)] leading-tight font-semibold whitespace-nowrap max-[1351px]:text-[13px] max-[1001px]:mt-1 max-[1001px]:text-[15px] max-[760px]:text-[13px] max-[360px]:text-[12px]">
           {teamName(season, team)} · {count(points, "point")} · {count(wins, "win")}
         </p>
-        <p className="mt-[5px] min-h-[1.3em] overflow-hidden text-[clamp(13px,.83vw,16px)] leading-[1.3] font-medium text-ellipsis whitespace-nowrap text-map-soft min-[1700px]:whitespace-normal max-[1351px]:text-[13px] max-[1001px]:mt-1 max-[1001px]:text-[14px] max-[1001px]:whitespace-normal max-[760px]:mt-[3px] max-[760px]:text-[13px] max-[360px]:text-[12px]">
+        <p className="mt-[5px] min-h-[1.3em] overflow-hidden text-[clamp(13px,.83vw,16px)] leading-[1.3] font-medium text-ellipsis whitespace-nowrap text-map-soft min-[1700px]:whitespace-normal max-[1351px]:text-[13px] max-[1001px]:mt-1 max-[1001px]:text-[14px] max-[1001px]:whitespace-normal max-[760px]:mt-[3px] max-[760px]:min-h-[2.6em] max-[760px]:text-[13px] max-[360px]:text-[12px]">
           {factOf(season, driver.ref, race)}
         </p>
       </div>

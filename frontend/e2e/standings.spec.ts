@@ -413,6 +413,13 @@ test("every control is at least 44 by 44 px, no text is under 13 px (12 on a pho
     }, size < 768 ? 12 : 13);
     expect(small, `${size} px`).toEqual([]);
     expect(tiny, `${size} px`).toEqual([]);
+    // The season's tag has its slanted ends clear of its digits
+    const room = await page.getByRole("navigation", { name: "Seasons" }).locator('[aria-current="page"] > span').evaluate((plate) => {
+      const words = document.createRange();
+      words.selectNodeContents(plate);
+      return plate.getBoundingClientRect().width - words.getBoundingClientRect().width;
+    });
+    expect(room, `${size} px`).toBeGreaterThanOrEqual(9);
     // The headline is inside the page, and the driver's corner clear of it
     const h = await boxOf(headline(page));
     expect(h.x + h.width, `${size} px`).toBeLessThanOrEqual(size);
