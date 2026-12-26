@@ -26,6 +26,9 @@ export interface Weighing {
 /** The scales before there's a season: about as many drivers and races as one has */
 const BARE = { drivers: 22, races: 24, most: 25 };
 
+/** A driver's points after the races on the weights, which a hand on the dial takes back */
+const pointsNow = ({ after }: Racer, { weighed }: View) => after[weighed - 1] ?? 0;
+
 function weightsOf(season: Season, racers: Racer[]): Weights {
   return {
     year: season.year,
@@ -140,8 +143,8 @@ function Controls({ weighing, room, scales }: { weighing: Weighing; room: Room; 
   return (
     <>
       <p className="sr-only">
-        A balance with a weight for each of two drivers: {fullName(a.driver)} on the left, with {count(a.driver.points, "point")}, and{" "}
-        {fullName(b.driver)} on the right, with {count(b.driver.points, "point")}. All {racers.length} drivers hang on a rail below, in championship
+        A balance with a weight for each of two drivers: {fullName(a.driver)} on the left, with {count(pointsNow(a, view), "point")}, and{" "}
+        {fullName(b.driver)} on the right, with {count(pointsNow(b, view), "point")}. All {racers.length} drivers hang on a rail below, in championship
         order.
       </p>
       <Side side={0} racer={a} view={view} onPick={() => scales.current?.pickSide(view.on[0])} />
@@ -213,14 +216,15 @@ function Controls({ weighing, room, scales }: { weighing: Weighing; room: Room; 
 
 /** One of the two on the scales: his name and points beside his weight. A press has the next driver take his side. */
 function Side({ side, racer, view, onPick }: { side: 0 | 1; racer: Racer; view: View; onPick: () => void }) {
-  const { driver, after } = racer;
+  const { driver } = racer;
+  const points = pointsNow(racer, view);
   const named = view.named && view.next === side;
   return (
     <button
       type="button"
       data-side={side}
       aria-pressed={named}
-      aria-label={`${fullName(driver)}, on the ${side ? "right" : "left"}, ${count(driver.points, "point")}. Press, then pick a driver on the rail to hang here instead.`}
+      aria-label={`${fullName(driver)}, on the ${side ? "right" : "left"}, ${count(points, "point")}. Press, then pick a driver on the rail to hang here instead.`}
       onClick={onPick}
       className={cn(
         "absolute top-[26%] cursor-pointer font-display text-[30px] leading-none font-extrabold max-[1501px]:text-[26px] max-[1181px]:top-1 max-[1181px]:flex max-[1181px]:items-baseline max-[1181px]:gap-[9px] max-[1181px]:text-[22px] max-[1181px]:after:absolute max-[1181px]:after:-inset-x-1 max-[1181px]:after:-inset-y-2.5 max-[761px]:text-[18px]",
@@ -229,7 +233,7 @@ function Side({ side, racer, view, onPick }: { side: 0 | 1; racer: Racer; view: 
     >
       <span className={cn("inline-block", named && "shadow-[0_3px_0_var(--color-map-ink)]")}>{driver.last}</span>
       <span className="mt-0.5 block text-[66px] leading-none tracking-[-.01em] tabular-nums max-[1501px]:text-[54px] max-[1181px]:mt-0 max-[1181px]:text-[28px] max-[761px]:text-[24px]">
-        {formatPoints(after[view.weighed - 1] ?? 0)}
+        {formatPoints(points)}
       </span>
       <span className="block font-body text-[15px] leading-[1.3] font-medium text-map-soft max-[1181px]:hidden">points</span>
     </button>

@@ -260,6 +260,8 @@ test("a hand on the dial keeps it when new results come in", async ({ page }) =>
   await expect(dial(page)).toHaveAttribute("aria-valuemax", "23");
   await expect(dial(page)).toHaveAttribute("aria-valuenow", "9");
   await expect(points(page, 0)).toHaveText("179");
+  await expect(side(page, 0)).toHaveAccessibleName(/^Andrea Kimi Antonelli, on the left, 179 points\./);
+  await expect(page.getByText(/^A balance with a weight for each of two drivers: Andrea Kimi Antonelli on the left, with 179 points/)).toBeAttached();
   await page.mouse.move(2, 2);
   await expect(points(page, 0)).toHaveText("442");
 });

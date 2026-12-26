@@ -86,7 +86,7 @@ test("a season opens on how it was won, its champion on the car", async ({ page 
   await expect(car(page).locator("g[data-slot]")).toHaveCount(25);
   await expect(scale(page)).toHaveAttribute("aria-valuetext", /^Race 23 of 23, Abu Dhabi Grand Prix, Dec 6\. Andrea Kimi Antonelli took \d+ points that weekend\.$/);
   // His name goes to his own page
-  await corner(page).getByRole("link").click();
+  await corner(page).getByRole("link", { name: "Andrea Kimi Antonelli" }).click();
   await expect(page).toHaveURL(/\/drivers\/antonelli$/);
 });
 
@@ -544,7 +544,7 @@ test("the way into Compare names the driver shown and who he's up against, and o
 
 test("the longest two names and ten seasons keep out of each other's way", async ({ page }) => {
   await page.route("**/api/v1/seasons", (route) => route.fulfill({ json: [{ year: 2027, race_count: 24 }, { year: 2026, race_count: 23 }] }));
-  await whole(page, "/standings?driver=hulkenberg");
+  await whole(page, "/standings?season=2023&driver=hulkenberg");
   const last = page.getByRole("link", { name: "2027", exact: true });
   const way = page.locator('main a[href^="/compare"]').filter({ visible: true });
   for (const size of width(page) >= 1440 ? [1001, 1200, 1279, 1280, 1440] : width(page) >= 768 ? [760, 1000] : [360, 390]) {
