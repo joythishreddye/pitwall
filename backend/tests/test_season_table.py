@@ -340,6 +340,51 @@ def test_a_driver_who_raced_only_a_sprint_is_no_reason_to_stop() -> None:
     assert (table.drivers[2].after, table.drivers[2].teams) == ([None, 1, 1], [])
 
 
+def test_a_stand_in_who_scores_in_a_sprint_for_another_team_is_no_reason_to_stop() -> (
+    None
+):
+    """Doohan raced round 1 for Alpine, and only round 2's sprint, for Ferrari."""
+    results = [r for r in RESULTS if r["driver_id"] != DOO]
+    alpine, ferrari = {1: 0, 2: 0, 3: 0}, {2: 1, 3: 26}
+    tables = [
+        r
+        for r in TABLES
+        if r["entity_id"] not in (ALPINE, FERRARI) and r["id"] != 200 + DOO
+    ]
+    tables += [
+        _standing("driver", 1, DOO, 3, 0),
+        _standing("driver", 2, DOO, 3, 1),
+        *(_standing("constructor", rnd, ALPINE, 3, p) for rnd, p in alpine.items()),
+        *(_standing("constructor", rnd, FERRARI, 2, p) for rnd, p in ferrari.items()),
+    ]
+
+    table = get_season_table(
+        2026, _db(tables, [*results, _result(8, 11, DOO, ALPINE, "R")])
+    )
+
+    assert table.rounds == [1, 2, 3]
+    assert [t.after for t in table.teams] == [[25, 73, 91], [None, 1, 26], [0, 0, 0]]
+
+
+@pytest.mark.parametrize(
+    ("paid", "whole"),
+    [
+        ([], True),
+        ([8, 7, 6, 5, 4, 3, 2, 1], True),
+        ([3, 2, 1], True),
+        # only six cars finished it
+        ([8, 7, 6, 5, 4, 3, 0], True),
+        # a Grand Prix's points in it, or one of its own gone
+        ([25, 8, 7, 6, 5, 4, 3, 2, 1], False),
+        ([8, 7, 5, 4, 3, 2, 1], False),
+        ([1], False),
+        ([8, 7, 6, 5, 4, 3, 2, 1, -3], False),
+    ],
+)
+def test_a_sprint_pays_all_its_places_or_none(paid: list[float], whole: bool) -> None:
+    assert standings._a_sprint(reversed(paid)) is whole
+
+
 def _never_run(points: dict[int, float], later: int = 0) -> FakeSupabase:
     """Round 2's Grand Prix has no results, and its standings hold these points.
 
