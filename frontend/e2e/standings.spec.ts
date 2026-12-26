@@ -286,6 +286,20 @@ test.describe("with a finger", () => {
     // The page still scrolls under a finger that goes up or down on the car
     for (const it of [car(page), scale(page)]) await expect(it).toHaveCSS("touch-action", "pan-y pinch-zoom");
   });
+
+  test("a finger that scrolls the page from the scale leaves the season alone, and one that goes along it doesn't", async ({ page }) => {
+    await whole(page);
+    const { x, y } = await notch(page, MONACO);
+    const finger = await page.context().newCDPSession(page);
+    const swipe = (xDistance: number, yDistance: number) =>
+      finger.send("Input.synthesizeScrollGesture", { x, y, xDistance, yDistance, gestureSourceType: "touch", speed: 1200 });
+    await swipe(0, -160);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(60);
+    await expect(scale(page)).toHaveAttribute("aria-valuenow", "23");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await swipe(60, 0);
+    await expect(scale(page)).not.toHaveAttribute("aria-valuenow", "23");
+  });
 });
 
 test("part-way through a season: who leads, the races to go, and none of them reached", async ({ page }) => {
@@ -304,6 +318,45 @@ test("part-way through a season: who leads, the races to go, and none of them re
   await page.clock.setFixedTime(new Date("2026-11-30T00:00:00Z"));
   await page.reload();
   await expect(page.getByText(/ 1 result to come, 1 race to go\.$/)).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const told = async (race: number, words: string) => {
+    await page.locator(`#drivers tbody tr:first-child [data-weekend="${race}"]`).hover();
+    await expect(page.getByText(words).filter({ visible: true })).toBeVisible();
+  };
+  await told(21, "Its result is to come.");
+  await told(22, "Still to come.");
+});
+
+test("a hand on the car keeps it when the season is read again", async ({ page }) => {
+  await page.clock.install({ time: PART_WAY });
+  await page.goto("/standings");
+  await expect(headline(page)).toHaveText("Antonelli leads by 98 points.");
+  await page.getByRole("link", { name: "2021", exact: true }).click();
+  await expect(headline(page)).toHaveText("Verstappen won by 8 points.");
+  // Two minutes on, what's known of 2026 is old: it shows at once and is asked for again
+  await page.clock.fastForward("02:00");
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/v1/seasons/2026/races", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goBack();
+  await expect(headline(page)).toHaveText("Antonelli leads by 98 points.");
+  const { x, y, width: wide, height } = await boxOf(car(page));
+  const [from, down] = [x + wide * 0.75, y + height * 0.5];
+  await page.mouse.move(from, down);
+  await page.mouse.down();
+  await page.mouse.move(from - wide * 0.1, down, { steps: 5 });
+  await expect(scale(page)).not.toHaveAttribute("aria-valuenow", "21");
+  const came = page.waitForResponse("**/api/v1/seasons/2026/races");
+  answer();
+  await came;
+  await page.waitForTimeout(200);
+  await page.mouse.move(from - wide * 0.6, down, { steps: 10 });
+  await expect(scale(page)).toHaveAttribute("aria-valuenow", "1");
+  await page.mouse.up();
+  await expect(car(page)).not.toHaveAttribute("data-pulling");
 });
 
 test("standings that don't load say so, and load on another try", async ({ page }) => {
@@ -320,6 +373,27 @@ test("standings that don't load say so, and load on another try", async ({ page 
   await page.goBack();
   await expect(headline(page)).toHaveText("Couldn’t load the standings.");
   down = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(headline(page)).toHaveText("Antonelli leads by 98 points.");
+});
+
+test("a season that had no standings and then failed to load is asked for again", async ({ page }) => {
+  failedOnPurpose = /\/api\/v1\/standings\/2026\/table/;
+  await page.clock.install({ time: WINTER });
+  let answer: "none" | "down" | "all" = "none";
+  await page.route("**/api/v1/standings/2026/table", (route) => {
+    if (answer === "none") return route.fulfill({ json: { season: 2026, rounds: [], drivers: [], teams: [] } });
+    return answer === "down" ? route.fulfill({ status: 503, json: { detail: "busy" } }) : route.continue();
+  });
+  await page.goto("/standings");
+  await expect(headline(page)).toHaveText("No points yet in 2026.");
+  await page.getByRole("link", { name: "2021", exact: true }).click();
+  await expect(headline(page)).toHaveText("Verstappen won by 8 points.");
+  answer = "down";
+  await page.clock.fastForward("02:00");
+  await page.goBack();
+  await expect(headline(page)).toHaveText("Couldn’t load the standings.");
+  answer = "all";
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(headline(page)).toHaveText("Antonelli leads by 98 points.");
 });

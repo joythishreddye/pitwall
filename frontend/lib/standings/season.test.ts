@@ -94,6 +94,8 @@ describe("seasonOf", () => {
     const line = (now: string) => seasonOf(tableOf("2026"), calendarOf("2026"), Date.parse(now))?.tables[20].line;
     expect(line("2026-11-29T20:00:00Z")).toMatch(/ 1 result to come, 1 race to go\.$/);
     expect(line("2026-12-08T00:00:00Z")).toMatch(/ 2 results to come\.$/);
+    const states = (now: string) => seasonOf(tableOf("2026"), calendarOf("2026"), Date.parse(now))?.races.slice(-3).map((r) => r.state);
+    expect(states("2026-11-29T20:00:00Z")).toEqual(["in", "due", "ahead"]);
   });
 
   it("starts a team that was sold again from none", () => {
@@ -171,6 +173,21 @@ describe("factOf", () => {
     const season = seasonOf({ ...table, drivers }, calendarOf("2026"), PART_WAY);
     if (!season) throw new Error("no season");
     expect(factOf(season, "norris", 3)).toMatch(/^Raced in Miami/);
+  });
+
+  it("claims no best and no worst for a season with a result it doesn't know", () => {
+    const table = SeasonTableSchema.parse(read("standings-2026-table-final"));
+    const told = (result: string) => {
+      const none = table.rounds.map(() => 0);
+      const drivers = table.drivers.map((d) =>
+        d.ref === "rafael_camara" ? { ...d, points: 0, after: none, results: d.results.map((r, k) => (r === null ? null : k === 22 ? result : "R")) } : d,
+      );
+      const season = seasonOf({ ...table, drivers }, RaceCalendarSchema.parse(read("seasons-2026-races-final")), AFTER);
+      return season && factOf(season, "rafael_camara", 22);
+    };
+    expect(told("R")).toBe("Never finished a race.");
+    expect(told("15")).toBe("Best finish was 15th in Abu Dhabi.");
+    expect(told("U")).toBe("Finished the season without a point.");
   });
 });
 

@@ -24,6 +24,8 @@ interface Pull {
   x: number;
   from: number;
   moved: boolean;
+  /** A finger on the scale: it may be there to scroll the page, so it does nothing until it's lifted or goes sideways */
+  waits: boolean;
   slot: number | null;
 }
 
@@ -40,6 +42,7 @@ const GLINT = 47.5;
 export class Rewind {
   private parts = {} as Record<Part, HTMLElement | SVGElement>;
   private wheels = new Wheels();
+  private year: number | null = null;
   private races = 1;
   private run = 1;
   private around = 500;
@@ -65,11 +68,16 @@ export class Rewind {
     this.listen();
   }
 
-  /** The season on the scale: its races, how many have been run, and the one it stands on, counted from 0. */
-  show(races: number, run: number, at: number) {
+  /**
+   * The season on the scale: its races, how many have been run, and the one it stands on, counted from 0. The same season
+   * read again changes nothing, so a hand on it keeps it.
+   */
+  show(year: number | null, races: number, run: number, at: number) {
+    if (year === this.year && races === this.races && run === this.run) return;
+    this.year = year;
     this.races = races;
     this.run = run;
-    this.pull = null;
+    this.drop();
     this.race = this.at = Math.min(Math.max(0, run - 1), at);
     this.paint();
   }
@@ -91,6 +99,11 @@ export class Rewind {
     if (near === this.race) return;
     this.race = near;
     this.options.onRace(near);
+  }
+
+  private drop() {
+    this.pull = this.to = null;
+    this.parts.art.toggleAttribute("data-pulling", false);
   }
 
   destroy() {
@@ -143,6 +156,7 @@ export class Rewind {
     this.to = null;
     if (!pull || x === null) return;
     if (Math.abs(x - pull.x) > TAP_PX) pull.moved = true;
+    if (pull.waits && !pull.moved) return;
     if (pull.on === "scale") this.go(this.under(x));
     else this.go(pull.from + ((x - pull.x) / Math.max(90, this.parts.art.clientWidth * REACH)) * (this.races - 1));
   }
@@ -162,10 +176,11 @@ export class Rewind {
       if (e.pointerType === "mouse") e.preventDefault();
       this.options.onTouch();
       const line = on === "car" && e.target instanceof Element ? e.target.closest<SVGElement>("[data-slot]") : null;
-      this.pull = { id: e.pointerId, on, x: e.clientX, from: this.at, moved: false, slot: line ? Number(line.dataset.slot) : null };
+      const waits = on === "scale" && e.pointerType === "touch";
+      this.pull = { id: e.pointerId, on, x: e.clientX, from: this.at, moved: false, waits, slot: line ? Number(line.dataset.slot) : null };
       el.setPointerCapture(e.pointerId);
-      if (on === "scale") this.go(this.under(e.clientX));
-      else art.toggleAttribute("data-pulling", true);
+      if (on === "car") art.toggleAttribute("data-pulling", true);
+      else if (!waits) this.go(this.under(e.clientX));
     };
     art.addEventListener("pointerdown", down("car"), { signal });
     scale.addEventListener("pointerdown", down("scale"), { signal });
@@ -182,11 +197,15 @@ export class Rewind {
       const { pull } = this;
       if (pull?.id !== e.pointerId) return;
       this.follow();
-      this.pull = null;
-      art.toggleAttribute("data-pulling", false);
-      if (pull.on === "scale") return;
+      this.drop();
+      // The browser took the finger to scroll the page: the season is where it was
+      if (e.type === "pointercancel") return this.go(pull.from);
+      if (pull.on === "scale") {
+        if (!pull.moved) this.go(this.under(e.clientX));
+        return;
+      }
       if (pull.moved) this.options.onLetGo();
-      else if (e.type === "pointerup" && pull.slot !== null) this.options.onTap(pull.slot);
+      else if (pull.slot !== null) this.options.onTap(pull.slot);
     };
     window.addEventListener("pointerup", up, { signal });
     window.addEventListener("pointercancel", up, { signal });

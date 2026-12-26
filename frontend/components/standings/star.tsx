@@ -69,7 +69,7 @@ export function Star({ hand }: { hand: Hand | null }) {
   const races = season?.races.length ?? 0;
   const run = season?.tables.length ?? 0;
   // A season comes back on the race it was left on, and one with new results stays where the hand has it
-  const onSeason = useEffectEvent(() => rewind.current?.show(Math.max(1, races), run, hand?.race ?? 0));
+  const onSeason = useEffectEvent(() => rewind.current?.show(season?.year ?? null, Math.max(1, races), run, hand?.race ?? 0));
   useEffect(() => onSeason(), [season]);
   const around = air?.around;
   useEffect(() => {
@@ -233,7 +233,7 @@ const AirLine = memo(function AirLine({ slot, line, layout, shown, writing, onWr
   const drawing = { d, pathLength: 1, className: writing ? WRITING : undefined };
   const greys = s.far ? [-1.92, -1, 1, 1.92] : [-1, 1];
   return (
-    // A line at the left is drawn from the car's nose back to his name, one at the right from its tail
+    // Both sides are drawn from the names in to the car: a line at the left begins at its name, one at the right ends there
     <g data-slot={slot} style={{ "--delay": `${slot * APART_MS}ms`, "--from": line.left ? 1 : -1 } as React.CSSProperties}>
       <g stroke={shown ? "#636B71" : "#9DA5AB"} strokeWidth={s.grey} className="pointer-events-none">
         {greys.map((by) => (
