@@ -1,8 +1,11 @@
 """Which race a question from any page is about, and whether it asks how it went. On
 the shipped lap facts: the seasons' real race names are what can mislead."""
 
+from dataclasses import replace
+
 import pytest
 
+from app.rag.entities import EntityLinker
 from app.rag.how_it_went import AskedRace, asked_race, laps_for
 from app.rag.race_calendar import season_rounds
 from app.replay.digest import DATA_DIR
@@ -32,10 +35,9 @@ def test_a_circuit_and_a_season_are_a_race() -> None:
     monza = {"circuit_ref": "monza", "season": 2025}
     assert asked_race(_linked(monza)) == _asked(2025, "monza", driver=False)
     drove = _linked(monza, entities={"drivers": ["norris"], "circuits": ["monza"]})
-    assert asked_race(drove) == _asked(2025, "monza")
-    # "Why did Norris win in Monaco but lose at Monza in 2025?"
-    both = _linked(monza, entities={"drivers": [], "circuits": ["monaco", "monza"]})
-    assert asked_race(both) is None
+    assert asked_race(drove) == replace(
+        _asked(2025, "monza"), circuits=frozenset({"monza"})
+    )
     for wanted in ({}, {"circuit_ref": "monza"}, {"driver_ref": "norris"}):
         assert asked_race(_linked(wanted)) is None
 
@@ -152,6 +154,16 @@ def test_every_race_with_laps_is_on_its_seasons_calendar() -> None:
             None,
         ),
         (
+            "How did Perez win the Sakhir Grand Prix a week after the Bahrain GP?",
+            _asked(2025, "bahrain", latest=True),
+            None,
+        ),
+        (
+            "How did Verstappen win both the Styrian and Austrian Grand Prix in 2021?",
+            _asked(2021, "red_bull_ring"),
+            None,
+        ),
+        (
             "When did Ferrari last win the Monaco Grand Prix?",
             _asked(2026, "monaco", latest=True),
             None,
@@ -178,6 +190,49 @@ def test_a_race_goes_by_its_name_first(
     question: str, race: AskedRace, told: tuple[int, int] | None
 ) -> None:
     assert _told(question, race) == told
+
+
+@pytest.mark.parametrize(
+    ("question", "told"),
+    [
+        # The race's name stands for one circuit, and it was run at another
+        ("How did Verstappen win the 2026 Bahrain Grand Prix at Sepang?", (2026, 16)),
+        ("How did Verstappen win the Bahrain GP at Sepang in 2026?", (2026, 16)),
+        ("How did Piastri win the 2025 Bahrain Grand Prix?", (2025, 4)),
+        # Two circuits are two races
+        ("How did the 2025 Bahrain GP and the race at Sepang go?", None),
+        ("How did Verstappen win at Sepang and at Sakhir in 2026?", None),
+    ],
+)
+def test_a_second_circuit_counts_unless_its_the_races_own(
+    question: str, told: tuple[int, int] | None
+) -> None:
+    linker = EntityLinker.from_rows(
+        [
+            {"category": "race", "season": 2026, "round": 16, "circuit_ref": "sepang"},
+            {"category": "race", "season": 2025, "round": 4, "circuit_ref": "bahrain"},
+        ],
+        [],
+        [],
+        [
+            {
+                "ref": "bahrain",
+                "name": "Bahrain International Circuit",
+                "location": "Sakhir",
+                "country": "Bahrain",
+            },
+            {
+                "ref": "sepang",
+                "name": "Sepang International Circuit",
+                "location": "Kuala Lumpur",
+                "country": "Malaysia",
+            },
+        ],
+    )
+    for circuit in ("bahrain", "sepang"):
+        season = 2025 if "2025" in question else 2026
+        intent = {"metadata_filter": {"circuit_ref": circuit, "season": season}}
+        assert _told(question, asked_race(linker.link(intent, question))) == told
 
 
 def test_a_question_about_the_track_is_about_no_race() -> None:
@@ -217,6 +272,8 @@ HOW = [
     "How did Norris get past the pole sitter at the 2025 Italian GP?",
     "How did Norris lose the lead from pole at the 2025 Italian GP?",
     "How did Verstappen go from pole to the flag at the 2025 Italian GP?",
+    "How did Norris lose the lead to pole sitter Verstappen at the 2025 Italian GP?",
+    "How did the driver who started last win the 2025 Italian GP?",
 ]
 NOT_HOW = [
     "Who won the 2025 Italian Grand Prix?",

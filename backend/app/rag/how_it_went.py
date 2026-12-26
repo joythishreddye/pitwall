@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from app.rag.race_calendar import season_rounds
 from app.replay.digest import RaceLaps, load_race_laps, race_names
@@ -36,13 +36,14 @@ _NOT_THE_RACE = re.compile(
     r"(?:tak(?:e|en|ing)|took|get|got|getting|win|won|winning|claim\w*|grab\w*"
     r"|secur\w*|earn\w*|snatch\w*|set|miss\w*|lose|losing|lost)"
     r" (?:(?!from |on |off |starting )\w+ ){0,2}pole(?! sitter)"
-    r"|to pole|end(?:ed)? up on pole|pole (?:position )?(?:lap|time))\b"
+    r"|to pole(?! sitter)|end(?:ed)? up on pole|pole (?:position )?(?:lap|time))\b"
 )
 # More than one race: "the other Silverstone race", "when did Ferrari last win it", or
 # two years, one of them written or "last year"
 _MANY = re.compile(
     r"\b(?:races|grands prix|(?:other|another|both) (?:\w+ ){0,2}(?:race|grand prix)"
-    r"|(?<!from )last (?:win|won|take|took|lead|led|finish\w*|beat|get|got|had))\b"
+    r"|(?<!from )(?<!started )(?<!starting )last"
+    r" (?:win|won|take|took|lead|led|finish\w*|beat|get|got|had))\b"
 )
 _YEAR = re.compile(r"\b(?:(?:19|20)\d\d|(?:last|previous|this) (?:year|season))\b")
 # A race that has been run. "What tyres work best at the Monaco Grand Prix?" is about
@@ -64,22 +65,26 @@ class AskedRace:
     latest: bool
     # The question names a driver
     driver: bool
+    # Every circuit it names, or its race's name stands for
+    circuits: frozenset[str] = frozenset()
 
 
 def asked_race(linked: dict) -> AskedRace | None:
     """The race a question the linker has read is about: its filter is a circuit and a
-    season. None for any other question, for one that names a second circuit, and for a
-    season that's only the classifier's guess ("How did Verstappen win at Monza?", which
-    he has done three times)."""
+    season. None for any other question, and for a season that's only the classifier's
+    guess ("How did Verstappen win at Monza?", which he has done three times)."""
     wanted = linked["metadata_filter"]
     season, circuit = wanted.get("season"), wanted.get("circuit_ref")
     latest = linked["latest_race"]
     if not season or not circuit or (linked["circuit_records"] and not latest):
         return None
-    if len(linked["entities"]["circuits"]) > 1:
-        return None
-    driver = bool(linked["entities"]["drivers"])
-    return AskedRace(season=season, circuit=circuit, latest=latest, driver=driver)
+    return AskedRace(
+        season=season,
+        circuit=circuit,
+        latest=latest,
+        driver=bool(linked["entities"]["drivers"]),
+        circuits=frozenset(linked["entities"]["circuits"]),
+    )
 
 
 def _plain(text: str) -> str:
@@ -89,22 +94,26 @@ def _plain(text: str) -> str:
     return re.sub(r"\bgp\b", "grand prix", text)
 
 
-def _named(question: str, season: int) -> set[int]:
-    """The season's races whose name is in the question. "Bahrain Grand Prix in
-    Malaysia" goes by "Bahrain Grand Prix"."""
-    asked = f" {question} "
-    found = set()
-    for rnd, name in race_names(season).items():
-        title, words, _rest = _plain(name).partition(" grand prix")
-        if words and f" {title} grand prix " in asked:
-            found.add(rnd)
+def _named(question: str, until: int) -> dict[str, dict[int, int]]:
+    """Every race name in the question, with its round in each season to ``until`` that
+    had one. "Bahrain Grand Prix in Malaysia" goes by "Bahrain Grand Prix", and "the
+    Styrian and Austrian Grand Prix" is two names."""
+    found: dict[str, dict[int, int]] = {}
+    for season in range(_FIRST_LAPS, until + 1):
+        for rnd, name in race_names(season).items():
+            title, words, _rest = _plain(name).partition(" grand prix")
+            if words and re.search(
+                rf"\b{re.escape(title)} (?:(?:and|or) (?:\w+ ){{1,4}})?grand prix\b",
+                question,
+            ):
+                found.setdefault(title, {})[season] = rnd
     return found
 
 
-def _here(race: AskedRace) -> list[int]:
-    """The season's rounds at the question's circuit, from its calendar."""
-    rounds = season_rounds(race.season) or season_rounds(race.season, PAST_SCHEDULES)
-    return [r.round for r in rounds if r.circuit_ref == race.circuit]
+def _calendar(season: int) -> dict[int, str]:
+    """The circuit of each of a season's rounds."""
+    rounds = season_rounds(season) or season_rounds(season, PAST_SCHEDULES)
+    return {r.round: r.circuit_ref for r in rounds}
 
 
 def _which(question: str, race: AskedRace) -> tuple[int, int] | None:
@@ -118,27 +127,29 @@ def _which(question: str, race: AskedRace) -> tuple[int, int] | None:
         return None
     if race.latest and not _IT_WAS.search(question):
         return None
+    named = _named(question, race.season + 2)
+    if len(named) > 1:
+        return None
+    rounds = next(iter(named.values()), {})
     season = race.season
-    named = _named(question, season)
-    if race.latest:
-        # The latest race of that name, wherever it was run
-        for newer in range(season + 2, season - 1, -1):
-            if found := _named(question, newer):
-                season, named = newer, found
-                break
-        else:
-            # Or one of its own that's gone: 2020's Sakhir Grand Prix was Bahrain's
-            # second race. "Mexican Grand Prix" is only an old name for the one there
-            for older in range(season - 1, _FIRST_LAPS - 1, -1):
-                if found := _named(question, older):
-                    here = _here(replace(race, season=older))
-                    if len(here) > 1 and found <= set(here):
-                        season, named = older, found
-                    break
-    if named:
-        return (season, named.pop()) if len(named) == 1 else None
-    here = _here(race)
-    return (race.season, here[0]) if len(here) == 1 else None
+    if race.latest and rounds:
+        # The latest race of that name, wherever it was run. One that's gone counts when
+        # it was a circuit's second race that year, as 2020's Sakhir Grand Prix was
+        # Bahrain's: "Mexican Grand Prix" is only an old name for the one there now
+        newest = max(rounds)
+        there = list(_calendar(newest).values()).count(race.circuit)
+        if newest >= season or there > 1:
+            season = newest
+    if season in rounds:
+        # Its name stands for one circuit, and it may have been run at another ("the
+        # 2026 Bahrain Grand Prix at Sepang"): a third is another race's
+        ran_at = [_calendar(year).get(rnd) for year, rnd in rounds.items()]
+        own = {_calendar(season).get(rounds[season]), max(ran_at, key=ran_at.count)}
+        if len(race.circuits) > 1 and not race.circuits <= own:
+            return None
+        return season, rounds[season]
+    here = [rnd for rnd, ref in _calendar(season).items() if ref == race.circuit]
+    return (season, here[0]) if len(here) == 1 and len(race.circuits) < 2 else None
 
 
 def laps_for(question: str, race: AskedRace | None) -> RaceLaps | None:
