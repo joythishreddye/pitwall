@@ -215,10 +215,14 @@ def test_the_table_stops_at_the_last_round_both_championships_have_whole(
     assert [t.ref for t in table.teams] == ["mercedes", "alpine"]
 
 
-def test_the_table_stops_before_a_race_whose_results_went_missing() -> None:
+@pytest.mark.parametrize("standings_too", [False, True])
+def test_the_table_stops_before_a_race_whose_results_went_missing(
+    standings_too: bool,
+) -> None:
     results = [r for r in RESULTS if r["race_id"] != 12]
+    tables = [r for r in TABLES if r["round"] != 2 or not standings_too]
 
-    table = get_season_table(2026, _db(results=results))
+    table = get_season_table(2026, _db(tables, results))
 
     assert table.rounds == [1]
     assert [(d.ref, d.points, d.results) for d in table.drivers] == [
@@ -227,11 +231,22 @@ def test_the_table_stops_before_a_race_whose_results_went_missing() -> None:
     ]
 
 
-def test_a_race_that_was_never_run_has_no_round() -> None:
+@pytest.mark.parametrize("after_its_sprint", [False, True])
+def test_a_race_that_was_never_run_has_no_round(after_its_sprint: bool) -> None:
+    """Its sprint may have been, and then the round has standings of its own."""
     results = [r for r in RESULTS if r["race_id"] != 12]
-    tables = [{**r, "wins": min(r["wins"], 1)} for r in TABLES if r["round"] != 2]
+    # Round 3's winner is Hamilton, and nobody won round 2
+    wins = {(2, ANT): 1, (2, MERCEDES): 1, (3, ANT): 1, (3, MERCEDES): 1}
+    tables = [
+        {**r, "wins": wins.get((r["round"], r["entity_id"]), r["wins"])}
+        for r in TABLES
+        if r["round"] != 2 or after_its_sprint
+    ]
 
-    assert get_season_table(2026, _db(tables, results)).rounds == [1, 3]
+    table = get_season_table(2026, _db(tables, results))
+
+    assert table.rounds == [1, 3]
+    assert [d.after for d in table.drivers] == [[25, 75], [0, 51], [None, 0]]
 
 
 @pytest.mark.parametrize("year", [2027, 2026])
@@ -285,6 +300,29 @@ def test_visitors_who_ask_at_once_share_one_read(
     assert all(table == tables[0] for table in tables)
 
 
-def test_a_season_with_nothing_to_show_is_asked_for_again() -> None:
+def test_a_season_with_nothing_to_show_is_asked_for_again_a_minute_later(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = 1000.0
+    monkeypatch.setattr(standings.time, "monotonic", lambda: now)
+
     assert get_season_table(2026, _db(results=[])).rounds == []
+    now += 59
+    assert get_season_table(2026, _db()).rounds == []
+    now += 2
     assert get_season_table(2026, _db()).rounds == [1, 2, 3]
+
+
+@pytest.mark.parametrize(
+    ("year", "sprints"), [(2026, [2]), (2025, [2]), (2024, []), (1999, [])]
+)
+def test_the_table_says_which_rounds_had_a_sprint(
+    year: int, sprints: list[int]
+) -> None:
+    db = _db()
+    for name in ("races", "standings"):
+        db.tables[name] = [{**row, "season": year} for row in db.tables[name]]
+
+    table = get_season_table(year, db)
+
+    assert (table.rounds, table.sprints) == ([1, 2, 3], sprints)

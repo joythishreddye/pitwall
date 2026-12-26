@@ -98,8 +98,10 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
   }, [season, now, picked, hold]);
 
   const nobodys = calendar.error instanceof ApiError && calendar.error.status === 404;
+  // One asked again after it failed has failed until it answers, so its Try again stays where it is
+  const down = (q: typeof table | typeof calendar) => q.error !== null || (q.data === undefined && q.errorUpdateCount > 0);
   // Standings whose races aren't in the calendar are standings that didn't load, never a season without any
-  const failed = table.error ?? (nobodys ? null : calendar.error) ?? (table.data?.rounds.length && (calendar.data || nobodys));
+  const failed = down(table) || (down(calendar) && !nobodys) || Boolean(table.data?.rounds.length && (calendar.data || nobodys));
   const retry = () => {
     // One that failed may still have an old answer
     if (table.error || !table.data) void table.refetch();

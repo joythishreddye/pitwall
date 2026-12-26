@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from supabase import Client
 
 from app.db.supabase import fetch_all, get_supabase
+from app.schedule import PAST_SCHEDULES, load_schedule
 
 logger = logging.getLogger(__name__)
 
@@ -119,6 +120,8 @@ class SeasonTableTeam(BaseModel):
 class SeasonTable(BaseModel):
     season: int
     rounds: list[int]
+    # The rounds with a sprint: a driver can race it and not start the Grand Prix
+    sprints: list[int] = []
     drivers: list[SeasonTableDriver]
     teams: list[SeasonTableTeam]
 
@@ -705,6 +708,9 @@ def get_constructor_progression(
 # A season's table changes only after a race weekend's refresh, and one visit reads
 # about 1,300 rows of a database with a monthly read limit
 _SEASON_TABLE_SECONDS = 600.0
+# One with nothing to show costs the same reads, and may have something soon
+_EMPTY_TABLE_SECONDS = 60.0
+# Each with the time it's kept until
 _season_tables: dict[int, tuple[float, SeasonTable]] = {}
 # Whoever asks for a season while it's being read waits for that read. A few locks
 # shared by every year, so an odd year asked for leaves nothing behind
@@ -727,11 +733,11 @@ def get_season_table(year: int, db: DB) -> SeasonTable:
     """
     with _season_table_locks[year % len(_season_table_locks)]:
         kept = _season_tables.get(year)
-        if kept and time.monotonic() - kept[0] < _SEASON_TABLE_SECONDS:
+        if kept and time.monotonic() < kept[0]:
             return kept[1]
         table = _build_season_table(db, year)
-        if table.rounds:
-            _season_tables[year] = (time.monotonic(), table)
+        keep = _SEASON_TABLE_SECONDS if table.rounds else _EMPTY_TABLE_SECONDS
+        _season_tables[year] = (time.monotonic() + keep, table)
         return table
 
 
@@ -783,10 +789,15 @@ def _build_season_table(db: Client, year: int) -> SeasonTable:
     by_team, team_wins = _by_round_and_wins(team_rows)
     teams_whole = set(_whole_rounds(by_team, team_wins, teams_by_round))
     drivers_whole = _whole_rounds(by_driver, driver_wins, drivers_by_round)
-    # A round with standings and no results is one whose results went missing: a race
-    # that was never run has neither. The season is told only up to it.
-    missing = (by_driver.keys() | by_team.keys()) - drivers_by_round.keys()
-    end = min(missing, default=inf)
+    # The season is told only up to a race whose results went missing: from there on the
+    # standings hold more wins than races with results. One cancelled after its sprint
+    # has standings and no results too, but no win.
+    short = (
+        rnd
+        for rnd in by_driver
+        if driver_wins[rnd] > sum(r <= rnd for r in drivers_by_round)
+    )
+    end = min(short, default=inf)
     rounds = list(takewhile(lambda r: r in teams_whole and r < end, drivers_whole))
     if not rounds:
         return empty
@@ -818,9 +829,11 @@ def _build_season_table(db: Client, year: int) -> SeasonTable:
     drivers = named("drivers", "id, ref, code, forename, surname", final_drivers)
     teams = named("constructors", "id, ref, name", final_teams)
     nobody = (None, None)
+    schedule = load_schedule(year) or load_schedule(year, PAST_SCHEDULES)
     return SeasonTable(
         season=year,
         rounds=rounds,
+        sprints=[r.round for r in schedule if r.sprint and r.round in rounds],
         drivers=[
             SeasonTableDriver(
                 ref=drivers[did]["ref"],

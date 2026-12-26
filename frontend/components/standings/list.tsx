@@ -109,7 +109,7 @@ export const FullStandings = memo(function FullStandings({ season, chosen }: { s
                 <th scope="col" className={cn(HEAD, "text-left min-[1340px]:w-[clamp(296px,17.6vw,340px)] min-[1700px]:w-auto")}>Team</th>
                 <WeekendHeads races={races} over={over} className={TEAMS_WEEKEND} />
                 <th scope="col" className={cn(HEAD, "min-[1340px]:w-[58px]")}>Wins</th>
-                <th scope="col" className={cn(HEAD, "min-[1340px]:w-[clamp(82px,5.4vw,104px)] min-[1700px]:pr-0")}>Points</th>
+                <th scope="col" className={cn(HEAD, "min-[1340px]:w-[clamp(82px,5.4vw,104px)] max-[1340px]:pr-0 max-[760px]:pr-0 min-[1700px]:pr-0")}>Points</th>
                 <th scope="col" className={cn(HEAD, "w-[clamp(76px,5vw,96px)]", TEAMS_WEEKEND)}>Behind</th>
               </tr>
             </thead>
@@ -287,7 +287,7 @@ const TeamRow = memo(function TeamRow({ team, most, races }: { team: Team; most:
       </td>
       <Weekends weekends={team.weekends} races={races} className={TEAMS_WEEKEND} />
       <td className={CELL}>{team.wins}</td>
-      <td className={cn(CELL, TOTAL, "min-[1700px]:pr-0")}>{formatPoints(team.points)}</td>
+      <td className={cn(CELL, TOTAL, "max-[1340px]:pr-0 max-[760px]:pr-0 min-[1700px]:pr-0")}>{formatPoints(team.points)}</td>
       <td className={cn(CELL, TEAMS_WEEKEND, "text-map-soft")}>{formatPoints(most - team.points)}</td>
     </tr>
   );
