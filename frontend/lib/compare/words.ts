@@ -20,6 +20,8 @@ export interface Racer {
 
 /** Everybody, in championship order. */
 export function racersOf({ drivers, races, tables }: Season): Racer[] {
+  // A Grand Prix nobody has a result for was never run: whoever was in the table by then was there for its sprint
+  const ran = tables.map(({ order }) => order.some((s) => s.ended !== null));
   return drivers.map((driver) => {
     const rows = tables.map(({ order }) => order.find((s) => s.driver.ref === driver.ref));
     return {
@@ -28,7 +30,7 @@ export function racersOf({ drivers, races, tables }: Season): Racer[] {
       gains: rows.map((s) => s?.gain ?? 0),
       ended: rows.map((s) => (s && s.ended !== "W" ? s.ended : null)),
       teams: rows.map((s) => s?.team ?? ""),
-      there: rows.map((s, k) => s !== undefined && tookPart(s.ended, races[k].sprint)),
+      there: rows.map((s, k) => s !== undefined && (ran[k] ? tookPart(s.ended, races[k].sprint) : s.place !== null)),
     };
   });
 }
@@ -133,6 +135,7 @@ export function truthOf({ races, over }: Season, racers: Racer[], racer: Racer):
   if (clear) return `Clear in front after ${share}, and ${place} ${end}.`;
 
   const raced = ended.filter((e) => e !== null).length;
+  const held = after.filter((_, k) => racers.some((r) => r.ended[k] !== null)).length;
   const places = ended.map((e) => (isClassified(e) ? Number(e) : Infinity));
   const best = Math.min(...places);
   const bests = places.filter((p) => p === best).length;
@@ -143,9 +146,9 @@ export function truthOf({ races, over }: Season, racers: Racer[], racer: Racer):
       ? "Never finished a race."
       : `Best finish: ${ordinal(best)}, ${bests === 1 ? at(races[places.indexOf(best)]) : times(bests)}.`;
   if (!raced) return over ? "Never started a race." : "Hasn’t started a race yet.";
-  if (raced < run * 0.6) return `Raced in ${raced} of the ${run}. ${finish}`.trim();
-  if (!driver.points) return `Raced ${run === 1 ? "once" : raced === run ? `all ${run}` : `${raced} of the ${run}`} without a point. ${finish}`.trim();
-  if (raced === run && driver.points >= 30) {
+  if (raced < held * 0.6) return `Raced in ${raced} of the ${held}. ${finish}`.trim();
+  if (!driver.points) return `Raced ${held === 1 ? "once" : raced === held ? `all ${held}` : `${raced} of the ${held}`} without a point. ${finish}`.trim();
+  if (raced === held && driver.points >= 30) {
     // The race after which he stood furthest from where he ended
     let far = { by: 0, race: -1, place: 0 };
     for (let i = 2; i < run - 1; i++) {
@@ -161,7 +164,7 @@ export function truthOf({ races, over }: Season, racers: Racer[], racer: Racer):
   // The line over it says "1 win"
   if (won && wins.length === 1) return `The win came ${at(won)}, on ${won.day}.`;
   if (won) return `His last win ${over ? "of the year " : ""}was the ${won.name}, on ${won.day}.`;
-  return finish || `Raced in ${raced} of the ${run}.`;
+  return finish || `Raced in ${raced} of the ${held}.`;
 }
 
 /** Two drivers by their places in the list of everybody */
@@ -178,11 +181,12 @@ export function offersOf(racers: Racer[], on: Two): { close: Two | null; mates: 
     if (up.has(two[0]) && up.has(two[1])) continue;
     if (!close || gap(two) < gap(close)) close = two;
   }
-  // The one ahead of the two and his team-mate, else the first two of one team who aren't both up there already. A stand-in
+  // The one ahead of the two and his team-mate, else the first two of one team who aren't both up there or offered already. A stand-in
   // had the other one's car, not a car beside his
   const together = (x: Racer, y: Racer) => x.teams.some((team, i) => team === y.teams[i] && x.there[i] && y.there[i]);
+  const taken = (j: number, k: number) => (up.has(j) && up.has(k)) || (close !== null && close.includes(j) && close.includes(k));
   const mateOf = (k: number) =>
-    racers.findIndex((r, j) => j !== k && r.driver.team === racers[k].driver.team && together(r, racers[k]) && !(up.has(j) && up.has(k)));
+    racers.findIndex((r, j) => j !== k && r.driver.team === racers[k].driver.team && together(r, racers[k]) && !taken(j, k));
   const from = [Math.min(...on), ...racers.keys()].find((k) => mateOf(k) >= 0);
   return { close, mates: from === undefined ? null : [from, mateOf(from)] };
 }

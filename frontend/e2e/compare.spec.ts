@@ -328,6 +328,27 @@ test("a hand on the dial keeps it when new results come in", async ({ page }) =>
   await expect(points(page, 0)).toHaveText("442");
 });
 
+test("a season read again with a race fewer takes the keys back to its last one", async ({ page }) => {
+  const table = await saved("standings-2026-table.json");
+  const rounds = table.rounds.slice(0, -2);
+  const short = <T,>(each: T[]) => each.slice(0, rounds.length);
+  const drivers = table.drivers
+    .map((d) => ({ ...d, after: short(d.after), places: short(d.places), results: short(d.results) }))
+    .map((d) => ({ ...d, points: d.after.at(-1) ?? 0, position: d.places.at(-1) ?? 99 }))
+    .sort((a, b) => a.position - b.position);
+  const teams = table.teams.map((t) => ({ ...t, after: short(t.after), points: t.after[rounds.length - 1] ?? 0 }));
+  const answer = await newsComing(page, { json: { ...table, rounds, drivers, teams } });
+  await dial(page).focus();
+  await page.keyboard.press("End");
+  await expect(dial(page)).toHaveAttribute("aria-valuenow", "21");
+  answer();
+  await expect(dial(page)).toHaveAttribute("aria-valuemax", "19");
+  await expect(dial(page)).toHaveAttribute("aria-valuenow", "19");
+  // The next press goes on from there
+  await page.keyboard.press("ArrowUp");
+  await expect(dial(page)).toHaveAttribute("aria-valuenow", "18");
+});
+
 test("half a pick outlives new results, even when somebody else is second now", async ({ page }) => {
   const table = await saved("standings-2026-table-final.json");
   const [, verstappen, russell] = table.drivers;

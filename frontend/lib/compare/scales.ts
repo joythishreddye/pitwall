@@ -187,7 +187,12 @@ export class Scales {
     if (spot && (spot.on === "rail" || spot.on === "hung")) spot.i = now[spot.i];
     this.swing = kept(this.swing);
     this.swinging = kept(this.swinging);
-    if (!this.running && !this.pinned) this.sent = season.run;
+    // It may have a race fewer than it had: what a hand is on goes no further than its last
+    const within = (race: number) => Math.min(race, season.run);
+    this.sent = this.running || this.pinned ? within(this.sent) : season.run;
+    this.time = within(this.time);
+    if (this.byKeys !== null) this.byKeys = within(this.byKeys);
+    if (this.press?.was) this.press.was = within(this.press.was);
     this.view = "";
     this.paired(false);
     if (this.still.matches && !this.held && !this.pulled) this.settle();

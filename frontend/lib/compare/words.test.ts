@@ -124,6 +124,7 @@ describe("every season", () => {
         }
         if (close) expect(close[1]).toBe(close[0] + 1);
         if (mates) expect(racers[mates[0]].driver.team).toBe(racers[mates[1]].driver.team);
+        if (close && mates) expect([...mates].sort()).not.toEqual([...close].sort());
       }
     }
   });
@@ -278,6 +279,24 @@ describe("one driver", () => {
   });
 });
 
+describe("a weekend whose Grand Prix was never run", () => {
+  const table = tableOf("2026-table-final");
+  const sprintOnly = weighed({ ...table, drivers: table.drivers.map((d) => ({ ...d, results: d.results.map((r, k) => (k === 1 ? null : r)) })) }, "2026-races-final", AFTER);
+
+  it("has everybody who was there for its sprint, with or without a point", () => {
+    const { of } = sprintOnly;
+    expect(of("Bottas").there[1]).toBe(true);
+    expect(of("Bottas").gains[1]).toBe(0);
+    expect(of("Tsunoda").there[1]).toBe(false);
+  });
+
+  it("isn't a race anybody missed", () => {
+    const { season, racers, of } = sprintOnly;
+    expect(truthOf(season, racers, of("Stroll"))).toMatch(/^Raced all 22 without a point\. /);
+    expect(truthOf(season, racers, of("Camara"))).toMatch(/^Raced in 4 of the 22\. /);
+  });
+});
+
 describe("what's offered beside them", () => {
   const names = ({ racers }: Weighed, on: Two) => {
     const { close, mates } = offersOf(racers, on);
@@ -291,6 +310,21 @@ describe("what's offered beside them", () => {
     expect(names(season, [3, 4])).toEqual([["Lindblad", "Colapinto"], ["Norris", "Piastri"]]);
     expect(names(season, [4, 3])).toEqual(names(season, [3, 4]));
     expect(names(partRun(), [0, 1])).toEqual([["Russell", "Norris"], ["Antonelli", "Russell"]]);
+  });
+
+  it("doesn't offer two close team-mates twice", () => {
+    // Piastri half a point behind Norris, who's on the scales
+    const table = tableOf("2026-table-final");
+    const drivers = table.drivers
+      .map((d) => (d.ref === "piastri" ? { ...d, points: 283.5, after: [...d.after.slice(0, -1), 283.5] } : d))
+      .sort((a, b) => b.points - a.points)
+      .map((d, i) => ({ ...d, position: i + 1, places: [...d.places.slice(0, -1), i + 1] }));
+    const season = weighed({ ...table, drivers }, "2026-races-final", AFTER);
+    const at = (last: string) => season.racers.findIndex((r) => r.driver.last === last);
+    const [close, mates] = names(season, [at("Verstappen"), at("Norris")]);
+    expect(close).toEqual(["Norris", "Piastri"]);
+    expect(mates).toEqual(["Verstappen", "Hadjar"]);
+    expect(names(season, [at("Norris"), at("Hamilton")])).toEqual([["Norris", "Piastri"], ["Antonelli", "Russell"]]);
   });
 
   it("is a pair who shared a team at some race, not two who were in its car at different times", () => {
