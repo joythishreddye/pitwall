@@ -267,7 +267,9 @@ export class Scales {
   /** A tap, a click or Enter on a driver: he takes the next side unless he's up already, and the words are about him. */
   weigh(i: number) {
     if (!this.season) return;
-    if (!this.opening) this.leaveTime();
+    // A pick cuts the opening short, as any hand does
+    this.opening = null;
+    this.leaveTime();
     this.chosen = i;
     const up = this.on.indexOf(i);
     const side = up < 0 ? this.next : up ? 1 : 0;

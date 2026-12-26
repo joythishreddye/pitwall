@@ -251,6 +251,14 @@ test("a side that's pressed is the one the next driver takes", async ({ page }) 
   await expect(page).toHaveURL(/drivers=antonelli,hamilton$/);
 });
 
+test("a season pressed twice is one step for the browser's back", async ({ page }) => {
+  await whole(page);
+  await year(page, 2021).dblclick();
+  await expect(headline(page)).toHaveText("Verstappen beat Hamilton by 8.");
+  await page.goBack();
+  await expect(headline(page)).toHaveText("Antonelli beat Verstappen by 101.");
+});
+
 test("another season keeps the two if both raced in it, and the browser's back brings the last one", async ({ page }) => {
   await whole(page, "/compare?season=2026&drivers=norris,leclerc");
   await expect(headline(page)).toHaveText("Norris beat Leclerc by 22.");
@@ -478,6 +486,15 @@ test("the keys go through the drivers, and Enter or Space puts one on the scales
   await expect(driver(page, room.rows > 1 ? room.per : 0)).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await expect(driver(page, 0)).toBeFocused();
+  // And where there's no row that way, nowhere
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowUp");
+  await expect(driver(page, 1)).toBeFocused();
+  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowDown");
+  await expect(driver(page, LAST - 1)).toBeFocused();
+  await page.keyboard.press("Home");
   // The next Tab leaves the rail for his name, and he's not on the scales: the words stay his while the focus is there
   for (let i = 0; i < LECLERC + 1; i++) await page.keyboard.press("ArrowRight");
   const his = await driver(page, LECLERC + 1).getAttribute("aria-label");
@@ -705,7 +722,7 @@ test("part-way through a season: who leads, the races to go, and none of them on
   await page.clock.setFixedTime(PART_WAY);
   await page.goto("/compare?season=2026&drivers=norris,hamilton");
   await expect(headline(page)).toHaveText("Hamilton leads Norris by 3.");
-  await expect(page.getByText("Hamilton has never been behind Norris, and has been ahead since the Canadian Grand Prix, race 5. 2 races to go.")).toBeVisible();
+  await expect(page.getByText("Hamilton has never been behind Norris on points, and has been ahead since the Canadian Grand Prix, race 5. 2 races to go.")).toBeVisible();
   await expect(dial(page)).toHaveAttribute("aria-valuemax", "21");
   await expect(dial(page)).toHaveAttribute("aria-valuetext", /^Round 21 of 23 · Las Vegas /);
   // Past the last race that's been run there's nowhere to go
@@ -922,6 +939,14 @@ test.describe("with motion", () => {
     });
     expect(least).toBeGreaterThanOrEqual(then);
     await expect(points(page, 0)).toHaveText("442");
+  });
+
+  test("a pick cuts the building short too: both totals are the season's", async ({ page }) => {
+    await whole(page);
+    await expect(stage(page)).toHaveAttribute("data-moving");
+    await driver(page, HAMILTON).click();
+    await expect(points(page, 0)).toHaveText("283", { timeout: 2_000 });
+    await expect(points(page, 1)).toHaveText("341", { timeout: 500 });
   });
 
   test("the weights are built once a season, race by race, and come to rest", async ({ page }) => {

@@ -148,7 +148,7 @@ describe("the verdict", () => {
 
   it("doesn't call it a change of the lead when they were only level before", () => {
     expect(told(whole(2023), "Alonso", "Sainz")).toBe(
-      "Alonso beat Sainz by 6. Alonso was never behind Sainz, and ahead for good after the Abu Dhabi Grand Prix, race 22.",
+      "Alonso beat Sainz by 6. Alonso was never behind Sainz on points, and ahead for good after the Abu Dhabi Grand Prix, race 22.",
     );
   });
 
@@ -160,7 +160,7 @@ describe("the verdict", () => {
   it("says who leads while there are races to go", () => {
     const season = partRun();
     expect(told(season, "Antonelli", "Verstappen")).toBe("Antonelli leads Verstappen by 98. Antonelli has been ahead of Verstappen after every race. 2 races to go.");
-    expect(told(season, "Norris", "Hamilton")).toBe("Hamilton leads Norris by 3. Hamilton has never been behind Norris, and has been ahead since the Canadian Grand Prix, race 5. 2 races to go.");
+    expect(told(season, "Norris", "Hamilton")).toBe("Hamilton leads Norris by 3. Hamilton has never been behind Norris on points, and has been ahead since the Canadian Grand Prix, race 5. 2 races to go.");
   });
 
   it("says so when they're level, with or without points", () => {

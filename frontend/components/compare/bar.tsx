@@ -5,7 +5,7 @@ import Link from "next/link";
 import { compareAddress, type Pair } from "@/lib/compare/address";
 import { CURRENT_SEASON } from "@/lib/constants/season";
 import { useSeasons } from "@/lib/hooks/use-races";
-import { FIRST_SEASON, standingsAddress } from "@/lib/standings/address";
+import { FIRST_SEASON, seasonIn, standingsAddress } from "@/lib/standings/address";
 import { cn } from "@/lib/utils";
 
 const SEASONS = Array.from({ length: CURRENT_SEASON - FIRST_SEASON + 1 }, (_, i) => FIRST_SEASON + i);
@@ -48,7 +48,8 @@ export function Bar({ season, pair }: { season: number | null; pair: Pair | null
               scroll={false}
               onNavigate={(e) => {
                 e.preventDefault();
-                if (year !== season) window.history.pushState(null, "", address);
+                // The address is a moment ahead of the page: a second press in that moment isn't another step for Back
+                if (year !== seasonIn(new URLSearchParams(window.location.search).get("season"))) window.history.pushState(null, "", address);
               }}
               aria-current={year === season ? "page" : undefined}
               className={cn(

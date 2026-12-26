@@ -66,6 +66,9 @@ export function DriverCorner({ hand }: { hand: Hand }) {
         <Link
           href={`/drivers/${driver.ref}`}
           prefetch={false}
+          data-his-name=""
+          onFocus={(e) => e.currentTarget.matches(":focus-visible") && hand.look(driver.ref, "keys")}
+          onBlur={() => hand.look(null, "keys")}
           className="group -my-[11px] inline-flex max-w-full items-baseline gap-[9px] py-[11px] font-display text-[clamp(26px,1.84vw,37px)] leading-none font-extrabold tracking-[-.015em] whitespace-nowrap max-[1351px]:text-[25px] max-[1001px]:text-[30px] max-[760px]:gap-1.5 max-[760px]:text-[26px] max-[360px]:text-[23px]"
         >
           <span className="text-[.68em] font-semibold tracking-normal text-map-soft">{place === null ? "Yet to race" : ordinal(place)}</span>

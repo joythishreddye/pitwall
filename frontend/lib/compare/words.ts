@@ -78,8 +78,8 @@ export function verdictOf({ races, tables, over }: Season, a: Racer, b: Racer): 
       ? `${last(up)} ${over || run === 1 ? "was" : "has been"} ahead of ${last(down)} after ${run === 1 ? "the first" : "every"} race.`
       : behind
         ? `${last(up)} ${over ? "was ahead for good after" : "has been ahead since"} ${since}`
-        : // They had only been level till then
-          `${last(up)} ${over ? "was" : "has"} never ${over ? "" : "been "}behind ${last(down)}, and ${over ? "ahead for good after" : "has been ahead since"} ${since}`;
+        : // They had only been level till then, though the table may have had him under the other one
+          `${last(up)} ${over ? "was" : "has"} never ${over ? "" : "been "}behind ${last(down)} on points, and ${over ? "ahead for good after" : "has been ahead since"} ${since}`;
   return {
     headline: `${last(up)} ${over ? "beat" : "leads"} ${last(down)} by ${formatPoints(by)}.`,
     line: `${line}${behind ? ` ${last(down)} had been ahead after ${count(behind, "race")}.` : ""}${left}`,

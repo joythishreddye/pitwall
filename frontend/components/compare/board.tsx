@@ -155,8 +155,17 @@ function Controls({ weighing, room, scales }: { weighing: Weighing; room: Room; 
       scales.current?.weigh(i);
       return;
     }
-    const row = room.rows > 1 ? room.per : 0;
-    const to: Record<string, number> = { ArrowRight: i + 1, ArrowLeft: i - 1, ArrowDown: i + row, ArrowUp: i - row, Home: 0, End: racers.length - 1 };
+    // Up and down go to the row there, when there is one; the last of a row may have nobody under him, and goes to the last
+    const { per, rows } = room;
+    const row = Math.floor(i / per);
+    const to: Record<string, number> = {
+      ArrowRight: i + 1,
+      ArrowLeft: i - 1,
+      ArrowDown: row < rows - 1 ? i + per : i,
+      ArrowUp: row ? i - per : i,
+      Home: 0,
+      End: racers.length - 1,
+    };
     if (!Object.hasOwn(to, e.key)) return;
     e.preventDefault();
     const j = Math.min(racers.length - 1, Math.max(0, to[e.key]));
