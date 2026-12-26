@@ -326,3 +326,11 @@ def test_the_table_says_which_rounds_had_a_sprint(
     table = get_season_table(year, db)
 
     assert (table.rounds, table.sprints) == ([1, 2, 3], sprints)
+
+
+@pytest.mark.parametrize("year", [-1, 0, 1949, 2101, 10**12])
+def test_a_year_formula_1_cannot_have_is_never_asked_for_or_kept(year: int):
+    db = _db()
+    assert get_season_table(year, db).rounds == []
+    assert db.queries == []
+    assert standings._season_tables == {}

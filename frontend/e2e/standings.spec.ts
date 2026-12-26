@@ -192,6 +192,11 @@ test("a hand on the scale runs the season back, and the car's wheels roll with i
     await expect.poll(async () => turned(before, await wheel(page)) * way).toBeGreaterThan(5);
   }
   await expect(scale(page)).toHaveAttribute("aria-valuenow", String(MONACO + 2));
+  if (width(page) <= 1000) return;
+  // The buttons beside the race say where they went
+  await page.getByRole("button", { name: "Previous race" }).click();
+  await expect(scale(page)).toHaveAttribute("aria-valuenow", String(MONACO + 1));
+  await expect(page.getByRole("status").filter({ hasText: /^Monaco Grand Prix\. Antonelli led by \d+ points\.$/ })).toBeAttached();
 });
 
 test("a hand on the car pulls the season too, to its first race and no further", async ({ page }) => {
@@ -605,12 +610,19 @@ test.describe("with motion", () => {
     const [from, to] = [await notch(page, 0), await notch(page, 22)];
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
-    await page.mouse.move(to.x, to.y, { steps: 40 });
+    const read = () => page.evaluate(() => (window as unknown as { turns: number[] }).turns);
+    const sum = (turns: number[]) => turns.reduce((all, turn) => all + turn, 0);
+    // They turn under the hand, not once it stops: a move in every frame
+    for (let k = 1; k <= 40; k++) {
+      await page.mouse.move(from.x + ((to.x - from.x) * k) / 40, to.y);
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
+    }
+    expect(sum(await read())).toBeGreaterThan(90);
     await page.mouse.up();
     await expect(scale(page)).toHaveAttribute("aria-valuenow", "23");
     await page.waitForTimeout(700);
-    const turns = await page.evaluate(() => (window as unknown as { turns: number[] }).turns);
+    const turns = await read();
     expect(Math.min(...turns)).toBeGreaterThanOrEqual(-0.01);
-    expect(turns.reduce((sum, turn) => sum + turn, 0)).toBeGreaterThan(60);
+    expect(sum(turns)).toBeGreaterThan(120);
   });
 });
