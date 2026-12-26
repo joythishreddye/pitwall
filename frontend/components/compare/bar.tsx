@@ -26,6 +26,8 @@ export const Step = ({ n, className }: { n: number; className?: string }) => (
 export function Bar({ season, pair }: { season: number | null; pair: Pair | null }) {
   const { data } = useSeasons();
   const years = useMemo(() => [...new Set([...SEASONS, ...(data ?? []).map((s) => s.year)])].sort((a, b) => a - b), [data]);
+  // A tenth season, once its races are listed, has the others stand closer, and in two rows on a phone
+  const tenth = years.length > 9;
   return (
     <div className="pointer-events-none relative z-2 flex min-h-11 items-center px-(--edge) max-[761px]:px-0">
       <b
@@ -35,8 +37,7 @@ export function Bar({ season, pair }: { season: number | null; pair: Pair | null
         <Step n={1} />
         Pick a season
       </b>
-      {/* On a phone nine stand in a row; a tenth, once its races are listed, makes it two */}
-      <nav aria-label="Seasons" className={cn("pointer-events-auto flex max-[761px]:w-full", years.length > 9 && "max-[761px]:grid max-[761px]:grid-cols-5")}>
+      <nav aria-label="Seasons" className={cn("pointer-events-auto flex max-[761px]:w-full", tenth && "max-[761px]:grid max-[761px]:grid-cols-5")}>
         {years.map((year) => {
           const address = compareAddress(year, pair);
           return (
@@ -51,7 +52,8 @@ export function Bar({ season, pair }: { season: number | null; pair: Pair | null
               }}
               aria-current={year === season ? "page" : undefined}
               className={cn(
-                "relative grid h-11 place-items-center px-3.5 font-display text-[24px] leading-none font-semibold max-[1181px]:px-2.5 max-[901px]:px-1.5 max-[761px]:min-w-0 max-[761px]:flex-1 max-[761px]:px-0 max-[761px]:text-[18px]",
+                "relative grid h-11 place-items-center px-3.5 font-display text-[24px] leading-none font-semibold max-[901px]:px-2 max-[761px]:min-w-0 max-[761px]:flex-1 max-[761px]:px-0 max-[761px]:text-[18px]",
+                tenth && "max-[1181px]:px-2.5 max-[901px]:px-[5px] max-[761px]:px-0",
                 year === season ? "text-white" : "text-map-soft hover:text-map-ink",
               )}
             >

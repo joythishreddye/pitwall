@@ -565,8 +565,8 @@ test("next season's year has room of its own once its races are listed", async (
   await page.route("**/api/v1/seasons/2027/races", (route) => route.fulfill({ json: [] }));
   await whole(page);
   await expect(year(page, 2027)).toBeVisible();
-  // This window, and the narrowest there is of its kind
-  for (const size of [width(page), width(page) >= 1440 ? 1181 : width(page) >= 768 ? 761 : 360]) {
+  // The widest and the narrowest window of each kind
+  for (const size of width(page) >= 1440 ? [1440, 1181] : width(page) >= 768 ? [1180, 1001, 1000, 901, 900, 768, 761] : [760, 390, 360]) {
     await page.setViewportSize({ width: size, height: 900 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), { message: `${size} px` }).toBeLessThanOrEqual(0);
     const [next, left] = [await boxOf(year(page, 2027)), await boxOf(side(page, 0))];
