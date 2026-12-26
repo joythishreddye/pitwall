@@ -1,0 +1,268 @@
+/** A season's championship as the Standings page tells it: the order, the points and the words after every race. */
+import { formatPoints, isClassified, raceDay } from "@/lib/format";
+import { ordinal } from "@/lib/race/story";
+import { shortDay } from "@/lib/races/season";
+import type { RaceCalendarItem } from "@/lib/schemas/races";
+import type { SeasonTable } from "@/lib/schemas/season-table";
+
+export interface Race {
+  round: number;
+  /** "Monaco Grand Prix" */
+  name: string;
+  /** "Monte Carlo": two races in one country are told apart by it */
+  city: string;
+  circuit: string;
+  /** "May 24", its day at the circuit */
+  day: string;
+  /** Who won it, once the standings have it */
+  winner: string | null;
+}
+
+export interface Driver {
+  ref: string;
+  /** "ANT", or the start of the name of a driver without one */
+  code: string;
+  first: string;
+  last: string;
+  place: number;
+  points: number;
+  wins: number;
+  /** The team he drove for last */
+  team: string;
+  /** What each weekend gave him: null for one he had no part in, 0 for one that gave him nothing */
+  weekends: Weekend[];
+}
+
+/** One driver's or team's weekend */
+export interface Weekend {
+  points: number | null;
+  won: boolean;
+}
+
+export interface Team {
+  ref: string;
+  name: string;
+  place: number;
+  points: number;
+  wins: number;
+  weekends: Weekend[];
+}
+
+/** One driver after one race */
+export interface Standing {
+  driver: Driver;
+  /** His place in the official table, or null before he's in it */
+  place: number | null;
+  points: number;
+  gain: number;
+  wins: number;
+  /** The team he had last driven for by then */
+  team: string;
+  /** How the Grand Prix ended for him: a place, a letter, or null when he wasn't in it */
+  ended: string | null;
+}
+
+/** The championship after one race: everyone in order, and the page's words for it */
+export interface Table {
+  order: Standing[];
+  /** Who the headline is about, in two parts: a phone has a line for each */
+  headline: [string, string];
+  line: string;
+}
+
+export interface Season {
+  year: number;
+  /** Every race of the season, the ones to come too */
+  races: Race[];
+  drivers: Driver[];
+  teams: Team[];
+  /** After each race that has standings, so as many as have been run */
+  tables: Table[];
+  over: boolean;
+}
+
+export const count = (n: number, what: string) => `${formatPoints(n)} ${what}${n === 1 ? "" : "s"}`;
+/** A team's name without the part they all share */
+export const shortTeam = (name: string) => name.replace(/ F1 Team$/, "");
+export const fullName = ({ first, last }: Driver) => `${first} ${last}`.trim();
+
+/** A team's name by its ref. One that isn't in the table goes by its ref, written out. */
+export const teamName = ({ teams }: Season, ref: string) =>
+  teams.find((t) => t.ref === ref)?.name ?? ref.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
+/** What a driver's weekend gave him, from his points before and after it. */
+function gainOf(after: (number | null)[], k: number): number {
+  return (after[k] ?? 0) - (k ? (after[k - 1] ?? 0) : 0);
+}
+
+/** Whether he raced: a driver who was entered and didn't start had no part in the race. */
+const raced = (ended: string | null) => ended !== null && ended !== "W";
+
+/** The season, or null when there are no standings to tell it from. */
+export function seasonOf(table: SeasonTable, calendar: RaceCalendarItem[]): Season | null {
+  const at = new Map(table.rounds.map((round, k) => [round, k]));
+  const last = table.rounds.at(-1);
+  if (last === undefined || !table.drivers.length) return null;
+  // A race in the middle of the season with no result was never run
+  const listed = [...calendar].sort((a, b) => a.round - b.round).filter((r) => at.has(r.round) || r.round > last);
+  const winners = table.rounds.map((_, k) => table.drivers.find((d) => d.results[k] === "1") ?? null);
+  const races = listed.map((race): Race => {
+    const k = at.get(race.round);
+    return {
+      round: race.round,
+      name: race.name,
+      city: race.circuit.location ?? race.circuit.country ?? race.name.replace(/ Grand Prix$/, ""),
+      circuit: race.circuit.name,
+      day: shortDay(raceDay(race)),
+      winner: k === undefined ? null : (winners[k]?.surname ?? null),
+    };
+  });
+
+  const teamAt = (d: SeasonTable["drivers"][number], k: number) =>
+    (d.teams.findLast((t) => t.from_round <= table.rounds[k]) ?? d.teams[0])?.ref ?? "";
+  const drivers = table.drivers.map(
+    (d): Driver => ({
+      ref: d.ref,
+      code: d.code ?? d.surname.slice(0, 3).toUpperCase(),
+      first: d.forename,
+      last: d.surname,
+      place: d.position,
+      points: d.points,
+      wins: d.wins,
+      team: d.teams.at(-1)?.ref ?? "",
+      weekends: table.rounds.map((_, k) => {
+        const gain = gainOf(d.after, k);
+        return { points: raced(d.results[k]) || gain ? gain : null, won: d.results[k] === "1" };
+      }),
+    }),
+  );
+  const teams = table.teams.map(
+    (t): Team => ({
+      ref: t.ref,
+      name: t.name,
+      place: t.position,
+      points: t.points,
+      wins: t.wins,
+      weekends: table.rounds.map((_, k) => {
+        const winner = winners[k];
+        return { points: gainOf(t.after, k), won: winner !== null && teamAt(winner, k) === t.ref };
+      }),
+    }),
+  );
+
+  const wins = new Map<string, number>();
+  const orders = table.rounds.map((_, k) => {
+    const winner = winners[k];
+    if (winner) wins.set(winner.ref, (wins.get(winner.ref) ?? 0) + 1);
+    const order = table.drivers.map(
+      (d, i): Standing => ({
+        driver: drivers[i],
+        place: d.places[k],
+        points: d.after[k] ?? 0,
+        gain: gainOf(d.after, k),
+        wins: wins.get(d.ref) ?? 0,
+        team: teamAt(d, k),
+        ended: d.results[k],
+      }),
+    );
+    // Those not in the table yet come after it, in the order they ended the season
+    return order.sort((a, b) => (a.place ?? Infinity) - (b.place ?? Infinity) || a.driver.place - b.driver.place);
+  });
+  const over = races.length === table.rounds.length;
+  const run = races.slice(0, table.rounds.length);
+  const tables = orders.map((order, k): Table => {
+    const final = k === orders.length - 1;
+    const [lead, second] = order;
+    const gap = lead.points - (second?.points ?? 0);
+    const now = final && !over;
+    const headline: [string, string] = gap
+      ? [`${lead.driver.last} ${final && over ? "won" : now ? "leads" : "led"}`, `by ${count(gap, "point")}.`]
+      : ["The leaders", `${now ? "are" : "were"} level on points.`];
+    let line = final && over ? seasonLine(orders, run) : raceLine(orders, run, k);
+    if (now) line = `${line} ${count(races.length - orders.length, "race")} to go.`;
+    return { order, headline, line };
+  });
+  return { year: table.season, races, drivers, teams, tables, over };
+}
+
+const lead = (order: Standing[]) => order[0].points - (order[1]?.points ?? 0);
+
+/** How the champion's lead came about, once the season is over. */
+function seasonLine(orders: Standing[][], races: Race[]): string {
+  const n = orders.length;
+  const champion = orders[n - 1][0].driver;
+  let start = n - 1;
+  while (start > 0 && orders[start - 1][0].driver === champion && lead(orders[start - 1])) start--;
+  if (!start) return `${champion.last} led after all ${n} race weekends and won ${count(champion.wins, "race")}.`;
+  const before = orders[start - 1];
+  const { city } = races[start];
+  const his = before.find((s) => s.driver === champion)?.points ?? 0;
+  const behind = before[0].points - his;
+  if (start === n - 1) {
+    if (behind) return `${champion.last} went into ${city} ${count(behind, "point")} behind ${before[0].driver.last}.`;
+    const rival = before.find((s) => s.driver !== champion && s.points === his);
+    return `${champion.last} and ${rival?.driver.last} went into ${city} level on points.`;
+  }
+  if (behind) return `${champion.last} took the lead from ${before[0].driver.last} in ${city} and kept it.`;
+  return `${champion.last} led outright after ${city} and stayed ahead for the remaining ${count(n - start - 1, "race")}.`;
+}
+
+/** What one race did to the championship. */
+function raceLine(orders: Standing[][], races: Race[], k: number): string {
+  const [first] = orders[k];
+  const { city } = races[k];
+  const before = k ? orders[k - 1][0] : null;
+  if (before && before.driver !== first.driver && lead(orders[k])) {
+    return `${first.driver.last} passed ${before.driver.last} in the standings after ${city}.`;
+  }
+  const winner = orders[k].find((s) => s.ended === "1");
+  if (winner) return `${winner.driver.last} won in ${city} and took ${count(winner.gain, "point")} from the weekend.`;
+  return `After ${city}, ${first.driver.last} had ${count(first.points, "point")}.`;
+}
+
+const ENDED: Record<string, string> = { R: "Retired", D: "Disqualified", N: "Not classified" };
+
+/** One true thing about a driver: his season's best once it's over, else what the race under the hand gave him. */
+export function factOf({ tables, races, over }: Season, ref: string, k: number): string {
+  const rows = tables.map(({ order }) => order.find((s) => s.driver.ref === ref));
+  const row = rows[k];
+  if (!row) return "";
+  const { city } = races[k];
+  if (!over || k < tables.length - 1) {
+    const { ended, gain } = row;
+    const took = `Took ${count(gain, "point")} from the weekend`;
+    if (row.place === null && !raced(ended)) {
+      const first = rows.findIndex((s) => s && raced(s.ended));
+      return first < 0 ? "Not in the table yet." : `First raced in ${races[first].city}.`;
+    }
+    if (ended === null || ended === "W") {
+      const out = ended ? "Didn’t start" : "Didn’t race";
+      return gain ? `${out} in ${city}. ${took}.` : `${out} in ${city}.`;
+    }
+    if (isClassified(ended)) return `${ordinal(Number(ended))} in ${city}, with ${count(gain, "point")} from the weekend.`;
+    return `${ENDED[ended] ?? "Didn’t finish"} in ${city}${gain ? `, with ${count(gain, "point")} from the weekend` : ""}.`;
+  }
+
+  const n = rows.length;
+  let run = 0;
+  let streak = { of: 0, end: 0 };
+  let best = { place: Infinity, at: 0 };
+  let richest = { gain: 0, at: 0 };
+  let lowest = { place: 0, at: 0 };
+  rows.forEach((s, j) => {
+    if (!s) return;
+    run = s.ended === "1" ? run + 1 : 0;
+    if (run > streak.of) streak = { of: run, end: j };
+    if (isClassified(s.ended) && Number(s.ended) < best.place) best = { place: Number(s.ended), at: j };
+    if (s.gain > richest.gain) richest = { gain: s.gain, at: j };
+    // A place in the first few races says little about a season
+    if (j >= Math.floor(n / 4) && j < n - 1 && s.place !== null && s.place > lowest.place) lowest = { place: s.place, at: j };
+  });
+  if (streak.of >= 3) return `Won ${streak.of} in a row, from ${races[streak.end - streak.of + 1].city} to ${races[streak.end].city}.`;
+  if (row.place !== null && lowest.place - row.place >= 3) {
+    return `Climbed from ${ordinal(lowest.place)} after ${races[lowest.at].city} to ${ordinal(row.place)}.`;
+  }
+  if (row.wins && richest.gain) return `Best weekend was ${races[richest.at].city}, with ${count(richest.gain, "point")}.`;
+  if (best.place < Infinity) return `Best finish was ${ordinal(best.place)} in ${races[best.at].city}.`;
+  return row.points ? `Finished the season with ${count(row.points, "point")}.` : "Never finished a race.";
+}

@@ -14,10 +14,9 @@ const ROUTES = new Map([
   // The season picker on /races: the 2026 count matches seasons-2026-races.json.
   ["/api/v1/seasons", "api/seasons.json"],
   ["/api/v1/standings/2026", "api/standings-2026.json"],
-  ["/api/v1/standings/2026/progression", "api/standings-2026-progression.json"],
-  // Every team's points round by round (saved 2026-11-28 from production, after round 21: each line ends on the
-  // constructors' table in standings-2026.json).
-  ["/api/v1/standings/2026/constructor-progression", "api/standings-2026-constructor-progression.json"],
+  // Every driver's and team's season (the API's own code run on public data, Dec 26 2026). This one stops at round 21,
+  // as seasons-2026-races.json does; standings-2026-table-final.json is the season once it's over.
+  ["/api/v1/standings/2026/table", "api/standings-2026-table.json"],
   ["/api/v1/seasons/2026/races", "api/seasons-2026-races.json"],
   // The off-season example (written by backend/scripts/write_briefing_fixtures.py); the reader's ?tz= is ignored.
   ["/api/v1/briefing", "api/briefing.json"],
@@ -28,8 +27,11 @@ const ROUTES = new Map([
   // An empty driver list: the leader tile shows its no-photo state, as it does when OpenF1 refuses.
   ["/openf1/v1/drivers", "openf1/drivers.json"],
 ]);
-// Every season before this one, whole (saved 2026-12-25 from production): the races page draws any of them.
-for (let year = 2018; year <= 2025; year++) ROUTES.set(`/api/v1/seasons/${year}/races`, `api/seasons-${year}-races.json`);
+// Every season before this one, whole (saved 2026-12-25 from production): the races and standings pages draw any of them.
+for (let year = 2018; year <= 2025; year++) {
+  ROUTES.set(`/api/v1/seasons/${year}/races`, `api/seasons-${year}-races.json`);
+  ROUTES.set(`/api/v1/standings/${year}/table`, `api/standings-${year}-table.json`);
+}
 const RACE_IDS = new Set(["186", "190", "192", "193", "194", "195", "1388"]);
 // Pit-stop strategy for a race page: the races not yet run (Qatar 195, Abu Dhabi 1388) have none, and the API
 // answered none for Brazil 193 too (checked 2026-11-27: 2026's stops aren't in the database yet), and for Las Vegas

@@ -1,0 +1,152 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { RaceCalendarSchema } from "@/lib/schemas/races";
+import { SeasonTableSchema, type SeasonTable } from "@/lib/schemas/season-table";
+import { count, factOf, seasonOf, shortTeam, teamName, type Season } from "./season";
+
+const read = (file: string): unknown => JSON.parse(readFileSync(`e2e/fixtures/api/${file}.json`, "utf8"));
+const tableOf = (name: string) => SeasonTableSchema.parse(read(`standings-${name}-table`));
+const calendarOf = (name: string) => RaceCalendarSchema.parse(read(`seasons-${name}-races`));
+
+function whole(year: number): Season {
+  const season =
+    year === 2026
+      ? seasonOf(SeasonTableSchema.parse(read("standings-2026-table-final")), RaceCalendarSchema.parse(read("seasons-2026-races-final")))
+      : seasonOf(tableOf(String(year)), calendarOf(String(year)));
+  if (!season) throw new Error(`no ${year}`);
+  return season;
+}
+const YEARS = [2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026];
+/** The race in a city, counted from 0 */
+const at = (season: Season, city: string) => season.races.findIndex((r) => r.city === city);
+
+describe("seasonOf", () => {
+  it.each(YEARS)("puts everyone in the official order after every race of %i, with the official points", (year) => {
+    const season = whole(year);
+    const table = year === 2026 ? SeasonTableSchema.parse(read("standings-2026-table-final")) : tableOf(String(year));
+    expect(season.tables).toHaveLength(season.races.length);
+    season.tables.forEach(({ order }, k) => {
+      expect(order).toHaveLength(table.drivers.length);
+      const ranked = order.filter((s) => s.place !== null);
+      expect(ranked.map((s) => s.place)).toEqual(ranked.map((_, i) => i + 1));
+      // Nobody waits above somebody in the table, and points never go up on the way down
+      expect(order.slice(0, ranked.length)).toEqual(ranked);
+      for (let i = 1; i < order.length; i++) expect(order[i].points).toBeLessThanOrEqual(order[i - 1].points);
+      for (const s of order) {
+        const row = table.drivers.find((d) => d.ref === s.driver.ref);
+        expect(s.points).toBe(row?.after[k] ?? 0);
+      }
+    });
+  });
+
+  it.each(YEARS)("adds the weekends of %i up to each driver's and each team's points, and the boxes to their wins", (year) => {
+    const { drivers, teams, tables } = whole(year);
+    for (const it of [...drivers, ...teams]) {
+      expect(it.weekends.reduce((sum, w) => sum + (w.points ?? 0), 0)).toBeCloseTo(it.points, 6);
+      expect(it.weekends.filter((w) => w.won)).toHaveLength(it.wins);
+    }
+    for (const s of tables[tables.length - 1].order) expect(s.wins).toBe(s.driver.wins);
+  });
+
+  it("tells a race he had no part in from one that gave him nothing", () => {
+    const season = whole(2026);
+    const weekends = (last: string) => season.drivers.find((d) => d.last === last)?.weekends.map((w) => w.points) ?? [];
+    // Piastri didn't start in Melbourne; Verstappen raced in Shanghai for nothing
+    expect(weekends("Piastri")[0]).toBeNull();
+    expect(weekends("Verstappen")[1]).toBe(0);
+    expect(weekends("Camara").slice(0, 19).every((p) => p === null)).toBe(true);
+  });
+
+  it("gives a driver the team he had then", () => {
+    const season = whole(2019);
+    const team = (k: number) => season.tables[k].order.find((s) => s.driver.last === "Gasly")?.team;
+    expect([team(0), team(11), team(12), team(20)]).toEqual(["red_bull", "red_bull", "toro_rosso", "toro_rosso"]);
+  });
+
+  it("runs as far as the standings do, and says how many races are left", () => {
+    const season = seasonOf(tableOf("2026"), calendarOf("2026"));
+    expect(season?.over).toBe(false);
+    expect([season?.races.length, season?.tables.length]).toEqual([23, 21]);
+    const last = season?.tables.at(-1);
+    expect(last?.headline).toEqual(["Antonelli leads", "by 98 points."]);
+    expect(last?.line).toBe("Verstappen won in Las Vegas and took 25 points from the weekend. 2 races to go.");
+    expect(season?.races.slice(-2).map((r) => r.winner)).toEqual([null, null]);
+  });
+
+  it("is nothing without standings", () => {
+    const empty: SeasonTable = { season: 2027, rounds: [], drivers: [], teams: [] };
+    expect(seasonOf(empty, calendarOf("2026"))).toBeNull();
+  });
+});
+
+describe("the words", () => {
+  const told = (year: number, k?: number) => {
+    const { tables } = whole(year);
+    const { headline, line } = tables[k ?? tables.length - 1];
+    return `${headline.join(" ")} ${line}`;
+  };
+
+  it("says how a finished season was won", () => {
+    expect(told(2026)).toBe("Antonelli won by 101 points. Antonelli took the lead from Russell in Suzuka and kept it.");
+    expect(told(2021)).toBe("Verstappen won by 8 points. Verstappen and Hamilton went into Abu Dhabi level on points.");
+    expect(told(2023)).toBe("Verstappen won by 290 points. Verstappen led after all 22 race weekends and won 19 races.");
+  });
+
+  it("says what a race did to the championship", () => {
+    const season = whole(2026);
+    expect(told(2026, 0)).toBe("Russell led by 7 points. Russell won in Melbourne and took 25 points from the weekend.");
+    expect(told(2026, at(season, "Suzuka"))).toContain("Antonelli passed Russell in the standings after Suzuka.");
+  });
+
+  it("says so when the first two are level", () => {
+    const season = whole(2021);
+    const jeddah = season.tables[season.tables.length - 2];
+    expect(jeddah.headline).toEqual(["The leaders", "were level on points."]);
+  });
+
+  it.each(YEARS)("never leaves a gap or an undefined in %i", (year) => {
+    const season = whole(year);
+    season.tables.forEach(({ headline, line, order }, k) => {
+      const facts = order.map((s) => factOf(season, s.driver.ref, k));
+      for (const words of [headline.join(" "), line, ...facts]) {
+        expect(words).toMatch(/^\S.*[.]$/);
+        expect(words).not.toMatch(/undefined|null|NaN|Infinity|  /);
+      }
+    });
+  });
+});
+
+describe("factOf", () => {
+  const fact = (year: number, last: string, city?: string) => {
+    const season = whole(year);
+    const ref = season.drivers.find((d) => d.last === last)?.ref ?? "";
+    return factOf(season, ref, city ? at(season, city) : season.tables.length - 1);
+  };
+
+  it("tells a finished season's best", () => {
+    expect(fact(2026, "Antonelli")).toBe("Won 5 in a row, from Shanghai to Monte Carlo.");
+    expect(fact(2026, "Camara")).toBe("Best finish was 15th in Abu Dhabi.");
+  });
+
+  it("tells one race's, and never a place he didn't finish in", () => {
+    expect(fact(2026, "Piastri", "Melbourne")).toBe("Didn’t start in Melbourne.");
+    expect(fact(2026, "Piastri", "Monte Carlo")).toBe("4th in Monte Carlo, with 12 points from the weekend.");
+    expect(fact(2026, "Camara", "Melbourne")).toMatch(/^First raced in /);
+    // Mexico 2019: called in on lap 48, so he retired
+    expect(fact(2019, "Norris", "Mexico City")).toBe("Retired in Mexico City.");
+    // Spa 2024: first across the line, then out of the result
+    expect(fact(2024, "Russell", "Spa")).toMatch(/^Disqualified in Spa/);
+  });
+});
+
+describe("small words", () => {
+  it("counts in the singular too, and keeps half points", () => {
+    expect([count(1, "point"), count(0, "win"), count(12.5, "point")]).toEqual(["1 point", "0 wins", "12.5 points"]);
+  });
+  it("drops the part the teams' names share", () => {
+    expect([shortTeam("Haas F1 Team"), shortTeam("Ferrari")]).toEqual(["Haas", "Ferrari"]);
+  });
+  it("writes out a team that isn't in the table", () => {
+    expect([teamName(whole(2026), "rb"), teamName(whole(2026), "force_india")]).toEqual(["RB F1 Team", "Force India"]);
+  });
+});
