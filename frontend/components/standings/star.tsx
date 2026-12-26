@@ -33,14 +33,29 @@ export interface Hand {
   address: (ref: string) => string;
 }
 
+/**
+ * What a link about the driver shown carries: while the keys are on it he stays, whatever a mouse goes by, since the link
+ * is about whoever is shown.
+ */
+export const staysHis = (hand: Hand) => ({
+  "data-his-name": "",
+  onFocus: (e: React.FocusEvent) => {
+    if (e.currentTarget.matches(":focus-visible")) hand.look(hand.shown.driver.ref, "keys");
+  },
+  onBlur: (e: React.FocusEvent) => {
+    if (!(e.relatedTarget instanceof Element && e.relatedTarget.closest("[data-his-name]"))) hand.look(null, "keys");
+  },
+});
+
 /** How long each line takes to start after the one before it, in ms */
 const APART_MS = 46;
 
 /**
  * The page's star: a car in the air of a wind tunnel, one line for each driver, and the season on a scale under it. A
  * hand pulls the car or the scale and the season runs (lib/standings/rewind.ts). With no season there's only the car.
+ * `afresh` counts how often the open season was pressed again.
  */
-export function Star({ hand }: { hand: Hand | null }) {
+export function Star({ hand, afresh = 0 }: { hand: Hand | null; afresh?: number }) {
   const stage = useRef<HTMLDivElement>(null);
   const art = useRef<HTMLDivElement>(null);
   const rewind = useRef<Rewind | null>(null);
@@ -84,6 +99,11 @@ export function Star({ hand }: { hand: Hand | null }) {
   const onSeason = useEffectEvent(() => rewind.current?.show(season?.year ?? null, Math.max(1, races), run, hand?.race ?? 0));
   // Before the season is on the screen, so the first press on it already pulls
   useLayoutEffect(() => onSeason(), [season]);
+  // The open season pressed again goes to its end
+  const onAfresh = useEffectEvent(() => rewind.current?.go(run - 1));
+  useLayoutEffect(() => {
+    if (afresh) onAfresh();
+  }, [afresh]);
   const around = air?.around;
   useEffect(() => {
     if (around) rewind.current?.size(around);
@@ -188,8 +208,11 @@ export function Star({ hand }: { hand: Hand | null }) {
 }
 
 const raceTold = ({ season, race }: Hand) => `${season.races[race].name}. ${season.tables[race].headline.join(" ")}`;
-const driverTold = ({ season, race, shown: { driver, place, points } }: Hand) =>
-  `After ${season.races[race].where}, ${driver.last}: ${place === null ? "yet to race" : `${ordinal(place)}, ${count(points, "point")}`}.`;
+/** Of the driver the keys are on, whoever a mouse is on by then */
+const driverTold = ({ season, race, keys }: Hand) => {
+  const his = season.tables[race].order.find((s) => s.driver.ref === keys);
+  return his ? `After ${season.races[race].where}, ${his.driver.last}: ${his.place === null ? "yet to race" : `${ordinal(his.place)}, ${count(his.points, "point")}`}.` : "";
+};
 
 function overLine(e: React.PointerEvent, hand: Hand | null) {
   if (!hand || e.pointerType === "touch" || e.buttons || !(e.target instanceof Element)) return;

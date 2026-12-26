@@ -44,7 +44,13 @@ interface On {
   year: number;
   pointer: string | null;
   keys: string | null;
+  /** Since when a mouse has gone from driver to driver while the keys were on a link about one */
+  passing: number | null;
 }
+
+const NOBODY = { pointer: null, keys: null, passing: null };
+/** A mouse that has gone from driver to driver for this long isn't only going by */
+const PASSES_MS = 600;
 
 /** One season, then the next in the same place: the links stay, so a keyboard keeps its focus on the one it pressed. */
 function Standings({ year, picked }: { year: number; picked: string | null }) {
@@ -56,12 +62,12 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
 
   // The race each season was left on: one gone back to comes back on it
   const [left, setLeft] = useState<Readonly<Record<number, number>>>({});
-  const [on, setOn] = useState<On>({ year, pointer: null, keys: null });
+  const [on, setOn] = useState<On>({ year, ...NOBODY });
   // The driver just picked, or nobody, until the address has caught up
   const [asked, setAsked] = useState<{ ref: string | null } | null>(null);
   // A hand on another season isn't on this one, and isn't again when it comes back
   if (on.year !== year) {
-    setOn({ year, pointer: null, keys: null });
+    setOn({ year, ...NOBODY });
     setAsked(null);
   } else if (asked && asked.ref === picked) setAsked(null);
 
@@ -83,13 +89,17 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
       keys: keys?.driver.ref ?? null,
       chosen,
       look: (ref, by) => {
-        // The keys are on his name, which goes to his page: a mouse going by doesn't put somebody else's there
-        if (ref && by === "pointer" && document.activeElement?.matches("[data-his-name]:focus-visible")) return;
+        const keysOn = ref !== null && by === "pointer" && document.activeElement?.matches("[data-his-name]:focus-visible");
+        const at = performance.now();
         setOn((o) => {
+          // The keys are on a link about him: a mouse going by doesn't put somebody else's there, and one that goes on from
+          // driver to driver is a hand
+          const passing = keysOn ? (o.passing ?? at) : null;
+          if (keysOn && at - (passing ?? at) < PASSES_MS) return o.passing === passing ? o : { ...o, passing };
           // The last to move has its say: the keys take over from a mouse that rests, and a mouse that leaves gives them back theirs
           const pointer = by === "pointer" ? ref : ref ? null : o.pointer;
           const now = by === "keys" ? ref : o.keys;
-          return o.pointer === pointer && o.keys === now ? o : { ...o, pointer, keys: now };
+          return o.pointer === pointer && o.keys === now && o.passing === passing ? o : { ...o, pointer, keys: now, passing };
         });
       },
       choose: (ref) => {
@@ -99,7 +109,7 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
       toRace: (to) => setLeft((l) => ({ ...l, [season.year]: to })),
       letGo: () => {
         if (chosen) pick(null);
-        setOn((o) => ({ ...o, pointer: null, keys: null }));
+        setOn((o) => ({ ...o, ...NOBODY }));
       },
       address: (ref) => standingsAddress(season.year, ref),
     };
@@ -119,11 +129,18 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
     if (table.error || !table.data) void table.refetch();
     if (calendar.error || !calendar.data || table.data?.rounds.length) void calendar.refetch();
   };
+  // The open season pressed again: nobody picked, and back at its end
+  const [afresh, setAfresh] = useState(0);
+  const again = () => {
+    setOn({ year, ...NOBODY });
+    setAsked({ ref: null });
+    setAfresh((n) => n + 1);
+  };
   const shown = hand?.shown;
   return (
     <div className="[--edge:clamp(16px,3vw,44px)] max-[760px]:[--edge:16px]" style={shown ? ({ "--paint": getTeamHexColor(shown.team) } as React.CSSProperties) : undefined}>
-      <Fold season={year} full={Boolean(hand)}>
-        <Star hand={hand} />
+      <Fold season={year} full={Boolean(hand)} onAgain={again}>
+        <Star hand={hand} afresh={afresh} />
         {hand ? (
           <>
             <Story headline={hand.season.tables[hand.race].headline}>
