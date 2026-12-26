@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRoom } from "@/lib/hooks/use-room";
 import { airOf, layoutOf, type Air, type Layout, type Line } from "@/lib/standings/air";
 import { Rewind } from "@/lib/standings/rewind";
@@ -52,7 +52,7 @@ export function Star({ hand }: { hand: Hand | null }) {
   });
   const onLetGo = useEffectEvent(() => hand?.look(null, "pointer"));
   const onTouch = useEffectEvent(() => setDrawn(season?.year ?? null));
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!stage.current) return;
     const it = new Rewind(stage.current, {
       onRace: (race) => onRace(race),
@@ -70,7 +70,8 @@ export function Star({ hand }: { hand: Hand | null }) {
   const run = season?.tables.length ?? 0;
   // A season comes back on the race it was left on, and one with new results stays where the hand has it
   const onSeason = useEffectEvent(() => rewind.current?.show(season?.year ?? null, Math.max(1, races), run, hand?.race ?? 0));
-  useEffect(() => onSeason(), [season]);
+  // Before the season is on the screen, so the first press on it already pulls
+  useLayoutEffect(() => onSeason(), [season]);
   const around = air?.around;
   useEffect(() => {
     if (around) rewind.current?.size(around);
