@@ -102,15 +102,18 @@ export function atRest(season: SeasonRace[], lines: Lines): { title: [string, st
   const over = run.length + waiting.length;
   const changes = run.reduce((n, r) => n + (r.line ? r.line.led.length - 1 : 0), 0);
   const loops = lines !== "failed" && run.some((r) => r.line);
+  // A race whose laps aren't in leaves the season's changes of leader uncounted, and is named
+  const without = Array.isArray(lines) ? run.filter((r) => !r.line) : [];
   const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
   // A race that's over is never still to go, whether its result is in or not
-  let title: [string, string] = [`${count(season.length, "race")}.`, loops ? `${count(changes, "lead change")}.` : ""];
+  let title: [string, string] = [`${count(season.length, "race")}.`, loops && !without.length ? `${count(changes, "lead change")}.` : ""];
   if (!over) title = [count(season.length, "race"), "to come."];
   else if (ahead.length) title = [`${count(over, "race")} run,`, `${ahead.length} to go.`];
   else if (waiting.length) title = [`${count(over, "race")} run,`, `${count(waiting.length, "result")} to come.`];
   const under = [
     loops ? "One loop means one lead change." : "",
     lines === "failed" ? "How the lead changed didn't load." : "",
+    without.length ? (without.length === 1 ? `${without[0].label}'s laps aren't in yet.` : `${without.length} races' laps aren't in yet.`) : "",
     mostWins(run),
     ahead.length && waiting.length ? (waiting.length === 1 ? `${waiting[0].label}'s result isn't in yet.` : `${waiting.length} results aren't in yet.`) : "",
     ahead.length ? `${over ? "Next" : "First"}: ${ahead[0].label}, ${ahead[0].day}.` : "",

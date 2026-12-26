@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useMemo, useState, type RefObject } from "react";
 import Link from "next/link";
 import { CircuitMark } from "@/components/race/circuit-mark";
 import { circuitPaths, getCircuitMeta } from "@/lib/constants/circuits";
@@ -109,15 +109,17 @@ export function RaceWords({ of: it, hand, room, note }: {
   const { race, line, headline, fact, day } = it;
   const meta = getCircuitMeta(race.circuit.name);
   const { spell, lap } = hand;
+  // Measured once a race, not once a lap
+  const sizes = useMemo(() => (room ? { headline: headlineSize(headline, room), fact: factSize(fact, room) } : null), [headline, fact, room]);
   return (
     <div className={`${VIEW} grid grid-cols-[minmax(0,65%)_minmax(0,32%)] items-center justify-between max-[1080px]:grid-cols-[minmax(0,61%)_minmax(0,36%)] max-[760px]:grid-cols-1 max-[760px]:grid-rows-[minmax(0,1fr)_62px] max-[760px]:items-start max-[760px]:pt-1.5 max-[560px]:grid-rows-[minmax(0,1fr)_65px]`}>
       <div className="min-w-0">
-        <h2 className={BIG} style={room ? { fontSize: headlineSize(headline, room) } : undefined}>
+        <h2 className={BIG} style={sizes ? { fontSize: sizes.headline } : undefined}>
           {headline}
         </h2>
         <p
           className={`${SUPPORT} max-[760px]:mt-[5px] max-[760px]:text-[14px] max-[760px]:leading-[1.28]`}
-          style={room && !note ? { fontSize: factSize(fact, room) } : undefined}
+          style={sizes && !note ? { fontSize: sizes.fact } : undefined}
         >
           {note ?? fact}
         </p>

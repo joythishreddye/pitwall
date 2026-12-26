@@ -106,6 +106,17 @@ describe("atRest", () => {
     expect(atRest(seasonOf(RUN, "failed", AFTER), "failed")).toEqual({ title: ["23 races.", ""], under: ["How the lead changed didn't load.", "Antonelli won 10, the most."], loops: false });
   });
 
+  it("never gives a total that leaves out a race whose laps aren't in, and says which", () => {
+    const without = LINES.filter((l) => l.round !== RUN[RUN.length - 1].round);
+    expect(atRest(seasonOf(RUN, without, AFTER), without)).toEqual({
+      title: ["23 races.", ""],
+      under: ["One loop means one lead change.", "Abu Dhabi's laps aren't in yet.", "Antonelli won 10, the most."],
+      loops: true,
+    });
+    const two = without.slice(0, -1);
+    expect(atRest(seasonOf(RUN, two, AFTER), two).under[1]).toBe("2 races' laps aren't in yet.");
+  });
+
   it("names two who won as often, and nobody when three did", () => {
     const wins = (...names: string[]) => atRest(seasonOf(names.map((surname, i) => ({ ...RUN[i], winner: { ...RUN[i].winner!, forename: "", surname } })), LINES, AFTER), LINES).under.slice(1).join();
     expect(wins("Ames", "Bell", "Ames", "Bell")).toBe("Ames and Bell won 2 each.");

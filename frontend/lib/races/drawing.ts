@@ -55,8 +55,10 @@ const THREADS: Thread[] = [
 const THREADS_PHONE: Thread[] = [[1.29, "#A3A9B0", 0.47], [0.98, "#8C949B", 0.46], [0.68, "#687078", 0.5], [0.38, "#353B41", 0.57]];
 const THREADS_PENCIL: Thread[] = [[1.13, GREY, 0.5], [0.59, GREY, 0.5]];
 /** How long a row takes to be drawn, in ms; a phone's many rows share a total */
-const ROW_MS = 1300;
-const PHONE_MS = { row: 1100, all: 4700 };
+const ROW_MS = { wide: 1300, phone: 1100 };
+const ALL_MS = 4700;
+/** How long a row takes to ink in: a line in many rows is done in 4.7 seconds all the same. */
+export const rowTime = (rows: number, phone: boolean) => Math.min(phone ? ROW_MS.phone : ROW_MS.wide, ALL_MS / rows);
 /** A press that moved this far is a drag, not a click */
 const DRAG_PX = 7;
 
@@ -85,6 +87,8 @@ export class SeasonLine {
   private last: Press | null = null;
   private pointFrame = 0;
   private point: { x: number; y: number } | null = null;
+  /** Where the line starts on the page, whatever has been scrolled */
+  private corner = { x: 0, y: 0 };
   private drawFrame = 0;
 
   private still = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -124,22 +128,24 @@ export class SeasonLine {
 
   /**
    * Draws a season, inked in the first time; its links are already in the markup, in the same order. The same races
-   * again (loaded once more, with nothing new) leave the line and the hand as they are.
+   * again (loaded once more, with nothing new) leave the line and the hand as they are, unless their links are new
+   * ones: those went while the races loaded, and the hand and the names with them.
    */
   show(races: DrawnRace[]) {
     const same = JSON.stringify(races);
-    if (same === this.same) return;
+    const links = [...this.stage.querySelectorAll<HTMLAnchorElement>("[data-race]")];
+    if (same === this.same && links.every((link, i) => link === this.links[i])) return;
     const draw = !this.same;
     this.same = same;
     this.races = races;
-    this.links = [...this.stage.querySelectorAll<HTMLAnchorElement>("[data-race]")];
+    this.links = links;
     this.tabStop = 0;
     this.links.forEach((link, i) => {
       link.tabIndex = i ? -1 : 0;
       link.removeAttribute("data-hot");
     });
     this.active = null;
-    this.shown = "";
+    this.parts.car.toggleAttribute("data-out", true);
     this.press = this.last = null;
     this.forget();
     this.fold(draw);
@@ -151,7 +157,10 @@ export class SeasonLine {
     const { stage } = this;
     this.W = stage.clientWidth;
     this.H = stage.clientHeight;
+    this.locate();
     this.settle();
+    // The canvases are wiped below, so the race under the hand is lit again
+    this.shown = "";
     if (!this.races.length || this.W < 1 || this.H < 1) {
       this.strand = null;
       return;
@@ -237,7 +246,7 @@ export class SeasonLine {
   /** The season inked in from its first race to its last, over the line in pencil. */
   private draw() {
     const { order, rows, phone } = this.strand as Strand;
-    const each = phone ? Math.min(PHONE_MS.row, PHONE_MS.all / rows.length) : ROW_MS;
+    const each = rowTime(rows.length, phone);
     const lengths = rows.map((_, row) => order.filter((o) => o.row === row).reduce((n, o) => n + o.piece.length, 0));
     let row = 0;
     let walked = 0;
@@ -384,10 +393,14 @@ export class SeasonLine {
     this.point = null;
   }
 
+  /** Read when the line is folded and when a hand arrives, never as it moves: that could lay the page out each time. */
+  private locate() {
+    const { left, top } = this.stage.getBoundingClientRect();
+    this.corner = { x: left + window.scrollX, y: top + window.scrollY };
+  }
+
   private follow(e: PointerEvent, now: boolean) {
-    // Where the line is, read here and not in the frame, so a scroll between the two can't put the hand off it
-    const box = this.stage.getBoundingClientRect();
-    this.point = { x: e.clientX - box.left, y: e.clientY - box.top };
+    this.point = { x: e.pageX - this.corner.x, y: e.pageY - this.corner.y };
     const run = () => {
       this.pointFrame = 0;
       if (!this.point || !this.strand) return;
@@ -407,6 +420,7 @@ export class SeasonLine {
     const inStage = inside(stage);
     const inWords = inside(options.words);
 
+    stage.addEventListener("pointerenter", () => this.locate(), { signal });
     stage.addEventListener("pointerdown", (e) => {
       if (!e.isPrimary || e.button !== 0) return;
       this.byKey = false;

@@ -12,7 +12,13 @@ export function widthOf(text: string, font: string): number {
 /** The site's two families, by the names the build gave their files. */
 export const displayFont = () => family("--font-display", "sans-serif");
 export const bodyFont = () => family("--font-barlow", "sans-serif");
-const family = (name: string, otherwise: string) => getComputedStyle(document.body).getPropertyValue(name).trim() || otherwise;
+/** Read once: a page's fonts keep their names, and asking again as a hand moves would work its styles out each time. */
+const families = new Map<string, string>();
+function family(name: string, otherwise: string): string {
+  const known = families.get(name) ?? getComputedStyle(document.body).getPropertyValue(name).trim();
+  if (known) families.set(name, known);
+  return known || otherwise;
+}
 
 /** How many lines a sentence takes in a width, broken between its words as a browser does. */
 export function linesOf(text: string, width: number, font: string): number {

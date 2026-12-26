@@ -167,6 +167,34 @@ test("a mouse on the line tells the race and the lap under it, in the leaders' c
   expect(asked).toEqual([]);
 });
 
+test("a race under the mouse keeps its leaders' colours when the window changes, and is let go when new results come", async ({ page, context }) => {
+  let races = await saved("seasons-2026-races-final.json");
+  await whole(page);
+  await page.route("**/api/v1/seasons/2026/races", (route) => route.fulfill({ json: races }));
+  await onLine(page, MONZA).focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowLeft");
+  await expect(onLine(page, MONZA)).toHaveAttribute("data-hot");
+  const before = await coloured(page);
+  expect(before).toBeGreaterThan(100);
+
+  const { width = 0, height = 0 } = page.viewportSize() ?? {};
+  await page.setViewportSize({ width: width - 20, height });
+  await expect.poll(() => page.locator('[data-s="ink"]').evaluate((el) => el.clientWidth)).toBeLessThan(width);
+  await expect.poll(() => coloured(page)).toBeGreaterThan(before / 2);
+  await expect(page.locator('[data-s="car"]')).toBeVisible();
+
+  // The connection comes back a day later, and a result has changed
+  races = races.map((race, i) => (i === MONZA ? { ...race, winner: races[0].winner } : race));
+  await page.clock.setFixedTime(new Date(AFTER.getTime() + 24 * 60 * 60 * 1000));
+  await context.setOffline(true);
+  await context.setOffline(false);
+  await expect(headline(page)).toHaveText("23 races. 87 lead changes.");
+  await expect(page.locator('[data-s="car"]')).toBeHidden();
+  await expect(page.locator("[data-race][data-hot]")).toHaveCount(0);
+  expect(await coloured(page)).toBe(0);
+});
+
 test("every lap of a race is under the mouse, from its first to its last", async ({ page }) => {
   await whole(page);
   const box = await onLine(page, MONZA).boundingBox();
@@ -308,6 +336,17 @@ test("laps that don't load leave the races and the list, and load on another try
   await expect(page.getByText(/^How the lead changed didn't load\./)).toBeVisible();
   await expect(rows(page).first()).toContainText("Hamilton");
   await expect(rows(page).first()).toContainText("Didn't load");
+
+  // Another try that fails too leaves the line as it was: each name on its own part, and each part leading to its race
+  const names = () => page.locator("[data-race] > span").evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().x) + Math.round(el.getBoundingClientRect().y) * 10_000));
+  const before = await names();
+  const again = page.waitForResponse("**/races/lines/2021");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await again;
+  await expect(page.getByText(/^How the lead changed didn't load\./)).toBeVisible();
+  await expect.poll(names).toEqual(before);
+  expect(new Set(before).size).toBe(22);
+
   down = false;
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(headline(page)).toHaveText(/^22 races\. \d+ lead changes\.$/);
@@ -354,13 +393,14 @@ test("every control is at least 44 by 44 px, no text is under 13 px (12 on a pho
   await whole(page);
   await over(page, MONZA);
   const phone = (page.viewportSize()?.width ?? 0) <= 760;
-  const { small, tiny } = await page.locator("#top").evaluate((top, least) => {
+  // The page and its credit; the top bar is the whole site's
+  const { small, tiny } = await page.locator("body").evaluate((body, least) => {
     const shown = (el: Element) => el.checkVisibility({ visibilityProperty: true }) && el.getBoundingClientRect().width > 1;
-    const small = [...top.querySelectorAll("a, button")].filter(shown).flatMap((el) => {
+    const small = [...body.querySelectorAll("main a, main button, footer a")].filter(shown).flatMap((el) => {
       const { width, height } = el.getBoundingClientRect();
       return width >= 44 && height >= 44 ? [] : [`${el.textContent} ${width}x${height}`];
     });
-    const tiny = [...top.querySelectorAll("*")].filter((el) => shown(el) && !el.closest(".sr-only")).flatMap((el) => {
+    const tiny = [...body.querySelectorAll("main *, footer, footer *")].filter((el) => shown(el) && !el.closest(".sr-only")).flatMap((el) => {
       const own = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
       const size = parseFloat(getComputedStyle(el).fontSize);
       return own && size < least ? [`${el.textContent} ${size}`] : [];
@@ -375,6 +415,33 @@ test("every control is at least 44 by 44 px, no text is under 13 px (12 on a pho
     const fits = await won(page).evaluate((h) => h.scrollWidth <= h.clientWidth + 1 && h.getBoundingClientRect().height < parseFloat(getComputedStyle(h).fontSize) * 1.2);
     expect(fits, `race ${race}'s headline`).toBe(true);
   }
+});
+
+test("a hand on its way over the line never has the page laid out to find it", async ({ page }) => {
+  await whole(page);
+  await over(page, MONZA);
+  const reads = await page.evaluateHandle(() => {
+    const count = { n: 0 };
+    const read = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function () {
+      count.n++;
+      return read.call(this);
+    };
+    return count;
+  });
+  const { width = 0, height = 0 } = page.viewportSize() ?? {};
+  const stage = await onLine(page, MONZA).boundingBox();
+  if (!stage) throw new Error("no Monza");
+  const y = Math.min(height - 10, stage.y + stage.height / 2);
+  for (let i = 0; i <= 20; i++) await page.mouse.move(width * (0.15 + 0.035 * i), y);
+  await expect(page.locator("[data-race][data-hot]")).toHaveCount(1);
+  expect(await reads.evaluate((count) => count.n)).toBe(0);
+
+  // And it's still on the line after a scroll
+  await page.mouse.wheel(0, 60);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(60);
+  await over(page, MONZA);
+  await expect(onLine(page, MONZA)).toHaveAttribute("data-hot");
 });
 
 test.describe("with motion", () => {

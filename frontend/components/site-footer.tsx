@@ -57,7 +57,8 @@ function RaceCredit() {
         href="https://github.com/joythishreddye/pitwall/blob/main/DATA_LICENSE.md"
         target="_blank"
         rel="noopener noreferrer"
-        className="underline decoration-map-line underline-offset-2 hover:text-map-ink"
+        // 44px tall for a finger, in the same line of text
+        className="-my-3.5 inline-block py-3.5 underline decoration-map-line underline-offset-2 hover:text-map-ink"
       >
         Data licences
       </a>
