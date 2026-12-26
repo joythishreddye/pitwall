@@ -3,9 +3,8 @@
 import logging
 import threading
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from itertools import takewhile
-from math import inf
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -432,17 +431,6 @@ def _standings_hold_results(
         drivers_by_round: {round: driver ids with a result in that round}, for
             every round with results.
     """
-    return _whole_rounds(by_round, wins, drivers_by_round) == sorted(drivers_by_round)
-
-
-def _whole_rounds(
-    by_round: dict[int, dict[int, tuple[float, int | None]]],
-    wins: dict[int, int],
-    drivers_by_round: dict[int, set[int]],
-) -> list[int]:
-    """The season's rounds with results, up to the first whose standings aren't
-    whole (what that means: _standings_hold_results)."""
-    whole: list[int] = []
     seen: set[int] = set()
     for grands_prix, rnd in enumerate(sorted(drivers_by_round), start=1):
         seen |= drivers_by_round[rnd]
@@ -451,9 +439,8 @@ def _whole_rounds(
             or wins[rnd] < grands_prix
             or not seen <= by_round[rnd].keys()
         ):
-            break
-        whole.append(rnd)
-    return whole
+            return False
+    return True
 
 
 @router.get("/{year}/progression", response_model=list[DriverPointsProgression])
@@ -717,6 +704,9 @@ _YEARS = range(1950, 2101)
 # Whoever asks for a season while it's being read waits for that read. A few locks
 # shared by every year, so an odd year asked for leaves nothing behind
 _season_table_locks = tuple(threading.Lock() for _ in range(16))
+# As long as the site waits for an answer. One that hangs would have everybody after it
+# try in turn, each on a thread of the server's
+_WAIT_SECONDS = 10.0
 
 
 def _kept_table(year: int) -> SeasonTable | None:
@@ -729,20 +719,26 @@ def get_season_table(year: int, db: DB) -> SeasonTable:
     """Return a season's championship after every round, for every driver and team.
 
     Points and places are the official standings', sprints included. The table runs
-    to the last round whose standings are whole for both championships, so a round
-    stored part-way (a sprint without its Grand Prix, one kind without the other)
-    waits for the next refresh. A season with nothing to show has no rounds, and
-    isn't an error.
+    to the last round where both championships' standings are its results' own, so a
+    round stored part-way (a sprint without its Grand Prix, one kind without the
+    other, a new winner without his points) waits for the next refresh. A season with
+    nothing to show has no rounds, and isn't an error.
 
     Args:
         year: The F1 season year (e.g. 2024).
         db:   Injected Supabase client.
+
+    Raises:
+        HTTPException: 503 when somebody else's read of the season has hung.
     """
     if year not in _YEARS:
         return SeasonTable(season=year, rounds=[], drivers=[], teams=[])
     if kept := _kept_table(year):
         return kept
-    with _season_table_locks[year % len(_season_table_locks)]:
+    lock = _season_table_locks[year % len(_season_table_locks)]
+    if not lock.acquire(timeout=_WAIT_SECONDS):
+        raise HTTPException(status_code=503, detail="The database isn't answering")
+    try:
         # Whoever had the lock before may have read it
         if kept := _kept_table(year):
             return kept
@@ -750,6 +746,8 @@ def get_season_table(year: int, db: DB) -> SeasonTable:
         keep = _SEASON_TABLE_SECONDS if table.rounds else _EMPTY_TABLE_SECONDS
         _season_tables[year] = (time.monotonic() + keep, table)
         return table
+    finally:
+        lock.release()
 
 
 def _ended(row: dict) -> str:
@@ -769,6 +767,55 @@ def _ended(row: dict) -> str:
     return text or "U"
 
 
+def _agreed_rounds(
+    by_round: dict[int, dict[int, tuple[float, int | None]]],
+    won: dict[tuple[int, int], int],
+    entered: dict[int, set[int]],
+    winners: dict[int, int],
+) -> list[int]:
+    """The season's rounds, up to the first whose standings aren't its results'.
+
+    The standings after a round must list everybody who has raced by then, and give
+    each of them the Grands Prix he has won by the results. Standings stored before
+    their Grand Prix are a win short, a race whose results went missing is a win
+    over, and a winner changed since has his win still under another name.
+
+    A Grand Prix that was never run has no results. Its round is told only when its
+    sprint paid points.
+
+    Args:
+        by_round: {round: {entity_id: (points, position)}} from the standings.
+        won: {(round, entity_id): wins} from the standings.
+        entered: {round: ids with a result in it}.
+        winners: {round: the id that won it}.
+    """
+    agreed: list[int] = []
+    seen: set[int] = set()
+    wins: Counter[int] = Counter()
+    before: dict[int, float] = {}
+    last = max(entered, default=0)
+    for rnd in sorted(by_round.keys() | entered.keys()):
+        if rnd > last:
+            break
+        seen |= entered.get(rnd, set())
+        if rnd in winners:
+            wins[winners[rnd]] += 1
+        table = by_round.get(rnd, {})
+        if not table or not seen <= table.keys():
+            break
+        if any(won[rnd, entity] != wins[entity] for entity in table):
+            break
+        points = {entity: paid for entity, (paid, _) in table.items() if paid}
+        if rnd in entered or points != before:
+            agreed.append(rnd)
+        before = points
+    return agreed
+
+
+def _wins(rows: list[dict]) -> dict[tuple[int, int], int]:
+    return {(r["round"], r["entity_id"]): r.get("wins") or 0 for r in rows}
+
+
 def _build_season_table(db: Client, year: int) -> SeasonTable:
     empty = SeasonTable(season=year, rounds=[], drivers=[], teams=[])
     races = (db.table("races").select("id, round").eq("season", year).execute()).data
@@ -786,33 +833,27 @@ def _build_season_table(db: Client, year: int) -> SeasonTable:
     )
     if not results:
         return empty
-    drivers_by_round: dict[int, set[int]] = defaultdict(set)
-    teams_by_round: dict[int, set[int]] = defaultdict(set)
-    with_winner: set[int] = set()
+    drivers_in: dict[int, set[int]] = defaultdict(set)
+    teams_in: dict[int, set[int]] = defaultdict(set)
+    won_by: dict[int, int] = {}
+    won_for: dict[int, int] = {}
     for row in results:
-        rnd = round_of[row["race_id"]]
-        drivers_by_round[rnd].add(row["driver_id"])
-        if row.get("constructor_id") is not None:
-            teams_by_round[rnd].add(row["constructor_id"])
+        rnd, team = round_of[row["race_id"]], row.get("constructor_id")
+        drivers_in[rnd].add(row["driver_id"])
+        if team is not None:
+            teams_in[rnd].add(team)
         if _ended(row) == "1":
-            with_winner.add(rnd)
+            won_by[rnd] = row["driver_id"]
+            if team is not None:
+                won_for[rnd] = team
 
     driver_rows = _season_standings(db, year, "driver")
     team_rows = _season_standings(db, year, "constructor")
-    by_driver, driver_wins = _by_round_and_wins(driver_rows)
-    by_team, team_wins = _by_round_and_wins(team_rows)
-    teams_whole = set(_whole_rounds(by_team, team_wins, teams_by_round))
-    drivers_whole = _whole_rounds(by_driver, driver_wins, drivers_by_round)
-    # The season is told only up to a race whose results went missing, all of them or
-    # its winner's: from there on the standings hold more wins than there are winners.
-    # One cancelled after its sprint has standings and no results too, but no win.
-    short = (
-        rnd
-        for rnd in by_driver
-        if driver_wins[rnd] > sum(r <= rnd for r in with_winner)
-    )
-    end = min(short, default=inf)
-    rounds = list(takewhile(lambda r: r in teams_whole and r < end, drivers_whole))
+    by_driver, _ = _by_round_and_wins(driver_rows)
+    by_team, _ = _by_round_and_wins(team_rows)
+    teams_agree = _agreed_rounds(by_team, _wins(team_rows), teams_in, won_for)
+    drivers_agree = _agreed_rounds(by_driver, _wins(driver_rows), drivers_in, won_by)
+    rounds = list(takewhile(lambda rnd: rnd in teams_agree, drivers_agree))
     if not rounds:
         return empty
     last = rounds[-1]

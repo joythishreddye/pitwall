@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { Down } from "@/components/races/arrows";
+import { JumpLink } from "@/components/ui/jump-link";
 import { CURRENT_SEASON } from "@/lib/constants/season";
 import { useSeasons } from "@/lib/hooks/use-races";
 import { FIRST_SEASON, standingsAddress } from "@/lib/standings/address";
@@ -26,13 +27,13 @@ export function Fold({ season, full, children }: { season: number | null; full: 
         <Years years={years} season={season} />
         {full ? (
           // A phone has it in the top bar, beside the menu
-          <a
+          <JumpLink
             href="#list"
             className="group ml-auto inline-flex min-h-11 items-center justify-center gap-3 font-display text-[18px] leading-none font-semibold whitespace-nowrap max-[1001px]:gap-[7px] max-[1001px]:text-[17px] max-[760px]:absolute max-[760px]:-top-[51px] max-[760px]:right-[62px] max-[760px]:z-6 max-[760px]:gap-2"
           >
             <span className="group-hover:underline group-hover:underline-offset-4">Full standings</span>
             <Down className="size-[22px] max-[760px]:size-5" />
-          </a>
+          </JumpLink>
         ) : null}
       </div>
       {children}

@@ -97,7 +97,11 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
     };
   }, [season, now, picked, hold]);
 
-  const nobodys = calendar.error instanceof ApiError && calendar.error.status === 404;
+  // The calendar says a season isn't there by a 404, and that holds while it's asked again
+  const missing = calendar.error instanceof ApiError && calendar.error.status === 404;
+  const [nobody, setNobody] = useState<number | null>(null);
+  if (missing && nobody !== year) setNobody(year);
+  const nobodys = missing || (nobody === year && !calendar.data && !calendar.error);
   // One asked again after it failed has failed until it answers, so its Try again stays where it is
   const down = (q: typeof table | typeof calendar) => q.error !== null || (q.data === undefined && q.errorUpdateCount > 0);
   // Standings whose races aren't in the calendar are standings that didn't load, never a season without any
@@ -124,7 +128,7 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
             <p>The championship data isn’t answering right now.</p>
             <TryAgain busy={table.isFetching || calendar.isFetching} onClick={retry} />
           </Story>
-        ) : table.data && (calendar.data || calendar.error) ? (
+        ) : table.data && (calendar.data || calendar.error || nobodys) ? (
           <Nothing year={year} races={calendar.data ?? []} now={asOf} />
         ) : (
           <>

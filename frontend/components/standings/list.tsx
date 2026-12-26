@@ -3,6 +3,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Up } from "@/components/races/arrows";
+import { JumpLink } from "@/components/ui/jump-link";
 import { circuitPaths, getCircuitMeta } from "@/lib/constants/circuits";
 import { getTeamHexColor } from "@/lib/constants/teams";
 import { formatPoints } from "@/lib/format";
@@ -37,14 +38,14 @@ export const FullStandings = memo(function FullStandings({ season, chosen }: { s
         </h2>
         <div className="flex items-center gap-6 font-display text-[18px] leading-none font-semibold whitespace-nowrap max-[760px]:w-full max-[760px]:gap-[22px] max-[760px]:text-[17px] max-[360px]:gap-3.5">
           {KINDS.map((it) => (
-            <a key={it} href={`#${it}`} className="hidden min-h-11 min-w-11 items-center hover:underline hover:underline-offset-4 max-[1001px]:inline-flex">
+            <JumpLink key={it} href={`#${it}`} className="hidden min-h-11 min-w-11 items-center hover:underline hover:underline-offset-4 max-[1001px]:inline-flex">
               {TITLE[it]}
-            </a>
+            </JumpLink>
           ))}
-          <a href="#top" className="group inline-flex min-h-11 items-center justify-center gap-3 max-[760px]:ml-auto max-[760px]:gap-[5px]">
+          <JumpLink href="#top" className="group inline-flex min-h-11 items-center justify-center gap-3 max-[760px]:ml-auto max-[760px]:gap-[5px]">
             <span className="group-hover:underline group-hover:underline-offset-4">Back to the car</span>
             <Up className="size-[22px] max-[760px]:size-[19px]" />
-          </a>
+          </JumpLink>
         </div>
       </div>
       <div
@@ -77,7 +78,7 @@ export const FullStandings = memo(function FullStandings({ season, chosen }: { s
             <ListTitle id="drivers-title">Drivers</ListTitle>
             <Key races={races} over={over} className="hidden min-[1700px]:block" />
           </div>
-          <table className="w-full border-collapse min-[1340px]:table-fixed">
+          <table className="w-full border-collapse tabular-nums min-[1340px]:table-fixed">
             <Columns races={races} over={over} cell="hidden min-[1340px]:table-column" />
             <thead>
               <tr>
@@ -101,7 +102,7 @@ export const FullStandings = memo(function FullStandings({ season, chosen }: { s
           <div className="border-b-2 border-map-ink min-[1340px]:max-[1700px]:hidden">
             <ListTitle id="teams-title">Teams</ListTitle>
           </div>
-          <table className="w-full border-collapse min-[1340px]:table-fixed">
+          <table className="w-full border-collapse tabular-nums min-[1340px]:table-fixed">
             <Columns races={races} over={over} cell="hidden min-[1340px]:max-[1700px]:table-column" />
             <thead>
               <tr>

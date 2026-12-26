@@ -106,6 +106,21 @@ test("standings, the lists", async ({ page }, info) => {
   }
 });
 
+// Down to the list, into a driver's page, and back
+test("standings, back from a driver", async ({ page }, info) => {
+  const shot = shots(page, info, "back");
+  await whole(page, info);
+  await page.goto("/standings");
+  await page.getByRole("link", { name: "Full standings" }).click();
+  await page.waitForTimeout(500);
+  await page.locator("#drivers tbody a").first().click();
+  await page.waitForURL("**/drivers/antonelli");
+  await page.waitForTimeout(500);
+  await page.goBack();
+  await page.waitForTimeout(1500);
+  await shot("1-the-list");
+});
+
 test("standings, nothing to show", async ({ page }, info) => {
   await page.clock.setFixedTime(new Date("2026-01-20T18:00:00Z"));
   const shot = shots(page, info, "none");

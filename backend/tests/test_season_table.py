@@ -5,6 +5,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from fastapi import HTTPException
 
 from app.api.routes import standings
 from app.api.routes.standings import get_season_table
@@ -239,22 +240,62 @@ def test_the_table_stops_before_a_race_whose_winner_went_missing() -> None:
     assert get_season_table(2026, _db(TABLES, results)).rounds == [1]
 
 
-@pytest.mark.parametrize("after_its_sprint", [False, True])
-def test_a_race_that_was_never_run_has_no_round(after_its_sprint: bool) -> None:
-    """Its sprint may have been, and then the round has standings of its own."""
-    results = [r for r in RESULTS if r["race_id"] != 12]
+def test_the_table_stops_before_a_race_whose_winner_changed_since() -> None:
+    """Round 3's winner was taken out, and its standings still have the win on him."""
+    ended = {HAM: "D", ANT: "1"}
+    results = [
+        {**r, "position_text": ended[r["driver_id"]]} if r["race_id"] == 13 else r
+        for r in RESULTS
+    ]
+
+    assert get_season_table(2026, _db(results=results)).rounds == [1, 2]
+
+
+def _never_run(points: dict[int, float]) -> FakeSupabase:
+    """Round 2's Grand Prix was never run, and its standings hold these points."""
     # Round 3's winner is Hamilton, and nobody won round 2
     wins = {(2, ANT): 1, (2, MERCEDES): 1, (3, ANT): 1, (3, MERCEDES): 1}
     tables = [
-        {**r, "wins": wins.get((r["round"], r["entity_id"]), r["wins"])}
+        {
+            **r,
+            "wins": wins.get((r["round"], r["entity_id"]), r["wins"]),
+            "points": points[r["entity_id"]] if r["round"] == 2 else r["points"],
+        }
         for r in TABLES
-        if r["round"] != 2 or after_its_sprint
+        if r["round"] != 2 or r["entity_id"] in points
     ]
+    return _db(tables, [r for r in RESULTS if r["race_id"] != 12])
 
-    table = get_season_table(2026, _db(tables, results))
+
+@pytest.mark.parametrize("points", [{}, {ANT: 25, HAM: 0, MERCEDES: 25}])
+def test_a_race_that_was_never_run_has_no_round(points: dict[int, float]) -> None:
+    """Whether it has no standings, or the ones from the race before."""
+    table = get_season_table(2026, _never_run(points))
 
     assert table.rounds == [1, 3]
     assert [d.after for d in table.drivers] == [[25, 75], [0, 51], [None, 0]]
+
+
+def test_a_sprint_whose_grand_prix_was_never_run_keeps_its_points() -> None:
+    table = get_season_table(2026, _never_run({ANT: 32, HAM: 8, MERCEDES: 40}))
+
+    assert (table.rounds, table.sprints) == ([1, 2, 3], [2])
+    ant, ham, _ = table.drivers
+    assert (ant.after, ant.results) == ([25, 32, 75], ["1", None, "2"])
+    assert (ham.after, ham.results) == ([0, 8, 51], ["R", None, "1"])
+
+
+def test_a_database_that_fails_is_an_error_and_not_an_empty_season(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def down(*_: object) -> None:
+        raise ConnectionError
+
+    monkeypatch.setattr(standings, "_season_standings", down)
+
+    with pytest.raises(ConnectionError):
+        get_season_table(2026, _db())
+    assert standings._season_tables == {}
 
 
 @pytest.mark.parametrize("year", [2027, 2026])
@@ -306,6 +347,17 @@ def test_visitors_who_ask_at_once_share_one_read(
 
     assert builds == [2026]
     assert all(table == tables[0] for table in tables)
+
+
+def test_nobody_waits_for_a_read_that_hangs(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(standings, "_WAIT_SECONDS", 0.01)
+    lock = standings._season_table_locks[2026 % 16]
+
+    with lock, pytest.raises(HTTPException) as busy:
+        get_season_table(2026, _db())
+
+    assert busy.value.status_code == 503
+    assert get_season_table(2026, _db()).rounds == [1, 2, 3]
 
 
 def test_a_season_with_nothing_to_show_is_asked_for_again_a_minute_later(
