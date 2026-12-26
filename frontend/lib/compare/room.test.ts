@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GEARED, lean, NARROW, PHONE, roomOf, SECTOR, TIP_MOST, type Room } from "./room";
+import { GEARED, lean, NARROW, numbersOf, PHONE, roomOf, SECTOR, TIP_MOST, type Room } from "./room";
 
 /** The windows the scales are drawn in, with the room each leaves them */
 const SIZES: [width: number, height: number, window?: number][] = [
@@ -69,6 +69,30 @@ describe("roomOf", () => {
       expect(dial.y + dial.last, at).toBeLessThan(rail);
       expect(middle - dial.last * Math.sin(SECTOR), at).toBeGreaterThan(middle - arm + weight.width / 2);
     });
+  });
+
+  it("names the leads round the dial's foot, none of them over another", () => {
+    each(({ dial, phone }, _, at) => {
+      const { out, size } = numbersOf(phone);
+      const boxes = dial.leads.map((lead) => ({
+        lead,
+        x: (dial.last + out) * Math.sin(lean(lead)),
+        y: (dial.last + out) * Math.cos(lean(lead)),
+        // A digit is just over half as wide as the letters are big, and three quarters as tall
+        half: (String(lead).length * size * 0.54) / 2,
+      }));
+      expect(dial.leads[0], at).toBe(0);
+      for (const [i, a] of boxes.entries()) {
+        for (const b of boxes.slice(i + 1)) {
+          expect(Math.abs(a.x - b.x) > a.half + b.half || Math.abs(a.y - b.y) > size * 0.77, `${at}: ${a.lead} and ${b.lead}`).toBe(true);
+        }
+      }
+    });
+    const named = (width: number, height: number) => roomOf(width, height, { drivers: 25, races: 23, most: 33 }).dial.leads;
+    // A laptop, a big window, and a low one
+    expect(named(1430, 559)).toEqual([0, 10, 25, 50, 100, 200]);
+    expect(named(1910, 696)).toEqual([0, 10, 25, 50, 100, 200]);
+    expect(named(1280, 470)).toEqual([0, 10, 50, 200]);
   });
 
   it("keeps the weights inside the page and over the rail, however far one is ahead", () => {

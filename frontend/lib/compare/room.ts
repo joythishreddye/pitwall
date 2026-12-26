@@ -22,6 +22,12 @@ const HIGH = 151;
 /** How far the needle leans for a lead, in radians: a lot for the first few points, less and less after. */
 export const lean = (lead: number) => ((lead < 0 ? -1 : 1) * LEAN_MOST * Math.abs(lead)) / (Math.abs(lead) + LEAN_HALF);
 
+/** The numbers round the dial's foot: how far outside its last arc they stand, and how big they are */
+export const numbersOf = (phone: boolean) => (phone ? { out: 19, size: 12 } : { out: 26, size: 14 });
+/** On a dial smaller than this they'd run into each other, so it has fewer */
+const ALL_NUMBERS = 165;
+const leadsOn = (last: number, phone: boolean) => (phone ? [0, 25, 100] : last < ALL_NUMBERS ? [0, 10, 50, 200] : [0, 10, 25, 50, 100, 200]);
+
 export const clamp = (v: number, least: number, most: number) => Math.min(most, Math.max(least, v));
 
 export interface Place {
@@ -57,8 +63,8 @@ export interface Room {
   cord: number;
   /** A weight on the scales: its widest and its height, one race's disc, half a point's width; and how small it is on the rail */
   weight: { width: number; height: number; disc: number; point: number; small: number };
-  /** The dial: its middle, its first and last arc, and one race's step */
-  dial: { y: number; first: number; last: number; step: number };
+  /** The dial: its middle, its first and last arc, one race's step, and the leads its foot has in numbers */
+  dial: { y: number; first: number; last: number; step: number; leads: number[] };
 }
 
 /** What's on the scales, for the room it takes */
@@ -127,6 +133,6 @@ export function roomOf(width: number, height: number, { drivers, races, most, na
     arm,
     cord,
     weight: { width: wide, height: tall, disc: tall / races, point: wide / 2 / Math.max(1, most), small: shrink },
-    dial: { y: pivot + off, first, last, step: (last - first) / races },
+    dial: { y: pivot + off, first, last, step: (last - first) / races, leads: leadsOn(last, phone) },
   };
 }

@@ -1,6 +1,6 @@
 /** The scales on their canvas, in ink: the beam, the dial and its needle, and every driver's season as a turned weight. */
 import { bodyFont, displayFont } from "@/lib/races/measure";
-import { clamp, GEARED, lean, SECTOR, type Place, type Room } from "./room";
+import { clamp, GEARED, lean, numbersOf, SECTOR, type Place, type Room } from "./room";
 
 const INK = "#15171B";
 const SOFT = "#4A5058";
@@ -218,10 +218,11 @@ function dial(pen: Pen, { races, drawn }: Scene, eased: number) {
   ink.fillStyle = SOFT;
   ink.textAlign = "center";
   ink.textBaseline = "middle";
-  ink.font = `500 ${phone ? 12 : 14}px ${bodyFont()}`;
-  for (const lead of phone ? [0, 25, 100] : [0, 10, 25, 50, 100, 200]) {
+  const { out, size } = numbersOf(phone);
+  ink.font = `500 ${size}px ${bodyFont()}`;
+  for (const lead of at.leads) {
     for (const side of lead ? SIDES : [1]) {
-      const q = pen.at(at.last + (phone ? 19 : 26), side * lean(lead));
+      const q = pen.at(at.last + out, side * lean(lead));
       ink.fillText(String(lead), q.x, q.y);
     }
   }
