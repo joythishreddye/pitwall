@@ -395,6 +395,12 @@ test("part-way through a season: who leads, the races to go, and none of them re
   };
   await told(21, "Its result is to come.");
   await told(22, "Still to come.");
+  // Then it is, a while before the points it paid
+  const races = JSON.parse(await readFile(api("seasons-2026-races-final.json"), "utf8")) as { round: number; winner: { surname: string } | null }[];
+  await page.route("**/api/v1/seasons/2026/races", (route) => route.fulfill({ json: races.map((r) => (r.round === 23 ? { ...r, winner: null } : r)) }));
+  await page.reload();
+  await expect(page.getByText(/ 1 race’s points to come, 1 race to go\.$/)).toBeVisible();
+  await told(21, `${races[21].winner?.surname} won. The points are to come.`);
 });
 
 /** Goes to a hand that's just pressed the car at 2026's 21st race, with `answer` to bring the last two in. */

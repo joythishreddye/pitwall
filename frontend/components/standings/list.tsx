@@ -136,6 +136,7 @@ const ListTitle = ({ id, children }: { id: string; children: string }) => (
 const toldOf = ({ state, winner }: Race) => {
   // Standings without a winner are a sprint's, whose Grand Prix was never run
   if (state === "in") return winner ? `${winner} won.` : "Its Grand Prix wasn’t run.";
+  if (state === "won") return `${winner} won. The points are to come.`;
   return state === "due" ? "Its result is to come." : "Still to come.";
 };
 

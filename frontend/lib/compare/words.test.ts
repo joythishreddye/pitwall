@@ -20,7 +20,10 @@ interface Weighed {
 }
 
 function weighed(table: SeasonTable, calendar: string, now: number): Weighed {
-  const season = seasonOf(table, calendarOf(calendar), now);
+  // Nobody has won a race the standings don't have yet
+  const last = table.rounds.at(-1) ?? 0;
+  const races = calendarOf(calendar).map((r) => (r.round > last ? { ...r, winner: null } : r));
+  const season = seasonOf(table, races, now);
   if (!season) throw new Error(`no ${table.season}`);
   const racers = racersOf(season);
   const of = (last: string) => {

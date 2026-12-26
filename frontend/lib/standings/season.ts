@@ -19,9 +19,9 @@ export interface Race {
   sprint: boolean;
   /** "May 24", its day at the circuit */
   day: string;
-  /** Whether the standings have it, it has been run and they don't, or it's still to come */
-  state: "in" | "due" | "ahead";
-  /** Who won it, once the standings have it */
+  /** Whether the standings have it, its winner is known and they don't, it has been run and nothing's known, or it's still to come */
+  state: "in" | "won" | "due" | "ahead";
+  /** Who won it, once that's known */
   winner: string | null;
 }
 
@@ -112,11 +112,11 @@ export const tookPart = (ended: string | null, sprint: boolean) => ended !== nul
 
 export const hasStarted = ({ date, time }: RaceCalendarItem, now: number) => date !== null && raceStart(date, time) <= now;
 
-/** What's still to come after the last standings: a race that's been run without a result here is a result. */
+/** What's still to come after the last standings: a race that's been run waits for its result, then for the points it paid. */
 export function leftOf(races: Pick<Race, "state">[]): string {
-  const waiting = races.filter((r) => r.state === "due").length;
-  const ahead = races.filter((r) => r.state === "ahead").length;
-  return `${[waiting && `${count(waiting, "result")} to come`, ahead && `${count(ahead, "race")} to go`].filter(Boolean).join(", ")}.`;
+  const [won, waiting, ahead] = (["won", "due", "ahead"] as const).map((state) => races.filter((r) => r.state === state).length);
+  const left = [won && `${won} ${won === 1 ? "race’s" : "races’"} points to come`, waiting && `${count(waiting, "result")} to come`, ahead && `${count(ahead, "race")} to go`];
+  return `${left.filter(Boolean).join(", ")}.`;
 }
 
 /**
@@ -140,8 +140,8 @@ export function seasonOf(table: SeasonTable, calendar: RaceCalendarItem[], now: 
       circuit: race.circuit.name,
       sprint: table.sprints.includes(race.round),
       day: shortDay(raceDay(race)),
-      state: k !== undefined ? "in" : hasStarted(race, now) ? "due" : "ahead",
-      winner: k === undefined ? null : (winners[k]?.surname ?? null),
+      state: k !== undefined ? "in" : race.winner ? "won" : hasStarted(race, now) ? "due" : "ahead",
+      winner: (k === undefined ? race.winner : winners[k])?.surname ?? null,
     };
   });
 
