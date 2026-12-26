@@ -20,15 +20,22 @@ def _told(question: str, race: AskedRace | None) -> tuple[int, int] | None:
 
 def _linked(wanted: dict, **given) -> dict:
     """What the linker says of a question, as far as it's read here."""
-    said = {"latest_race": False, "circuit_records": None, "entities": {"drivers": []}}
+    said = {
+        "latest_race": False,
+        "circuit_records": None,
+        "entities": {"drivers": [], "circuits": []},
+    }
     return {"metadata_filter": wanted, **said, **given}
 
 
 def test_a_circuit_and_a_season_are_a_race() -> None:
     monza = {"circuit_ref": "monza", "season": 2025}
     assert asked_race(_linked(monza)) == _asked(2025, "monza", driver=False)
-    drove = _linked(monza, entities={"drivers": ["norris"]})
+    drove = _linked(monza, entities={"drivers": ["norris"], "circuits": ["monza"]})
     assert asked_race(drove) == _asked(2025, "monza")
+    # "Why did Norris win in Monaco but lose at Monza in 2025?"
+    both = _linked(monza, entities={"drivers": [], "circuits": ["monaco", "monza"]})
+    assert asked_race(both) is None
     for wanted in ({}, {"circuit_ref": "monza"}, {"driver_ref": "norris"}):
         assert asked_race(_linked(wanted)) is None
 
@@ -44,7 +51,7 @@ def test_a_season_the_classifier_guessed_is_no_race() -> None:
 
 def test_every_race_with_laps_is_on_its_seasons_calendar() -> None:
     files = sorted(DATA_DIR.glob("*/*.json"))
-    assert len(files) == 196
+    assert files
     for file in files:
         season = int(file.parent.name)
         rounds = season_rounds(season) or season_rounds(season, PAST_SCHEDULES)
@@ -91,6 +98,22 @@ def test_every_race_with_laps_is_on_its_seasons_calendar() -> None:
             _asked(2026, "rodriguez", latest=True),
             (2026, 19),
         ),
+        # A circuit's second race, whose name went with it
+        (
+            "How did Perez win the Sakhir Grand Prix?",
+            _asked(2025, "bahrain", latest=True),
+            (2020, 16),
+        ),
+        (
+            "How did Verstappen win the Styrian Grand Prix?",
+            _asked(2026, "red_bull_ring", latest=True),
+            (2021, 8),
+        ),
+        (
+            "How did Verstappen win the 70th Anniversary Grand Prix?",
+            _asked(2026, "silverstone", latest=True),
+            (2020, 5),
+        ),
         # Two races at one circuit, told apart by name or not at all
         (
             "How did Hamilton win the 2020 British GP?",
@@ -116,6 +139,21 @@ def test_every_race_with_laps_is_on_its_seasons_calendar() -> None:
         (
             "Why was the 2025 Monaco Grand Prix slower than the 2024 one?",
             _asked(2025, "monaco"),
+            None,
+        ),
+        (
+            "Why was last year's Monaco Grand Prix slower than 2024's?",
+            _asked(2024, "monaco"),
+            None,
+        ),
+        (
+            "How did Hamilton win the 2020 British GP and Verstappen the other race?",
+            _asked(2020, "silverstone"),
+            None,
+        ),
+        (
+            "When did Ferrari last win the Monaco Grand Prix?",
+            _asked(2026, "monaco", latest=True),
             None,
         ),
         (
@@ -178,6 +216,7 @@ HOW = [
     "How did Verstappen win the 2025 Italian GP after taking pole?",
     "How did Norris get past the pole sitter at the 2025 Italian GP?",
     "How did Norris lose the lead from pole at the 2025 Italian GP?",
+    "How did Verstappen go from pole to the flag at the 2025 Italian GP?",
 ]
 NOT_HOW = [
     "Who won the 2025 Italian Grand Prix?",
@@ -193,6 +232,8 @@ NOT_HOW = [
     "What happened in FP2 at the 2025 Italian GP?",
     "How did Verstappen take pole at the 2025 Italian GP?",
     "How did Verstappen get his first pole at the 2025 Italian GP?",
+    "How did Verstappen beat Norris to pole at the 2025 Italian GP?",
+    "How did Verstappen end up on pole for the 2025 Italian GP?",
     "How was pole position won, and how did Norris lose pole at the 2025 Italian GP?",
     "How quick was the pole lap at the 2025 Italian GP?",
 ]

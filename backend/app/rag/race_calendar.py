@@ -207,11 +207,11 @@ def calendar_note(
 
 
 # "last year's", and typed without its apostrophe, "last years". "The last year Ferrari
-# won" is another year, and so may be "Hamilton's last year at Mercedes" ("who's last
-# year's champion" isn't one of those)
+# won" is another year, and so may be "Hamilton's last year at Mercedes"; "the last
+# year's champion" and "who's last year's champion" aren't
 _LAST_YEAR = re.compile(
     r"(?P<whose>\b(?:the|his|her|their|(?!(?:who|what|when|where|how|that|it)\b)\w+['\u2019]s)"
-    r"\s+)?\blast\s+years?\b",
+    r"\s+(?!last\s+year['\u2019]s\b))?\blast\s+years?\b",
     re.IGNORECASE,
 )
 

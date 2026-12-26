@@ -98,7 +98,7 @@ class OpenAICompatibleProvider(LLMProvider):
         max_tokens: int = 1024,
     ) -> AsyncIterator[str]:
         request = self._request(messages, temperature, max_tokens) | {"stream": True}
-        streamed = False
+        streamed = ended = False
         try:
             async with self.client.stream(
                 "POST", self._url, json=request, headers=self._headers
@@ -112,13 +112,17 @@ class OpenAICompatibleProvider(LLMProvider):
                     data = line.removeprefix("data:").strip()
                     if data == "[DONE]":
                         return
-                    token = _token(data)
+                    token, last = _read(data)
+                    ended = ended or last
                     if token:
                         yield token
         except httpx.HTTPError as exc:
             raise LLMError("The backup model stopped answering") from exc
         if not streamed:
             raise LLMError("The backup model's answer wasn't a stream")
+        if not ended:
+            # The connection closed as if all was well, with the answer half said
+            raise LLMError("The backup model stopped part way")
 
     async def health_check(self) -> None:
         """One word from the model: these services share no way to look one up."""
@@ -133,13 +137,17 @@ def _unfenced(said: str) -> str:
     return said.partition("\n")[2].rpartition("```")[0].strip()
 
 
-def _token(data: str) -> str:
-    """The answer's next words in one line of the stream; "" for any other line."""
+def _read(data: str) -> tuple[str, bool]:
+    """The answer's next words in one line of the stream ("" when it has none), and
+    whether they're the last."""
     try:
         event = json.loads(data)
         if event.get("error"):
             raise LLMError("The backup model failed part way")
         choices = event.get("choices") or []
-        return (choices[0].get("delta") or {}).get("content") or "" if choices else ""
+        if not choices:
+            return "", False
+        said = (choices[0].get("delta") or {}).get("content") or ""
+        return said, bool(choices[0].get("finish_reason"))
     except (ValueError, AttributeError, IndexError, TypeError) as exc:
         raise LLMError("The backup model's answer can't be read") from exc

@@ -262,6 +262,21 @@ async def test_a_reply_thats_no_answer_is_an_llm_error(reply: httpx.Response) ->
         assert failed.value is BUSY
 
 
+async def test_an_answer_cut_short_is_an_error_and_a_whole_one_isnt() -> None:
+    def closing(*events: dict | str) -> OpenAICompatibleProvider:
+        return _service(lambda _r: httpx.Response(200, content=_lines(*events)))
+
+    heard = []
+    with pytest.raises(LLMError, match="part way"):
+        async for token in closing(_part(content="Ant")).stream_chat(ASK):
+            heard.append(token)
+    assert heard == ["Ant"]
+    # Either end is a proper one: the last part's reason, or the closing line
+    said = {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+    assert await _heard(closing(_part(content="Ant"), said)) == ["Ant"]
+    assert await _heard(closing(_part(content="Ant"), "[DONE]")) == ["Ant"]
+
+
 async def test_a_service_that_cant_be_reached_is_an_llm_error() -> None:
     def down(_request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("no route")

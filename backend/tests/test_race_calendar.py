@@ -556,6 +556,8 @@ def test_a_circuit_day_and_the_readers_time_both_show() -> None:
         "Who\u2019s last year\u2019s champion?",
         "who won last years championship",
         "Is Norris quicker this year than LAST  YEAR?",
+        "Who won the last year's championship?",
+        "Who was his last year\u2019s team-mate?",
     ],
 )
 def test_last_year_is_said_as_a_year(question: str) -> None:
@@ -575,7 +577,7 @@ def test_last_year_is_said_as_a_year(question: str) -> None:
         # Someone's final year
         "When was Hamilton's last year at Mercedes?",
         "When was Hamilton\u2019s last year at Mercedes?",
-        "Who was his last year's team-mate?",
+        "What were the last years of the V8s like?",
     ],
 )
 def test_no_line_for_a_question_without_last_year(question: str) -> None:
