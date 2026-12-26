@@ -162,14 +162,13 @@ def _which(question: str, race: AskedRace) -> tuple[int, int] | None:
         ran_at = [_calendar(year).get(rnd) for year, rnd in rounds.items()]
         usual = max(ran_at, key=ran_at.count)
         own = {calendar.get(rounds[season])}
-        others = [
-            _title(race_names(season).get(r, ""))
-            for r in calendar
-            if calendar[r] == usual
-        ]
-        if not others or not (
-            usual in race.said or any(f" {o} " in f" {question} " for o in others)
-        ):
+        theirs = [r for r in calendar if calendar[r] == usual]
+        titles = [_title(race_names(season).get(r, "")) for r in theirs]
+        says_it = usual in race.said or any(
+            title and re.search(rf"\b{re.escape(title)}\b", question)
+            for title in titles
+        )
+        if not (theirs and says_it):
             own.add(usual)
         if not race.said <= own or (
             len(race.circuits) > 1 and not race.circuits <= own
@@ -177,7 +176,9 @@ def _which(question: str, race: AskedRace) -> tuple[int, int] | None:
             return None
         return season, rounds[season]
     here = [rnd for rnd, ref in _calendar(season).items() if ref == race.circuit]
-    return (season, here[0]) if len(here) == 1 and len(race.circuits) < 2 else None
+    if len(race.circuits) > 1 or not race.said <= {race.circuit}:
+        return None
+    return (season, here[0]) if len(here) == 1 else None
 
 
 def laps_for(question: str, race: AskedRace | None) -> RaceLaps | None:

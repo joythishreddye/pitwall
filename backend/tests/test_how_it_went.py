@@ -259,6 +259,44 @@ def test_a_circuit_the_question_says_is_never_overruled_by_a_name() -> None:
     race = replace(_asked(2025, "monza"), said=frozenset({"monza"}))
     question = "How did Verstappen win at Monza and lose the Dutch GP in 2025?"
     assert _told(question, race) is None
+    # Nor by a circuit only the classifier gave: Blanchimont is a corner at Spa
+    race = replace(_asked(2025, "monaco"), said=frozenset({"spa"}))
+    question = "How did Verstappen pass Norris at Blanchimont in the 2025 GP?"
+    assert _told(question, race) is None
+
+
+def test_the_linker_says_which_circuits_the_question_names() -> None:
+    linker = EntityLinker.from_rows(
+        [
+            {"category": "race", "season": 2026, "round": 14, "circuit_ref": "madring"},
+            {
+                "category": "race",
+                "season": 2026,
+                "round": 7,
+                "circuit_ref": "catalunya",
+            },
+        ],
+        [],
+        [],
+        [
+            {"ref": "madring", "name": "Madring", "location": "Madrid"},
+            {
+                "ref": "catalunya",
+                "name": "Circuit de Catalunya",
+                "location": "Montmelo",
+            },
+        ],
+    )
+    question = "How did Antonelli win the 2026 Spanish GP in Madrid?"
+    # The classifier's own answer for the name: the circuit it used to be at
+    intent = {
+        "metadata_filter": {"circuit_ref": "catalunya", "season": 2026},
+        "entities": {"circuits": ["catalunya"]},
+    }
+    linked = linker.link(intent, question)
+    assert linked["circuits_said"] == ["madring"]
+    assert set(linked["entities"]["circuits"]) == {"madring", "catalunya"}
+    assert _told(question, asked_race(linked)) == (2026, 14)
 
 
 def test_a_season_no_one_has_seen_is_no_race_and_costs_nothing() -> None:
