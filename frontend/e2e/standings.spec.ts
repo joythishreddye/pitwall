@@ -92,6 +92,34 @@ test("a season opens on how it was won, its champion on the car", async ({ page 
   await expect(page).toHaveURL(/\/drivers\/antonelli$/);
 });
 
+test("the browser's back comes back to the page after a jump down it", async ({ page }) => {
+  await whole(page);
+  const down = page.getByRole("link", { name: "Full standings" });
+  const jump = async () => {
+    await down.click();
+    await expect(page).toHaveURL(/#list$/);
+    await expect(page.getByRole("heading", { level: 2 })).toBeInViewport();
+    // What the router keeps with a place in the history, and what it needs to come back to one
+    await expect.poll(() => page.evaluate(() => window.history.state !== null)).toBe(true);
+  };
+  await jump();
+  await page.locator("#drivers tbody a").first().click();
+  await expect(page).toHaveURL(/\/drivers\/antonelli$/);
+  await expect(headline(page)).not.toHaveText("Antonelli won by 101 points.");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/standings#list$/);
+  await expect(headline(page)).toHaveText("Antonelli won by 101 points.");
+  // Up, down twice, and on to another season
+  await page.getByRole("link", { name: "Back to the car" }).click();
+  await expect(page).toHaveURL(/#top$/);
+  await jump();
+  await jump();
+  await page.getByRole("link", { name: "2021", exact: true }).click();
+  await expect(headline(page)).toHaveText("Verstappen won by 8 points.");
+  await page.goBack();
+  await expect(headline(page)).toHaveText("Antonelli won by 101 points.");
+});
+
 for (const season of [2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]) {
   test(`${season} comes whole: everyone round the car and in the list, with the official places and points`, async ({ page }) => {
     const { drivers, teams, rounds } = await saved(`standings-${season}-table.json`);
@@ -347,7 +375,8 @@ test("part-way through a season: who leads, the races to go, and none of them re
   await told(22, "Still to come.");
 });
 
-test("a hand on the car keeps it when new results come in", async ({ page }) => {
+/** Goes to a hand that's just pressed the car at 2026's 21st race, with `answer` to bring the last two in. */
+async function pressed(page: Page) {
   await page.clock.install({ time: PART_WAY });
   await page.goto("/standings");
   await expect(headline(page)).toHaveText("Antonelli leads by 98 points.");
@@ -369,16 +398,32 @@ test("a hand on the car keeps it when new results come in", async ({ page }) => 
   const [from, down] = [x + wide * 0.75, y + height * 0.5];
   await page.mouse.move(from, down);
   await page.mouse.down();
-  await page.mouse.move(from - wide * 0.1, down, { steps: 5 });
+  return { answer: () => answer(), to: (part: number, steps: number) => page.mouse.move(from - wide * part, down, { steps }) };
+}
+
+test("a hand on the car keeps it when new results come in", async ({ page }) => {
+  const { answer, to } = await pressed(page);
+  await to(0.1, 5);
   // Half of the car's width is the whole season, so a tenth of it is four races and a bit back from the 21st
   await expect(scale(page)).toHaveAttribute("aria-valuenow", "17");
   answer();
   await expect(scale(page)).toHaveAttribute("aria-valuemax", "23");
   await expect(scale(page)).toHaveAttribute("aria-valuenow", "17");
-  await page.mouse.move(from - wide * 0.6, down, { steps: 10 });
+  await to(0.6, 10);
   await expect(scale(page)).toHaveAttribute("aria-valuenow", "1");
   await page.mouse.up();
   await expect(car(page)).not.toHaveAttribute("data-pulling");
+});
+
+test("a hand that has only pressed the car keeps its race too, and the marker and the words agree on it", async ({ page }) => {
+  const { answer } = await pressed(page);
+  answer();
+  await expect(scale(page)).toHaveAttribute("aria-valuemax", "23");
+  await page.mouse.up();
+  await expect(scale(page)).toHaveAttribute("aria-valuenow", "21");
+  await expect(headline(page)).toHaveText("Antonelli led by 98 points.");
+  const along = await page.locator('[data-s="needle"]').evaluate((el) => parseFloat((el as HTMLElement).style.transform.slice("translateX(".length)));
+  expect(along).toBeCloseTo((20 / 22) * 100, 1);
 });
 
 test("standings that don't load say so, and load on another try", async ({ page }) => {
@@ -456,7 +501,16 @@ test("a season not begun, and one nobody has, say so and lead to one that's ther
   await page.route("**/api/v1/standings/2031/table", (route) => route.fulfill({ json: none(2031) }));
   await page.goto("/standings?season=2031");
   await expect(headline(page)).toHaveText("No standings for 2031.");
-  await expect(page.getByRole("link", { name: "See the 2026 season" })).toBeVisible();
+  await page.getByRole("link", { name: "See the 2026 season" }).click();
+  await expect(headline(page)).toHaveText("No standings yet for 2026.");
+  // Back to it, it's asked for again, and it's nobody's season until that's answered too
+  let asked = false;
+  await page.route("**/api/v1/seasons/2031/races", () => {
+    asked = true;
+  });
+  await page.goBack();
+  await expect.poll(() => asked).toBe(true);
+  await expect(headline(page)).toHaveText("No standings for 2031.");
 });
 
 test("a season picked offline says it didn't load, and comes once the connection is back; one already here stays", async ({ page, context }) => {

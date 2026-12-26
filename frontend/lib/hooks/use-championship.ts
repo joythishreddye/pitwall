@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { ApiError } from "@/lib/api-client";
 import { hasStarted, seasonOf, type Season } from "@/lib/standings/season";
 import { CURRENT_SEASON } from "@/lib/constants/season";
@@ -29,9 +29,13 @@ export function useChampionship(year: number): Championship {
   // Which races are over is read on the reader's clock, as it was when they came
   const asOf = calendar.dataUpdatedAt;
   const season = useMemo(() => (table.data && calendar.data ? seasonOf(table.data, calendar.data, asOf) : null), [table.data, calendar.data, asOf]);
+  // The calendar says a season isn't there by a 404, and that holds while it's asked again
+  const missing = calendar.error instanceof ApiError && calendar.error.status === 404;
+  const [nobody, setNobody] = useState<number | null>(null);
+  if (missing && nobody !== year) setNobody(year);
+  const nobodys = missing || (nobody === year && !calendar.data && !calendar.error);
   if (season) return { state: "here", season };
 
-  const nobodys = calendar.error instanceof ApiError && calendar.error.status === 404;
   // One asked again after it failed has failed until it answers, so its Try again stays where it is
   const down = (q: typeof table | typeof calendar) => q.error !== null || (q.data === undefined && q.errorUpdateCount > 0);
   // Standings whose races aren't in the calendar are standings that didn't load, never a season without any

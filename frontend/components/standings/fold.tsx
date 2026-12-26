@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { Down } from "@/components/races/arrows";
+import { JumpLink } from "@/components/ui/jump-link";
 import { CURRENT_SEASON } from "@/lib/constants/season";
 import { useSeasons } from "@/lib/hooks/use-races";
 import { FIRST_SEASON, standingsAddress } from "@/lib/standings/address";
@@ -32,10 +33,10 @@ export function Fold({ season, hand, children }: { season: number | null; hand: 
           <div className="ml-auto flex max-[760px]:absolute max-[760px]:-top-[51px] max-[760px]:right-[62px] max-[760px]:z-6">
             <WayToCompare hand={hand} className={`${WAY} relative mr-[26px] pr-[26px] after:absolute after:right-0 after:h-5 after:border-l after:border-map-line`} />
             {/* A phone has it in the top bar, beside the menu */}
-            <a href="#list" className={`group ${WAY} max-[1001px]:gap-[7px] max-[1001px]:text-[17px] max-[760px]:gap-2`}>
+            <JumpLink href="#list" className={`group ${WAY} max-[1001px]:gap-[7px] max-[1001px]:text-[17px] max-[760px]:gap-2`}>
               <span className="group-hover:underline group-hover:underline-offset-4">Full standings</span>
               <Down className="size-[22px] max-[760px]:size-5" />
-            </a>
+            </JumpLink>
           </div>
         ) : null}
       </div>

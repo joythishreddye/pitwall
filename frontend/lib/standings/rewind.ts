@@ -78,7 +78,11 @@ export class Rewind {
     this.year = year;
     this.races = races;
     this.run = run;
-    if (same && this.pull && this.at <= run - 1) return this.paint();
+    if (same && this.pull && this.at <= run - 1) {
+      // The page may be on the last race, which is another one now
+      this.options.onRace(this.race);
+      return this.paint();
+    }
     this.drop();
     this.race = this.at = Math.min(Math.max(0, run - 1), at);
     this.paint();

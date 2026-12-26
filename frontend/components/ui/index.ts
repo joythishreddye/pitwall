@@ -8,3 +8,4 @@ export { DrawPath } from "./draw-path";
 export { SplitReveal } from "./split-reveal";
 export { NotifyForm } from "./notify-form";
 export { SlantFace } from "./slant-face";
+export { JumpLink } from "./jump-link";
