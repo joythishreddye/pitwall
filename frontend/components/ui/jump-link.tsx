@@ -21,6 +21,7 @@ export function JumpLink({ href, ...props }: Omit<ComponentProps<"a">, "href" | 
     const jumped = new AbortController();
     window.addEventListener("hashchange", put, { once: true, signal: jumped.signal });
     // A jump to the part the address names already makes a new entry too, and no hashchange
+    window.setTimeout(put);
     window.setTimeout(() => {
       put();
       jumped.abort();

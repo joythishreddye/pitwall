@@ -116,6 +116,8 @@ describe("seasonOf", () => {
     expect(season?.races).toHaveLength(23);
     expect(season?.races[1]).toMatchObject({ city: "Shanghai", state: "in", winner: null });
     expect(russell?.weekends[1]).toEqual({ points: whole(2026).drivers.find((d) => d.last === "Russell")?.weekends[1].points, won: false });
+    expect(season?.drivers.find((d) => d.last === "Verstappen")?.weekends[1]).toEqual({ points: 0, won: false });
+    expect(season?.drivers.find((d) => d.last === "Camara")?.weekends[1]).toEqual({ points: null, won: false });
     expect(season?.tables[1].line).toBe("After Shanghai, Russell had 51 points.");
   });
 
@@ -138,6 +140,14 @@ describe("seasonOf", () => {
     expect(line("2026-12-08T00:00:00Z")).toMatch(/ 2 results to come\.$/);
     const states = (now: string) => seasonOf(tableOf("2026"), calendarOf("2026"), Date.parse(now))?.races.slice(-3).map((r) => r.state);
     expect(states("2026-11-29T20:00:00Z")).toEqual(["in", "due", "ahead"]);
+  });
+
+  it("leaves a team that came late no part in the weekends before it", () => {
+    const table = tableOf("2025");
+    const teams = table.teams.map((t, i) => (i === 9 ? { ...t, after: t.after.map((p, k) => (k < 2 ? null : p)) } : t));
+    const late = seasonOf({ ...table, teams }, calendarOf("2025"), AFTER)?.teams[9];
+    expect(late?.weekends.slice(0, 2).map((w) => w.points)).toEqual([null, null]);
+    expect(late?.weekends.slice(2).every((w) => w.points !== null)).toBe(true);
   });
 
   it("starts a team that was sold again from none", () => {

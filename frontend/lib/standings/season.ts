@@ -147,6 +147,7 @@ export function seasonOf(table: SeasonTable, calendar: RaceCalendarItem[], now: 
 
   const teamAt = (d: SeasonTable["drivers"][number], k: number) =>
     (d.teams.findLast((t) => t.from_round <= table.rounds[k]) ?? d.teams[0])?.ref ?? "";
+  const ran = table.rounds.map((_, k) => table.drivers.some((d) => d.results[k] !== null));
   const drivers = table.drivers.map(
     (d): Driver => ({
       ref: d.ref,
@@ -159,7 +160,9 @@ export function seasonOf(table: SeasonTable, calendar: RaceCalendarItem[], now: 
       team: d.teams.at(-1)?.ref ?? "",
       weekends: table.rounds.map((_, k) => {
         const gain = gainOf(d.after, k);
-        return { points: tookPart(d.results[k], races[k].sprint) || gain ? gain : null, won: d.results[k] === "1" };
+        // Who raced the sprint of a Grand Prix that was never run isn't known, so everyone in the table by then did
+        const part = ran[k] ? tookPart(d.results[k], races[k].sprint) : d.after[k] !== null;
+        return { points: part || gain ? gain : null, won: d.results[k] === "1" };
       }),
     }),
   );
@@ -172,7 +175,7 @@ export function seasonOf(table: SeasonTable, calendar: RaceCalendarItem[], now: 
       wins: t.wins,
       weekends: table.rounds.map((_, k) => {
         const winner = winners[k];
-        return { points: gainOf(t.after, k), won: winner !== null && teamAt(winner, k) === t.ref };
+        return { points: t.after[k] === null ? null : gainOf(t.after, k), won: winner !== null && teamAt(winner, k) === t.ref };
       }),
     }),
   );

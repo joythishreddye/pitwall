@@ -780,6 +780,10 @@ def _agreed_rounds(
     their Grand Prix are a win short, a race whose results went missing is a win
     over, and a winner changed since has his win still under another name.
 
+    A refresh writes a race's results in one request, and each kind of standings after
+    a round in another (jolpica_ingest.py), so one of them can be missing or old here,
+    and never half there.
+
     A Grand Prix that was never run has no results. Its round is told only when its
     sprint paid points.
 
