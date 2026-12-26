@@ -523,6 +523,14 @@ test.describe("with a finger", () => {
       await expect(points(page, 0)).toHaveText("147");
       await page.evaluate(() => window.scrollTo(0, 0));
     }
+    // Even one that had begun to go sideways before the browser took it
+    for (const { x, y } of [from[0], race]) {
+      await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      for (const dx of [6, 12, 24, 40]) await finger.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + dx, y }] });
+      await finger.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+      await expect(dial(page)).toHaveAttribute("aria-valuenow", "9");
+      await expect(points(page, 0)).toHaveText("147");
+    }
     await page.touchscreen.tap(bare.x, bare.y);
     await expect(dial(page)).toHaveAttribute("aria-valuenow", "23");
   });

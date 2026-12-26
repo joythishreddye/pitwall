@@ -76,6 +76,8 @@ interface Press extends Place {
   spot: Spot;
   /** On the dial with a finger: where the season was as it began to slide */
   time: number | null;
+  /** A finger's: the race the season was left on before it came, or null for its end */
+  was?: number | null;
 }
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -754,6 +756,16 @@ export class Scales {
     this.lag = 0;
   }
 
+  /** The browser took the finger to scroll the page: the season is where it was. */
+  private takeBack(was: number | null) {
+    this.touched = null;
+    if (was === null) return this.leaveTime();
+    this.running = false;
+    this.pinned = true;
+    this.sent = was;
+    this.lag = this.time - was;
+  }
+
   private cursor(shape: string) {
     if (this.stage.style.cursor !== shape) this.stage.style.cursor = shape;
   }
@@ -802,7 +814,7 @@ export class Scales {
       "pointercancel",
       () => {
         if (this.held || this.pulled) this.drop();
-        if (this.press && this.press.spot.on !== "dial") this.touched = null;
+        if (this.press?.was !== undefined) this.takeBack(this.press.was);
         this.press = null;
         this.strum = false;
         this.wake();
@@ -881,7 +893,6 @@ export class Scales {
     const at = this.whereIs(e);
     const spot = this.spot(at);
     if (e.pointerType === "touch") {
-      this.press = { ...at, spot, time: null };
       this.strum = false;
       // The season is the finger's now, where the keys had it: their going doesn't take it to the end
       if (this.byKeys !== null) {
@@ -889,6 +900,7 @@ export class Scales {
         this.running = false;
         this.pinned = true;
       }
+      this.press = { ...at, spot, time: null, was: this.pinned ? this.sent : null };
       // It may only be scrolling the page: a race it was left on stays until the finger lifts or goes along the rail
       if (spot.on !== "dial") this.touched = spot.on === "rail" || spot.on === "hung" ? spot.i : null;
       return this.wake();
@@ -1000,9 +1012,11 @@ export class Scales {
     const { press, room, season } = this;
     if (!press || !room || !season) return;
     const dx = at.x - press.x;
+    // More down than across is the page's
+    const across = Math.abs(dx) > Math.abs(at.y - press.y);
     if (press.spot.on === "dial") {
       if (press.time === null) {
-        if (Math.abs(dx) < 6) return;
+        if (Math.abs(dx) < 6 || !across) return;
         press.x = at.x;
         press.time = this.pinned ? this.sent : press.spot.time;
         this.touched = null;
@@ -1013,7 +1027,7 @@ export class Scales {
     }
     if (press.spot.on !== "rail") return;
     if (!this.strum) {
-      if (Math.abs(dx) <= 8) return;
+      if (Math.abs(dx) <= 8 || !across) return;
       this.strum = true;
       this.leaveTime();
     }
