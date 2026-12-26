@@ -1,5 +1,5 @@
 import { CAR } from "@/lib/standings/air";
-import { SPOKE } from "@/lib/standings/wheels";
+import { SLOT, SPOKE } from "@/lib/standings/wheels";
 
 /** The page's drawings, each once: every car, wheel and helmet on it is a copy in its own colour (--paint; grey without one). */
 const BODY = "side-car";
@@ -8,7 +8,7 @@ const HELMET = "helmet";
 const paint = (colour?: string) => (colour ? ({ "--paint": colour } as React.CSSProperties) : undefined);
 
 const SLOTS = Array.from({ length: 48 }, (_, i) => (
-  <path key={i} transform={`rotate(${i * 7.5})`} d="M-1-59L1-59 1-54-1-54Z" fill={i % 2 ? "#656d73" : "#373d43"} />
+  <path key={i} transform={`rotate(${(i * SLOT) / 2})`} d="M-1-59L1-59 1-54-1-54Z" fill={i % 2 ? "#656d73" : "#373d43"} />
 ));
 const SPOKES = Array.from({ length: 15 }, (_, i) => (
   <g key={i} transform={`rotate(${i * SPOKE})`}>

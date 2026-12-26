@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SPOKE, Wheels } from "./wheels";
+import { SLOT, Wheels } from "./wheels";
 
 const FRAME = 1 / 60;
 
@@ -25,15 +25,15 @@ describe("Wheels", () => {
     for (const speed of [0.5, 3, 12, 60, 400]) {
       for (const turn of rolled(Array.from({ length: 90 }, () => speed))) {
         expect(turn).toBeGreaterThanOrEqual(0);
-        // Past half a spoke a frame it would look as if they rolled back
-        expect(turn).toBeLessThan(SPOKE / 2);
+        // Past half the way from one slot to the next of its shade a frame, it would look as if they rolled back
+        expect(turn).toBeLessThan(SLOT / 2);
       }
     }
   });
 
   it("don't seem to roll back on a slow screen either", () => {
     for (const fps of [40, 30, 20, 8]) {
-      for (const turn of rolled(Array.from({ length: 40 }, () => 200), fps)) expect(turn).toBeLessThan(SPOKE / 2);
+      for (const turn of rolled(Array.from({ length: 40 }, () => 200), fps)) expect(turn).toBeLessThan(SLOT / 2);
     }
   });
 
