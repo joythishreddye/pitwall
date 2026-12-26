@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from supabase import Client
 
 from app.db.supabase import fetch_all, get_supabase
+from app.race_status import DISQUALIFIED, did_not_start
 from app.schedule import PAST_SCHEDULES, load_schedule
 
 logger = logging.getLogger(__name__)
@@ -760,11 +761,11 @@ def _ended(row: dict) -> str:
     stopped late in a race as well as one that never started.
     """
     text = row.get("position_text")
-    if row.get("status") == "Disqualified" or text == "E":
+    if row.get("status") in DISQUALIFIED or text == "E":
         return "D"
-    if text in ("W", "F"):
-        return "R" if row.get("laps") else "W"
-    return text or "U"
+    if did_not_start(row):
+        return "W"
+    return "R" if text == "W" else text or "U"
 
 
 # What a sprint pays its first eight, and its first three in 2021. One that wasn't run
@@ -828,12 +829,14 @@ def _settled_rounds(
             entered.keys() | drivers_had.keys() <= drivers.keys()
             and teams_seen <= teams.keys()
             and sorted(filter(None, sprint)) in _SPRINT_POINTS
-            and min(short, default=0) >= 0
-            and sum(map(bool, short)) <= 1
+            # More than its drivers took is right only for somebody whose team the
+            # results don't say, since a sprint was all he raced
+            and -sum(by for by in short if by < 0) == due[None]
+            and sum(by > 0 for by in short) <= 1
         )
         if not adds_up:
             logger.warning("Standings after round %d don't add up yet", rnd)
-            break
+            return settled
         if entered:
             settled += [*sprint_only, rnd]
             sprint_only = []
