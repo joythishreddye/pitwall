@@ -1303,7 +1303,7 @@ class TestRetrieverResilience:
             _row("records/suzuka.md", 0.4, category="circuit_records"),
             _row("drivers/leclerc.md", 0.3, driver_ref="leclerc"),
             _row("drivers/hamilton.md", 0.3, driver_ref="hamilton"),
-            _row("teams/ferrari.md", 0.3, constructor_ref="ferrari"),
+            _row("teams/ferrari.md", 0.3, category="team", constructor_ref="ferrari"),
         ]
         named[0]["metadata"]["circuit_ref"] = "suzuka"
         kb = self._suzuka(retriever, {"circuit_ref": "suzuka"})
