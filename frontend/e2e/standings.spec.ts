@@ -539,9 +539,8 @@ test("the way into Compare names the driver shown and who he's up against, and o
   // The season's first against its second
   await expect(way).toHaveAttribute("href", "/compare?season=2026&drivers=max_verstappen,antonelli");
   await name(page, "piastri").click();
-  // A window with no room for the names says what it's for
-  await expect(way).toHaveAccessibleName(width(page) > 1000 && width(page) < 1280 ? "Compare" : "Compare Piastri with Antonelli");
-  if (width(page) <= 1000) await expect(corner(page)).toContainText("Compare Piastri with Antonelli");
+  await expect(way).toHaveAccessibleName("Compare Piastri with Antonelli");
+  if (width(page) < 1280) await expect(corner(page)).toContainText("Compare Piastri with Antonelli");
   await way.click();
   await expect(page).toHaveURL(/\/compare\?season=2026&drivers=antonelli,piastri$/);
   await expect(headline(page)).toHaveText(/^Antonelli beat Piastri by \d+\.$/);
@@ -557,11 +556,20 @@ test("the longest two names and ten seasons keep out of each other's way", async
   const way = page.locator('main a[href^="/compare"]').filter({ visible: true });
   for (const size of width(page) >= 1440 ? [1001, 1200, 1279, 1280, 1440] : width(page) >= 768 ? [760, 1000] : [360, 390]) {
     await page.setViewportSize({ width: size, height: 900 });
-    await expect(way).toHaveAccessibleName(size > 1000 && size < 1280 ? "Compare" : "Compare Hülkenberg with Verstappen");
+    await expect(way).toHaveAccessibleName("Compare Hülkenberg with Verstappen");
     await expect.poll(() => sideways(page), { message: `${size} px` }).toBeLessThanOrEqual(0);
     const [year, words] = [await boxOf(last), await boxOf(way)];
     expect(words.x + words.width, `${size} px`).toBeLessThanOrEqual(size);
-    if (size > 1000) expect(words.x - year.x - year.width, `${size} px`).toBeGreaterThanOrEqual(8);
+    if (size >= 1280) expect(words.x - year.x - year.width, `${size} px`).toBeGreaterThanOrEqual(8);
+    if (size <= 1000 || size >= 1280) continue;
+    // Beside the headline the driver's corner is only so tall, and lower still in a low window
+    for (const height of [900, 700]) {
+      await page.setViewportSize({ width: size, height });
+      const [box, name, link] = [await boxOf(corner(page)), await boxOf(corner(page).locator('a[href^="/drivers/"] span').last()), await boxOf(way.locator("span"))];
+      expect(name.y, `${size} by ${height} px`).toBeGreaterThanOrEqual(box.y);
+      expect(link.y + link.height, `${size} by ${height} px`).toBeLessThanOrEqual(box.y + box.height);
+      expect(link.x + link.width, `${size} by ${height} px`).toBeLessThanOrEqual(box.x + box.width);
+    }
   }
 });
 

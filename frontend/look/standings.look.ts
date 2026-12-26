@@ -58,6 +58,19 @@ test("standings, in a low window", async ({ page }, info) => {
   await shot("2-2021");
 });
 
+// Under 1280px the way into Compare has no room beside the seasons: it's in the driver's corner
+test("standings, in a narrow window", async ({ page }, info) => {
+  test.skip(info.project.name !== "w1440");
+  const shot = shots(page, info, "narrow");
+  await whole(page, info);
+  for (const [width, height] of [[1200, 800], [1024, 768]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/standings?driver=piastri");
+    await page.waitForTimeout(3200);
+    await shot(`${width}`);
+  }
+});
+
 /** The middle of a race's notch on the scale. */
 async function notch(page: Page, race: number, of: number) {
   const box = await page.getByRole("slider").boundingBox();
