@@ -572,7 +572,8 @@ class EntityLinker:
             # "Last year" stays, since the classifier can't know which year that is,
             # but not when it's compared with such a year
             picked = _classifier_season(raw_filter, raw_entities, but=since)
-            if _beside_last_year(question) & stated_years - {picked}:
+            unpicked = stated_years - {picked} - relative_years
+            if _beside_last_year(question) & unpicked:
                 relative_years = set()
             stated_years &= {picked}
         question_years = stated_years | relative_years

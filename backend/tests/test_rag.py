@@ -978,6 +978,51 @@ class TestRetrieverResilience:
         assert sources[0] == "races/2019-bahrain.md"  # the best cover stays
         assert "races/2026-r16-sepang.md" in sources
 
+    def test_the_race_and_the_circuits_records_come_before_the_entities(
+        self, retriever: Retriever
+    ) -> None:
+        # Every chunk is an entity's only one, and the race asked about has none
+        race = _chunk("races/r3.md", circuit_ref="suzuka", season=2026)
+        records = _chunk("records/suzuka.md", category="circuit_records")
+        records.metadata["circuit_ref"] = "suzuka"
+        ranked = [_chunk(f"drivers/d{i}.md", driver_ref=f"d{i}") for i in range(5)]
+        hits = {
+            ("filter", "suzuka 2026"): [race],
+            ("circuit_records", "suzuka"): [records],
+            **{("driver_ref", f"d{i}"): [ranked[i]] for i in range(5)},
+        }
+        assert retriever._ensure_entity_coverage(ranked, hits) == [
+            *ranked[:3],
+            race,
+            records,
+        ]
+
+    def test_a_seasons_second_piece_waits_for_everyones_first(
+        self, retriever: Retriever
+    ) -> None:
+        # Nothing needs the general chunks: they make room, not the season's second
+        general = [_chunk(f"races/r{i}.md") for i in range(5)]
+        season = [
+            _chunk("seasons/2021-season.md", 0.6 - i / 10, category="season")
+            for i in range(3)
+        ]
+        for piece in season:
+            piece.metadata["season"] = 2021
+        drivers = {
+            ("driver_ref", ref): [_chunk(f"drivers/{ref}.md", driver_ref=ref)]
+            for ref in ("max_verstappen", "hamilton")
+        }
+        result = retriever._ensure_entity_coverage(
+            general, {("season_page", "2021"): season, **drivers}
+        )
+        assert [c.source for c in result] == [
+            "races/r0.md",
+            "seasons/2021-season.md",
+            "drivers/max_verstappen.md",
+            "drivers/hamilton.md",
+            "seasons/2021-season.md",
+        ]
+
     def test_the_only_chunk_of_an_entity_is_never_evicted(
         self, retriever: Retriever
     ) -> None:
@@ -1740,6 +1785,13 @@ class TestSeasonsAndYears:
         ]
         # full text found no word of the question in it, so it was read directly
         assert kb.table_reads == [{"category": "season", "season": 2026}]
+
+        # Two pieces of it when it has them, found by a word of the question or not
+        for second in ("Final table", "The final table"):
+            rows[6:] = [{**rows[5], "content": second}]
+            chunks = await retriever.retrieve("How did Antonelli win the 2026 title?")
+            pieces = {c.content for c in chunks if c.source.startswith("seasons/")}
+            assert pieces == {"Points after every round", second}
 
     @pytest.mark.asyncio()
     async def test_a_seasons_page_that_ranks_on_its_own_is_not_repeated(

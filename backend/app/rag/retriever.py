@@ -67,6 +67,9 @@ _FILTER_KEY = "filter"
 # How many chunks a key gets when there's room; every other gets one. A season's page
 # has who won in one piece and how, or who led when, in the others
 _PIECES = {_SEASON_KEY: 2}
+# The keys whose places the others give way to: the race asked about, and the
+# circuit's page of every running
+_FIRST = {_RACE_KEY, _FILTER_KEY, _RECORDS_KEY}
 
 
 def _race_filter(race: RaceRef) -> dict:
@@ -356,16 +359,22 @@ class Retriever:
         ]
 
     async def _fulltext_page(
-        self, query: str, page_filter: dict, label: str
+        self, query: str, page_filter: dict, label: str, pieces: int = 1
     ) -> list[RetrievedChunk]:
         """A page's full-text hits for its guaranteed slot. Full text needs a
-        word of the question in the page; with none ("Who triumphed?"), the
-        page's first chunk is read instead."""
+        word of the question in the page; with none ("Who triumphed?"), or fewer
+        than the page has places for, its first chunks are read too."""
         hits = await self._fulltext_rpc(query, 5, page_filter)
-        return hits or await self._page_chunks(page_filter, label)
+        if len(hits) >= pieces:
+            return hits
+        first = await self._page_chunks(page_filter, label, pieces)
+        found = {c.content for c in hits}
+        return [*hits, *(c for c in first if c.content not in found)]
 
-    async def _page_chunks(self, page_filter: dict, label: str) -> list[RetrievedChunk]:
-        """A page read by its metadata (one chunk, its first).
+    async def _page_chunks(
+        self, page_filter: dict, label: str, pieces: int
+    ) -> list[RetrievedChunk]:
+        """A page read by its metadata (its first ``pieces`` chunks).
 
         Uses no embeddings and needs no word of the question. If the read
         fails, only the page's slot is lost.
@@ -376,7 +385,7 @@ class Retriever:
                 .select("content, metadata, source")
                 .contains("metadata", page_filter)
                 .order("id")
-                .limit(1)
+                .limit(pieces)
                 .execute(),
             )
         except Exception:
@@ -456,6 +465,7 @@ class Retriever:
                     query,
                     {"category": "season", "season": season_page},
                     f"{season_page} season",
+                    _PIECES[_SEASON_KEY],
                 )
             if isinstance(records, str) and records:
                 pages[(_RECORDS_KEY, records)] = await self._fulltext_page(
@@ -657,14 +667,25 @@ class Retriever:
         about one race can make room for a second race.
         """
         result = list(ranked[:top_k])
-        for (key, ref), hits in entity_hits.items():
-            has = [c for c in result if self._covers(c, key, ref)]
-            more = [c for c in hits if self._covers(c, key, ref) and c not in has]
-            for best in more[: max(0, _PIECES.get(key, 1) - len(has))]:
+        # Everyone's first chunk before anyone's second
+        for pieces in range(1, max(_PIECES.values()) + 1):
+            for (key, ref), hits in entity_hits.items():
+                has = [c for c in result if self._covers(c, key, ref)]
+                if len(has) >= min(pieces, _PIECES.get(key, 1)):
+                    continue
+                best = next(
+                    (c for c in hits if self._covers(c, key, ref) and c not in has),
+                    None,
+                )
+                if best is None:
+                    continue
                 if len(result) >= top_k:
                     victim = self._eviction_victim(result, entity_hits)
+                    if victim is None and key in _FIRST:
+                        first = {k: h for k, h in entity_hits.items() if k[0] in _FIRST}
+                        victim = self._eviction_victim(result, first)
                     if victim is None:
-                        break
+                        continue
                     result.pop(victim)
                 result.append(best)
                 logger.info("Injected entity chunk for '%s'", ref)

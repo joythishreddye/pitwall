@@ -543,6 +543,7 @@ def test_last_year_beside_since_is_still_the_year_asked_about() -> None:
     for question in (
         "I've been a fan since 2018. Who won at Barcelona last year?",
         "Who won at Barcelona last year, the closest race there since 2018?",
+        "Who won at Barcelona last year, in 2025, the closest there since 2018?",
     ):
         linked = linker.link(guess, question)
         assert linked["metadata_filter"]["season"] == 2025, question
