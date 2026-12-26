@@ -12,6 +12,8 @@ export interface Race {
   name: string;
   /** "Monte Carlo": two races in one country are told apart by it */
   city: string;
+  /** The city as a sentence has it: "Sakhir’s 2nd race" in a year that went there twice */
+  where: string;
   circuit: string;
   /** Whether its weekend had a sprint too */
   sprint: boolean;
@@ -87,6 +89,7 @@ export interface Season {
 }
 
 export const count = (n: number, what: string) => `${formatPoints(n)} ${what}${n === 1 ? "" : "s"}`;
+export const times = (n: number) => (n === 2 ? "twice" : `${n} times`);
 /** A team's name without the part they all share */
 export const shortTeam = (name: string) => name.replace(/ F1 Team$/, "");
 export const fullName = ({ first, last }: Driver) => `${first} ${last}`.trim();
@@ -128,12 +131,16 @@ export function seasonOf(table: SeasonTable, calendar: RaceCalendarItem[], now: 
   // A race in the middle of the season with no result was never run
   const listed = [...calendar].sort((a, b) => a.round - b.round).filter((r) => at.has(r.round) || r.round > last);
   const winners = table.rounds.map((_, k) => table.drivers.find((d) => d.results[k] === "1") ?? null);
-  const races = listed.map((race): Race => {
+  const cities = listed.map((race) => race.circuit.location ?? race.circuit.country ?? race.name.replace(/ Grand Prix$/, ""));
+  const races = listed.map((race, i): Race => {
     const k = at.get(race.round);
+    const city = cities[i];
+    const visits = cities.flatMap((c, j) => (c === city ? [j] : []));
     return {
       round: race.round,
       name: race.name,
-      city: race.circuit.location ?? race.circuit.country ?? race.name.replace(/ Grand Prix$/, ""),
+      city,
+      where: visits.length > 1 ? `${city}’s ${ordinal(visits.indexOf(i) + 1)} race` : city,
       circuit: race.circuit.name,
       sprint: table.sprints.includes(race.round),
       day: shortDay(raceDay(race)),
@@ -222,29 +229,29 @@ function seasonLine(orders: Standing[][], races: Race[]): string {
   while (start > 0 && orders[start - 1][0].driver === champion && lead(orders[start - 1])) start--;
   if (!start) return `${champion.last} led after all ${n} race weekends and won ${count(champion.wins, "race")}.`;
   const before = orders[start - 1];
-  const { city } = races[start];
+  const { where } = races[start];
   const his = before.find((s) => s.driver === champion)?.points ?? 0;
   const behind = before[0].points - his;
   if (start === n - 1) {
-    if (behind) return `${champion.last} went into ${city} ${count(behind, "point")} behind ${before[0].driver.last}.`;
+    if (behind) return `${champion.last} went into ${where} ${count(behind, "point")} behind ${before[0].driver.last}.`;
     const rival = before.find((s) => s.driver !== champion && s.points === his);
-    return `${champion.last} and ${rival?.driver.last} went into ${city} level on points.`;
+    return `${champion.last} and ${rival?.driver.last} went into ${where} level on points.`;
   }
-  if (behind) return `${champion.last} took the lead from ${before[0].driver.last} in ${city} and kept it.`;
-  return `${champion.last} led outright after ${city} and stayed ahead for the remaining ${count(n - start - 1, "race")}.`;
+  if (behind) return `${champion.last} took the lead from ${before[0].driver.last} in ${where} and kept it.`;
+  return `${champion.last} led outright after ${where} and stayed ahead for the remaining ${count(n - start - 1, "race")}.`;
 }
 
 /** What one race did to the championship. */
 function raceLine(orders: Standing[][], races: Race[], k: number): string {
   const [first] = orders[k];
-  const { city } = races[k];
+  const { where } = races[k];
   const before = k ? orders[k - 1][0] : null;
   if (before && before.driver !== first.driver && lead(orders[k])) {
-    return `${first.driver.last} passed ${before.driver.last} in the standings after ${city}.`;
+    return `${first.driver.last} passed ${before.driver.last} in the standings after ${where}.`;
   }
   const winner = orders[k].find((s) => s.ended === "1");
-  if (winner) return `${winner.driver.last} won in ${city} and took ${count(winner.gain, "point")} from the weekend.`;
-  return `After ${city}, ${first.driver.last} had ${count(first.points, "point")}.`;
+  if (winner) return `${winner.driver.last} won in ${where} and took ${count(winner.gain, "point")} from the weekend.`;
+  return `After ${where}, ${first.driver.last} had ${count(first.points, "point")}.`;
 }
 
 /** U is a result with no place in it: he raced, and that's all that's known */
@@ -255,45 +262,51 @@ export function factOf({ tables, races, over }: Season, ref: string, k: number):
   const rows = tables.map(({ order }) => order.find((s) => s.driver.ref === ref));
   const row = rows[k];
   if (!row) return "";
-  const { city, sprint } = races[k];
+  const { where, sprint } = races[k];
   if (!over || k < tables.length - 1) {
     const { ended, gain } = row;
     const took = `Took ${count(gain, "point")} from the weekend`;
     if (row.place === null && !tookPart(ended, sprint)) {
       const first = rows.findIndex((s, j) => s && tookPart(s.ended, races[j].sprint));
-      return first < 0 ? "Not in the table yet." : `First raced in ${races[first].city}.`;
+      return first < 0 ? "Not in the table yet." : `First raced this season in ${races[first].where}.`;
     }
     if (ended === null || ended === "W") {
       const out = `${ended ? "Didn’t start" : "Didn’t race"}${sprint ? " the Grand Prix" : ""}`;
-      return gain ? `${out} in ${city}. ${took}.` : `${out} in ${city}.`;
+      return gain ? `${out} in ${where}. ${took}.` : `${out} in ${where}.`;
     }
-    if (isClassified(ended)) return `${ordinal(Number(ended))} in ${city}, with ${count(gain, "point")} from the weekend.`;
-    return `${ENDED[ended] ?? "Didn’t finish"} in ${city}${gain ? `, with ${count(gain, "point")} from the weekend` : ""}.`;
+    if (isClassified(ended)) return `${ordinal(Number(ended))} in ${where}, with ${count(gain, "point")} from the weekend.`;
+    return `${ENDED[ended] ?? "Didn’t finish"} in ${where}${gain ? `, with ${count(gain, "point")} from the weekend` : ""}.`;
   }
 
   const n = rows.length;
   let run = 0;
   let streak = { of: 0, end: 0 };
-  let best = { place: Infinity, at: 0 };
-  let richest = { gain: 0, at: 0 };
+  let best = { place: Infinity, at: 0, of: 0 };
+  let richest = { gain: 0, at: 0, of: 0 };
   let lowest = { place: 0, at: 0 };
   rows.forEach((s, j) => {
     if (!s) return;
     run = s.ended === "1" ? run + 1 : 0;
     if (run > streak.of) streak = { of: run, end: j };
-    if (isClassified(s.ended) && Number(s.ended) < best.place) best = { place: Number(s.ended), at: j };
-    if (s.gain > richest.gain) richest = { gain: s.gain, at: j };
+    const place = isClassified(s.ended) ? Number(s.ended) : Infinity;
+    if (place < best.place) best = { place, at: j, of: 0 };
+    if (place === best.place) best.of++;
+    if (s.gain > richest.gain) richest = { gain: s.gain, at: j, of: 0 };
+    if (s.gain === richest.gain) richest.of++;
     // A place in the first few races says little about a season
     if (j >= Math.floor(n / 4) && j < n - 1 && s.place !== null && s.place > lowest.place) lowest = { place: s.place, at: j };
   });
-  if (streak.of >= 3) return `Won ${streak.of} in a row, from ${races[streak.end - streak.of + 1].city} to ${races[streak.end].city}.`;
+  if (streak.of >= 3) return `Won ${streak.of} in a row, from ${races[streak.end - streak.of + 1].where} to ${races[streak.end].where}.`;
   if (row.place !== null && lowest.place - row.place >= 3) {
-    return `Climbed from ${ordinal(lowest.place)} after ${races[lowest.at].city} to ${ordinal(row.place)}.`;
+    return `Climbed from ${ordinal(lowest.place)} after ${races[lowest.at].where} to ${ordinal(row.place)}.`;
   }
-  if (row.wins && richest.gain) return `Best weekend was ${races[richest.at].city}, with ${count(richest.gain, "point")}.`;
+  if (row.wins && richest.gain) {
+    const points = count(richest.gain, "point");
+    return `Best weekend was ${richest.of > 1 ? `${points}, ${times(richest.of)}` : `${races[richest.at].where}, with ${points}`}.`;
+  }
   // A result with no place in it may have been his best
   const known = !rows.some((s) => s?.ended === "U");
-  if (known && best.place < Infinity) return `Best finish was ${ordinal(best.place)} in ${races[best.at].city}.`;
+  if (known && best.place < Infinity) return `Best finish was ${ordinal(best.place)}${best.of > 1 ? `, ${times(best.of)}` : ` in ${races[best.at].where}`}.`;
   if (row.points) return `Finished the season with ${count(row.points, "point")}.`;
   return known ? "Never finished a race." : "Finished the season without a point.";
 }
