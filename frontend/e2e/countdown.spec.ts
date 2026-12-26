@@ -40,11 +40,11 @@ for (const timezoneId of ["America/Los_Angeles", "Asia/Tokyo"]) {
       });
       await page.clock.setFixedTime(new Date("2026-11-28T16:00:00Z"));
       await page.goto("/races");
-      const qatar = page.locator('a[href="/races/195"]');
-      await expect(qatar).toContainText("UPCOMING");
-      await expect(qatar).not.toContainText("COMPLETED");
-      await expect(page.locator('a[href="/races/1388"]')).not.toContainText("UPCOMING");
-      await expect(page.getByRole("combobox", { name: "Select season" })).toContainText("2026 (23 races)");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("21 races run, 2 to go.");
+      await expect(page.getByText(/ Next: Qatar, Nov 29\. /)).toBeVisible();
+      await expect(page.locator('#list a[href="/races/195"]')).toContainText("Not run yet");
+      await page.locator('[data-race="21"]').focus();
+      await expect(page.getByText(/^Lights out in 1 day, on /)).toBeVisible();
       expect(errors).toEqual([]);
     });
 

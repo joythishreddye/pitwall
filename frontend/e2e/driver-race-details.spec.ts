@@ -69,7 +69,7 @@ test("a driver's results show a retirement and a non-start, not a finishing plac
 
 test("September has three letters, as every month does", async ({ page }) => {
   await page.goto("/races");
-  await expect(page.getByText("06 Sep 2026")).toBeVisible();
+  await expect(page.locator('#list a[href="/races/186"]')).toContainText("Sep 6");
   await expect(page.getByText(/\bSept\b/)).toHaveCount(0);
 
   await page.goto("/drivers/antonelli");

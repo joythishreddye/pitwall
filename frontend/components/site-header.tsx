@@ -75,8 +75,8 @@ function AskButton({ short }: { short?: boolean }) {
   );
 }
 
-/** The light pages: the homepage and a race's own page (/races/<id>). */
-const isLight = (pathname: string) => pathname === "/" || /^\/races\/[^/]+$/.test(pathname);
+/** The light pages: the homepage, the races and a race's own page (/races/<id>). */
+const isLight = (pathname: string) => pathname === "/" || /^\/races(\/[^/]+)?$/.test(pathname);
 
 export function SiteHeader() {
   const pathname = usePathname();

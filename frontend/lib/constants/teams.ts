@@ -23,6 +23,9 @@ const TEAM_CSS_VARS: Record<string, string> = {
   // Historical teams
   "alphatauri": "var(--color-team-rb)",
   "alfa_romeo": "var(--color-team-sauber)",
+  // Jolpica's own id for Alfa Romeo
+  "alfa": "var(--color-team-sauber)",
+  "force_india": "var(--color-team-aston-martin)",
   "racing_point": "var(--color-team-aston-martin)",
   "renault": "var(--color-team-alpine)",
   "toro_rosso": "var(--color-team-rb)",

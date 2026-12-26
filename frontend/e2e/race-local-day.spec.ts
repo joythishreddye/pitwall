@@ -27,11 +27,11 @@ test.afterEach(() => {
 
 test("the races list shows Las Vegas on the Saturday it ran", async ({ page }) => {
   await page.goto("/races");
-  const card = page.locator('a[href="/races/194"]');
-  await expect(card).toContainText("21 Nov 2026");
-  await expect(card).not.toContainText("22 Nov");
+  const row = page.locator('#list a[href="/races/194"]');
+  await expect(row).toContainText("Nov 21");
+  await expect(row).not.toContainText("Nov 22");
   // a race that doesn't cross midnight UTC keeps its day
-  await expect(page.locator('a[href="/races/195"]')).toContainText("29 Nov 2026");
+  await expect(page.locator('#list a[href="/races/195"]')).toContainText("Nov 29");
 });
 
 test("the race page shows the day at the circuit", async ({ page }) => {
