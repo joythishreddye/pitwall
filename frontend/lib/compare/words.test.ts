@@ -232,6 +232,13 @@ describe("one driver", () => {
     expect(told(partRun(), "Russell").at(-1)).toMatch(/ now\.$/);
   });
 
+  it("says he's level with the first, not 0 behind him", () => {
+    const { season, racers } = whole(2026);
+    const [first, second] = racers;
+    const level = [{ ...first, driver: { ...first.driver, points: second.driver.points } }, ...racers.slice(1)];
+    expect(driverWords(season, level, second).under).toMatch(/^341 points, \d+ wins, level with Antonelli\.$/);
+  });
+
   it("counts only the races he was in, for one who came late", () => {
     const season = whole(2026);
     expect(season.of("Camara").ended.slice(0, 19).every((e) => e === null)).toBe(true);

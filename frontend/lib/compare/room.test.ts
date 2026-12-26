@@ -86,6 +86,15 @@ describe("roomOf", () => {
     });
   });
 
+  it("writes the names on the rail only where no two neighbours touch", () => {
+    const at = (width: number, names: number) => roomOf(width, 900, { drivers: 25, races: 23, most: 33, names }).letters;
+    expect(at(1440, 51)).toEqual({ size: 13, name: true });
+    expect(at(1240, 51)).toEqual({ size: 14, name: false });
+    expect(at(1240, 40)).toEqual({ size: 13, name: true });
+    expect(at(1910, 51)).toEqual({ size: 15, name: true });
+    expect(at(1910, 64)).toEqual({ size: 13, name: true });
+  });
+
   it("has a layout for a phone, a tablet and a desk", () => {
     const at = (width: number) => {
       const { narrow, phone, letters } = roomOf(width, 560, { drivers: 25, races: 23, most: 33 });

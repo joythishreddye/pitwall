@@ -686,7 +686,7 @@ test("every control has room for a finger, no text is under 13 px (12 on a phone
 test("the names, the dial, the rail, the steps and the words keep clear of each other", async ({ page }) => {
   await whole(page, "/compare?season=2026&drivers=max_verstappen,hulkenberg");
   const small = width(page) <= 1180;
-  const sizes = small ? (width(page) <= 760 ? [[360, 780], [390, 844], [760, 900]] : [[761, 900], [1000, 900], [1180, 900]]) : [[1181, 650], [1181, 900], [1440, 650], [1440, 900], [1501, 700], [1910, 950], [2560, 1300]];
+  const sizes = small ? (width(page) <= 760 ? [[360, 780], [390, 844], [760, 900]] : [[761, 900], [1000, 900], [1180, 900]]) : [[1181, 650], [1181, 900], [1240, 900], [1300, 900], [1440, 650], [1440, 900], [1501, 700], [1910, 950], [2560, 1300]];
   for (const [wide, tall] of sizes) {
     await page.setViewportSize({ width: wide, height: tall });
     const told = (words: string) => page.locator("main p", { hasText: words }).filter({ visible: true });
@@ -713,6 +713,12 @@ test("the names, the dial, the rail, the steps and the words keep clear of each 
     };
     // The page is laid out again a moment after its window changes
     await expect.poll(over, { message: `${wide}x${tall}` }).toEqual([]);
+    // Nor do two neighbours' names on the rail
+    const touching = await rail(page).locator("a span").evaluateAll((all) => {
+      const boxes = all.map((el) => ({ name: el.textContent, ...el.getBoundingClientRect().toJSON() }));
+      return boxes.slice(1).flatMap((b, i) => (Math.abs(b.top - boxes[i].top) < 2 && b.left < boxes[i].right ? [`${boxes[i].name} and ${b.name}`] : []));
+    });
+    expect(touching, `${wide}x${tall}`).toEqual([]);
   }
 });
 
@@ -724,6 +730,23 @@ test.describe("with motion", () => {
     await page.waitForTimeout(200);
     await expect(stage(page)).not.toHaveAttribute("data-moving", { timeout: 15_000 });
   }
+
+  test("a hand on the dial cuts the building short, and the season runs on from there", async ({ page }) => {
+    await whole(page);
+    await expect(stage(page)).toHaveAttribute("data-moving");
+    const { x, y } = await arc(page, 20);
+    await page.mouse.move(x, y);
+    await expect(dial(page)).toHaveAttribute("aria-valuenow", "20");
+    const then = Number(await points(page, 0).textContent());
+    await page.mouse.move(2, 2);
+    const least = await points(page, 0).evaluate(async (el) => {
+      let least = Infinity;
+      for (const end = performance.now() + 500; performance.now() < end; await new Promise(requestAnimationFrame)) least = Math.min(least, Number(el.textContent));
+      return least;
+    });
+    expect(least).toBeGreaterThanOrEqual(then);
+    await expect(points(page, 0)).toHaveText("442");
+  });
 
   test("the weights are built once a season, race by race, and come to rest", async ({ page }) => {
     await whole(page);

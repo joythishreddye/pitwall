@@ -97,10 +97,12 @@ export function driverWords(season: Season, racers: Racer[], racer: Racer): Word
   const { driver } = racer;
   const first = racers[0];
   const wins = driver.wins ? count(driver.wins, "win") : "no wins";
+  const behind = first.driver.points - driver.points;
+  const gap = behind ? `${formatPoints(behind)} behind` : "level with";
   return {
     over: `${ordinal(driver.place)} · ${shortTeam(teamName(season, driver.team))}`,
     big: fullName(driver),
-    under: `${count(driver.points, "point")}, ${wins}${racer === first ? "" : `, ${formatPoints(first.driver.points - driver.points)} behind ${last(first)}`}.`,
+    under: `${count(driver.points, "point")}, ${wins}${racer === first ? "" : `, ${gap} ${last(first)}`}.`,
     last: truthOf(season, racers, racer),
   };
 }

@@ -2,13 +2,14 @@
 
 import { useEffectEvent, useLayoutEffect, useMemo, useRef } from "react";
 import { compareAddress, type Pair } from "@/lib/compare/address";
-import { roomOf, SECTOR, type Room } from "@/lib/compare/room";
+import { NAME_PX, roomOf, SECTOR, type Room } from "@/lib/compare/room";
 import { Scales, type View, type Weights } from "@/lib/compare/scales";
 import { pairWords, tipOf, type Racer, type Two } from "@/lib/compare/words";
 import { getTeamHexColor } from "@/lib/constants/teams";
 import { formatPoints } from "@/lib/format";
 import { useRoom } from "@/lib/hooks/use-room";
 import { ordinal } from "@/lib/race/story";
+import { displayFont, widthOf } from "@/lib/races/measure";
 import { count, fullName, type Season } from "@/lib/standings/season";
 import { cn } from "@/lib/utils";
 import { Step } from "./bar";
@@ -25,6 +26,12 @@ export interface Weighing {
 
 /** The scales before there's a season: about as many drivers and races as one has */
 const BARE = { drivers: 22, races: 24, most: 25 };
+
+/** How far apart the rail's neighbours have to be for no two names to touch. */
+function namesApart(racers: Racer[]): number {
+  const wide = racers.map(({ driver }) => widthOf(driver.last, `600 ${NAME_PX}px ${displayFont()}`));
+  return Math.max(0, ...wide.slice(1).map((w, i) => (w + wide[i]) / 2)) + 4;
+}
 
 /** A driver's points after the races on the weights, which a hand on the dial takes back */
 const pointsNow = ({ after }: Racer, { weighed }: View) => after[weighed - 1] ?? 0;
@@ -59,8 +66,9 @@ export function Board({ weighing, onView }: { weighing: Weighing | null; onView:
   const room = useMemo(() => {
     if (!size || size.width < 100) return null;
     const most = Math.max(1, ...(weights?.loads.flatMap((l) => l.gains) ?? []));
-    return roomOf(size.width, size.height, weights ? { drivers: weights.loads.length, races: weights.races.length, most } : BARE, size.window);
-  }, [size, weights]);
+    const shape = weights && racers ? { drivers: racers.length, races: weights.races.length, most, names: namesApart(racers) } : BARE;
+    return roomOf(size.width, size.height, shape, size.window);
+  }, [size, weights, racers]);
 
   // The scales hear of a new season or pair before the next frame: one more word of the old one would be taken for the new
   const told = useEffectEvent((view: View) => onView(view));
@@ -151,7 +159,6 @@ function Controls({ weighing, room, scales }: { weighing: Weighing; room: Room; 
       <div
         role="slider"
         tabIndex={0}
-        aria-orientation="vertical"
         aria-label="The season, race by race"
         aria-valuemin={0}
         aria-valuemax={run}

@@ -61,11 +61,24 @@ export interface Room {
   dial: { y: number; first: number; last: number; step: number };
 }
 
+/** What's on the scales, for the room it takes */
+export interface Shape {
+  drivers: number;
+  races: number;
+  /** The most points a weekend gave anybody */
+  most: number;
+  /** How far apart two neighbours on the rail have to be for their names to stay apart, in NAME_PX letters */
+  names?: number;
+}
+/** A name on the rail is written this big, or this big where there's room */
+export const NAME_PX = 13;
+const NAME_BIG_PX = 15;
+
 /**
- * The room on the scales for this many drivers and races. `most` is the most points a weekend gave anybody. The window is
- * wider than the scales by its scrollbar, and it's what the page's styles go by.
+ * The room on the scales for a season. The window is wider than the scales by its scrollbar, and it's what the page's
+ * styles go by.
  */
-export function roomOf(width: number, height: number, { drivers, races, most }: { drivers: number; races: number; most: number }, window = width): Room {
+export function roomOf(width: number, height: number, { drivers, races, most, names = 46 }: Shape, window = width): Room {
   const pad = clamp(width * 0.03, 16, 44);
   const narrow = window <= NARROW;
   const phone = window <= PHONE;
@@ -102,7 +115,10 @@ export function roomOf(width: number, height: number, { drivers, races, most }: 
     pitch,
     rowHeight,
     hooks: Array.from({ length: drivers }, (_, i) => ({ x: pad + pitch * ((i % per) + 0.5), y: rail + Math.floor(i / per) * rowHeight })),
-    letters: pitch < 46 ? { size: phone ? 12 : 14, name: false } : { size: pitch < 66 ? 13 : 15, name: true },
+    letters:
+      pitch < Math.max(46, names)
+        ? { size: phone ? 12 : 14, name: false }
+        : { size: pitch < Math.max(66, (names * NAME_BIG_PX) / NAME_PX) ? NAME_PX : NAME_BIG_PX, name: true },
     scale,
     middle: width / 2,
     rail,

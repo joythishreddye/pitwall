@@ -292,6 +292,7 @@ export class Scales {
   runTo(race: number) {
     if (!this.season) return;
     const to = clamp(race, 0, this.season.run);
+    this.opening = null;
     this.lag = this.time - to;
     this.sent = this.byKeys = to;
     this.running = true;
@@ -727,6 +728,7 @@ export class Scales {
   private rowAt = (y: number) => (this.room ? clamp(Math.floor((y - this.room.rail) / this.room.rowHeight), 0, this.room.rows - 1) : 0);
 
   private enterTime(to: number, afresh = false) {
+    this.opening = null;
     if (afresh || (!this.running && !this.pinned)) this.lag = this.time - to;
     this.running = true;
     this.send(to);
