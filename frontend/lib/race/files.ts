@@ -14,6 +14,14 @@ import season2026 from "@/public/replays/2026/index.json";
 
 const ROUNDS = new Map([season2018, season2019, season2020, season2021, season2022, season2023, season2024, season2025, season2026].map((s) => [s.season, new Set(s.rounds)]));
 
+/** Every season with lap files, the oldest first. */
+export const SEASONS_WITH_LAPS = [...ROUNDS.keys()];
+
+/** The rounds of a season with a lap file, in order. */
+export function roundsOf(season: number): number[] {
+  return [...(ROUNDS.get(season) ?? [])];
+}
+
 /** The race's lap file on the site itself, or null when it has none. */
 export function replayPath(season: number, round: number): string | null {
   return ROUNDS.get(season)?.has(round) ? `/replays/${season}/${String(round).padStart(2, "0")}.json` : null;

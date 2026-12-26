@@ -1,68 +1,22 @@
-"use client";
-
+import type { Viewport } from "next";
 import { Suspense } from "react";
-import { useSearchParams, useRouter, usePathname } from "next/navigation";
-import { cn } from "@/lib/utils";
-import { CURRENT_SEASON } from "@/lib/constants/season";
-import { useRaceCalendar } from "@/lib/hooks/use-races";
-import { ErrorState } from "@/components/error-state";
-import { SeasonSelector } from "@/components/season-selector";
-import { RacesList } from "@/components/races";
+import { CarSymbol, RacesPage, RacesWaiting } from "@/components/races";
 
-function RacesPageContent() {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
+// Light top to bottom like the homepage, so a phone's browser bar takes the page's colour (--color-map-chalk)
+export const viewport: Viewport = {
+  themeColor: "#E6E8E8",
+  colorScheme: "light",
+};
 
-  const season = Number(searchParams.get("season")) || CURRENT_SEASON;
-
-  const setSeason = (year: number) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("season", String(year));
-    router.push(`${pathname}?${params.toString()}`);
-  };
-
-  const { data: races, error, refetch } = useRaceCalendar(season);
-
+/** The season is read from the address in the browser, so the page itself is one file for all of them. */
+export default function Page() {
   return (
-    <div className="p-8">
-      <div className="mb-8">
-        <div className="flex items-center gap-4">
-          <h1 className="text-2xl font-semibold tracking-tight">Race Calendar</h1>
-          <SeasonSelector value={season} onChange={setSeason} />
-        </div>
-        <p className="text-f1-muted text-sm mt-1">
-          {races ? `${races.length} rounds` : ""}
-        </p>
-      </div>
-
-      {/* The calendar once it's in, even when a later refresh fails; the error only when there's nothing to show;
-          else the placeholder while it loads */}
-      {races ? (
-        <RacesList races={races} />
-      ) : error ? (
-        <ErrorState message="Failed to load race calendar" onRetry={refetch} />
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {Array.from({ length: 24 }, (_, i) => (
-            <div
-              key={i}
-              className={cn(
-                "min-h-52 border border-f1-grid bg-f1-dark-2 animate-pulse",
-                i % 3 === 0 && "opacity-60"
-              )}
-            />
-          ))}
-        </div>
-      )}
+    // The letters at the system's own weight, as the homepage has them (globals.css); `antialiased` thins them on a Mac
+    <div data-light="" id="top" className="font-body text-map-ink subpixel-antialiased">
+      <CarSymbol />
+      <Suspense fallback={<RacesWaiting />}>
+        <RacesPage />
+      </Suspense>
     </div>
-  );
-}
-
-export default function RacesPage() {
-  return (
-    <Suspense>
-      <RacesPageContent />
-    </Suspense>
   );
 }

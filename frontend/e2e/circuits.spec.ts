@@ -27,17 +27,16 @@ test("the race week map draws Qatar's circuit", async ({ page }) => {
   await expect(page.locator('[data-day-tracks] path[data-round="22"]')).toHaveAttribute("d", circuitPaths.losail.d);
 });
 
-test("every 2026 race card draws its circuit, Sepang's (round 16) included", async ({ page }) => {
+test("every 2026 race in the list draws its circuit, Sepang's (round 16) included", async ({ page }) => {
   await page.goto("/races");
-  await expect(page.getByRole("combobox", { name: "Select season" })).toContainText("2026 (23 races)");
-  const cards = page.locator('a.race-card[href^="/races/"]');
-  await expect(cards).toHaveCount(23);
-  const sepang = cards.filter({ hasText: "R16" });
-  await expect(sepang).toContainText("Sepang");
-  // Sepang's own drawing, not just any path (cards past the sixth draw on scroll, so their stroke can be empty)
+  const rows = page.locator('#list a[href^="/races/"]');
+  await expect(rows).toHaveCount(23);
+  const sepang = rows.filter({ hasText: "Kuala Lumpur" });
+  await expect(sepang).toContainText("16");
+  // Sepang's own drawing, not just any
   await expect(sepang.locator("svg path").first()).toHaveAttribute("d", circuitPaths.sepang.d);
-  for (const card of await cards.all()) {
-    await expect(card.locator("svg path").first()).toBeAttached();
+  for (const row of await rows.all()) {
+    await expect(row.locator('svg path[d^="M" i]').first()).toBeAttached();
   }
 });
 

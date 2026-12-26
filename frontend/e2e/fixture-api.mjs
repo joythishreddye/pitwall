@@ -28,6 +28,8 @@ const ROUTES = new Map([
   // An empty driver list: the leader tile shows its no-photo state, as it does when OpenF1 refuses.
   ["/openf1/v1/drivers", "openf1/drivers.json"],
 ]);
+// Every season before this one, whole (saved 2026-12-25 from production): the races page draws any of them.
+for (let year = 2018; year <= 2025; year++) ROUTES.set(`/api/v1/seasons/${year}/races`, `api/seasons-${year}-races.json`);
 const RACE_IDS = new Set(["186", "190", "192", "193", "194", "195", "1388"]);
 // Pit-stop strategy for a race page: the races not yet run (Qatar 195, Abu Dhabi 1388) have none, and the API
 // answered none for Brazil 193 too (checked 2026-11-27: 2026's stops aren't in the database yet), and for Las Vegas
