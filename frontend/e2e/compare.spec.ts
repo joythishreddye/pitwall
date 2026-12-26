@@ -909,8 +909,8 @@ test("every control has room for a finger, no text is under 13 px (12 on a phone
             width += out(round.left) + out(round.right);
             height += out(round.top) + out(round.bottom);
           }
-          // All the drivers of a season hang side by side with no gaps, and on a phone so do its nine years
-          const wide = el.matches("[data-i]") ? 24 : el.matches('[aria-label="Seasons"] a') ? Math.min(44, window.innerWidth / 9) : 44;
+          // All the drivers of a season hang side by side with no gaps
+          const wide = el.matches("[data-i]") ? 24 : 44;
           return width >= wide - 0.1 && height >= 43.9 ? [] : [`${el.textContent} ${width.toFixed(1)}x${height.toFixed(1)}`];
         });
         const tiny = [...body.querySelectorAll("main *, footer, footer *")].filter((el) => shown(el) && !el.closest(".sr-only")).flatMap((el) => {
@@ -968,6 +968,41 @@ test("the names, the dial, the rail, the hints and the words keep clear of each 
       });
     // With reduced motion a name has its new letters a frame before its new place
     await expect.poll(touching, { message: `${wide}x${tall}` }).toEqual([]);
+  }
+});
+
+test("the years and the way to the full standings are clear of the top bar and the drivers, to their edges", async ({ page }) => {
+  await whole(page);
+  const way = page.getByRole("link", { name: "Full standings" });
+  const bar = page.getByRole("banner");
+  for (const wide of width(page) <= 760 ? [360, 390, 759, 760] : width(page) <= 1180 ? [761, 768, 1000, 1180] : [1181, 1440]) {
+    await page.setViewportSize({ width: wide, height: 900 });
+    // Nothing lies over a year, so a press near its edge is still that year's
+    await expect
+      .poll(
+        () =>
+          page.getByRole("navigation", { name: "Seasons" }).getByRole("link").evaluateAll((all) =>
+            all.flatMap((el) => {
+              const { left, right, top, bottom } = el.getBoundingClientRect();
+              const corners = [[left + 3, top + 3], [right - 3, top + 3], [left + 3, bottom - 3], [right - 3, bottom - 3]];
+              return corners.every(([x, y]) => document.elementFromPoint(x, y)?.closest("a") === el) ? [] : [el.textContent];
+            }),
+          ),
+        { message: `${wide}px` },
+      )
+      .toEqual([]);
+    // At 760px the top bar has its links already and the years still have two rows, so there's no room for it
+    await expect(way).toBeVisible({ visible: wide !== 760 });
+    if (wide === 760) continue;
+    await expect(way).toHaveAttribute("href", "/standings?season=2026");
+    const its = await boxOf(way);
+    for (const part of [bar.getByRole("link", { name: "PitWall home" }), bar.getByRole("navigation", { name: "Main" }), bar.getByRole("button", { name: "Open menu" }), page.getByRole("navigation", { name: "Seasons" })]) {
+      if (!(await part.isVisible())) continue;
+      const other = await boxOf(part);
+      const across = Math.min(its.x + its.width, other.x + other.width) - Math.max(its.x, other.x);
+      const down = Math.min(its.y + its.height, other.y + other.height) - Math.max(its.y, other.y);
+      expect(across > 0.5 && down > 0.5, `${wide}px: over ${part}`).toBe(false);
+    }
   }
 });
 

@@ -42,7 +42,7 @@ describe("roomOf", () => {
   });
 
   it("hangs everybody on the page, a row under another where they'd stand too close", () => {
-    each(({ hooks, pad, width, height, rail, rows, per, pitch, rowHeight }, { drivers }, at) => {
+    each(({ hooks, pad, width, height, rail, rows, per, pitch, rowHeight, hang, phone }, { drivers }, at) => {
       expect(hooks, at).toHaveLength(drivers);
       expect(rows * per, at).toBeGreaterThanOrEqual(drivers);
       const across = hooks.map(({ x }) => x);
@@ -50,16 +50,20 @@ describe("roomOf", () => {
       expect(Math.min(...across) - pitch / 2, at).toBeGreaterThanOrEqual(pad - 0.01);
       expect(Math.max(...across) + pitch / 2, at).toBeLessThanOrEqual(width - pad + 0.01);
       expect(Math.min(...down), at).toBeGreaterThanOrEqual(rail);
-      expect(Math.max(...down) + rowHeight, at).toBeLessThanOrEqual(height);
+      expect(Math.max(...down) + hang, at).toBeLessThanOrEqual(height);
+      // Two rows take no more of the scales' room than they'd need with none between them
+      if (rows === 2) expect(rail, at).toBeCloseTo(height - 2 * ((phone ? 42 : 58) + 34) - 2, 6);
+      // The line under a name in the first row stays clear of the second row's rail, whose upper line is 4px over it
+      if (rows === 2) expect(rowHeight - 4 - (hang + 2), at).toBeGreaterThanOrEqual(2);
       // Nobody hangs where somebody else does
       expect(new Set(hooks.map(({ x, y }) => `${x} ${y}`)).size, at).toBe(drivers);
     });
   });
 
   it("gives a finger room for every name, from the narrowest phone sold on", () => {
-    each(({ width, pitch, rowHeight }, _, at) => {
+    each(({ width, pitch, hang }, _, at) => {
       if (width >= 360) expect(pitch, at).toBeGreaterThanOrEqual(24);
-      expect(rowHeight - 2, at).toBeGreaterThanOrEqual(44);
+      expect(hang, at).toBeGreaterThanOrEqual(44);
     });
   });
 

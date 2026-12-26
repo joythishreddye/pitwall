@@ -19,6 +19,8 @@ const NAMES = 40;
 /** Where the beam turns on a big screen: low enough for its ends to stay under the seasons */
 const HIGH = 151;
 
+/** The air two rows of the rail have between them, so the line under a name in the first is clear of the second's rail */
+const AIR = 6;
 /** The years over the scales on a big screen reach this far down */
 const YEARS = 48;
 /** The beam's ends move past a mark a degree, this many each way */
@@ -55,6 +57,8 @@ export interface Room {
   per: number;
   pitch: number;
   rowHeight: number;
+  /** From a driver's hook to the foot of his letters */
+  hang: number;
   /** Each driver's hook on the rail */
   hooks: Place[];
   /** A driver's letters under his weight: his name where there's room, else his code */
@@ -100,9 +104,11 @@ export function roomOf(width: number, height: number, { drivers, races, most, na
   const per = Math.ceil(drivers / rows);
   const pitch = (width - 2 * pad) / per;
   const scale = phone ? 0.55 : narrow ? 0.8 : 1;
-  const small = rows === 2 ? (phone ? 42 : 58) : clamp(height * 0.132, 64, 100);
-  const rowHeight = small + 12 + 22;
-  const rail = height - rows * rowHeight - 2;
+  // Two rows give their air from their own height, so the scales over them lose nothing
+  const small = rows === 2 ? (phone ? 42 : 58) - AIR / 2 : clamp(height * 0.132, 64, 100);
+  const air = rows === 2 ? AIR : 0;
+  const rowHeight = small + 12 + 22 + air;
+  const rail = height - rows * rowHeight + air - 2;
   const widest = clamp(width * 0.095, 62, 230);
   // In a low, wide window a long beam would leave its weights no room to hang
   const arm = narrow ? width / 2 - pad - widest / 2 + 3 : Math.min(width * 0.315, (rail - HIGH) * 1.6);
@@ -128,6 +134,7 @@ export function roomOf(width: number, height: number, { drivers, races, most, na
     per,
     pitch,
     rowHeight,
+    hang: rowHeight - air - 2,
     hooks: Array.from({ length: drivers }, (_, i) => ({ x: pad + pitch * ((i % per) + 0.5), y: rail + Math.floor(i / per) * rowHeight })),
     letters:
       pitch < Math.max(46, names)

@@ -229,7 +229,7 @@ function Controls({ weighing, room, scales }: { weighing: Weighing; room: Room; 
                   left: room.hooks[i].x - room.pitch / 2,
                   top: room.hooks[i].y,
                   width: room.pitch,
-                  height: room.rowHeight - 2,
+                  height: room.hang,
                   fontSize: room.letters.size,
                 }}
                 className={cn(
