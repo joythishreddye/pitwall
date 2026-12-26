@@ -215,6 +215,25 @@ def test_the_table_stops_at_the_last_round_both_championships_have_whole(
     assert [t.ref for t in table.teams] == ["mercedes", "alpine"]
 
 
+def test_the_table_stops_before_a_race_whose_results_went_missing() -> None:
+    results = [r for r in RESULTS if r["race_id"] != 12]
+
+    table = get_season_table(2026, _db(results=results))
+
+    assert table.rounds == [1]
+    assert [(d.ref, d.points, d.results) for d in table.drivers] == [
+        ("antonelli", 25, ["1"]),
+        ("hamilton", 0, ["R"]),
+    ]
+
+
+def test_a_race_that_was_never_run_has_no_round() -> None:
+    results = [r for r in RESULTS if r["race_id"] != 12]
+    tables = [{**r, "wins": min(r["wins"], 1)} for r in TABLES if r["round"] != 2]
+
+    assert get_season_table(2026, _db(tables, results)).rounds == [1, 3]
+
+
 @pytest.mark.parametrize("year", [2027, 2026])
 def test_a_season_with_nothing_to_show_has_no_rounds(year: int) -> None:
     table = get_season_table(year, _db(results=[]))

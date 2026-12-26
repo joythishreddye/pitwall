@@ -5,6 +5,7 @@ import threading
 import time
 from collections import defaultdict
 from itertools import takewhile
+from math import inf
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -782,7 +783,11 @@ def _build_season_table(db: Client, year: int) -> SeasonTable:
     by_team, team_wins = _by_round_and_wins(team_rows)
     teams_whole = set(_whole_rounds(by_team, team_wins, teams_by_round))
     drivers_whole = _whole_rounds(by_driver, driver_wins, drivers_by_round)
-    rounds = list(takewhile(teams_whole.__contains__, drivers_whole))
+    # A round with standings and no results is one whose results went missing: a race
+    # that was never run has neither. The season is told only up to it.
+    missing = (by_driver.keys() | by_team.keys()) - drivers_by_round.keys()
+    end = min(missing, default=inf)
+    rounds = list(takewhile(lambda r: r in teams_whole and r < end, drivers_whole))
     if not rounds:
         return empty
     last = rounds[-1]

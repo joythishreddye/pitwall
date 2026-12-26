@@ -15,6 +15,8 @@ export interface Race {
   circuit: string;
   /** "May 24", its day at the circuit */
   day: string;
+  /** Whether the standings have it, it has been run and they don't, or it's still to come */
+  state: "in" | "due" | "ahead";
   /** Who won it, once the standings have it */
   winner: string | null;
 }
@@ -128,6 +130,7 @@ export function seasonOf(table: SeasonTable, calendar: RaceCalendarItem[], now: 
       city: race.circuit.location ?? race.circuit.country ?? race.name.replace(/ Grand Prix$/, ""),
       circuit: race.circuit.name,
       day: shortDay(raceDay(race)),
+      state: k !== undefined ? "in" : hasStarted(race, now) ? "due" : "ahead",
       winner: k === undefined ? null : (winners[k]?.surname ?? null),
     };
   });
@@ -278,6 +281,9 @@ export function factOf({ tables, races, over }: Season, ref: string, k: number):
     return `Climbed from ${ordinal(lowest.place)} after ${races[lowest.at].city} to ${ordinal(row.place)}.`;
   }
   if (row.wins && richest.gain) return `Best weekend was ${races[richest.at].city}, with ${count(richest.gain, "point")}.`;
-  if (best.place < Infinity) return `Best finish was ${ordinal(best.place)} in ${races[best.at].city}.`;
-  return row.points ? `Finished the season with ${count(row.points, "point")}.` : "Never finished a race.";
+  // A result with no place in it may have been his best
+  const known = !rows.some((s) => s?.ended === "U");
+  if (known && best.place < Infinity) return `Best finish was ${ordinal(best.place)} in ${races[best.at].city}.`;
+  if (row.points) return `Finished the season with ${count(row.points, "point")}.`;
+  return known ? "Never finished a race." : "Finished the season without a point.";
 }

@@ -132,6 +132,11 @@ const ListTitle = ({ id, children }: { id: string; children: string }) => (
   </h3>
 );
 
+const toldOf = ({ state, winner }: Race) => {
+  if (state === "in") return winner ? `${winner} won.` : "Its winner isn’t known.";
+  return state === "due" ? "Its result is to come." : "Still to come.";
+};
+
 /** What the numbers are, or the race under the pointer in words. */
 function Key({ races, over, className }: { races: Race[]; over: number | null; className: string }) {
   const race = over === null ? null : races[over];
@@ -139,7 +144,7 @@ function Key({ races, over, className }: { races: Race[]; over: number | null; c
     <p aria-hidden="true" className={cn("text-[16px] leading-[1.2] font-medium text-map-soft tabular-nums", className)}>
       {race ? (
         <>
-          <b className="font-semibold text-map-ink">{race.city}</b>, {race.day}. {race.winner ? `${race.winner} won.` : "Still to come."}
+          <b className="font-semibold text-map-ink">{race.city}</b>, {race.day}. {toldOf(race)}
         </>
       ) : (
         REST

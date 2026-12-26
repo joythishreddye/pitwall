@@ -101,8 +101,9 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
   // Standings whose races aren't in the calendar are standings that didn't load, never a season without any
   const failed = table.error ?? (nobodys ? null : calendar.error) ?? (table.data?.rounds.length && (calendar.data || nobodys));
   const retry = () => {
-    if (!table.data) void table.refetch();
-    if (!calendar.data || table.data) void calendar.refetch();
+    // One that failed may still have an old answer
+    if (table.error || !table.data) void table.refetch();
+    if (calendar.error || !calendar.data || table.data?.rounds.length) void calendar.refetch();
   };
   const shown = hand?.shown;
   return (
