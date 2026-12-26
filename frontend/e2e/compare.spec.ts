@@ -1,0 +1,684 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { GEARED, lean, roomOf } from "../lib/compare/room";
+import type { SeasonTable } from "../lib/schemas/season-table";
+
+// The Compare page: two drivers of a season as weights on a balance, everybody else on a rail under it, and a dial between
+// the two that runs their season back. A mouse, a finger or the keys do all of it; the address holds the season and the two.
+// This suite runs with "reduce motion" on, so the scales are at rest at once; one block turns motion on for how they build.
+// The saved 2026 season is from before its last two races, as seasons-2026-races.json is; every other one is whole.
+
+let errors: string[] = [];
+let failedOnPurpose: RegExp | null = null;
+test.beforeEach(async ({ context, baseURL, page }) => {
+  errors = [];
+  failedOnPurpose = null;
+  page.on("console", (msg) => {
+    if (msg.type() !== "error" || failedOnPurpose?.test(msg.location().url)) return;
+    errors.push(msg.text());
+  });
+  page.on("pageerror", (e) => errors.push(e.message));
+  const host = new URL(baseURL ?? "http://127.0.0.1").hostname;
+  await context.route(
+    (url) => /^https?:$/.test(url.protocol) && url.hostname !== host,
+    (route) => route.abort("blockedbyclient"),
+  );
+});
+test.afterEach(() => {
+  expect(errors).toEqual([]);
+});
+
+const headline = (page: Page) => page.getByRole("heading", { level: 1 });
+const stage = (page: Page) => page.locator('[role="group"]:has(canvas)');
+/** One of the two on the scales, and his points after the races on his weight */
+const side = (page: Page, which: 0 | 1) => page.locator(`[data-side="${which}"]`);
+const points = (page: Page, which: 0 | 1) => side(page, which).locator("span").nth(1);
+const dial = (page: Page) => page.getByRole("slider", { name: "The season, race by race" });
+const rail = (page: Page) => page.getByRole("list", { name: /^Every driver, in championship order/ });
+/** A driver on the rail by his place in it, the first 0 */
+const driver = (page: Page, i: number) => page.locator(`a[data-i="${i}"]`);
+/** The words about what the hand is on */
+const words = (page: Page) => page.locator("main [aria-live]");
+const year = (page: Page, season: number) => page.getByRole("navigation", { name: "Seasons" }).getByRole("link", { name: String(season), exact: true });
+const width = (page: Page) => page.viewportSize()?.width ?? 0;
+const api = (file: string) => path.join(test.info().project.testDir, "fixtures/api", file);
+const saved = async (file: string) => JSON.parse(await readFile(api(file), "utf8")) as SeasonTable;
+
+/** Where they are on 2026's rail */
+const [VERSTAPPEN, HAMILTON, LECLERC, LAST] = [1, 4, 5, 24];
+/** Between Las Vegas and Qatar, and before the season */
+const PART_WAY = new Date("2026-11-25T18:00:00Z");
+const WINTER = new Date("2026-01-20T18:00:00Z");
+const nobody = (season: number) => ({ season, rounds: [], drivers: [], teams: [] });
+
+/** 2026 with all its races run */
+async function whole(page: Page, address = "/compare") {
+  await page.route("**/api/v1/seasons/2026/races", (route) => route.fulfill({ path: api("seasons-2026-races-final.json") }));
+  await page.route("**/api/v1/standings/2026/table", (route) => route.fulfill({ path: api("standings-2026-table-final.json") }));
+  await page.goto(address);
+  await expect(dial(page)).toBeVisible();
+}
+
+async function boxOf(it: Locator) {
+  const box = await it.boundingBox();
+  if (!box) throw new Error("it has no place on the page");
+  return box;
+}
+async function middleOf(it: Locator) {
+  const { x, y, width, height } = await boxOf(it);
+  return { x: x + width / 2, y: y + height / 2 };
+}
+
+/** The scales as the page lays them out now, in the window's own px. */
+async function laidOut(page: Page) {
+  const box = await boxOf(stage(page));
+  return { box, room: roomOf(box.width, box.height, { drivers: 25, races: 23, most: 33 }) };
+}
+
+/** The middle of a race's arc on the dial, counted from 1; 0 is before the first. */
+async function arc(page: Page, race: number) {
+  const { box, room } = await laidOut(page);
+  return { x: box.x + room.middle, y: box.y + room.dial.y + room.dial.first + race * room.dial.step };
+}
+
+/** Where a weight hangs, half-way down it, with the left one this many points ahead. */
+async function weight(page: Page, which: 0 | 1, lead: number) {
+  const { box, room } = await laidOut(page);
+  const [way, tilt] = [which ? 1 : -1, lean(lead) / GEARED];
+  return {
+    x: box.x + room.middle + way * room.arm * Math.cos(tilt),
+    y: box.y + room.pivot - way * room.arm * Math.sin(tilt) + room.cord + room.weight.height / 2,
+  };
+}
+
+/** A finger down in one place, along a line, and up in another. */
+async function slide(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+  const finger = await page.context().newCDPSession(page);
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", touchPoints: { x: number; y: number }[]) => finger.send("Input.dispatchTouchEvent", { type, touchPoints });
+  await send("touchStart", [from]);
+  for (let k = 1; k <= 10; k++) await send("touchMove", [{ x: from.x + ((to.x - from.x) * k) / 10, y: from.y + ((to.y - from.y) * k) / 10 }]);
+  await send("touchEnd", []);
+}
+
+test("the scales open on the season's first two", async ({ page }) => {
+  await whole(page);
+  await expect(headline(page)).toHaveText("Antonelli beat Verstappen by 101.");
+  await expect(page.getByText("Antonelli was ahead of Verstappen after every race.")).toBeVisible();
+  await expect(side(page, 0)).toContainText("Antonelli");
+  await expect(points(page, 0)).toHaveText("442");
+  await expect(side(page, 1)).toContainText("Verstappen");
+  await expect(points(page, 1)).toHaveText("341");
+  await expect(rail(page).getByRole("listitem")).toHaveCount(25);
+  await expect(driver(page, HAMILTON)).toHaveAccessibleName("Lewis Hamilton, 5th, 283 points");
+  for (const [i, up] of [[0, true], [VERSTAPPEN, true], [HAMILTON, false]] as const) {
+    if (up) await expect(driver(page, i)).toHaveAttribute("aria-current", "true");
+    else await expect(driver(page, i)).not.toHaveAttribute("aria-current");
+  }
+  await expect(year(page, 2026)).toHaveAttribute("aria-current", "page");
+  // What the drawing shows, in words
+  await expect(stage(page)).toHaveAccessibleName("The 2026 championship as a balance");
+  await expect(stage(page)).toContainText("Andrea Kimi Antonelli on the left, with 442 points, and Max Verstappen on the right, with 341 points.");
+  await expect(page).toHaveTitle("Antonelli and Verstappen, 2026 · PitWall");
+  // Opening it asks for nobody, so the address names nobody
+  await expect(page).toHaveURL(/\/compare$/);
+});
+
+test("every season opens on its own first two, with the official points", async ({ page }) => {
+  for (const season of [2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]) {
+    const { drivers } = await saved(`standings-${season}-table.json`);
+    await page.goto(`/compare?season=${season}`);
+    await expect(rail(page).getByRole("listitem")).toHaveCount(drivers.length);
+    for (const which of [0, 1] as const) {
+      await expect(side(page, which)).toContainText(drivers[which].surname);
+      await expect(points(page, which)).toHaveText(String(drivers[which].points));
+    }
+    await expect(headline(page)).toHaveText(`${drivers[0].surname} ${season === 2026 ? "leads" : "beat"} ${drivers[1].surname} by ${drivers[0].points - drivers[1].points}.`);
+  }
+});
+
+test("an address with two drivers opens on them, the first on the left", async ({ page }) => {
+  await page.goto("/compare?season=2021&drivers=leclerc,norris");
+  await expect(headline(page)).toHaveText("Norris beat Leclerc by 1.");
+  await expect(side(page, 0)).toContainText("Leclerc");
+  await expect(points(page, 0)).toHaveText("159");
+  await expect(side(page, 1)).toContainText("Norris");
+  await expect(points(page, 1)).toHaveText("160");
+  await expect(page).toHaveTitle("Leclerc and Norris, 2021 · PitWall");
+  await expect(page).toHaveURL(/\/compare\?season=2021&drivers=leclerc,norris$/);
+  // Two who are level
+  await whole(page, "/compare?season=2026&drivers=ocon,alonso");
+  await expect(headline(page)).toHaveText("Ocon and Alonso finished level.");
+  await expect(page.getByText("They finished level, with 7 points each.")).toBeVisible();
+});
+
+test("an address whose two aren't both in the season opens on its first two, and names nobody", async ({ page }) => {
+  // One who wasn't there that year, one who never was, one name, and one twice
+  for (const asked of ["antonelli,norris", "norris,nobody", "norris", "norris,norris"]) {
+    await page.goto(`/compare?season=2021&drivers=${asked}`);
+    await expect(headline(page), asked).toHaveText("Verstappen beat Hamilton by 8.");
+    await expect(page, asked).toHaveURL(/\/compare\?season=2021$/);
+  }
+});
+
+test("two picks on the rail put two on the scales, and the address goes with them", async ({ page }) => {
+  await whole(page);
+  const pages = await page.evaluate(() => history.length);
+  await driver(page, HAMILTON).click();
+  await expect(headline(page)).toHaveText("Verstappen beat Hamilton by 58.");
+  await expect(side(page, 0)).toContainText("Hamilton");
+  await expect(side(page, 1)).toContainText("Verstappen");
+  await expect(words(page)).toContainText("5th · Ferrari");
+  await expect(words(page)).toContainText("283 points, 1 win, 159 behind Antonelli.");
+  await expect(page.getByText(width(page) > 1180 ? "to put against Hamilton." : "Tap one more, to put against Hamilton").filter({ visible: true })).toBeVisible();
+  await expect(page).toHaveURL(/\?season=2026&drivers=hamilton,max_verstappen$/);
+
+  await driver(page, LECLERC).click();
+  await expect(headline(page)).toHaveText("Hamilton beat Leclerc by 21.");
+  await expect(page.getByText("Hamilton was ahead for good after the Monaco Grand Prix, race 6. Leclerc had been ahead after 5 races.")).toBeVisible();
+  await expect(points(page, 0)).toHaveText("283");
+  await expect(points(page, 1)).toHaveText("262");
+  await expect(page.getByText(/Pick two drivers|Tap two drivers/).filter({ visible: true })).toBeVisible();
+  await expect(page).toHaveURL(/\?season=2026&drivers=hamilton,leclerc$/);
+  await expect(page).toHaveTitle("Hamilton and Leclerc, 2026 · PitWall");
+  // A pick isn't a page of its own to go back through
+  expect(await page.evaluate(() => history.length)).toBe(pages);
+
+  // His name in the words leads to his page
+  await expect(words(page).getByRole("link", { name: "Charles Leclerc" })).toHaveAttribute("href", "/drivers/leclerc");
+  // The address opens on the same two
+  await page.reload();
+  await expect(headline(page)).toHaveText("Hamilton beat Leclerc by 21.");
+});
+
+test("a side that's pressed is the one the next driver takes", async ({ page }) => {
+  await whole(page);
+  await side(page, 1).click();
+  await expect(side(page, 1)).toHaveAttribute("aria-pressed", "true");
+  await expect(side(page, 0)).toHaveAttribute("aria-pressed", "false");
+  await expect(words(page)).toContainText("Max Verstappen");
+  await driver(page, HAMILTON).click();
+  await expect(headline(page)).toHaveText("Antonelli beat Hamilton by 159.");
+  await expect(side(page, 0)).toContainText("Antonelli");
+  await expect(side(page, 1)).toContainText("Hamilton");
+  await expect(side(page, 1)).toHaveAttribute("aria-pressed", "false");
+  await expect(page).toHaveURL(/drivers=antonelli,hamilton$/);
+});
+
+test("another season keeps the two if both raced in it, and the browser's back brings the last one", async ({ page }) => {
+  await whole(page, "/compare?season=2026&drivers=norris,leclerc");
+  await expect(headline(page)).toHaveText("Norris beat Leclerc by 22.");
+  await expect(year(page, 2021)).toHaveAttribute("href", "/compare?season=2021&drivers=norris,leclerc");
+  await year(page, 2021).click();
+  await expect(headline(page)).toHaveText("Norris beat Leclerc by 1.");
+  await expect(page).toHaveURL(/\?season=2021&drivers=norris,leclerc$/);
+  await expect(year(page, 2021)).toHaveAttribute("aria-current", "page");
+  await page.goBack();
+  await expect(headline(page)).toHaveText("Norris beat Leclerc by 22.");
+  await expect(page).toHaveURL(/\?season=2026&drivers=norris,leclerc$/);
+  // Norris wasn't in 2018
+  await year(page, 2018).click();
+  await expect(headline(page)).toHaveText("Hamilton beat Vettel by 88.");
+  await expect(page).toHaveURL(/\/compare\?season=2018$/);
+  await page.goBack();
+  await expect(headline(page)).toHaveText("Norris beat Leclerc by 22.");
+});
+
+test("one season after another as long as the last is weighed whole too", async ({ page }) => {
+  // Both have 22 races, and neither page is loaded afresh
+  await page.goto("/compare?season=2021");
+  await expect(points(page, 0)).toHaveText("395.5");
+  await year(page, 2023).click();
+  await expect(headline(page)).toHaveText(/^Verstappen beat Pérez by /);
+  await expect(points(page, 0)).toHaveText("575");
+  await expect(page).toHaveTitle("Verstappen and Pérez, 2023 · PitWall");
+});
+
+test("a hand on the dial keeps it when the season is read again", async ({ page }) => {
+  await page.clock.install({ time: PART_WAY });
+  await page.goto("/compare");
+  await expect(headline(page)).toHaveText("Antonelli leads Verstappen by 98.");
+  await year(page, 2021).click();
+  await expect(headline(page)).toHaveText("Verstappen beat Hamilton by 8.");
+  // Two minutes on, what's known of 2026 is old: it shows at once and is asked for again
+  await page.clock.fastForward("02:00");
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/v1/seasons/2026/races", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goBack();
+  await expect(headline(page)).toHaveText("Antonelli leads Verstappen by 98.");
+  const britain = await arc(page, 9);
+  await page.mouse.move(britain.x, britain.y);
+  await expect(dial(page)).toHaveAttribute("aria-valuenow", "9");
+  const came = page.waitForResponse("**/api/v1/seasons/2026/races");
+  answer();
+  await came;
+  await page.waitForTimeout(200);
+  await expect(dial(page)).toHaveAttribute("aria-valuenow", "9");
+  await expect(points(page, 0)).toHaveText("179");
+});
+
+test("a mouse on the dial runs the season, and leaving it brings the end back", async ({ page }) => {
+  await whole(page);
+  const britain = await arc(page, 9);
+  await page.mouse.move(britain.x, britain.y);
+  await expect(words(page)).toContainText("Round 9 of 23 · Britain · Jul 5");
+  await expect(words(page)).toContainText("Antonelli by 103");
+  await expect(words(page)).toContainText("Antonelli 179, Verstappen 76 so far.");
+  await expect(points(page, 0)).toHaveText("179");
+  await expect(points(page, 1)).toHaveText("76");
+  await expect(dial(page)).toHaveAttribute("aria-valuenow", "9");
+  // What the page says of the whole season stands
+  await expect(headline(page)).toHaveText("Antonelli beat Verstappen by 101.");
+  await page.mouse.move(2, 2);
+  await expect(points(page, 0)).toHaveText("442");
+  await expect(words(page)).toContainText("A close one");
+  // A driver under the mouse is in the words while it's there
+  const { x, y } = await middleOf(driver(page, LECLERC));
+  await page.mouse.move(x, y);
+  await expect(words(page)).toContainText("Charles Leclerc");
+  await page.mouse.move(2, 2);
+  await expect(words(page)).not.toContainText("Charles Leclerc");
+  await expect(headline(page)).toHaveText("Antonelli beat Verstappen by 101.");
+});
+
+test("the keys run the season on the dial", async ({ page }) => {
+  await whole(page);
+  await dial(page).focus();
+  await expect(dial(page)).toHaveAttribute("aria-valuenow", "23");
+  await expect(dial(page)).toHaveAttribute("aria-valuemax", "23");
+  await expect(dial(page)).toHaveAttribute("aria-valuetext", /^Round 23 of 23 /);
+  const at = async (key: string, race: number) => {
+    await page.keyboard.press(key);
+    await expect(dial(page), key).toHaveAttribute("aria-valuenow", String(race));
+  };
+  // Down the dial is on through the season
+  await at("ArrowUp", 22);
+  await at("ArrowLeft", 21);
+  await at("PageUp", 16);
+  await at("PageDown", 21);
+  await at("ArrowDown", 22);
+  await at("ArrowRight", 23);
+  await at("ArrowDown", 23);
+  await at("Home", 0);
+  await expect(dial(page)).toHaveAttribute("aria-valuetext", "Before the first race. Level. Nobody has a point yet.");
+  await expect(points(page, 0)).toHaveText("0");
+  await at("ArrowUp", 0);
+  await at("PageDown", 5);
+  for (const race of [6, 7, 8, 9]) await at("ArrowDown", race);
+  await expect(dial(page)).toHaveAttribute("aria-valuetext", "Round 9 of 23 · Britain · Jul 5. Antonelli by 103. Antonelli 179, Verstappen 76 so far.");
+  await expect(words(page)).toContainText("Points from the weekend: Antonelli 8, Verstappen 3.");
+  await expect(points(page, 1)).toHaveText("76");
+  await at("End", 23);
+  await at("PageUp", 18);
+  // Gone from the dial, the season is whole again
+  await page.keyboard.press("Tab");
+  await expect(dial(page)).not.toBeFocused();
+  await expect(points(page, 0)).toHaveText("442");
+  await expect(dial(page)).toHaveAttribute("aria-valuenow", "23");
+});
+
+test("the keys go through the drivers, and Enter or Space puts one on the scales", async ({ page }) => {
+  await whole(page);
+  // Past the dial and the driver on the right is the rail, one stop for all of it
+  await dial(page).focus();
+  await page.keyboard.press("Tab");
+  await expect(side(page, 1)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(driver(page, 0)).toBeFocused();
+  await expect(words(page)).toContainText("Andrea Kimi Antonelli");
+  await expect(words(page)).toContainText("Clear in front after 21 of the 23 races.");
+  await page.keyboard.press("ArrowRight");
+  await expect(driver(page, VERSTAPPEN)).toBeFocused();
+  await expect(words(page)).toContainText("Max Verstappen");
+  for (let i = VERSTAPPEN; i < HAMILTON; i++) await page.keyboard.press("ArrowRight");
+  await expect(driver(page, HAMILTON)).toBeFocused();
+  // Nobody moves until he's picked
+  await expect(headline(page)).toHaveText("Antonelli beat Verstappen by 101.");
+  await page.keyboard.press("Enter");
+  await expect(headline(page)).toHaveText("Verstappen beat Hamilton by 58.");
+  await expect(driver(page, HAMILTON)).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Space");
+  await expect(headline(page)).toHaveText("Hamilton beat Leclerc by 21.");
+  await expect(page).toHaveURL(/drivers=hamilton,leclerc$/);
+
+  await page.keyboard.press("End");
+  await expect(driver(page, LAST)).toBeFocused();
+  await expect(words(page)).toContainText("Rafael Camara");
+  await expect(words(page)).toContainText("Raced in 4 of the 23. Best finish: 15th, at the Abu Dhabi Grand Prix.");
+  await page.keyboard.press("ArrowRight");
+  await expect(driver(page, LAST)).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(driver(page, 0)).toBeFocused();
+  // Down goes to the next row where there are two
+  const { room } = await laidOut(page);
+  await page.keyboard.press("ArrowDown");
+  await expect(driver(page, room.rows > 1 ? room.per : 0)).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(driver(page, 0)).toBeFocused();
+  // The next Tab leaves the rail
+  await page.keyboard.press("Tab");
+  await expect(rail(page).locator(":focus")).toHaveCount(0);
+});
+
+test("two more pairs are offered, and the browser's back undoes each", async ({ page }) => {
+  await whole(page);
+  await expect(words(page)).toContainText("A close one");
+  await expect(words(page)).toContainText("1 point apart after 23 races.");
+  await words(page).getByRole("link", { name: "Norris and Hamilton" }).click();
+  await expect(headline(page)).toHaveText("Norris beat Hamilton by 1.");
+  await expect(page).toHaveURL(/\?season=2026&drivers=norris,hamilton$/);
+  // It's on the scales now, so it's no longer offered
+  await expect(words(page).getByRole("link", { name: "Norris and Hamilton" })).toHaveCount(0);
+  await page.goBack();
+  await expect(headline(page)).toHaveText("Antonelli beat Verstappen by 101.");
+  await expect(page).toHaveURL(/\/compare$/);
+
+  await expect(words(page)).toContainText("Or team-mates: Antonelli and Russell.");
+  await words(page).getByRole("link", { name: "Antonelli and Russell" }).click();
+  await expect(headline(page)).toHaveText("Antonelli beat Russell by 148.");
+  await expect(page).toHaveURL(/drivers=antonelli,russell$/);
+  await page.goBack();
+  await expect(headline(page)).toHaveText("Antonelli beat Verstappen by 101.");
+});
+
+test.describe("with a finger", () => {
+  test.use({ hasTouch: true });
+
+  test("two taps pick two, and a tap on the dial goes to that race and stays there", async ({ page }) => {
+    await whole(page);
+    await driver(page, HAMILTON).tap();
+    await expect(headline(page)).toHaveText("Verstappen beat Hamilton by 58.");
+    await driver(page, LECLERC).tap();
+    await expect(headline(page)).toHaveText("Hamilton beat Leclerc by 21.");
+    await expect(words(page)).toContainText("Charles Leclerc");
+    const race = await arc(page, 9);
+    await page.touchscreen.tap(race.x, race.y);
+    await expect(dial(page)).toHaveAttribute("aria-valuenow", "9");
+    await expect(points(page, 0)).toHaveText("147");
+    await expect(words(page)).toContainText("Round 9 of 23 · Britain · Jul 5");
+    // The next tap on a driver has the whole season back
+    await driver(page, 0).tap();
+    await expect(dial(page)).toHaveAttribute("aria-valuenow", "23");
+    await expect(points(page, 0)).toHaveText("442");
+  });
+
+  test("a finger sideways runs the season on the dial, and along the rail picks where it lets go", async ({ page }) => {
+    await whole(page);
+    const { x, y } = await arc(page, 9);
+    const now = async () => Number(await dial(page).getAttribute("aria-valuenow"));
+    await slide(page, { x, y }, { x: x + 90, y });
+    await expect.poll(now).toBeGreaterThan(9);
+    const later = await now();
+    // From where it was left, not from under the finger
+    await slide(page, { x, y }, { x: x - 50, y });
+    await expect.poll(now).toBeLessThan(later);
+    expect(await now()).toBeGreaterThan(9);
+
+    await slide(page, await middleOf(driver(page, 2)), await middleOf(driver(page, HAMILTON)));
+    await expect(headline(page)).toHaveText("Verstappen beat Hamilton by 58.");
+    await expect(page).toHaveURL(/drivers=hamilton,max_verstappen$/);
+  });
+
+  test("a finger that scrolls the page from the rail or the dial leaves the scales alone", async ({ page }) => {
+    await page.setViewportSize({ width: width(page), height: 700 });
+    await whole(page);
+    await expect(stage(page)).toHaveCSS("touch-action", "pan-y pinch-zoom");
+    const finger = await page.context().newCDPSession(page);
+    const from = [await middleOf(driver(page, HAMILTON)), await arc(page, 9)];
+    for (const { x, y } of from) {
+      await finger.send("Input.synthesizeScrollGesture", { x, y, xDistance: 0, yDistance: -160, gestureSourceType: "touch", speed: 1200 });
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(30);
+      await expect(headline(page)).toHaveText("Antonelli beat Verstappen by 101.");
+      await expect(dial(page)).toHaveAttribute("aria-valuenow", "23");
+      await expect(words(page)).toContainText("A close one");
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
+    await expect(page).toHaveURL(/\/compare$/);
+  });
+});
+
+test("part-way through a season: who leads, the races to go, and none of them on the dial", async ({ page }) => {
+  await page.clock.setFixedTime(PART_WAY);
+  await page.goto("/compare?season=2026&drivers=norris,hamilton");
+  await expect(headline(page)).toHaveText("Hamilton leads Norris by 3.");
+  await expect(page.getByText("Hamilton has been ahead since the Canadian Grand Prix, race 5. 2 races to go.")).toBeVisible();
+  await expect(dial(page)).toHaveAttribute("aria-valuemax", "21");
+  await expect(dial(page)).toHaveAttribute("aria-valuetext", /^Round 21 of 23 · Las Vegas /);
+  // Past the last race that's been run there's nowhere to go
+  const { x, y } = await arc(page, 23);
+  await page.mouse.move(x, y);
+  await expect(words(page)).toContainText("Round 21 of 23");
+  await expect(words(page)).toContainText("Hamilton by 3");
+  await page.mouse.move(2, 2);
+  // The closest two are level, and say so
+  await expect(words(page)).toContainText("Level after 21 races.");
+  await words(page).getByRole("link", { name: "Russell and Norris" }).click();
+  await expect(headline(page)).toHaveText("Russell and Norris are level.");
+  await expect(page.getByText("They are level, with 264 points each. 2 races to go.")).toBeVisible();
+});
+
+test("it says it's loading, but not at once, and the scales stay where they are when the season comes", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/api/v1/standings/2026/table", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/compare");
+  await expect(page.getByText("Loading the season…")).toBeVisible();
+  // The scales are there, with nothing on them
+  await expect(stage(page)).toBeVisible();
+  await expect(dial(page)).toHaveCount(0);
+  await expect(rail(page)).toHaveCount(0);
+  await expect(page.locator("[data-side]")).toHaveCount(0);
+  const before = await boxOf(stage(page));
+  release();
+  await expect(headline(page)).toHaveText("Antonelli leads Verstappen by 98.");
+  await expect(page.getByText("Loading the season…")).toHaveCount(0);
+  const after = await boxOf(stage(page));
+  expect([after.x, after.y, after.width]).toEqual([before.x, before.y, before.width]);
+  expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(4);
+});
+
+test("a season that doesn't load says so, and loads on another try", async ({ page }) => {
+  failedOnPurpose = /\/api\/v1\/standings\/2026\/table/;
+  let down = true;
+  await page.route("**/api/v1/standings/2026/table", (route) => (down ? route.fulfill({ status: 503, json: { detail: "busy" } }) : route.continue()));
+  await page.goto("/compare?season=2026&drivers=norris,leclerc");
+  await expect(headline(page)).toHaveText("Couldn’t load the season.");
+  await expect(page.getByText("The championship data isn’t answering right now.")).toBeVisible();
+  await expect(dial(page)).toHaveCount(0);
+  // The other seasons are still a press away, with the same two
+  await year(page, 2021).click();
+  await expect(headline(page)).toHaveText("Norris beat Leclerc by 1.");
+  await page.goBack();
+  await expect(headline(page)).toHaveText("Couldn’t load the season.");
+  const before = await boxOf(stage(page));
+  down = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(headline(page)).toHaveText("Norris leads Leclerc by 14.");
+  await expect(page).toHaveURL(/\?season=2026&drivers=norris,leclerc$/);
+  const after = await boxOf(stage(page));
+  expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(4);
+});
+
+test("a season not begun, and one nobody has, say so and lead to one that's there", async ({ page }) => {
+  await page.clock.setFixedTime(WINTER);
+  await page.route("**/api/v1/standings/2026/table", (route) => route.fulfill({ json: nobody(2026) }));
+  await page.goto("/compare");
+  await expect(headline(page)).toHaveText("No points yet in 2026.");
+  await expect(page.getByText("The first race is in Melbourne, Mar 8.")).toBeVisible();
+  await expect(dial(page)).toHaveCount(0);
+  await page.getByRole("link", { name: "See the 2025 season" }).click();
+  await expect(headline(page)).toHaveText("Norris beat Verstappen by 2.");
+
+  failedOnPurpose = /\/api\/v1\/seasons\/2031\/races/;
+  await page.route("**/api/v1/standings/2031/table", (route) => route.fulfill({ json: nobody(2031) }));
+  await page.goto("/compare?season=2031");
+  await expect(headline(page)).toHaveText("No standings for 2031.");
+  await expect(page).toHaveTitle("Compare · PitWall");
+  await expect(page.getByRole("link", { name: "See the 2026 season" })).toHaveAttribute("href", "/compare?season=2026");
+});
+
+test("every control has room for a finger, no text is under 13 px (12 on a phone), and nothing runs off the screen", async ({ page }) => {
+  await whole(page);
+  // This window, and the sizes between it and the next one
+  const sizes = width(page) >= 1440 ? [1181, 1300, 1301, 1440, 1500, 1501, 1910, 2560] : width(page) >= 768 ? [761, 768, 900, 1000, 1001, 1100, 1180] : [360, 390, 430, 600, 760];
+  for (const size of sizes) {
+    await page.setViewportSize({ width: size, height: size <= 760 ? 844 : 900 });
+    // Two frames for the page to be laid out again
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), { message: `${size} px scrolls sideways` }).toBeLessThanOrEqual(0);
+    await expect.poll(() => headline(page).evaluate((el) => el.scrollWidth - el.clientWidth), { message: `the headline at ${size} px` }).toBeLessThanOrEqual(1);
+    // Nobody picked, then one picked: the words have other links in them
+    for (const picked of [false, true]) {
+      if (picked) await driver(page, HAMILTON).click();
+      const { small, tiny } = await page.locator("body").evaluate((body, least) => {
+        const shown = (el: Element) => el.checkVisibility({ visibilityProperty: true }) && el.getBoundingClientRect().width > 1;
+        const small = [...body.querySelectorAll("main a, main button, footer a")].filter(shown).flatMap((el) => {
+          let { width, height } = el.getBoundingClientRect();
+          // Some take a press a little way round their words
+          const round = getComputedStyle(el, "::after");
+          if (round.content !== "none" && round.position === "absolute") {
+            const out = (edge: string) => Math.max(0, -parseFloat(edge) || 0);
+            width += out(round.left) + out(round.right);
+            height += out(round.top) + out(round.bottom);
+          }
+          // All the drivers of a season hang side by side with no gaps, and on a phone so do its nine years
+          const wide = el.matches("[data-i]") ? 24 : el.matches('[aria-label="Seasons"] a') ? Math.min(44, window.innerWidth / 9) : 44;
+          return width >= wide - 0.1 && height >= 43.9 ? [] : [`${el.textContent} ${width.toFixed(1)}x${height.toFixed(1)}`];
+        });
+        const tiny = [...body.querySelectorAll("main *, footer, footer *")].filter((el) => shown(el) && !el.closest(".sr-only")).flatMap((el) => {
+          const own = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
+          const size = parseFloat(getComputedStyle(el).fontSize);
+          return own && size < least ? [`${el.textContent} ${size}`] : [];
+        });
+        return { small, tiny };
+      }, size <= 760 ? 12 : 13);
+      expect(small, `${size} px`).toEqual([]);
+      expect(tiny, `${size} px`).toEqual([]);
+    }
+    // The hand leaves, and the words are the offers again
+    await page.mouse.move(2, 2);
+    await page.keyboard.press("Escape");
+    await expect(words(page)).toContainText(/A close one|team-mates/);
+  }
+});
+
+test("beside the scales, the words, the names and the dial keep clear of each other", async ({ page }) => {
+  test.skip(width(page) < 1440, "on a small screen they're one under another");
+  await whole(page, "/compare?season=2026&drivers=max_verstappen,hulkenberg");
+  for (const [wide, tall] of [[1181, 650], [1181, 900], [1440, 650], [1440, 900], [1501, 700], [1910, 950], [2560, 1300]]) {
+    await page.setViewportSize({ width: wide, height: tall });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const told = (words: string) => page.locator("main p", { hasText: words }).filter({ visible: true });
+    const parts: Record<string, Locator> = {
+      left: side(page, 0),
+      right: side(page, 1),
+      dial: dial(page),
+      "step 2": told("Pick two drivers"),
+      "step 3": told("Run down the dial"),
+      discs: told("Each disc is a race, as wide as the points it paid."),
+      rail: rail(page).locator("li").first().locator("a"),
+      headline: headline(page),
+      words: words(page),
+    };
+    const boxes = await Promise.all(Object.entries(parts).map(async ([name, it]) => ({ name, ...(await boxOf(it)) })));
+    const over = boxes.flatMap((a, i) =>
+      boxes.slice(i + 1).flatMap((b) => {
+        const across = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+        const down = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+        return across > 0.5 && down > 0.5 ? [`${a.name} and ${b.name} by ${across.toFixed(0)}x${down.toFixed(0)}`] : [];
+      }),
+    );
+    expect(over, `${wide}x${tall}`).toEqual([]);
+  }
+});
+
+test.describe("with motion", () => {
+  test.use({ reducedMotion: "no-preference" });
+
+  /** Nothing on the scales moves. They start a frame or two after what set them off. */
+  async function atRest(page: Page) {
+    await page.waitForTimeout(200);
+    await expect(stage(page)).not.toHaveAttribute("data-moving", { timeout: 15_000 });
+  }
+
+  test("the weights are built once a season, race by race, and come to rest", async ({ page }) => {
+    await whole(page);
+    // The words don't wait for it
+    await expect(headline(page)).toHaveText("Antonelli beat Verstappen by 101.");
+    await expect(stage(page)).toHaveAttribute("data-moving");
+    expect(Number(await points(page, 0).textContent())).toBeLessThan(442);
+    await expect(points(page, 0)).toHaveText("442", { timeout: 8_000 });
+    await atRest(page);
+    // Another driver comes up whole
+    await driver(page, HAMILTON).click();
+    await expect(points(page, 0)).toHaveText("283", { timeout: 500 });
+    await page.mouse.move(2, 2);
+    await atRest(page);
+    await expect(points(page, 0)).toHaveText("283");
+    // Another season is built again
+    await year(page, 2021).click();
+    await page.waitForFunction(() => {
+      const [name, points] = document.querySelectorAll('[data-side="0"] span');
+      return name?.textContent === "Hamilton" && Number(points?.textContent) < 100;
+    });
+    await expect(points(page, 0)).toHaveText("387.5", { timeout: 6_000 });
+    await expect(points(page, 1)).toHaveText("395.5");
+    await atRest(page);
+  });
+
+  test("a weight pulled off the rail hangs where it's let go, and the two change ends by hand", async ({ page }) => {
+    await whole(page);
+    await atRest(page);
+    /** Takes hold in one place and lets go in another, with the hand still. */
+    const pull = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(to.x, to.y, { steps: 20 });
+      await page.waitForTimeout(120);
+      await page.mouse.move(to.x + 1, to.y);
+      await page.mouse.up();
+    };
+    const { box, room } = await laidOut(page);
+    const over = (which: 0 | 1) => ({ x: box.x + room.middle + (which ? 0.7 : -0.7) * room.arm, y: box.y + room.pivot + room.fall * 0.4 });
+    await pull(await middleOf(driver(page, HAMILTON)), over(1));
+    await expect(headline(page)).toHaveText("Antonelli beat Hamilton by 159.");
+    await expect(side(page, 0)).toContainText("Antonelli");
+    await expect(side(page, 1)).toContainText("Hamilton");
+    await expect(page).toHaveURL(/drivers=antonelli,hamilton$/);
+    await page.mouse.move(2, 2);
+    await atRest(page);
+    // He's hanging there: the words are about him under the mouse
+    const his = await weight(page, 1, 159);
+    await page.mouse.move(his.x, his.y);
+    await expect(words(page)).toContainText("Lewis Hamilton");
+
+    // The other one, from his end to this one: they change places
+    await pull(await weight(page, 0, 159), over(1));
+    await expect(side(page, 0)).toContainText("Hamilton");
+    await expect(side(page, 1)).toContainText("Antonelli");
+    await expect(headline(page)).toHaveText("Antonelli beat Hamilton by 159.");
+    await expect(page).toHaveURL(/drivers=hamilton,antonelli$/);
+    await page.mouse.move(2, 2);
+    await atRest(page);
+
+    // Let go down at the rail, one goes back to his hook
+    const leclerc = await middleOf(driver(page, LECLERC));
+    await page.mouse.move(leclerc.x, leclerc.y);
+    await page.mouse.down();
+    await page.mouse.move(leclerc.x + 30, leclerc.y - 90, { steps: 8 });
+    await page.mouse.move(leclerc.x, leclerc.y + 5, { steps: 8 });
+    await page.mouse.up();
+    await atRest(page);
+    await expect(page).toHaveURL(/drivers=hamilton,antonelli$/);
+    await expect(headline(page)).toHaveText("Antonelli beat Hamilton by 159.");
+  });
+});

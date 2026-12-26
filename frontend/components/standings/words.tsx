@@ -9,6 +9,7 @@ import { layoutOf } from "@/lib/standings/air";
 import { count, factOf, fullName, shortTeam, teamName } from "@/lib/standings/season";
 import { Helmet } from "./drawings";
 import type { Hand } from "./star";
+import { WayUnderDriver } from "./way";
 
 /** The headline fills its line: a phone has it on two, both the size the longer one takes. */
 function headlineSize([a, b]: [string, string], { width, height, window }: Room, share: number): number {
@@ -76,6 +77,7 @@ export function DriverCorner({ hand }: { hand: Hand }) {
         <p className="mt-[5px] min-h-[2.6em] text-[clamp(13px,.83vw,16px)] leading-[1.3] font-medium text-balance text-map-soft max-[1351px]:text-[13px] max-[1001px]:mt-1 max-[1001px]:min-h-[1.3em] max-[1001px]:text-[14px] max-[760px]:mt-[3px] max-[760px]:min-h-[2.6em] max-[760px]:text-[13px] max-[360px]:text-[12px]">
           {factOf(season, driver.ref, race)}
         </p>
+        <WayUnderDriver hand={hand} />
       </div>
     </section>
   );

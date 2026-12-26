@@ -7,14 +7,18 @@ import { CURRENT_SEASON } from "@/lib/constants/season";
 import { useSeasons } from "@/lib/hooks/use-races";
 import { FIRST_SEASON, standingsAddress } from "@/lib/standings/address";
 import { cn } from "@/lib/utils";
+import type { Hand } from "./star";
+import { WayToCompare } from "./way";
 
 const SEASONS = Array.from({ length: CURRENT_SEASON - FIRST_SEASON + 1 }, (_, i) => FIRST_SEASON + i);
+
+const WAY = "inline-flex min-h-11 items-center justify-center gap-3 font-display text-[18px] leading-none font-semibold whitespace-nowrap";
 
 /**
  * The first window: the seasons, the car in its air over the season's scale, then the headline and the driver shown.
  * It fills the screen under the top bar; on a phone and a tablet the names come last, in rows, and it's as tall as they need.
  */
-export function Fold({ season, full, children }: { season: number | null; full: boolean; children: React.ReactNode }) {
+export function Fold({ season, hand, children }: { season: number | null; hand: Hand | null; children: React.ReactNode }) {
   const { data } = useSeasons();
   const years = useMemo(() => [...new Set([...SEASONS, ...(data ?? []).map((s) => s.year)])].sort((a, b) => a - b), [data]);
   return (
@@ -24,15 +28,15 @@ export function Fold({ season, full, children }: { season: number | null; full: 
     >
       <div className="col-span-full row-start-1 flex min-w-0 items-center gap-[clamp(10px,1.25vw,24px)] max-[1001px]:order-1 max-[1001px]:row-start-auto max-[1001px]:gap-[15px] max-[760px]:block">
         <Years years={years} season={season} />
-        {full ? (
-          // A phone has it in the top bar, beside the menu
-          <a
-            href="#list"
-            className="group ml-auto inline-flex min-h-11 items-center justify-center gap-3 font-display text-[18px] leading-none font-semibold whitespace-nowrap max-[1001px]:gap-[7px] max-[1001px]:text-[17px] max-[760px]:absolute max-[760px]:-top-[51px] max-[760px]:right-[62px] max-[760px]:z-6 max-[760px]:gap-2"
-          >
-            <span className="group-hover:underline group-hover:underline-offset-4">Full standings</span>
-            <Down className="size-[22px] max-[760px]:size-5" />
-          </a>
+        {hand ? (
+          <div className="ml-auto flex max-[760px]:absolute max-[760px]:-top-[51px] max-[760px]:right-[62px] max-[760px]:z-6">
+            <WayToCompare hand={hand} className={`${WAY} relative mr-[26px] pr-[26px] after:absolute after:right-0 after:h-5 after:border-l after:border-map-line`} />
+            {/* A phone has it in the top bar, beside the menu */}
+            <a href="#list" className={`group ${WAY} max-[1001px]:gap-[7px] max-[1001px]:text-[17px] max-[760px]:gap-2`}>
+              <span className="group-hover:underline group-hover:underline-offset-4">Full standings</span>
+              <Down className="size-[22px] max-[760px]:size-5" />
+            </a>
+          </div>
         ) : null}
       </div>
       {children}

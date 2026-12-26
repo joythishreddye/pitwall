@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+import { GEARED, lean, NARROW, PHONE, roomOf, SECTOR, TIP_MOST, type Room } from "./room";
+
+/** The windows the scales are drawn in, with the room each leaves them */
+const SIZES: [width: number, height: number][] = [
+  ...[320, 340, 360, 390, 412, 430, 540, 600, 700, 760].map((width): [number, number] => [width, 452]),
+  ...[761, 768, 820, 900, 1000, 1001, 1024, 1100, 1180].map((width): [number, number] => [width, 560]),
+  ...[1181, 1280, 1300, 1366, 1440, 1500, 1501, 1680, 1910, 2560].flatMap((width) => [470, 512, 600, 700, 900, 1200].map((height): [number, number] => [width, height])),
+];
+const SEASONS = [20, 21, 22, 23, 24, 25].flatMap((drivers) => [17, 21, 22, 23, 24].map((races) => ({ drivers, races, most: 33 })));
+
+const each = (check: (room: Room, season: (typeof SEASONS)[number], at: string) => void) => {
+  for (const [width, height] of SIZES) for (const season of SEASONS) check(roomOf(width, height, season), season, `${width}x${height}, ${season.drivers} drivers, ${season.races} races`);
+};
+/** How far an end of the beam goes up or down at rest, with one of them this many points ahead */
+const rise = ({ arm }: Room, lead: number) => arm * Math.sin(Math.abs(lean(lead)) / GEARED);
+/** More than anybody has ever won or lost by */
+const MOST = 600;
+
+describe("roomOf", () => {
+  it("gives everything a size", () => {
+    each((room, { races }, at) => {
+      const { weight, dial, letters, pitch, rowHeight, arm, cord, fall, scale } = room;
+      const sizes = [weight.width, weight.height, weight.disc, weight.point, weight.small, dial.first, dial.last, dial.step, letters.size, pitch, rowHeight, arm, cord, fall, scale];
+      for (const n of sizes) expect(n, at).toBeGreaterThan(0);
+      expect(weight.disc * races, at).toBeCloseTo(weight.height, 6);
+      expect(dial.first + dial.step * races, at).toBeCloseTo(dial.last, 6);
+      // On the rail a weight is a small one of the same
+      expect(weight.small, at).toBeLessThan(1);
+    });
+  });
+
+  it("hangs everybody on the page, a row under another where they'd stand too close", () => {
+    each(({ hooks, pad, width, height, rail, rows, per, pitch, rowHeight }, { drivers }, at) => {
+      expect(hooks, at).toHaveLength(drivers);
+      expect(rows * per, at).toBeGreaterThanOrEqual(drivers);
+      for (const { x, y } of hooks) {
+        expect(x - pitch / 2, at).toBeGreaterThanOrEqual(pad - 0.01);
+        expect(x + pitch / 2, at).toBeLessThanOrEqual(width - pad + 0.01);
+        expect(y, at).toBeGreaterThanOrEqual(rail);
+        expect(y + rowHeight, at).toBeLessThanOrEqual(height);
+      }
+      // Nobody hangs where somebody else does
+      expect(new Set(hooks.map(({ x, y }) => `${x} ${y}`)).size, at).toBe(drivers);
+    });
+  });
+
+  it("gives a finger room for every name, from the narrowest phone sold on", () => {
+    each(({ width, pitch, rowHeight }, _, at) => {
+      if (width >= 360) expect(pitch, at).toBeGreaterThanOrEqual(24);
+      expect(rowHeight - 2, at).toBeGreaterThanOrEqual(44);
+    });
+  });
+
+  it("keeps the dial between the two weights and over the rail", () => {
+    each(({ dial, pivot, rail, middle, arm, weight }, _, at) => {
+      expect(dial.y, at).toBeGreaterThan(pivot);
+      expect(dial.y + dial.last, at).toBeLessThan(rail);
+      expect(middle - dial.last * Math.sin(SECTOR), at).toBeGreaterThan(middle - arm + weight.width / 2);
+    });
+  });
+
+  it("keeps the weights inside the page and over the rail, however far one is ahead", () => {
+    each((room, _, at) => {
+      const { middle, arm, weight, width, pivot, cord, rail } = room;
+      expect(middle - arm - weight.width / 2, at).toBeGreaterThanOrEqual(0);
+      expect(middle + arm + weight.width / 2, at).toBeLessThanOrEqual(width);
+      expect(pivot + rise(room, MOST) + cord + weight.height, at).toBeLessThanOrEqual(rail);
+    });
+  });
+
+  it("keeps the beam's highest end inside the scales, and under the two names over it on a small screen", () => {
+    each((room, _, at) => {
+      expect(room.pivot - rise(room, MOST), at).toBeGreaterThanOrEqual(room.width <= NARROW ? 28 : 0);
+    });
+  });
+
+  it("has a layout for a phone, a tablet and a desk", () => {
+    const at = (width: number) => {
+      const { narrow, phone, letters } = roomOf(width, 560, { drivers: 25, races: 23, most: 33 });
+      return [narrow, phone, letters.name];
+    };
+    expect(at(390)).toEqual([true, true, false]);
+    expect(at(PHONE)).toEqual([true, true, true]);
+    expect(at(PHONE + 1)).toEqual([true, false, true]);
+    expect(at(NARROW)).toEqual([true, false, false]);
+    expect(at(1440)).toEqual([false, false, true]);
+  });
+});
+
+describe("lean", () => {
+  it("is level at nothing, the same either way, and always more for more", () => {
+    expect(Math.abs(lean(0))).toBe(0);
+    for (const lead of [1, 8, 98, 350]) expect(lean(-lead)).toBe(-lean(lead));
+    for (let lead = 0; lead < MOST; lead++) expect(lean(lead + 1)).toBeGreaterThan(lean(lead));
+  });
+
+  it("never takes the needle off the dial, nor the beam past its stop", () => {
+    expect(lean(MOST)).toBeLessThan(SECTOR);
+    expect(lean(MOST) / GEARED).toBeLessThan(TIP_MOST);
+  });
+});

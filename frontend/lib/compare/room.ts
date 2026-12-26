@@ -16,6 +16,8 @@ const LEAN_HALF = 45;
 export const TIP_MOST = 12.5 * RAD;
 /** The room the two names over the scales take on a small screen, down to the beam */
 const NAMES = 40;
+/** Where the beam turns on a big screen: low enough for its ends to stay under the seasons */
+const HIGH = 151;
 
 /** How far the needle leans for a lead, in radians: a lot for the first few points, less and less after. */
 export const lean = (lead: number) => ((lead < 0 ? -1 : 1) * LEAN_MOST * Math.abs(lead)) / (Math.abs(lead) + LEAN_HALF);
@@ -72,11 +74,12 @@ export function roomOf(width: number, height: number, { drivers, races, most }: 
   const rowHeight = small + 12 + 22;
   const rail = height - rows * rowHeight - 2;
   const widest = clamp(width * 0.095, 62, 230);
-  const arm = narrow ? width / 2 - pad - widest / 2 + 3 : width * 0.315;
+  // In a low, wide window a long beam would leave its weights no room to hang
+  const arm = narrow ? width / 2 - pad - widest / 2 + 3 : Math.min(width * 0.315, (rail - HIGH) * 1.6);
   // As far as an end of the beam goes up or down
   const rise = arm * Math.sin(LEAN_MOST / GEARED);
   // On a small screen the names stand over the beam's ends, and the highest end stays under them
-  const pivot = narrow ? Math.max(46 + 45 * scale, NAMES + rise) : 106 + 45 * scale;
+  const pivot = narrow ? Math.max(46 + 45 * scale, NAMES + rise) : HIGH;
   const fall = rail - pivot;
   const cord = 26 * scale;
   const tall = fall - rise - cord - 24;

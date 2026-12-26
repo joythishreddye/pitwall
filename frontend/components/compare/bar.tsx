@@ -50,7 +50,7 @@ export function Bar({ season, pair }: { season: number | null; pair: Pair | null
               }}
               aria-current={year === season ? "page" : undefined}
               className={cn(
-                "relative grid h-11 place-items-center px-3.5 font-display text-[24px] leading-none font-semibold max-[761px]:min-w-0 max-[761px]:flex-1 max-[761px]:px-0 max-[761px]:text-[18px] ",
+                "relative grid h-11 place-items-center px-3.5 font-display text-[24px] leading-none font-semibold max-[901px]:px-2 max-[761px]:min-w-0 max-[761px]:flex-1 max-[761px]:px-0 max-[761px]:text-[18px]",
                 year === season ? "text-white" : "text-map-soft hover:text-map-ink",
               )}
             >

@@ -504,6 +504,22 @@ test("the full list says what each weekend gave where there's room, and whose ra
   await expect(weekend("drivers", 1, MONACO)).toBeHidden();
 });
 
+test("the way into Compare names the driver shown and who he's up against, and opens on them", async ({ page }) => {
+  await whole(page);
+  const way = page.getByRole("link", { name: /^Compare / }).filter({ visible: true });
+  // The season's first against its second
+  await expect(way).toHaveAttribute("href", "/compare?season=2026&drivers=max_verstappen,antonelli");
+  await name(page, "piastri").click();
+  // A window with no room for the names says what it's for
+  await expect(way).toHaveText(width(page) > 1000 && width(page) <= 1200 ? "Compare two drivers" : "Compare Piastri with Antonelli");
+  if (width(page) <= 1000) await expect(corner(page)).toContainText("Compare Piastri with Antonelli");
+  await way.click();
+  await expect(page).toHaveURL(/\/compare\?season=2026&drivers=antonelli,piastri$/);
+  await expect(headline(page)).toHaveText(/^Antonelli beat Piastri by \d+\.$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/driver=piastri$/);
+});
+
 test("every control is at least 44 by 44 px, no text is under 13 px (12 on a phone), and nothing runs off the screen", async ({ page }) => {
   await whole(page);
   // This window, and the sizes between it and the next one

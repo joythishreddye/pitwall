@@ -23,7 +23,7 @@ export function StandingsPage() {
 /** The page before the address is read: everything in its place, and no season in it yet. */
 export function StandingsWaiting() {
   return (
-    <Fold season={null} full={false}>
+    <Fold season={null} hand={null}>
       <Star hand={null} />
       <Story headline={["", ""]}>{null}</Story>
       <Kept />
@@ -32,7 +32,7 @@ export function StandingsWaiting() {
 }
 
 /** Under 1001px the driver shown and the names come below the car: their room is kept, so it stays put when they arrive. */
-const Kept = () => <div aria-hidden="true" className="hidden max-[1001px]:order-5 max-[1001px]:block max-[1001px]:h-[291px] max-[760px]:h-[335px]" />;
+const Kept = () => <div aria-hidden="true" className="hidden max-[1001px]:order-5 max-[1001px]:block max-[1001px]:h-[340px] max-[760px]:h-[384px]" />;
 
 /** Where the hand is: the race it went to, and whoever it's on for now. */
 interface Held {
@@ -91,7 +91,7 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
   const shown = hand?.shown;
   return (
     <div className="[--edge:clamp(16px,3vw,44px)] max-[760px]:[--edge:16px]" style={shown ? ({ "--paint": getTeamHexColor(shown.team) } as React.CSSProperties) : undefined}>
-      <Fold season={year} full={Boolean(hand)}>
+      <Fold season={year} hand={hand}>
         <Star hand={hand} />
         {hand ? (
           <>

@@ -80,9 +80,9 @@ function Compare({ year, drivers }: { year: number; drivers: string | null }) {
 
   const verdict = weighing ? verdictOf(weighing.season, weighing.racers[weighing.view.on[0]], weighing.racers[weighing.view.on[1]]) : null;
   const pair = weighing ? weighing.pairOf(weighing.view.on) : asked;
-  const title = weighing && pair ? `${weighing.view.on.map((i) => weighing.racers[i].driver.last).join(" and ")}, ${year} · PitWall` : null;
+  const title = `${weighing ? `${weighing.view.on.map((i) => weighing.racers[i].driver.last).join(" and ")}, ${year}` : "Compare"} · PitWall`;
   useEffect(() => {
-    if (title) document.title = title;
+    document.title = title;
   }, [title]);
 
   return (

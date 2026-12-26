@@ -13,7 +13,7 @@ import { clamp, GEARED, lean, SECTOR, TIP_MOST, type Place, type Room } from "./
 export interface Weights {
   year: number;
   /** Everybody, in championship order, with his points after each race that's been run */
-  loads: (Load & { after: number[] })[];
+  loads: (Load & { ref: string; after: number[] })[];
   /** The season's races, the ones to come too, and how many have been run */
   races: { label: string; day: string }[];
   run: number;
@@ -75,6 +75,10 @@ interface Press extends Place {
   /** On the dial with a finger: where the season was as it began to slide */
   time: number | null;
 }
+
+/** The same races for the same drivers in the same order. */
+const sameRaces = (a: Weights, b: Weights | null) =>
+  b !== null && a.year === b.year && a.run === b.run && a.races.length === b.races.length && a.loads.map((l) => l.ref).join() === b.loads.map((l) => l.ref).join();
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const other = (side: 0 | 1): 0 | 1 => (side ? 0 : 1);
@@ -146,6 +150,11 @@ export class Scales {
 
   /** The room there is, and the season on the scales in it, or none yet, with these two on the beam. */
   lay(room: Room, season: Weights | null, on: Two) {
+    // The same season read again: whatever a hand is doing goes on
+    if (season && sameRaces(season, this.season)) {
+      this.season = season;
+      this.paired(false);
+    }
     const another = season !== this.season;
     if (another) this.keepOld(season);
     this.size(room);
@@ -168,6 +177,8 @@ export class Scales {
     // The scales may still be drawing themselves when the first season comes
     const drawn = this.opening ? Math.min(DRAW, this.opening.t) : DRAW;
     this.season = season;
+    // The page starts afresh too, so it hears of this season even if it stands just as the last one did
+    this.view = "";
     this.on = [...on];
     this.next = 0;
     this.named = this.strum = this.running = this.pinned = false;

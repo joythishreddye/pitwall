@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useMemo, useRef } from "react";
+import { useEffectEvent, useLayoutEffect, useMemo, useRef } from "react";
 import { compareAddress, type Pair } from "@/lib/compare/address";
 import { roomOf, SECTOR, type Room } from "@/lib/compare/room";
 import { Scales, type View, type Weights } from "@/lib/compare/scales";
@@ -30,6 +30,7 @@ function weightsOf(season: Season, racers: Racer[]): Weights {
   return {
     year: season.year,
     loads: racers.map(({ driver, after, gains, ended }) => ({
+      ref: driver.ref,
       colour: getTeamHexColor(driver.team),
       after,
       gains,
@@ -58,8 +59,9 @@ export function Board({ weighing, onView }: { weighing: Weighing | null; onView:
     return roomOf(size.width, size.height, weights ? { drivers: weights.loads.length, races: weights.races.length, most } : BARE);
   }, [size, weights]);
 
+  // The scales hear of a new season or pair before the next frame: one more word of the old one would be taken for the new
   const told = useEffectEvent((view: View) => onView(view));
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!stage.current) return;
     const it = new Scales(stage.current, (view) => told(view));
     scales.current = it;
@@ -72,8 +74,8 @@ export function Board({ weighing, onView }: { weighing: Weighing | null; onView:
   const lay = useEffectEvent(() => {
     if (room) scales.current?.lay(room, weights, [left, right]);
   });
-  useEffect(() => lay(), [room, weights]);
-  useEffect(() => {
+  useLayoutEffect(() => lay(), [room, weights]);
+  useLayoutEffect(() => {
     if (weights) scales.current?.hang([left, right]);
   }, [weights, left, right]);
 
