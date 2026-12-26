@@ -336,6 +336,20 @@ test("a mouse on the dial runs the season, and leaving it brings the end back", 
   await expect(dial(page)).toHaveAttribute("aria-valuenow", "10");
 });
 
+test("a hand between two races is on the nearer one: the beam leans as the points say", async ({ page }) => {
+  await whole(page);
+  const drawn = () => page.locator("canvas").evaluate((el: HTMLCanvasElement) => el.toDataURL());
+  const [on, between] = [await arc(page, 9), await arc(page, 9.35)];
+  await page.mouse.move(on.x, on.y);
+  await expect(dial(page)).toHaveAttribute("aria-valuenow", "9");
+  const nine = await drawn();
+  await page.mouse.move(on.x, on.y + 40);
+  await expect.poll(drawn).not.toBe(nine);
+  await page.mouse.move(between.x, between.y);
+  await expect(dial(page)).toHaveAttribute("aria-valuenow", "9");
+  await expect.poll(drawn).toBe(nine);
+});
+
 test("the keys run the season on the dial", async ({ page }) => {
   await whole(page);
   await dial(page).focus();

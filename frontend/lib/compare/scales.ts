@@ -42,6 +42,8 @@ const DRAW = 1.3;
 const BUILD = 3.4;
 const REBUILD = 2.1;
 const FADE = 0.28;
+/** A hand this long between two races, in seconds, is on the nearer one: the beam then leans as the points say */
+const RESTS = 0.15;
 /** The dial's arcs before there's a season */
 const BARE_RACES = 24;
 
@@ -97,6 +99,7 @@ export class Scales {
   private time = 0;
   private sent = 0;
   private lag = 0;
+  private rested = 0;
   private running = false;
   private pinned = false;
   private byKeys: number | null = null;
@@ -497,6 +500,11 @@ export class Scales {
       if (t >= DRAW + build) this.opening = null;
     }
     if (this.running || this.pinned) {
+      if (this.sent % 1) {
+        busy = true;
+        this.rested += dt;
+        if (this.rested > RESTS) this.restOnRace();
+      }
       this.lag *= Math.exp(-dt * 16);
       if (Math.abs(this.lag) < 0.004) this.lag = 0;
       else busy = true;
@@ -721,7 +729,21 @@ export class Scales {
   private enterTime(to: number, afresh = false) {
     if (afresh || (!this.running && !this.pinned)) this.lag = this.time - to;
     this.running = true;
-    this.sent = to;
+    this.send(to);
+  }
+
+  /** The hand is here, between two races or on one. Without motion there's nothing between two. */
+  private send(to: number) {
+    // It had come to rest on a race: it goes on from there
+    if (this.rested > RESTS) this.lag = this.time - to;
+    this.sent = this.still.matches ? Math.round(to) : to;
+    this.rested = 0;
+  }
+
+  /** On to the whole race, from wherever it is. */
+  private restOnRace() {
+    this.sent = Math.round(this.sent);
+    this.lag = this.time - this.sent;
   }
 
   private leaveTime() {
@@ -984,7 +1006,7 @@ export class Scales {
         this.touched = null;
         this.enterTime(press.time, true);
         this.pinned = true;
-      } else this.sent = clamp(press.time + (dx / (room.dial.last * 1.3)) * season.races.length, 0, season.run);
+      } else this.send(clamp(press.time + (dx / (room.dial.last * 1.3)) * season.races.length, 0, season.run));
       return this.wake();
     }
     if (press.spot.on !== "rail") return;
@@ -1011,6 +1033,7 @@ export class Scales {
         this.touched = null;
         this.enterTime(press.spot.time, true);
       }
+      this.restOnRace();
       this.running = false;
       this.pinned = true;
     } else {
