@@ -40,6 +40,8 @@ const rail = (page: Page) => page.getByRole("list", { name: /^Every driver, in c
 const driver = (page: Page, i: number) => page.locator(`a[data-i="${i}"]`);
 /** The words about what the hand is on */
 const words = (page: Page) => page.locator("main [aria-live]");
+/** Long enough for the scales to have said what they show now */
+const twoFrames = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 const year = (page: Page, season: number) => page.getByRole("navigation", { name: "Seasons" }).getByRole("link", { name: String(season), exact: true });
 const width = (page: Page) => page.viewportSize()?.width ?? 0;
 const api = (file: string) => path.join(test.info().project.testDir, "fixtures/api", file);
@@ -426,9 +428,34 @@ test("the keys go through the drivers, and Enter or Space puts one on the scales
   await expect(driver(page, room.rows > 1 ? room.per : 0)).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await expect(driver(page, 0)).toBeFocused();
-  // The next Tab leaves the rail
+  // The next Tab leaves the rail for his name, and he's not on the scales: the words stay his while the focus is there
+  for (let i = 0; i < LECLERC + 1; i++) await page.keyboard.press("ArrowRight");
+  const his = await driver(page, LECLERC + 1).getAttribute("aria-label");
   await page.keyboard.press("Tab");
-  await expect(rail(page).locator(":focus")).toHaveCount(0);
+  const link = words(page).getByRole("link");
+  await expect(link).toBeFocused();
+  await twoFrames(page);
+  await expect(link).toBeFocused();
+  expect(his).toContain(((await link.textContent()) ?? "?").trim());
+  await page.keyboard.press("Shift+Tab");
+  await expect(driver(page, LECLERC + 1)).toBeFocused();
+  // Past it they're back to whoever was picked last
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(link).not.toBeFocused();
+  await expect(words(page)).toContainText("Charles Leclerc");
+});
+
+test("with nobody picked, the keys can go from a driver on the rail to his name and open his page", async ({ page }) => {
+  await whole(page);
+  await side(page, 1).focus();
+  await page.keyboard.press("Tab");
+  await expect(words(page)).toContainText("Andrea Kimi Antonelli");
+  await page.keyboard.press("Tab");
+  await twoFrames(page);
+  await expect(words(page).getByRole("link", { name: "Andrea Kimi Antonelli" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/drivers\/antonelli$/);
 });
 
 test("two more pairs are offered, and the browser's back undoes each", async ({ page }) => {
@@ -471,6 +498,14 @@ test.describe("with a finger", () => {
     await dial(page).focus();
     await page.keyboard.press("ArrowDown");
     await expect(dial(page)).toHaveAttribute("aria-valuenow", "10");
+    await page.touchscreen.tap(race.x, race.y);
+    await expect(dial(page)).toHaveAttribute("aria-valuenow", "9");
+    // So does it from driver to driver, and the words are about the one it's on
+    await side(page, 1).focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("ArrowLeft");
+    await expect(words(page)).toContainText("Lando Norris");
+    await expect(dial(page)).toHaveAttribute("aria-valuenow", "23");
     await page.touchscreen.tap(race.x, race.y);
     await expect(dial(page)).toHaveAttribute("aria-valuenow", "9");
     // The next tap on a driver has the whole season back
@@ -655,7 +690,7 @@ test("every control has room for a finger, no text is under 13 px (12 on a phone
   for (const size of sizes) {
     await page.setViewportSize({ width: size, height: size <= 760 ? 844 : 900 });
     // Two frames for the page to be laid out again
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await twoFrames(page);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), { message: `${size} px scrolls sideways` }).toBeLessThanOrEqual(0);
     await expect.poll(() => headline(page).evaluate((el) => el.scrollWidth - el.clientWidth), { message: `the headline at ${size} px` }).toBeLessThanOrEqual(1);
     // Nobody picked, then one picked: the words have other links in them

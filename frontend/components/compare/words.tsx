@@ -76,7 +76,7 @@ export function HandWords({ weighing }: { weighing: Weighing }) {
 function Lines({ words, colour, running = false, children }: { words: Words; colour?: string; running?: boolean; children?: (big: string) => React.ReactNode }) {
   return (
     // The dial says itself as it runs, so these don't say it again
-    <div aria-live={running ? "off" : "polite"} className={BOX}>
+    <div data-hand-words="" aria-live={running ? "off" : "polite"} className={BOX}>
       <p className={OVER}>
         {colour ? <span aria-hidden="true" style={{ background: colour }} className="mr-[7px] inline-block size-[11px] rounded-full border-[1.5px] border-map-ink align-[-1px]" /> : null}
         {words.over}
@@ -112,7 +112,7 @@ function Offers({ weighing }: { weighing: Weighing }) {
     );
   };
   return (
-    <div aria-live="polite" className={BOX}>
+    <div data-hand-words="" aria-live="polite" className={BOX}>
       {close ? (
         <>
           <p className={OVER}>A close one</p>

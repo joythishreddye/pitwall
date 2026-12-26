@@ -3,7 +3,7 @@
 import { useEffectEvent, useLayoutEffect, useMemo, useRef } from "react";
 import { compareAddress, type Pair } from "@/lib/compare/address";
 import { NAME_PX, roomOf, SECTOR, type Room } from "@/lib/compare/room";
-import { Scales, type View, type Weights } from "@/lib/compare/scales";
+import { inWords, Scales, type View, type Weights } from "@/lib/compare/scales";
 import { pairWords, tipOf, type Racer, type Two } from "@/lib/compare/words";
 import { getTeamHexColor } from "@/lib/constants/teams";
 import { formatPoints } from "@/lib/format";
@@ -174,7 +174,7 @@ function Controls({ weighing, room, scales }: { weighing: Weighing; room: Room; 
         aria-label="Every driver, in championship order. Arrow keys move, Enter hangs a driver on the balance."
         onKeyDown={onRail}
         onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget)) scales.current?.touch(null);
+          if (!e.currentTarget.contains(e.relatedTarget) && !inWords(e.relatedTarget)) scales.current?.touch(null);
         }}
       >
         {racers.map(({ driver }, i) => {

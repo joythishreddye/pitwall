@@ -82,6 +82,8 @@ interface Press extends Place {
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const other = (side: 0 | 1): 0 | 1 => (side ? 0 : 1);
+/** Whether it's in the words about what the hand is on (components/compare/words.tsx) */
+export const inWords = (it: EventTarget | null) => it instanceof Element && it.closest("[data-hand-words]") !== null;
 
 export class Scales {
   private canvas: HTMLCanvasElement;
@@ -285,6 +287,8 @@ export class Scales {
 
   /** The keys are on a driver, or on nobody; coming from another they brush his weight. */
   touch(i: number | null, way = 0) {
+    // A race a finger left the season on gives way to him
+    if (i !== null && this.pinned) this.leaveTime();
     this.touched = i;
     if (i !== null && way && !this.still.matches) this.swinging[i] -= way * 1.3;
     this.wake();
@@ -789,6 +793,10 @@ export class Scales {
     const { stage } = this;
     const on = <K extends "pointermove" | "pointerdown" | "pointerup" | "pointerleave" | "pointerenter">(kind: K, act: (e: PointerEvent) => void) =>
       stage.addEventListener(kind, act, { signal });
+    // His name in the words is the next stop after the rail, so they stay his until the focus has left them too
+    document.addEventListener("focusout", (e) => {
+      if (inWords(e.target) && !inWords(e.relatedTarget) && document.hasFocus()) this.touch(null);
+    }, { signal });
     on("pointerenter", () => this.place());
     on("pointermove", (e) => {
       const at = this.whereIs(e);
