@@ -510,6 +510,11 @@ test("a season not begun, and one nobody has, say so and lead to one that's ther
   await expect(page.getByText("The season has begun, but its standings aren’t in yet.")).toBeVisible();
   await page.getByRole("link", { name: "See the 2025 season" }).click();
   await expect(headline(page)).toHaveText(/^\S+ won by \d+ points\.$/);
+  // A season long over whose standings were never stored hasn't just begun
+  await page.route("**/api/v1/standings/2018/table", (route) => route.fulfill({ json: none(2018) }));
+  await page.goto("/standings?season=2018");
+  await expect(headline(page)).toHaveText("No standings for 2018.");
+  await expect(page.getByText("Its races have been run, but its standings aren’t here.")).toBeVisible();
 
   failedOnPurpose = /\/api\/v1\/seasons\/2031\/races/;
   await page.route("**/api/v1/standings/2031/table", (route) => route.fulfill({ json: none(2031) }));

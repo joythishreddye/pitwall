@@ -148,6 +148,8 @@ def test_every_driver_has_points_a_place_and_a_result_for_every_round() -> None:
         # Spa 2024: first across the line, then taken out of the result
         ("20", "Disqualified", 44, "D"),
         ("W", "Did not start", 0, "W"),
+        # whatever place he was given
+        ("R", "Did not start", 0, "W"),
         # Mexico 2019: he raced 48 laps before the team called him in
         ("W", "Withdrew", 48, "R"),
         ("F", "Did not qualify", None, "W"),
@@ -328,6 +330,16 @@ def test_points_taken_off_one_team_stand(
     assert table.rounds == rounds
 
 
+def test_a_driver_who_raced_only_a_sprint_is_no_reason_to_stop() -> None:
+    """Doohan's point is his team's too, and no result says which team that is."""
+    results = [r for r in RESULTS if r["driver_id"] != DOO]
+
+    table = get_season_table(2026, _db(results=results))
+
+    assert table.rounds == [1, 2, 3]
+    assert (table.drivers[2].after, table.drivers[2].teams) == ([None, 1, 1], [])
+
+
 def _never_run(points: dict[int, float], later: int = 0) -> FakeSupabase:
     """Round 2's Grand Prix has no results, and its standings hold these points.
 
@@ -377,8 +389,13 @@ def test_a_sprint_whose_grand_prix_was_never_run_keeps_its_points() -> None:
     assert (ham.after, ham.results) == ([0, 3, 28], ["R", None, "1"])
 
 
-def test_a_sprint_whose_grand_prix_has_lost_its_results_is_not_told() -> None:
+@pytest.mark.parametrize("this_year", [2026, 2027])
+def test_a_sprint_whose_grand_prix_has_lost_its_results_is_not_told(
+    monkeypatch: pytest.MonkeyPatch, this_year: int
+) -> None:
     """Round 3's standings have the points of the race that's missing."""
+    monkeypatch.setattr(standings, "_this_year", lambda: this_year)
+
     assert get_season_table(2026, _never_run(SPRINT_ONLY, later=25)).rounds == [1]
 
 

@@ -56,6 +56,7 @@ export function absent(year: number, races: RaceCalendarItem[], now: number): Ab
   const first = races.reduce<RaceCalendarItem | null>((a, b) => (a && a.round < b.round ? a : b), null);
   if (!first) return { headline: ["No standings", `for ${year}.`], line: null, instead: CURRENT_SEASON };
   const instead = year > FIRST_SEASON ? year - 1 : CURRENT_SEASON;
+  if (races.every((race) => hasStarted(race, now))) return { headline: ["No standings", `for ${year}.`], line: "Its races have been run, but its standings aren’t here.", instead };
   if (hasStarted(first, now)) return { headline: ["No standings yet", `for ${year}.`], line: "The season has begun, but its standings aren’t in yet.", instead };
   const { location, country, name } = first.circuit;
   return { headline: ["No points yet", `in ${year}.`], line: `The first race is in ${location ?? country ?? name}, ${shortDay(raceDay(first))}.`, instead };
