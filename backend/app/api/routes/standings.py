@@ -710,11 +710,18 @@ def get_constructor_progression(
 _SEASON_TABLE_SECONDS = 600.0
 # One with nothing to show costs the same reads, and may have something soon
 _EMPTY_TABLE_SECONDS = 60.0
-# Each with the time it's kept until
+# Each with the time it's kept until, and only for years Formula 1 can have, so asking
+# for one number after another can't fill the memory
 _season_tables: dict[int, tuple[float, SeasonTable]] = {}
+_YEARS = range(1950, 2101)
 # Whoever asks for a season while it's being read waits for that read. A few locks
 # shared by every year, so an odd year asked for leaves nothing behind
 _season_table_locks = tuple(threading.Lock() for _ in range(16))
+
+
+def _kept_table(year: int) -> SeasonTable | None:
+    kept = _season_tables.get(year)
+    return kept[1] if kept and time.monotonic() < kept[0] else None
 
 
 @router.get("/{year}/table", response_model=SeasonTable)
@@ -731,10 +738,14 @@ def get_season_table(year: int, db: DB) -> SeasonTable:
         year: The F1 season year (e.g. 2024).
         db:   Injected Supabase client.
     """
+    if year not in _YEARS:
+        return SeasonTable(season=year, rounds=[], drivers=[], teams=[])
+    if kept := _kept_table(year):
+        return kept
     with _season_table_locks[year % len(_season_table_locks)]:
-        kept = _season_tables.get(year)
-        if kept and time.monotonic() < kept[0]:
-            return kept[1]
+        # Whoever had the lock before may have read it
+        if kept := _kept_table(year):
+            return kept
         table = _build_season_table(db, year)
         keep = _SEASON_TABLE_SECONDS if table.rounds else _EMPTY_TABLE_SECONDS
         _season_tables[year] = (time.monotonic() + keep, table)

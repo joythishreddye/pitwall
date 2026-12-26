@@ -44,6 +44,8 @@ export function Star({ hand }: { hand: Hand | null }) {
   const layout = room ? layoutOf(room.window) : "wide";
   // The lines draw in once a season, until they're done or a hand comes
   const [drawn, setDrawn] = useState<number | null>(null);
+  // The last to move the season was the button before it or after it, which has nothing of its own to say where it went
+  const [stepped, setStepped] = useState(false);
 
   const onRace = useEffectEvent((race: number) => hand?.toRace(race));
   const onTap = useEffectEvent((slot: number) => {
@@ -51,7 +53,10 @@ export function Star({ hand }: { hand: Hand | null }) {
     if (driver) hand?.choose(driver.ref);
   });
   const onLetGo = useEffectEvent(() => hand?.look(null, "pointer"));
-  const onTouch = useEffectEvent(() => setDrawn(season?.year ?? null));
+  const onTouch = useEffectEvent(() => {
+    setDrawn(season?.year ?? null);
+    setStepped(false);
+  });
   useLayoutEffect(() => {
     if (!stage.current) return;
     const it = new Rewind(stage.current, {
@@ -117,6 +122,7 @@ export function Star({ hand }: { hand: Hand | null }) {
     if (!act) return;
     e.preventDefault();
     setDrawn(hand.season.year);
+    setStepped(false);
     act();
   };
 
@@ -158,7 +164,17 @@ export function Star({ hand }: { hand: Hand | null }) {
         </svg>
       </div>
       {hand ? <Names hand={hand} /> : null}
-      <Scale hand={hand} step={(by) => hand && rewind.current?.go(hand.race + by)} />
+      <Scale
+        hand={hand}
+        step={(by) => {
+          if (!hand) return;
+          rewind.current?.go(hand.race + by);
+          setStepped(true);
+        }}
+      />
+      <p role="status" className="sr-only">
+        {stepped && hand ? `${hand.season.races[hand.race].name}. ${hand.season.tables[hand.race].headline.join(" ")}` : ""}
+      </p>
       <p id="star-keys" className="sr-only">
         Left and right arrows go to the race before or after, up and down to the driver before or after. Enter keeps a driver, Escape lets go.
         The full standings follow.

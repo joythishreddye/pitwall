@@ -139,14 +139,16 @@ export class Rewind {
 
   private wake() {
     if (this.frame) return;
-    this.then = performance.now();
+    this.then = 0;
     this.frame = requestAnimationFrame(this.tick);
   }
 
   private tick = (now: number) => {
     this.frame = 0;
+    // Taken before it follows the hand, since that wakes it again
+    const seconds = this.then ? (now - this.then) / 1000 : 1 / 60;
     this.follow();
-    this.wheels.step((now - this.then) / 1000);
+    this.wheels.step(seconds);
     this.then = now;
     this.paint();
     if (!this.wheels.still || this.to !== null) this.frame ||= requestAnimationFrame(this.tick);
