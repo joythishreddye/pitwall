@@ -18,9 +18,12 @@ const SWATCH = "relative block h-2 w-[29px] flex-none rounded-[6px] bg-map-ink b
  */
 export function Star({
   drawing,
+  standIn = false,
   onLap,
 }: {
   drawing: Drawing | null;
+  /** The loading screen's: the page comes in beside it, so the flag's id is left to the page's own */
+  standIn?: boolean;
   /** The lap under the hand (or at rest, the last), and whether a hand or an answer is moving through the race */
   onLap: (lap: number, exploring: boolean) => void;
 }) {
@@ -50,7 +53,7 @@ export function Star({
   return (
     <div
       ref={star}
-      id="flag"
+      id={standIn ? undefined : "flag"}
       role={role}
       tabIndex={hand ? 0 : undefined}
       aria-hidden={drawing ? undefined : true}
@@ -161,9 +164,11 @@ export function Star({
         data-f="car"
         className="absolute top-0 left-0 z-4 h-auto w-[115px] origin-center overflow-visible text-(--team) will-change-transform group-[.bare]/star:hidden"
       />
-      <p id="flag-keys" className="sr-only">
-        Use the arrow keys to move a lap, Page Up and Page Down for five, Home and End for either end.
-      </p>
+      {hand ? (
+        <p id="flag-keys" className="sr-only">
+          Use the arrow keys to move a lap, Page Up and Page Down for five, Home and End for either end.
+        </p>
+      ) : null}
     </div>
   );
 }

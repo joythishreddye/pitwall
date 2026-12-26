@@ -95,22 +95,25 @@ function Waiting({ race = null, headline, line, children }: {
   );
 }
 
-/** The page while its own code is on the way: the same bare flag its data loads behind, so one runs into the other. */
+/**
+ * The page while its own code is on the way: the same bare flag its data loads behind, so one runs into the other. A race
+ * opened from its address is sent with the page already beside this, so nothing here has an id the page has too.
+ */
 export function RaceLoading() {
   const { id } = useParams<{ id: string }>();
   const brief = useRaceInBrief(Number(id));
   return (
-    <div data-light="" id="top" className="font-body text-map-ink">
-      <Loading race={brief} />
+    <div data-light="" className="font-body text-map-ink">
+      <Loading race={brief} standIn />
     </div>
   );
 }
 
 /** Waits a moment before it says so, so a quick load never flashes it. */
-function Loading({ race }: { race: RaceInBrief | null }) {
+function Loading({ race, standIn }: { race: RaceInBrief | null; standIn?: boolean }) {
   return (
     <Fold race={race}>
-      <Star drawing={null} onLap={nothing} />
+      <Star drawing={null} standIn={standIn} onLap={nothing} />
       <div className={LOWER}>
         <p role="status" className="animate-map-wait text-[clamp(16px,1.03vw,20px)] font-medium text-map-soft">
           Loading the race…

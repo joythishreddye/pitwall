@@ -115,3 +115,10 @@ test("a race opened from its address, or with reduced motion, has no glide", asy
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Antonelli wins from 19th.");
   expect(await moves(page)).toEqual([]);
 });
+
+test("a race opened from its address has each id once, with its loading screen sent beside it", async ({ request }) => {
+  const sent = await (await request.get("/races/186")).text();
+  const ids = [...sent.matchAll(/<[a-z][^<>]*?\sid="([^"]+)"/g)].map(([, id]) => id);
+  expect(ids).toContain("flag");
+  expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+});
