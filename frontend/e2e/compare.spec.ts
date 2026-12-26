@@ -571,10 +571,11 @@ test("every control has room for a finger, no text is under 13 px (12 on a phone
   }
 });
 
-test("beside the scales, the words, the names and the dial keep clear of each other", async ({ page }) => {
-  test.skip(width(page) < 1440, "on a small screen they're one under another");
+test("the names, the dial, the rail, the steps and the words keep clear of each other", async ({ page }) => {
   await whole(page, "/compare?season=2026&drivers=max_verstappen,hulkenberg");
-  for (const [wide, tall] of [[1181, 650], [1181, 900], [1440, 650], [1440, 900], [1501, 700], [1910, 950], [2560, 1300]]) {
+  const small = width(page) <= 1180;
+  const sizes = small ? (width(page) <= 760 ? [[360, 780], [390, 844], [760, 900]] : [[761, 900], [1000, 900], [1180, 900]]) : [[1181, 650], [1181, 900], [1440, 650], [1440, 900], [1501, 700], [1910, 950], [2560, 1300]];
+  for (const [wide, tall] of sizes) {
     await page.setViewportSize({ width: wide, height: tall });
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     const told = (words: string) => page.locator("main p", { hasText: words }).filter({ visible: true });
@@ -582,9 +583,9 @@ test("beside the scales, the words, the names and the dial keep clear of each ot
       left: side(page, 0),
       right: side(page, 1),
       dial: dial(page),
-      "step 2": told("Pick two drivers"),
-      "step 3": told("Run down the dial"),
-      discs: told("Each disc is a race, as wide as the points it paid."),
+      // On a small screen the steps are a list under the scales
+      ...(small ? { steps: page.locator("main ol") } : { "step 2": told("Pick two drivers"), "step 3": told("Run down the dial") }),
+      discs: told("Each disc is a race"),
       rail: rail(page).locator("li").first().locator("a"),
       headline: headline(page),
       words: words(page),
