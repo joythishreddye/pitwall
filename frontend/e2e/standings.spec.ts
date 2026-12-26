@@ -569,7 +569,23 @@ test("the full list says what each weekend gave where there's room, and whose ra
   const piastri = page.locator("#drivers tbody tr").filter({ hasText: "Oscar Piastri" });
   await expect(piastri.locator('[data-weekend="0"]')).toHaveText("");
   await weekend("drivers", 1, MONACO).hover();
-  await expect(page.getByText("Monte Carlo, Jun 7. Antonelli won.").filter({ visible: true })).toBeVisible();
+  const monaco = page.getByText("Monte Carlo, Jun 7. Antonelli won.").filter({ visible: true });
+  await expect(monaco).toBeVisible();
+  // The keys go along the weekends too, from one stop
+  await page.mouse.move(0, 0);
+  await expect(monaco).toHaveCount(0);
+  const heads = page.locator("#drivers th[data-weekend]");
+  await expect(page.locator('#drivers th[data-weekend][tabindex="0"]')).toHaveCount(1);
+  await heads.first().focus();
+  await page.keyboard.press("End");
+  await expect(heads.last()).toBeFocused();
+  await page.keyboard.press("Home");
+  for (let k = 0; k < MONACO; k++) await page.keyboard.press("ArrowRight");
+  await expect(heads.nth(MONACO)).toBeFocused();
+  await expect(heads.nth(MONACO)).toHaveAccessibleName("Round 6, Monte Carlo, Jun 7. Antonelli won.");
+  await expect(monaco).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(monaco).toHaveCount(0);
   await expect(page.locator("#teams")).toBeHidden();
   await page.getByRole("button", { name: "Teams" }).click();
   await expect(page.getByRole("button", { name: "Teams" })).toHaveAttribute("aria-pressed", "true");

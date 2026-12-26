@@ -98,6 +98,10 @@ test("standings, the lists", async ({ page }, info) => {
   if (await weekend.isVisible()) {
     await weekend.hover();
     await shot("2-monaco");
+    await page.mouse.move(0, 0);
+    await page.locator("#drivers th[data-weekend='0']").focus();
+    for (let k = 0; k < 5; k++) await page.keyboard.press("ArrowRight");
+    await shot("4-by-the-keys");
   }
   const teams = page.getByRole("button", { name: "Teams" });
   if (await teams.isVisible()) {

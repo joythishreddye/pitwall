@@ -85,7 +85,7 @@ export const FullStandings = memo(function FullStandings({ season, chosen }: { s
                 <th scope="col" className={cn(HEAD, "text-left min-[1340px]:w-[46px]")}>Place</th>
                 <th scope="col" className={cn(HEAD, "text-left min-[1340px]:w-[clamp(296px,17.6vw,340px)] min-[1700px]:w-[264px]")}>Driver</th>
                 <th scope="col" className={cn(HEAD, "text-left min-[1340px]:hidden max-[760px]:hidden")}>Team</th>
-                <WeekendHeads races={races} over={over} className={WEEKEND} />
+                <WeekendHeads races={races} over={over} onOver={setOver} className={WEEKEND} />
                 <th scope="col" className={cn(HEAD, "min-[1340px]:w-[58px] min-[1700px]:w-[50px]")}>Wins</th>
                 <th scope="col" className={cn(HEAD, "min-[1340px]:w-[clamp(82px,5.4vw,104px)] min-[1700px]:w-[84px]")}>Points</th>
                 <th scope="col" className={cn(HEAD, "min-[1340px]:w-[clamp(76px,5vw,96px)] min-[1700px]:w-[74px]")}>Behind</th>
@@ -108,7 +108,7 @@ export const FullStandings = memo(function FullStandings({ season, chosen }: { s
               <tr>
                 <th scope="col" className={cn(HEAD, "text-left min-[1340px]:w-[46px] min-[1700px]:w-9")}>Place</th>
                 <th scope="col" className={cn(HEAD, "text-left min-[1340px]:w-[clamp(296px,17.6vw,340px)] min-[1700px]:w-auto")}>Team</th>
-                <WeekendHeads races={races} over={over} className={TEAMS_WEEKEND} />
+                <WeekendHeads races={races} over={over} onOver={setOver} className={TEAMS_WEEKEND} />
                 <th scope="col" className={cn(HEAD, "min-[1340px]:w-[58px]")}>Wins</th>
                 <th scope="col" className={cn(HEAD, "min-[1340px]:w-[clamp(82px,5.4vw,104px)] max-[1340px]:pr-0 max-[760px]:pr-0 min-[1700px]:pr-0")}>Points</th>
                 <th scope="col" className={cn(HEAD, "w-[clamp(76px,5vw,96px)]", TEAMS_WEEKEND)}>Behind</th>
@@ -134,11 +134,12 @@ const ListTitle = ({ id, children }: { id: string; children: string }) => (
 );
 
 const toldOf = ({ state, winner }: Race) => {
-  if (state === "in") return winner ? `${winner} won.` : "Its winner isn’t known.";
+  // Standings without a winner are a sprint's, whose Grand Prix was never run
+  if (state === "in") return winner ? `${winner} won.` : "Its Grand Prix wasn’t run.";
   return state === "due" ? "Its result is to come." : "Still to come.";
 };
 
-/** What the numbers are, or the race under the pointer in words. */
+/** What the numbers are, or the race under the pointer or the keys in words. */
 function Key({ races, over, className }: { races: Race[]; over: number | null; className: string }) {
   const race = over === null ? null : races[over];
   return (
@@ -167,13 +168,29 @@ function Columns({ races, over, cell }: { races: Race[]; over: number | null; ce
   );
 }
 
-function WeekendHeads({ races, over, className }: { races: Race[]; over: number | null; className: string }) {
+/** The weekends' numbers and circuits. One stop for the keyboard, whose arrows go from one to the next as a pointer would. */
+function WeekendHeads({ races, over, onOver, className }: { races: Race[]; over: number | null; onOver: (race: number | null) => void; className: string }) {
+  const [at, setAt] = useState(0);
+  const stop = Math.min(at, races.length - 1);
+  const onKeyDown = (e: React.KeyboardEvent<HTMLTableCellElement>) => {
+    const to = { ArrowLeft: stop - 1, ArrowRight: stop + 1, Home: 0, End: races.length - 1 }[e.key];
+    if (to === undefined || e.altKey || e.metaKey || e.ctrlKey) return;
+    e.preventDefault();
+    e.currentTarget.parentElement?.querySelector<HTMLElement>(`[data-weekend="${Math.min(races.length - 1, Math.max(0, to))}"]`)?.focus();
+  };
   return races.map((race, k) => (
     <th
       key={race.round}
       scope="col"
       data-weekend={k}
-      aria-label={`Round ${race.round}, ${race.city}`}
+      tabIndex={k === stop ? 0 : -1}
+      onFocus={() => {
+        setAt(k);
+        onOver(k);
+      }}
+      onBlur={() => onOver(null)}
+      onKeyDown={onKeyDown}
+      aria-label={`Round ${race.round}, ${race.city}, ${race.day}. ${toldOf(race)}`}
       className={cn(className, "h-[66px] cursor-default pb-[9px] text-center align-bottom text-[13px] leading-none font-medium", k === over ? "text-map-ink" : "text-map-soft")}
     >
       <Outline circuit={race.circuit} on={k === over} />
@@ -188,9 +205,10 @@ function Outline({ circuit, on }: { circuit: string; on: boolean }) {
   const key = getCircuitMeta(circuit)?.key;
   useEffect(() => {
     const fit = () => {
-      const box = svg.current?.querySelector("path")?.getBBox();
-      // One that isn't on the screen has no size yet
-      if (box?.width) svg.current?.setAttribute("viewBox", [box.x, box.y, box.width, box.height].map((v) => v.toFixed(1)).join(" "));
+      // One that isn't on the screen has no size yet, and some browsers throw when asked for it
+      if (!svg.current?.getClientRects().length) return;
+      const box = svg.current.querySelector("path")?.getBBox();
+      if (box?.width) svg.current.setAttribute("viewBox", [box.x, box.y, box.width, box.height].map((v) => v.toFixed(1)).join(" "));
     };
     fit();
     const seen = new ResizeObserver(fit);
