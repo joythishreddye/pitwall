@@ -451,10 +451,16 @@ test.describe("with a finger", () => {
     await page.route("**/api/v1/seasons", (route) => route.fulfill({ json: [{ year: 2027, race_count: 24 }, { year: 2026, race_count: 23 }] }));
     await page.route("**/api/v1/standings/2027/table", (route) => route.fulfill({ json: { season: 2027, rounds: [], drivers: [], teams: [] } }));
     await page.route("**/api/v1/seasons/2027/races", (route) => route.fulfill({ json: [] }));
+    // As much as a phone's browser leaves of its screen
+    await page.setViewportSize({ width: width(page), height: 740 });
     await whole(page);
     const next = page.getByRole("link", { name: "2027", exact: true });
     const [years, story] = [await boxOf(next), await boxOf(headline(page))];
     if (width(page) < 760) expect(years.y + years.height).toBeLessThanOrEqual(story.y);
+    // A window with rows of names is as tall as they need, one more row of years and all
+    expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+    const ends = await names(page).evaluateAll((all) => Math.max(...all.map((el) => el.getBoundingClientRect().bottom)));
+    expect(ends).toBeLessThanOrEqual((await boxOf(page.locator("#list"))).y);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await next.tap();
     await expect(headline(page)).toHaveText("No standings for 2027.");
