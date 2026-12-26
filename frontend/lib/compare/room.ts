@@ -61,11 +61,14 @@ export interface Room {
   dial: { y: number; first: number; last: number; step: number };
 }
 
-/** The room on the scales for this many drivers and races. `most` is the most points a weekend gave anybody. */
-export function roomOf(width: number, height: number, { drivers, races, most }: { drivers: number; races: number; most: number }): Room {
+/**
+ * The room on the scales for this many drivers and races. `most` is the most points a weekend gave anybody. The window is
+ * wider than the scales by its scrollbar, and it's what the page's styles go by.
+ */
+export function roomOf(width: number, height: number, { drivers, races, most }: { drivers: number; races: number; most: number }, window = width): Room {
   const pad = clamp(width * 0.03, 16, 44);
-  const narrow = width <= NARROW;
-  const phone = width <= PHONE;
+  const narrow = window <= NARROW;
+  const phone = window <= PHONE;
   const rows = (width - 2 * pad) / drivers < 40 ? 2 : 1;
   const per = Math.ceil(drivers / rows);
   const pitch = (width - 2 * pad) / per;

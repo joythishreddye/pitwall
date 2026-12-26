@@ -59,7 +59,7 @@ export function Board({ weighing, onView }: { weighing: Weighing | null; onView:
   const room = useMemo(() => {
     if (!size || size.width < 100) return null;
     const most = Math.max(1, ...(weights?.loads.flatMap((l) => l.gains) ?? []));
-    return roomOf(size.width, size.height, weights ? { drivers: weights.loads.length, races: weights.races.length, most } : BARE);
+    return roomOf(size.width, size.height, weights ? { drivers: weights.loads.length, races: weights.races.length, most } : BARE, size.window);
   }, [size, weights]);
 
   // The scales hear of a new season or pair before the next frame: one more word of the old one would be taken for the new

@@ -431,7 +431,8 @@ export class Scales {
 
   private tick = (now: number) => {
     this.frame = 0;
-    const seconds = this.then ? Math.min((now - this.then) / 1000, 0.05) : 1 / 60;
+    // Two frames can have the same time in a browser that rounds it
+    const seconds = this.then ? Math.min(Math.max(now - this.then, 1) / 1000, 0.05) : 1 / 60;
     this.then = now;
     const more = this.step(seconds);
     this.tell();

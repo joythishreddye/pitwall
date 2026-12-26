@@ -543,6 +543,7 @@ test("the way into Compare names the driver shown and who he's up against, and o
   await way.click();
   await expect(page).toHaveURL(/\/compare\?season=2026&drivers=antonelli,piastri$/);
   await expect(headline(page)).toHaveText(/^Antonelli beat Piastri by \d+\.$/);
+  await expect(page).toHaveTitle("Antonelli and Piastri, 2026 · PitWall");
   await page.goBack();
   await expect(page).toHaveURL(/driver=piastri$/);
 });

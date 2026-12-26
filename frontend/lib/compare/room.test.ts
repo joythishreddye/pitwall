@@ -2,15 +2,19 @@ import { describe, expect, it } from "vitest";
 import { GEARED, lean, NARROW, PHONE, roomOf, SECTOR, TIP_MOST, type Room } from "./room";
 
 /** The windows the scales are drawn in, with the room each leaves them */
-const SIZES: [width: number, height: number][] = [
+const SIZES: [width: number, height: number, window?: number][] = [
   ...[320, 340, 360, 390, 412, 430, 540, 600, 700, 760].map((width): [number, number] => [width, 452]),
   ...[761, 768, 820, 900, 1000, 1001, 1024, 1100, 1180].map((width): [number, number] => [width, 560]),
   ...[1181, 1280, 1300, 1366, 1440, 1500, 1501, 1680, 1910, 2560].flatMap((width) => [470, 512, 600, 700, 900, 1200].map((height): [number, number] => [width, height])),
+  // Beside a scrollbar
+  [746, 560, 761],
+  [1166, 512, 1181],
+  [1166, 900, 1181],
 ];
 const SEASONS = [20, 21, 22, 23, 24, 25].flatMap((drivers) => [17, 21, 22, 23, 24].map((races) => ({ drivers, races, most: 33 })));
 
 const each = (check: (room: Room, season: (typeof SEASONS)[number], at: string) => void) => {
-  for (const [width, height] of SIZES) for (const season of SEASONS) check(roomOf(width, height, season), season, `${width}x${height}, ${season.drivers} drivers, ${season.races} races`);
+  for (const [width, height, window] of SIZES) for (const season of SEASONS) check(roomOf(width, height, season, window), season, `${width}x${height}, ${season.drivers} drivers, ${season.races} races`);
 };
 /** How far an end of the beam goes up or down at rest, with one of them this many points ahead */
 const rise = ({ arm }: Room, lead: number) => arm * Math.sin(Math.abs(lean(lead)) / GEARED);
@@ -18,6 +22,13 @@ const rise = ({ arm }: Room, lead: number) => arm * Math.sin(Math.abs(lean(lead)
 const MOST = 600;
 
 describe("roomOf", () => {
+  it("is laid out for the window, as the page's styles are, not for what a scrollbar leaves of it", () => {
+    const season = { drivers: 22, races: 23, most: 33 };
+    expect(roomOf(1166, 900, season, 1181).narrow).toBe(false);
+    expect(roomOf(1165, 900, season, 1180).narrow).toBe(true);
+    expect(roomOf(746, 560, season, 761).phone).toBe(false);
+  });
+
   it("gives everything a size", () => {
     each((room, { races }, at) => {
       const { weight, dial, letters, pitch, rowHeight, arm, cord, fall, scale } = room;
