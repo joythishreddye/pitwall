@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSayItBroke } from "@/lib/hooks/use-broken-page";
 
 export interface BareWords {
   headline: string;
@@ -67,6 +68,7 @@ const FLAG_MS = 3000;
 
 /** A page that broke. It asks for the flag each time, so a moment without a connection doesn't lose it for the whole visit. */
 export function BrokenPage(words: BareWords) {
+  useSayItBroke();
   const [Page, setPage] = useState<typeof PlainPage | null>(null);
   useEffect(() => {
     let waiting = true;
@@ -81,5 +83,6 @@ export function BrokenPage(words: BareWords) {
       clearTimeout(late);
     };
   }, []);
-  return Page ? <Page {...words} links={<Links />} /> : null;
+  // Light from the first moment, before there's anything on it
+  return Page ? <Page {...words} links={<Links />} /> : <div data-light="" />;
 }

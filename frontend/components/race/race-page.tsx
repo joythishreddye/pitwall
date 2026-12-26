@@ -96,8 +96,9 @@ function Waiting({ race = null, headline, line, children }: {
 }
 
 /**
- * The page while its own code is on the way: the same bare flag its data loads behind, so one runs into the other. A race
- * opened from its address is sent with the page already beside this, so nothing here has an id the page has too.
+ * What stands in for the page until it's ready: the same bare flag its data loads behind, so one runs into the other. The
+ * two share their code, so this comes no sooner than that. A race opened from its address is sent with the page already
+ * beside this, so nothing here has an id the page has too.
  */
 export function RaceLoading() {
   const { id } = useParams<{ id: string }>();

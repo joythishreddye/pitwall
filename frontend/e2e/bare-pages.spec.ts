@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// The pages with nothing of their own to show, on the race page's flag: an address with no page, a page whose code broke,
-// and a race whose page is still on its way. Each says so in its words, under the light top bar, and the first two offer
-// four pages to go to.
+// The pages with nothing of their own to show. On the race page's flag, under the light top bar: an address with no page and
+// a page whose code broke, which offer four pages to go to, and a race whose page is still on its way. Any other page on its
+// way only says so, on its own ground.
 
 let errors: string[] = [];
 test.beforeEach(async ({ context, baseURL, page }) => {
@@ -44,8 +44,7 @@ for (const url of NOWHERE) {
     expect(answer?.status()).toBe(404);
     await expect(headline(page)).toHaveText("There's no page here.");
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#E6E8E8");
-    // The light bar has no ground of its own; the dark one does
-    await expect(page.getByRole("banner")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(page.getByRole("banner")).toHaveCSS("background-color", NO_GROUND);
     await expect(others(page)).toHaveText(["Homepage", "Races", "Standings", "Drivers"]);
     await fits(page);
     await others(page).filter({ hasText: "Races" }).click();
@@ -71,24 +70,36 @@ async function racesWithDriversBroken(page: Page, open = true) {
 }
 
 /** From the top bar, or a phone's menu: the page changes with no reload, so what was broken stays broken. */
-async function openDrivers(page: Page) {
+async function openFromBar(page: Page, name: RegExp) {
   const bar = page.getByRole("banner");
   const menu = bar.getByRole("button", { name: "Menu" });
   if (await menu.isVisible()) await menu.click();
-  await bar.getByRole("link", { name: /^drivers$/i }).filter({ visible: true }).click();
+  await bar.getByRole("link", { name }).filter({ visible: true }).click();
 }
+const openDrivers = (page: Page) => openFromBar(page, /^drivers$/i);
+
+const CODE = /\/_next\/static\/chunks\/.*\.js/;
+
+const LIGHT = "rgb(230, 232, 232)";
+const DARK = "rgb(10, 11, 15)";
+const ground = (page: Page) => page.locator("body");
+/** The light bar has no ground of its own; the dark one does, whatever colours it's in. */
+const NO_GROUND = "rgba(0, 0, 0, 0)";
 
 test("a page that breaks says so, and Try again brings it back", async ({ page }) => {
   await racesWithDriversBroken(page);
   await openDrivers(page);
   await expect(headline(page)).toHaveText("This page broke down.");
   await expect(page).toHaveURL(/\/drivers$/);
+  await expect(page.getByRole("banner")).toHaveCSS("background-color", NO_GROUND);
   // Never the page that broke: a link to it would do nothing
   await expect(others(page)).toHaveText(["Homepage", "Races", "Standings", "Academy"]);
   await fits(page);
   await page.evaluate(() => (window as unknown as { mend: () => void }).mend());
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(headline(page)).toHaveText("Drivers");
+  // The bar is the page's own again too
+  await expect(page.getByRole("banner")).toHaveCSS("background-color", DARK);
   // React logs what the page threw; nothing else went wrong
   expect(errors.filter((text) => !text.includes("broken on purpose"))).toEqual([]);
 });
@@ -114,6 +125,47 @@ test("a page that breaks with the connection gone still says so", async ({ page 
   const elsewhere = errors.filter((text) => !/broken on purpose|ERR_INTERNET_DISCONNECTED|chunk/i.test(text));
   expect(elsewhere).toEqual([]);
 });
+
+test("a page that breaks while the connection stalls is light at once, and says so without its flag", async ({ page }) => {
+  // The drivers page's own code is in by the time it breaks, so what stalls is the flag's
+  await page.goto("/drivers");
+  await openFromBar(page, /^races$/i);
+  await expect(page).toHaveURL(/\/races$/);
+  await racesWithDriversBroken(page, false);
+  await page.route(CODE, () => new Promise(() => {}));
+  await openDrivers(page);
+  await expect(page).toHaveURL(/\/drivers$/);
+  await expect(page.getByRole("banner")).toHaveCSS("background-color", NO_GROUND);
+  await expect(ground(page)).toHaveCSS("background-color", LIGHT);
+  // So far there's only that: the words are still waiting for their flag
+  await expect(headline(page)).toHaveCount(0, { timeout: 1 });
+  await expect(headline(page)).toHaveText("This page broke down.");
+  await expect(page.locator("#flag")).toHaveCount(0);
+});
+
+// A page's own code, held back: it's told by words only that page has in it
+for (const { from, name, has, on, colour } of [
+  { from: "/races", name: /^standings$/i, has: "standings-pts-heading", on: "a dark", colour: DARK },
+  { from: "/standings", name: /^races$/i, has: "Couldn't load the races.", on: "a light", colour: LIGHT },
+])
+  test(`${on} page on its way says so on its own ground`, async ({ page }) => {
+    let letGo = () => {};
+    const held = new Promise<void>((resolve) => (letGo = resolve));
+    await page.route(CODE, async (route) => {
+      const code = await route.fetch();
+      if ((await code.text()).includes(has)) await held;
+      await route.fulfill({ response: code });
+    });
+    await page.goto(from);
+    await openFromBar(page, name);
+    const says = page.getByRole("status").filter({ hasText: /^Loading…$/ });
+    await expect(says).toHaveCSS("opacity", "1");
+    await expect(ground(page)).toHaveCSS("background-color", colour);
+    letGo();
+    await expect(headline(page)).toBeVisible();
+    await expect(says).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
 
 // The race's own answer never comes, so what shows is what stands there until it does
 test("a race on its way shows the flag's page, not another look", async ({ page }) => {

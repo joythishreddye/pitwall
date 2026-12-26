@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Menu, Mic, Radio, X } from "lucide-react";
 import { HomeHeader } from "@/components/home-map/home-header";
 import { SlantFace } from "@/components/ui/slant-face";
+import { usePageBroke } from "@/lib/hooks/use-broken-page";
 import { isLight } from "@/lib/light";
 import { cn } from "@/lib/utils";
 
@@ -78,7 +79,9 @@ function AskButton({ short }: { short?: boolean }) {
 
 export function SiteHeader() {
   const pathname = usePathname();
-  return isLight(pathname) ? <HomeHeader pathname={pathname} /> : <SiteBar pathname={pathname} />;
+  // A page that broke is light wherever it was
+  const broke = usePageBroke();
+  return isLight(pathname) || broke ? <HomeHeader pathname={pathname} /> : <SiteBar pathname={pathname} />;
 }
 
 function SiteBar({ pathname }: { pathname: string }) {

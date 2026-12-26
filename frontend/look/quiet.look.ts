@@ -21,9 +21,12 @@ test("quiet, no such page", async ({ page }, info) => {
   await shots(page, info, "missing")("settled");
 });
 
-test("quiet, a page that broke", async ({ page }, info) => {
-  await page.goto("/races");
-  await page.waitForLoadState("networkidle");
+/** Goes to the Races page from the drivers page, whose code is in by then, and breaks the sorting of drivers, and so that page. */
+async function racesWithDriversBroken(page: Page) {
+  await page.goto("/drivers");
+  await openFromBar(page, /^races$/i);
+  await page.waitForURL("**/races");
+  await page.waitForTimeout(1000);
   await page.evaluate(() => {
     const sort = Array.prototype.sort;
     Array.prototype.sort = function (by) {
@@ -31,11 +34,49 @@ test("quiet, a page that broke", async ({ page }, info) => {
       return sort.call(this, by);
     };
   });
-  const menu = page.getByRole("banner").getByRole("button", { name: "Menu" });
+}
+
+async function openFromBar(page: Page, name: RegExp) {
+  const bar = page.getByRole("banner");
+  const menu = bar.getByRole("button", { name: "Menu" });
   if (await menu.isVisible()) await menu.click();
-  await page.getByRole("banner").getByRole("link", { name: /^drivers$/i }).filter({ visible: true }).click();
+  await bar.getByRole("link", { name }).filter({ visible: true }).click();
+}
+
+const CODE = /\/_next\/static\/chunks\/.*\.js/;
+
+/** Holds back the code that has these words in it for good. */
+const holdCode = (page: Page, has: string) =>
+  page.route(CODE, async (route) => {
+    const code = await route.fetch();
+    if (!(await code.text()).includes(has)) await route.fulfill({ response: code });
+  });
+
+test("quiet, a page that broke", async ({ page }, info) => {
+  await racesWithDriversBroken(page);
+  await openFromBar(page, /^drivers$/i);
   await page.waitForTimeout(2500);
   await shots(page, info, "broke")("settled");
+});
+
+test("quiet, a page that broke while the connection stalls", async ({ page }, info) => {
+  const shot = shots(page, info, "stalled");
+  await racesWithDriversBroken(page);
+  // Not the fonts too: with one on its way, no picture can be taken
+  await page.route(CODE, () => new Promise(() => {}));
+  await openFromBar(page, /^drivers$/i);
+  await page.waitForTimeout(500);
+  await shot("0.5s");
+  await page.waitForTimeout(3000);
+  await shot("3.5s");
+});
+
+test("quiet, a page whose code is on its way", async ({ page }, info) => {
+  await holdCode(page, "standings-pts-heading");
+  await page.goto("/races");
+  await openFromBar(page, /^standings$/i);
+  await page.waitForTimeout(1500);
+  await shots(page, info, "coming")("dark-1.5s");
 });
 
 test("quiet, a race opened from the list", async ({ page }, info) => {
