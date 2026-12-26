@@ -152,10 +152,11 @@ function Nothing({ year, races, now }: { year: number; races: RaceCalendarItem[]
   const first = races.reduce<RaceCalendarItem | null>((a, b) => (a && a.round < b.round ? a : b), null);
   const last = first && year > FIRST_SEASON ? year - 1 : CURRENT_SEASON;
   const begun = first !== null && hasStarted(first, now);
+  const run = begun && races.every((race) => hasStarted(race, now));
   return (
-    <Story headline={first && !begun ? ["No points yet", `in ${year}.`] : [begun ? "No standings yet" : "No standings", `for ${year}.`]} more>
+    <Story headline={first && !begun ? ["No points yet", `in ${year}.`] : [begun && !run ? "No standings yet" : "No standings", `for ${year}.`]} more>
       {begun ? (
-        <p>The season has begun, but its standings aren’t in yet.</p>
+        <p>{run ? "Its races have been run, but its standings aren’t here." : "The season has begun, but its standings aren’t in yet."}</p>
       ) : first ? (
         <p>
           The first race is in {first.circuit.location ?? first.circuit.country ?? first.circuit.name}, {shortDay(raceDay(first))}.

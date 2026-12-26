@@ -45,7 +45,7 @@ Without linking, the small model's guesses miss the right page nine times. A rer
 
 Next.js 16, React 19, TypeScript, Tailwind and GSAP on Vercel. Python, FastAPI and Pydantic on Render. Postgres with pgvector on Supabase. Open models through Groq and Hugging Face.
 
-- **Tests:** 2,733 for the backend and 1,336 for the frontend on every pull request, plus 280 in a real browser before the look changes.
+- **Tests:** 2,736 for the backend and 1,336 for the frontend on every pull request, plus 280 in a real browser before the look changes.
 - **Outages:** with the small model down, linking alone still hits all 74. With no embeddings, full-text search hits 91%.
 - **Spending:** paid calls, answers and the data it serves each have a cap. Refused requests still use a little, so a check twice a day emails me if they spike.
 - **For everyone:** the keyboard and screen readers reach every track, and with reduced motion nothing glides.
@@ -74,9 +74,9 @@ pnpm dev                          # http://localhost:3000
 The database's migrations are in `supabase/migrations/`. To fill it, from `backend/`:
 
 ```bash
-python scripts/seed_database.py --skip-fastf1     # results, qualifying and standings since 2018
-pip install sentence-transformers==4.1.0          # embeds the documents on your machine
-python scripts/ingest_knowledge.py                # writes and embeds the knowledge base
+python scripts/seed_database.py --skip-fastf1 --standings-every-round   # results, qualifying and the standings after every race since 2018
+pip install sentence-transformers==4.1.0                                # embeds the documents on your machine
+python scripts/ingest_knowledge.py                                      # writes and embeds the knowledge base
 ```
 
 The race page's lap files are in the repo. After a new race, `scripts/fetch_race_laps.py` downloads its data, and the top of that file lists the three commands that turn it into the page's files.
