@@ -399,7 +399,7 @@ test("part-way through a season: who leads, the races to go, and none of them re
   const races = JSON.parse(await readFile(api("seasons-2026-races-final.json"), "utf8")) as { round: number; winner: { surname: string } | null }[];
   await page.route("**/api/v1/seasons/2026/races", (route) => route.fulfill({ json: races.map((r) => (r.round === 23 ? { ...r, winner: null } : r)) }));
   await page.reload();
-  await expect(page.getByText(/ 1 race’s points to come, 1 race to go\.$/)).toBeVisible();
+  await expect(page.getByText(/ 1 race to count, 1 race to go\.$/)).toBeVisible();
   await told(21, `${races[21].winner?.surname} won. The points are to come.`);
 });
 

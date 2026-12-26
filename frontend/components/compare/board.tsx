@@ -57,7 +57,12 @@ function weightsOf(season: Season, racers: Racer[]): Weights {
  * The page's star: a balance over a rail of every driver's season, each a weight with one disc a race. A hand pulls two
  * onto it and runs down the dial between them (lib/compare/scales.ts). With no season the balance is bare.
  */
-export function Board({ weighing, onView }: { weighing: Weighing | null; onView: (view: View) => void }) {
+export function Board({ weighing, waiting = false, onView }: {
+  weighing: Weighing | null;
+  /** A season is on its way */
+  waiting?: boolean;
+  onView: (view: View) => void;
+}) {
   const stage = useRef<HTMLDivElement>(null);
   const scales = useRef<Scales | null>(null);
   const size = useRoom(stage);
@@ -101,7 +106,12 @@ export function Board({ weighing, onView }: { weighing: Weighing | null; onView:
         <canvas aria-hidden="true" className="absolute inset-0 block size-full" />
         {weighing && room ? <Controls weighing={weighing} room={room} scales={scales} /> : null}
       </div>
-      {weighing && room ? <Notes weighing={weighing} room={room} /> : null}
+      {weighing && room ? (
+        <Notes weighing={weighing} room={room} />
+      ) : weighing || waiting ? (
+        // On a small screen the notes stand over the words: their room is kept, so the words stay put when the season comes
+        <div aria-hidden="true" className="hidden h-[94px] max-[1181px]:block" />
+      ) : null}
     </div>
   );
 }

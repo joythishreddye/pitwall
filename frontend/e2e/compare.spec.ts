@@ -592,7 +592,7 @@ test("part-way through a season: who leads, the races to go, and none of them on
   await expect(page.getByText("They are level, with 264 points each. 2 races to go.")).toBeVisible();
 });
 
-test("it says it's loading, but not at once, and the scales stay where they are when the season comes", async ({ page }) => {
+test("it says it's loading, but not at once, and the scales and the words stay where they are when the season comes", async ({ page }) => {
   let release = () => {};
   const held = new Promise<void>((done) => (release = done));
   await page.route("**/api/v1/standings/2026/table", async (route) => {
@@ -607,12 +607,14 @@ test("it says it's loading, but not at once, and the scales stay where they are 
   await expect(rail(page)).toHaveCount(0);
   await expect(page.locator("[data-side]")).toHaveCount(0);
   const before = await boxOf(stage(page));
+  const wordsAt = await headline(page).evaluate((el) => el.getBoundingClientRect().top);
   release();
   await expect(headline(page)).toHaveText("Antonelli leads Verstappen by 98.");
   await expect(page.getByText("Loading the season…")).toHaveCount(0);
   const after = await boxOf(stage(page));
   expect([after.x, after.y, after.width]).toEqual([before.x, before.y, before.width]);
   expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(4);
+  expect(Math.abs((await headline(page).evaluate((el) => el.getBoundingClientRect().top)) - wordsAt)).toBeLessThanOrEqual(4);
 });
 
 test("a season that doesn't load says so, and loads on another try", async ({ page }) => {

@@ -22,7 +22,7 @@ export function ComparePage() {
 /** The page before the address is read: the scales draw themselves meanwhile. */
 export function CompareWaiting() {
   return (
-    <Frame season={null} pair={null} board={<Board weighing={null} onView={() => {}} />}>
+    <Frame season={null} pair={null} board={<Board weighing={null} waiting onView={() => {}} />}>
       <Verdict headline="">{null}</Verdict>
       <NoWords />
     </Frame>
@@ -90,7 +90,7 @@ function Compare({ year, drivers }: { year: number; drivers: string | null }) {
   }, [title]);
 
   return (
-    <Frame season={year} pair={pair} board={<Board weighing={weighing} onView={onView} />}>
+    <Frame season={year} pair={pair} board={<Board weighing={weighing} waiting={championship.state === "loading"} onView={onView} />}>
       {weighing && verdict ? (
         <Verdict headline={verdict.headline}>
           <p>{verdict.line}</p>

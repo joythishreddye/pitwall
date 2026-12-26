@@ -112,10 +112,10 @@ export const tookPart = (ended: string | null, sprint: boolean) => ended !== nul
 
 export const hasStarted = ({ date, time }: RaceCalendarItem, now: number) => date !== null && raceStart(date, time) <= now;
 
-/** What's still to come after the last standings: a race that's been run waits for its result, then for the points it paid. */
+/** What's still to come after the last standings: a race that's been run waits for its result, then for its points to be counted. */
 export function leftOf(races: Pick<Race, "state">[]): string {
   const [won, waiting, ahead] = (["won", "due", "ahead"] as const).map((state) => races.filter((r) => r.state === state).length);
-  const left = [won && `${won} ${won === 1 ? "race’s" : "races’"} points to come`, waiting && `${count(waiting, "result")} to come`, ahead && `${count(ahead, "race")} to go`];
+  const left = [won && `${count(won, "race")} to count`, waiting && `${count(waiting, "result")} to come`, ahead && `${count(ahead, "race")} to go`];
   return `${left.filter(Boolean).join(", ")}.`;
 }
 

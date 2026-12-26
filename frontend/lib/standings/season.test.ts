@@ -158,8 +158,8 @@ describe("seasonOf", () => {
     const part = calendar.map((r) => (r.round === 23 ? { ...r, winner: null } : r));
     const season = seasonOf(tableOf("2026"), part, Date.parse("2026-11-30T12:00:00Z"));
     expect(season?.races.slice(-3).map((r) => [r.state, r.winner])).toEqual([["in", "Verstappen"], ["won", part[21].winner?.surname], ["ahead", null]]);
-    expect(season?.tables[20].line).toMatch(/ 1 race’s points to come, 1 race to go\.$/);
-    expect(seasonOf(tableOf("2026"), calendar, AFTER)?.tables[20].line).toMatch(/ 2 races’ points to come\.$/);
+    expect(season?.tables[20].line).toMatch(/ 1 race to count, 1 race to go\.$/);
+    expect(seasonOf(tableOf("2026"), calendar, AFTER)?.tables[20].line).toMatch(/ 2 races to count\.$/);
   });
 
   it("leaves a team that came late no part in the weekends before it", () => {
