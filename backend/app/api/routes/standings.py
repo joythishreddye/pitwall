@@ -722,8 +722,8 @@ def get_season_table(year: int, db: DB) -> SeasonTable:
     Points and places are the official standings', sprints included. The table runs
     to the last round where both championships' standings are its results' own, so a
     round stored part-way (a sprint without its Grand Prix, one kind without the
-    other, a new winner without his points) waits for the next refresh. A season with
-    nothing to show has no rounds, and isn't an error.
+    other, a new winner without his points) waits for a refresh that reads every round.
+    A season with nothing to show has no rounds, and isn't an error.
 
     Args:
         year: The F1 season year (e.g. 2024).
@@ -789,10 +789,11 @@ def _settled_rounds(
     results, and a whole sprint's or none. What it added to the teams' is what their
     drivers took, less what the stewards took off one of them (Racing Point's 15 in
     2020). So standings stored before their Grand Prix, a race whose results went
-    missing and a result changed since, whoever it moved, all stop the table until the
-    next refresh. A refresh writes a race's results in one request, and each kind of
-    standings after a round in another (jolpica_ingest.py): one of them can be missing
-    or old here, and never half there.
+    missing and a result changed since, whoever it moved, all stop the table until
+    that round's standings are read again (seed_database.py --standings-every-round;
+    without it, only the latest round's are). A refresh writes a race's results in one
+    request, and each kind of standings after a round in another (jolpica_ingest.py):
+    one of them can be missing or old here, and never half there.
 
     A Grand Prix that was never run has no results. Its round is told only when its
     sprint paid points, and only once a later race adds up on top of it, or the season

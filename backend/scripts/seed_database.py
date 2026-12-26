@@ -76,9 +76,10 @@ def main() -> None:
     parser.add_argument(
         "--standings-every-round",
         action="store_true",
-        help="Also read the standings after every earlier round again, so the"
-        " points charts count sprints (about 2 Jolpica calls per round on every"
-        " run; use with --seasons)",
+        help="Also read the standings after every earlier round again. The"
+        " Standings page needs them all, and a result changed after its race is"
+        " told only once they're read again (about 2 Jolpica calls per round on"
+        " every run; use with --seasons)",
     )
     args = parser.parse_args()
 
