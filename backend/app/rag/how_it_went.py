@@ -13,7 +13,12 @@ import unicodedata
 from dataclasses import dataclass
 
 from app.rag.race_calendar import season_rounds
-from app.replay.digest import RaceLaps, load_race_laps, race_names
+from app.replay.digest import (
+    RaceLaps,
+    load_race_laps,
+    race_names,
+    seasons_with_laps,
+)
 from app.schedule import PAST_SCHEDULES
 
 # How a race went, not only who won it
@@ -25,8 +30,6 @@ _HOW = re.compile(
     r"|pass(?:ed|es)?|safety car|red flag|restart|lost|gained|climb\w*|comeback"
     r"|from (?:last|the back|\d+(?:st|nd|rd|th)|\w+th|pole))\b"
 )
-# The first season with lap facts
-_FIRST_LAPS = 2018
 _A_RACE = re.compile(r"\b(?:grand prix|race)\b")
 # The laps are the Grand Prix's, never a sprint's or qualifying's. A pole is taken in
 # qualifying, but "won from pole" and "won after taking pole" are the race
@@ -94,12 +97,13 @@ def _plain(text: str) -> str:
     return re.sub(r"\bgp\b", "grand prix", text)
 
 
-def _named(question: str, until: int) -> dict[str, dict[int, int]]:
-    """Every race name in the question, with its round in each season to ``until`` that
-    had one. "Bahrain Grand Prix in Malaysia" goes by "Bahrain Grand Prix", and "the
-    Styrian and Austrian Grand Prix" is two names."""
+def _named(question: str) -> dict[str, dict[int, int]]:
+    """Every race name in the question, with its round in each season that had one: the
+    seasons in the data, since the asked one can be any number a model gave. "Bahrain
+    Grand Prix in Malaysia" goes by "Bahrain Grand Prix", and "the Styrian and Austrian
+    Grand Prix" is two names."""
     found: dict[str, dict[int, int]] = {}
-    for season in range(_FIRST_LAPS, until + 1):
+    for season in seasons_with_laps():
         for rnd, name in race_names(season).items():
             title, words, _rest = _plain(name).partition(" grand prix")
             if words and re.search(
@@ -127,7 +131,7 @@ def _which(question: str, race: AskedRace) -> tuple[int, int] | None:
         return None
     if race.latest and not _IT_WAS.search(question):
         return None
-    named = _named(question, race.season + 2)
+    named = _named(question)
     if len(named) > 1:
         return None
     rounds = next(iter(named.values()), {})
@@ -142,9 +146,13 @@ def _which(question: str, race: AskedRace) -> tuple[int, int] | None:
             season = newest
     if season in rounds:
         # Its name stands for one circuit, and it may have been run at another ("the
-        # 2026 Bahrain Grand Prix at Sepang"): a third is another race's
+        # 2026 Bahrain Grand Prix at Sepang"). A circuit with a race of its own that
+        # season is another race's, as Barcelona is beside 2026's Spanish one in Madrid
         ran_at = [_calendar(year).get(rnd) for year, rnd in rounds.items()]
-        own = {_calendar(season).get(rounds[season]), max(ran_at, key=ran_at.count)}
+        usual = max(ran_at, key=ran_at.count)
+        own = {_calendar(season).get(rounds[season])}
+        if usual not in _calendar(season).values():
+            own.add(usual)
         if len(race.circuits) > 1 and not race.circuits <= own:
             return None
         return season, rounds[season]

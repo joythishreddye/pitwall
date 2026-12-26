@@ -235,6 +235,25 @@ def test_a_second_circuit_counts_unless_its_the_races_own(
         assert _told(question, asked_race(linker.link(intent, question))) == told
 
 
+def test_a_circuit_with_a_race_of_its_own_is_another_race() -> None:
+    # In 2026 the Spanish Grand Prix was Madrid's, and Barcelona had one too
+    both = frozenset({"madring", "catalunya"})
+    for circuit in both:
+        race = replace(_asked(2026, circuit), circuits=both)
+        for question in (
+            "How did Antonelli win the 2026 Spanish GP and Hamilton at Barcelona?",
+            "How did the 2026 Spanish GP in Madrid compare with Barcelona?",
+        ):
+            assert _told(question, race) is None
+
+
+def test_a_season_no_one_has_seen_is_no_race_and_costs_nothing() -> None:
+    # The season can be a number the classifier made up
+    asked = _asked(2_000_000_000, "monza")
+    assert _told("How did Verstappen win the 2025 Monza GP?", asked) is None
+    assert _told("How did Verstappen win the 2025 Italian GP?", asked) is None
+
+
 def test_a_question_about_the_track_is_about_no_race() -> None:
     for question in (
         "Why is overtaking so easy at Monza in 2025?",

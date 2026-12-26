@@ -11,7 +11,7 @@ import json
 import logging
 import statistics
 from collections.abc import Callable
-from functools import lru_cache, partial
+from functools import cache, lru_cache, partial
 from itertools import accumulate, pairwise
 from operator import itemgetter
 from pathlib import Path
@@ -538,6 +538,12 @@ def digest(replay: dict[str, Any]) -> RaceLaps:
             for d in sorted(drivers, key=lambda d: d["pos"])
         ],
     )
+
+
+@cache
+def seasons_with_laps(data_dir: Path = DATA_DIR) -> tuple[int, ...]:
+    """Every season with lap facts, oldest first."""
+    return tuple(sorted(int(d.name) for d in data_dir.iterdir() if d.name.isdigit()))
 
 
 @lru_cache(maxsize=16)
