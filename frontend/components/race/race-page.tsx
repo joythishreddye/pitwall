@@ -2,15 +2,16 @@
 
 import { useLayoutEffect, useMemo, useRef } from "react";
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import { ApiError } from "@/lib/api-client";
 import { raceDay } from "@/lib/format";
 import { useCountdown } from "@/lib/hooks/use-countdown";
-import { useRaceDetail } from "@/lib/hooks/use-races";
+import { useRaceDetail, useRaceInBrief } from "@/lib/hooks/use-races";
 import { useReplay } from "@/lib/hooks/use-replay";
 import { isRaceId } from "@/lib/race-id";
 import { clock, formatDay, told } from "@/lib/race/day";
 import { resultOf } from "@/lib/race/result";
-import type { RaceDetail } from "@/lib/schemas/races";
+import type { RaceDetail, RaceInBrief } from "@/lib/schemas/races";
 import { CarSymbols } from "./cars";
 import { Fold, LOWER } from "./fold";
 import { RaceAsk } from "./race-ask";
@@ -39,6 +40,7 @@ export function RacePage({ raceId }: { raceId: number }) {
 
 function Body({ raceId }: { raceId: number }) {
   const { data: race, error, refetch, isFetching } = useRaceDetail(raceId);
+  const brief = useRaceInBrief(raceId);
   const run = race && race.results.length > 0 ? race : undefined;
   const laps = useReplay(run);
   const result = useMemo(
@@ -52,12 +54,12 @@ function Body({ raceId }: { raceId: number }) {
     if (!isRaceId(raceId) || (error instanceof ApiError && error.status === 404)) return <NoSuchRace />;
     if (error) {
       return (
-        <Waiting headline="Couldn't load this race." line="The race data isn't answering right now.">
+        <Waiting race={brief} headline="Couldn't load this race." line="The race data isn't answering right now.">
           <TryAgain busy={isFetching} onClick={() => void refetch()} />
         </Waiting>
       );
     }
-    return <Loading race={null} />;
+    return <Loading race={brief} />;
   }
   if (!run) return <NotRun race={race} />;
   if (!result) return <Loading race={race} />;
@@ -73,13 +75,15 @@ function Body({ raceId }: { raceId: number }) {
 const nothing = () => {};
 
 /** The page with no race to show: bare cloth, and the words that say why. */
-function Waiting({ headline, line, children }: {
+function Waiting({ race = null, headline, line, children }: {
+  /** Which race it would have been, when a list before this page had it */
+  race?: RaceInBrief | null;
   headline: string;
   line: string;
   children?: React.ReactNode;
 }) {
   return (
-    <Fold race={null}>
+    <Fold race={race}>
       <Star drawing={null} onLap={nothing} />
       <div className={LOWER}>
         <Words name={null} headline={headline} line={line} said={null} onHide={nothing}>
@@ -91,8 +95,19 @@ function Waiting({ headline, line, children }: {
   );
 }
 
+/** The page while its own code is on the way: the same bare flag its data loads behind, so one runs into the other. */
+export function RaceLoading() {
+  const { id } = useParams<{ id: string }>();
+  const brief = useRaceInBrief(Number(id));
+  return (
+    <div data-light="" id="top" className="font-body text-map-ink">
+      <Loading race={brief} />
+    </div>
+  );
+}
+
 /** Waits a moment before it says so, so a quick load never flashes it. */
-function Loading({ race }: { race: RaceDetail | null }) {
+function Loading({ race }: { race: RaceInBrief | null }) {
   return (
     <Fold race={race}>
       <Star drawing={null} onLap={nothing} />

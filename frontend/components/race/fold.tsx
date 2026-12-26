@@ -1,14 +1,17 @@
 import { circuitPaths, getCircuitMeta } from "@/lib/constants/circuits";
-import type { RaceDetail } from "@/lib/schemas/races";
+import type { RaceInBrief } from "@/lib/schemas/races";
 import { RaceBar } from "./race-bar";
 
 /** The page's first window: which race, the flag, then the words and the ask box. It fills the screen under the top bar. */
 export function Fold({
   race,
+  label = "The race",
   result = false,
   children,
 }: {
-  race: RaceDetail | null;
+  race: RaceInBrief | null;
+  /** What a screen reader calls this part, on a page with no race */
+  label?: string;
   /** There's a full result under it to go to */
   result?: boolean;
   children: React.ReactNode;
@@ -16,7 +19,7 @@ export function Fold({
   const meta = race ? getCircuitMeta(race.circuit.name) : undefined;
   return (
     <section
-      aria-label="The race"
+      aria-label={label}
       className="grid h-[calc(max(760px,100svh)-70px)] grid-rows-[76px_minmax(0,1fr)_clamp(188px,22svh,236px)] px-[clamp(16px,3vw,44px)] max-[760px]:h-[calc(max(794px,100svh)-58px)] max-[760px]:grid-rows-[58px_minmax(0,1fr)_282px] max-[760px]:px-4"
     >
       {race ? <RaceBar race={race} circuit={meta ? circuitPaths[meta.key] : null} result={result} /> : <div />}

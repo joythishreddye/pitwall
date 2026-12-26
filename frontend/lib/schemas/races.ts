@@ -101,5 +101,7 @@ export const SeasonsResponseSchema = z.array(SeasonSchema);
 // Inferred types
 export type RaceCalendarItem = z.infer<typeof RaceCalendarItemSchema>;
 export type RaceDetail = z.infer<typeof RaceDetailSchema>;
+/** What names a race on its page: a season's list has it before the race itself is in. */
+export type RaceInBrief = Pick<RaceCalendarItem, "id" | "name" | "date" | "local_date" | "circuit">;
 export type RaceResult = z.infer<typeof RaceResultSchema>;
 export type Season = z.infer<typeof SeasonSchema>;

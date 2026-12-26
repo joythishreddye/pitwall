@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Menu, Mic, Radio, X } from "lucide-react";
 import { HomeHeader } from "@/components/home-map/home-header";
 import { SlantFace } from "@/components/ui/slant-face";
+import { isLight } from "@/lib/light";
 import { cn } from "@/lib/utils";
 
 // The top bar: the wordmark, 7 items and the red ASK THE ENGINEER button, which replaces the
@@ -74,9 +75,6 @@ function AskButton({ short }: { short?: boolean }) {
     </Link>
   );
 }
-
-/** The light pages: the homepage, the races and a race's own page (/races/<id>). */
-const isLight = (pathname: string) => pathname === "/" || /^\/races(\/[^/]+)?$/.test(pathname);
 
 export function SiteHeader() {
   const pathname = usePathname();

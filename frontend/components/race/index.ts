@@ -1,1 +1,1 @@
-export { RacePage } from "./race-page";
+export { RaceLoading, RacePage } from "./race-page";

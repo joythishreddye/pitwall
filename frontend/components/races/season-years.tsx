@@ -33,7 +33,7 @@ export function SeasonYears({ years, season }: { years: number[]; season: number
           <span
             className={cn(
               "slant grid h-full place-items-center font-display text-[clamp(18px,1.18vw,23px)] leading-none font-semibold tabular-nums [--slant:7px] max-[450px]:text-[19px]",
-              year === season ? "bg-map-ink text-white" : "text-map-soft group-hover:bg-[#d6d9da] group-hover:text-map-ink",
+              year === season ? "bg-map-ink text-white" : "text-map-soft group-hover:bg-map-line/25 group-hover:text-map-ink",
             )}
           >
             {year}

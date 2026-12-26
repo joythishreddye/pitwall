@@ -3,6 +3,7 @@
 import { memo, useEffect, useRef, type RefObject } from "react";
 import Link from "next/link";
 import { getTeamHexColor } from "@/lib/constants/teams";
+import { takeOff } from "@/lib/race/glide";
 import { SeasonLine, type DrawnRace, type Hand } from "@/lib/races/drawing";
 import type { SeasonRace } from "@/lib/races/season";
 import { Car } from "./car";
@@ -74,6 +75,8 @@ export const Line = memo(function Line({
           prefetch={false}
           draggable={false}
           tabIndex={i ? -1 : 0}
+          // The race under the hand is the one in the words, with its track
+          onClick={(e) => takeOff(it.race.id, document.querySelector<SVGSVGElement>(`[data-opens="${it.race.id}"] [data-track]`), e)}
           aria-label={spoken(it)}
           data-ring-inside=""
           className="group absolute z-4 block min-w-0"
