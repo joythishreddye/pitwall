@@ -15,6 +15,8 @@ export interface Race {
   /** "Monaco", the shortest name that tells it from the season's others */
   label: string;
   circuit: string;
+  /** Whether its weekend had a sprint too */
+  sprint: boolean;
   /** "May 24", its day at the circuit */
   day: string;
   /** Whether the standings have it, it has been run and they don't, or it's still to come */
@@ -101,8 +103,11 @@ function gainOf(after: (number | null)[], k: number): number {
   return now < before ? now : now - before;
 }
 
-/** Whether he raced: a driver who was entered and didn't start had no part in the race. */
-const raced = (ended: string | null) => ended !== null && ended !== "W";
+/**
+ * Whether he had a part in the weekend, by how its Grand Prix ended for him. One who was entered and didn't start had none,
+ * unless it had a sprint: he may have raced that.
+ */
+export const tookPart = (ended: string | null, sprint: boolean) => ended !== null && (ended !== "W" || sprint);
 
 export const hasStarted = ({ date, time }: RaceCalendarItem, now: number) => date !== null && raceStart(date, time) <= now;
 
@@ -132,6 +137,7 @@ export function seasonOf(table: SeasonTable, calendar: RaceCalendarItem[], now: 
       city: race.circuit.location ?? race.circuit.country ?? race.name.replace(/ Grand Prix$/, ""),
       label: labelOf(race, calendar),
       circuit: race.circuit.name,
+      sprint: table.sprints.includes(race.round),
       day: shortDay(raceDay(race)),
       state: k !== undefined ? "in" : hasStarted(race, now) ? "due" : "ahead",
       winner: k === undefined ? null : (winners[k]?.surname ?? null),
@@ -152,7 +158,7 @@ export function seasonOf(table: SeasonTable, calendar: RaceCalendarItem[], now: 
       team: d.teams.at(-1)?.ref ?? "",
       weekends: table.rounds.map((_, k) => {
         const gain = gainOf(d.after, k);
-        return { points: raced(d.results[k]) || gain ? gain : null, won: d.results[k] === "1" };
+        return { points: tookPart(d.results[k], races[k].sprint) || gain ? gain : null, won: d.results[k] === "1" };
       }),
     }),
   );
@@ -248,16 +254,16 @@ export function factOf({ tables, races, over }: Season, ref: string, k: number):
   const rows = tables.map(({ order }) => order.find((s) => s.driver.ref === ref));
   const row = rows[k];
   if (!row) return "";
-  const { city } = races[k];
+  const { city, sprint } = races[k];
   if (!over || k < tables.length - 1) {
     const { ended, gain } = row;
     const took = `Took ${count(gain, "point")} from the weekend`;
-    if (row.place === null && !raced(ended)) {
-      const first = rows.findIndex((s) => s && raced(s.ended));
+    if (row.place === null && !tookPart(ended, sprint)) {
+      const first = rows.findIndex((s, j) => s && tookPart(s.ended, races[j].sprint));
       return first < 0 ? "Not in the table yet." : `First raced in ${races[first].city}.`;
     }
     if (ended === null || ended === "W") {
-      const out = ended ? "Didn’t start" : "Didn’t race";
+      const out = `${ended ? "Didn’t start" : "Didn’t race"}${sprint ? " the Grand Prix" : ""}`;
       return gain ? `${out} in ${city}. ${took}.` : `${out} in ${city}.`;
     }
     if (isClassified(ended)) return `${ordinal(Number(ended))} in ${city}, with ${count(gain, "point")} from the weekend.`;

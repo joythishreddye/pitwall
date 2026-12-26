@@ -69,14 +69,16 @@ export class Rewind {
   }
 
   /**
-   * The season on the scale: its races, how many have been run, and the one it stands on, counted from 0. The same season
-   * read again changes nothing, so a hand on it keeps it.
+   * The season on the scale: its races, how many have been run, and the one it stands on, counted from 0. When the same
+   * season is read again, with a new result or without, a hand on it keeps it.
    */
   show(year: number | null, races: number, run: number, at: number) {
-    if (year === this.year && races === this.races && run === this.run) return;
+    const same = year === this.year;
+    if (same && races === this.races && run === this.run) return;
     this.year = year;
     this.races = races;
     this.run = run;
+    if (same && this.pull && this.at <= run - 1) return this.paint();
     this.drop();
     this.race = this.at = Math.min(Math.max(0, run - 1), at);
     this.paint();
@@ -170,7 +172,8 @@ export class Rewind {
     const { signal } = this.off;
     const { art, scale } = this.parts;
     const down = (on: Pull["on"]) => (e: Event) => {
-      if (!(e instanceof PointerEvent) || e.button || this.pull || this.run < 1) return;
+      // Control and a click is a Mac's right click
+      if (!(e instanceof PointerEvent) || e.button || e.ctrlKey || this.pull || this.run < 1) return;
       const el = on === "car" ? art : scale;
       // A mouse that drags would pick out words
       if (e.pointerType === "mouse") e.preventDefault();
@@ -188,6 +191,8 @@ export class Rewind {
       "pointermove",
       (e) => {
         if (this.pull?.id !== e.pointerId) return;
+        // The button came up where nothing heard it, over a menu or another window
+        if (e.pointerType === "mouse" && !e.buttons) return this.drop();
         this.to = e.clientX;
         this.wake();
       },

@@ -61,6 +61,15 @@ describe("seasonOf", () => {
     expect(weekends("Camara").slice(0, 19).every((p) => p === null)).toBe(true);
   });
 
+  it("tells a weekend he raced only the sprint of from one he missed", () => {
+    // Both raced São Paulo's sprint for nothing and didn't start its Grand Prix; Gasly didn't start at Silverstone, which had none
+    const season = whole(2024);
+    const [brazil, britain] = [at(season, "São Paulo"), at(season, "Silverstone")];
+    const weekend = (last: string, k: number) => season.drivers.find((d) => d.last === last)?.weekends[k].points;
+    expect([weekend("Stroll", brazil), weekend("Albon", brazil), weekend("Gasly", britain)]).toEqual([0, 0, null]);
+    expect([season.races[brazil].sprint, season.races[britain].sprint]).toEqual([true, false]);
+  });
+
   it("gives a driver the team he had then", () => {
     const season = whole(2019);
     const team = (k: number) => season.tables[k].order.find((s) => s.driver.last === "Gasly")?.team;
@@ -78,7 +87,7 @@ describe("seasonOf", () => {
   });
 
   it("is nothing without standings", () => {
-    const empty: SeasonTable = { season: 2027, rounds: [], drivers: [], teams: [] };
+    const empty: SeasonTable = { season: 2027, rounds: [], sprints: [], drivers: [], teams: [] };
     expect(seasonOf(empty, calendarOf("2026"), AFTER)).toBeNull();
   });
 
@@ -161,6 +170,8 @@ describe("factOf", () => {
     expect(fact(2026, "Piastri", "Melbourne")).toBe("Didn’t start in Melbourne.");
     expect(fact(2026, "Piastri", "Monte Carlo")).toBe("4th in Monte Carlo, with 12 points from the weekend.");
     expect(fact(2026, "Camara", "Melbourne")).toMatch(/^First raced in /);
+    expect(fact(2024, "Stroll", "São Paulo")).toBe("Didn’t start the Grand Prix in São Paulo.");
+    expect(fact(2023, "Sainz", "Lusail")).toBe("Didn’t start the Grand Prix in Lusail. Took 3 points from the weekend.");
     // Mexico 2019: called in on lap 48, so he retired
     expect(fact(2019, "Norris", "Mexico City")).toBe("Retired in Mexico City.");
     // Spa 2024: first across the line, then out of the result

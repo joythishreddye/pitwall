@@ -275,6 +275,19 @@ test("the arrow keys go from race to race and driver to driver, and Enter keeps 
 test.describe("with a finger", () => {
   test.use({ hasTouch: true });
 
+  test("next season's year has room of its own once its races are listed", async ({ page }) => {
+    await page.route("**/api/v1/seasons", (route) => route.fulfill({ json: [{ year: 2027, race_count: 24 }, { year: 2026, race_count: 23 }] }));
+    await page.route("**/api/v1/standings/2027/table", (route) => route.fulfill({ json: { season: 2027, rounds: [], drivers: [], teams: [] } }));
+    await page.route("**/api/v1/seasons/2027/races", (route) => route.fulfill({ json: [] }));
+    await whole(page);
+    const next = page.getByRole("link", { name: "2027", exact: true });
+    const [years, story] = [await boxOf(next), await boxOf(headline(page))];
+    if (width(page) < 760) expect(years.y + years.height).toBeLessThanOrEqual(story.y);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await next.tap();
+    await expect(headline(page)).toHaveText("No standings for 2027.");
+  });
+
   test("a tap keeps a driver, and a tap on the scale goes to that race", async ({ page }) => {
     await whole(page);
     await name(page, "leclerc").tap();
@@ -327,7 +340,7 @@ test("part-way through a season: who leads, the races to go, and none of them re
   await told(22, "Still to come.");
 });
 
-test("a hand on the car keeps it when the season is read again", async ({ page }) => {
+test("a hand on the car keeps it when new results come in", async ({ page }) => {
   await page.clock.install({ time: PART_WAY });
   await page.goto("/standings");
   await expect(headline(page)).toHaveText("Antonelli leads by 98 points.");
@@ -337,10 +350,12 @@ test("a hand on the car keeps it when the season is read again", async ({ page }
   await page.clock.fastForward("02:00");
   let answer = () => {};
   const held = new Promise<void>((resolve) => (answer = resolve));
-  await page.route("**/api/v1/seasons/2026/races", async (route) => {
-    await held;
-    await route.continue();
-  });
+  for (const [asked, file] of [["seasons/2026/races", "seasons-2026-races-final.json"], ["standings/2026/table", "standings-2026-table-final.json"]]) {
+    await page.route(`**/api/v1/${asked}`, async (route) => {
+      await held;
+      await route.fulfill({ path: api(file) });
+    });
+  }
   await page.goBack();
   await expect(headline(page)).toHaveText("Antonelli leads by 98 points.");
   const { x, y, width: wide, height } = await boxOf(car(page));
@@ -349,10 +364,10 @@ test("a hand on the car keeps it when the season is read again", async ({ page }
   await page.mouse.down();
   await page.mouse.move(from - wide * 0.1, down, { steps: 5 });
   await expect(scale(page)).not.toHaveAttribute("aria-valuenow", "21");
-  const came = page.waitForResponse("**/api/v1/seasons/2026/races");
+  const race = await scale(page).getAttribute("aria-valuenow");
   answer();
-  await came;
-  await page.waitForTimeout(200);
+  await expect(scale(page)).toHaveAttribute("aria-valuemax", "23");
+  await expect(scale(page)).toHaveAttribute("aria-valuenow", String(race));
   await page.mouse.move(from - wide * 0.6, down, { steps: 10 });
   await expect(scale(page)).toHaveAttribute("aria-valuenow", "1");
   await page.mouse.up();
@@ -372,8 +387,15 @@ test("standings that don't load say so, and load on another try", async ({ page 
   await expect(headline(page)).toHaveText("Verstappen won by 8 points.");
   await page.goBack();
   await expect(headline(page)).toHaveText("Couldn’t load the standings.");
+  // It fails again, and the keyboard is where it was
+  const again = page.getByRole("button", { name: "Try again" });
+  await again.focus();
+  const failed = page.waitForResponse("**/api/v1/standings/2026/table");
+  await page.keyboard.press("Enter");
+  await failed;
+  await expect(again).toBeFocused();
   down = false;
-  await page.getByRole("button", { name: "Try again" }).click();
+  await page.keyboard.press("Enter");
   await expect(headline(page)).toHaveText("Antonelli leads by 98 points.");
 });
 

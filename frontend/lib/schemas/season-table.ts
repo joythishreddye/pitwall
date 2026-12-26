@@ -7,6 +7,8 @@ import { z } from "zod/v4";
 export const SeasonTableSchema = z.object({
   season: z.number(),
   rounds: z.array(z.number()),
+  // The rounds with a sprint too. Optional: an answer kept from before the field still parses
+  sprints: z.array(z.number()).default([]),
   drivers: z.array(
     z.object({
       ref: z.string(),
