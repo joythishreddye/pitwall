@@ -59,7 +59,7 @@ export function DriverCorner({ hand }: { hand: Hand }) {
   return (
     <section
       aria-label="The driver shown"
-      className="col-start-2 row-start-3 flex min-w-0 items-center gap-[clamp(10px,1vw,20px)] self-stretch pb-1.5 max-[1351px]:gap-2 max-[1001px]:order-5 max-[1001px]:col-start-1 max-[1001px]:row-start-auto max-[1001px]:min-h-[98px] max-[1001px]:justify-center max-[1001px]:gap-4 max-[1001px]:pt-1 max-[1001px]:pb-[18px] max-[760px]:min-h-[86px] max-[760px]:justify-start max-[760px]:gap-3"
+      className="col-start-2 row-start-3 flex min-w-0 items-center gap-[clamp(10px,1vw,20px)] self-stretch pb-1.5 max-[1351px]:gap-2 max-[1001px]:order-5 max-[1001px]:col-start-1 max-[1001px]:row-start-auto max-[1001px]:min-h-[98px] max-[1001px]:justify-center max-[1001px]:gap-4 max-[1001px]:pt-1 max-[1001px]:pb-[18px] max-[760px]:min-h-[86px] max-[760px]:pt-[22px] max-[760px]:justify-start max-[760px]:gap-3"
     >
       <Helmet className="h-auto w-[clamp(65px,5.1vw,99px)] flex-none overflow-visible max-[1351px]:w-[60px] max-[1001px]:w-20 max-[760px]:w-[65px] max-[360px]:w-[50px]" />
       <div className="min-w-0 flex-1 max-[1001px]:min-w-[270px] max-[1001px]:flex-initial max-[760px]:min-w-0 max-[760px]:flex-1">

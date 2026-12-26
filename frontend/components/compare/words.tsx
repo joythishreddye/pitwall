@@ -26,7 +26,7 @@ export function Verdict({ headline, children }: { headline: string; children: Re
     <div ref={box} className="min-w-0 flex-auto">
       <h1
         style={size ? { fontSize: size } : undefined}
-        className="min-h-[.95em] font-display text-[min(6.15vw,118px)] leading-[.95] font-extrabold tracking-[-.018em] whitespace-nowrap max-[1301px]:text-[min(5.4vw,118px)] max-[1181px]:text-[min(12vw,84px)] max-[1181px]:whitespace-normal max-[761px]:text-[44px] max-[761px]:text-balance"
+        className="min-h-[.95em] font-display text-[min(6.15vw,118px)] leading-[.95] font-extrabold tracking-[-.018em] whitespace-nowrap max-[1301px]:text-[min(5.4vw,118px)] max-[1181px]:text-[min(12vw,84px)] max-[1181px]:text-balance max-[1181px]:whitespace-normal max-[761px]:text-[44px]"
       >
         {headline}
       </h1>
