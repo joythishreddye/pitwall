@@ -187,12 +187,20 @@ test("a season left on an earlier race comes back on it, marker and words alike"
   expect(await marked(page)).toBe(MONACO + 1);
 });
 
-test("a season pressed twice is one step for the browser's back", async ({ page }) => {
+test("a season pressed twice is one step for the browser's back, and keeps the race it was left on", async ({ page }) => {
   await whole(page);
+  await scale(page).focus();
+  await page.keyboard.press("Home");
   await page.getByRole("link", { name: "2021", exact: true }).dblclick();
   await expect(headline(page)).toHaveText("Verstappen won by 8 points.");
   await page.goBack();
-  await expect(headline(page)).toHaveText("Antonelli won by 101 points.");
+  await expect(scale(page)).toHaveAttribute("aria-valuetext", /^Race 1 of 23, Australian Grand Prix/);
+  await page.goForward();
+  await expect(headline(page)).toHaveText("Verstappen won by 8 points.");
+  // By the second press the season is there already
+  await page.getByRole("link", { name: "2026", exact: true }).dblclick({ delay: 60 });
+  await expect(scale(page)).toHaveAttribute("aria-valuetext", /^Race 1 of 23, Australian Grand Prix/);
+  await expect(scale(page)).toHaveAttribute("aria-valuenow", "1");
 });
 
 test("the open season pressed again begins afresh: nobody picked, and back at its end", async ({ page }) => {
@@ -210,6 +218,8 @@ test("the open season pressed again begins afresh: nobody picked, and back at it
   await expect(corner(page)).toContainText("Andrea Kimi Antonelli");
   await expect(names(page).locator("[aria-current]")).toHaveCount(0);
   expect(await page.evaluate(() => history.length)).toBe(steps);
+  // The focus and the link stay as they were, so it says where it went
+  await expect(page.getByRole("status").filter({ hasText: "Abu Dhabi Grand Prix. Antonelli won by 101 points." })).toHaveCount(1);
 });
 
 test("a season is one click away, and the browser's back brings the last one", async ({ page }) => {
@@ -320,6 +330,10 @@ test("a mouse going by doesn't put another driver's page behind the name the key
   await scale(page).focus();
   while (!(await his.evaluate((el) => el === document.activeElement))) await page.keyboard.press("Tab");
   await over(page, "russell");
+  await expect(his).toBeFocused();
+  // One that rests on a name and then moves to the next is still going by
+  await page.waitForTimeout(700);
+  await over(page, "piastri");
   await expect(his).toBeFocused();
   await page.mouse.move(2, 2);
   await expect(his).toBeFocused();

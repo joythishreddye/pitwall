@@ -65,9 +65,14 @@ export function Star({ hand, afresh = 0 }: { hand: Hand | null; afresh?: number 
   const layout = room ? layoutOf(room.window) : "wide";
   // The lines draw in once a season, until they're done or a hand comes
   const [drawn, setDrawn] = useState<number | null>(null);
-  // What the last move left unsaid to a reader: the race a button beside the scale went to, or how he stood once the keys on
+  // What the last move left unsaid to a reader: the race a button beside the scale or the open season went to, or how he stood once the keys on
   // his name moved the season. The scale and a name each say their own.
   const [told, setTold] = useState<{ year: number; by: "button" | "name" } | null>(null);
+  const [begun, setBegun] = useState(afresh);
+  if (begun !== afresh) {
+    setBegun(afresh);
+    if (season) setTold({ year: season.year, by: "button" });
+  }
 
   const onRace = useEffectEvent((race: number) => hand?.toRace(race));
   const onTap = useEffectEvent((slot: number) => {

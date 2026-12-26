@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { compareAddress } from "@/lib/compare/address";
 import { NARROW } from "@/lib/compare/room";
@@ -54,6 +54,8 @@ export const WayOut = ({ children }: { children: React.ReactNode }) => (
 /** What the hand is on: a driver, a race on the dial, or two more pairs worth a look. */
 export function HandWords({ weighing }: { weighing: Weighing }) {
   const { season, racers, view } = weighing;
+  // The offered pair the keys are on. A mouse that goes on moving takes the words from under them, and they get it back
+  const [keysOn, setKeysOn] = useState<Offer | null>(null);
   if (view.who !== null) {
     const racer = racers[view.who];
     return (
@@ -70,7 +72,7 @@ export function HandWords({ weighing }: { weighing: Weighing }) {
     );
   }
   if (view.race !== null) return <Lines words={pairWords(season, racers[view.on[0]], racers[view.on[1]], view.race)} running />;
-  return <Offers weighing={weighing} />;
+  return <Offers weighing={weighing} keysOn={keysOn} setKeysOn={setKeysOn} />;
 }
 
 function Lines({ words, colour, running = false, children }: { words: Words; colour?: string; running?: boolean; children?: (big: string) => React.ReactNode }) {
@@ -88,20 +90,28 @@ function Lines({ words, colour, running = false, children }: { words: Words; col
   );
 }
 
+type Offer = "close" | "mates";
+
 /** Two more pairs: a close one, and team-mates. */
-function Offers({ weighing }: { weighing: Weighing }) {
+function Offers({ weighing, keysOn, setKeysOn }: { weighing: Weighing; keysOn: Offer | null; setKeysOn: (offer: Offer | null) => void }) {
   const { season, racers, view, pairOf } = weighing;
   const { close, mates } = offersOf(racers, view.on);
   const gap = close ? racers[close[0]].driver.points - racers[close[1]].driver.points : 0;
   const races = `after ${count(season.tables.length, "race")}.`;
-  const link = (two: Two, className: string) => {
+  const link = (offer: Offer, two: Two, className: string) => {
     const address = compareAddress(season.year, pairOf(two));
     return (
       <Link
+        ref={(el) => {
+          // Taken off the page it lost the focus without a blur, so it's still the keys' unless they've gone elsewhere since
+          if (keysOn === offer && document.activeElement === document.body) el?.focus({ preventScroll: true });
+        }}
         href={address}
         prefetch={false}
         scroll={false}
         data-offer=""
+        onFocus={(e) => e.currentTarget.matches(":focus-visible") && setKeysOn(offer)}
+        onBlur={() => setKeysOn(null)}
         // By the second press of a double one it's another pair's
         onClick={(e) => e.detail > 1 && e.preventDefault()}
         onNavigate={(e) => {
@@ -119,14 +129,14 @@ function Offers({ weighing }: { weighing: Weighing }) {
       {close ? (
         <>
           <p className={OVER}>A close one</p>
-          <p className={BIG}>{link(close, `${ROOM} hover:underline hover:decoration-[3px] hover:underline-offset-[5px]`)}</p>
+          <p className={BIG}>{link("close", close, `${ROOM} hover:underline hover:decoration-[3px] hover:underline-offset-[5px]`)}</p>
           <p className={LINE}>{gap ? `${count(gap, "point")} apart ${races}` : `Level ${races}`}</p>
         </>
       ) : null}
       {mates ? (
         <p className={`${LINE} text-map-soft`}>
           {close ? "Or team-mates: " : "Team-mates: "}
-          {link(mates, "-my-[13px] inline-block py-[13px] font-semibold text-map-ink underline decoration-[1.5px] underline-offset-4")}.
+          {link("mates", mates, "-my-[13px] inline-block py-[13px] font-semibold text-map-ink underline decoration-[1.5px] underline-offset-4")}.
         </p>
       ) : null}
     </div>

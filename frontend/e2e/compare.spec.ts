@@ -60,6 +60,8 @@ async function whole(page: Page, address = "/compare") {
   await page.route("**/api/v1/standings/2026/table", (route) => route.fulfill({ path: api("standings-2026-table-final.json") }));
   await page.goto(address);
   await expect(dial(page)).toBeVisible();
+  // The rail's names are set by how wide they are, which a font still on its way can change
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
 async function boxOf(it: Locator) {
@@ -588,7 +590,9 @@ test("a pair that's offered stays under the keys as a mouse goes by, and a doubl
     await page.waitForTimeout(55);
   }
   await expect(words(page)).toContainText("Charles Leclerc");
+  // Off the drivers again, the pair is back and the keys are on it
   await page.mouse.move(2, 2);
+  await expect(offer).toBeFocused();
   await offer.dblclick();
   await expect(headline(page)).toHaveText(/^(Norris beat Hamilton|Hamilton beat Norris) by /);
   await expect(page).toHaveURL(/drivers=norris,hamilton$/);
@@ -936,11 +940,13 @@ test("the names, the dial, the rail, the steps and the words keep clear of each 
     // The page is laid out again a moment after its window changes
     await expect.poll(over, { message: `${wide}x${tall}` }).toEqual([]);
     // Nor do two neighbours' names on the rail
-    const touching = await rail(page).locator("a span").evaluateAll((all) => {
-      const boxes = all.map((el) => ({ name: el.textContent, ...el.getBoundingClientRect().toJSON() }));
-      return boxes.slice(1).flatMap((b, i) => (Math.abs(b.top - boxes[i].top) < 2 && b.left < boxes[i].right ? [`${boxes[i].name} and ${b.name}`] : []));
-    });
-    expect(touching, `${wide}x${tall}`).toEqual([]);
+    const touching = () =>
+      rail(page).locator("a span").evaluateAll((all) => {
+        const boxes = all.map((el) => ({ name: el.textContent, ...el.getBoundingClientRect().toJSON() }));
+        return boxes.slice(1).flatMap((b, i) => (Math.abs(b.top - boxes[i].top) < 2 && b.left < boxes[i].right ? [`${boxes[i].name} and ${b.name}`] : []));
+      });
+    // With reduced motion a name has its new letters a frame before its new place
+    await expect.poll(touching, { message: `${wide}x${tall}` }).toEqual([]);
   }
 });
 
