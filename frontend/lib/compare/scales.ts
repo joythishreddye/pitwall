@@ -82,6 +82,8 @@ interface Press extends Place {
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const other = (side: 0 | 1): 0 | 1 => (side ? 0 : 1);
+/** A mouse that has moved this long over the scales isn't only going by */
+const PASSES_MS = 600;
 /** Whether it's the link on a driver's name in the words (components/compare/words.tsx) */
 export const onHisName = (it: EventTarget | null) => it instanceof Element && it.closest("[data-his-name]") !== null;
 
@@ -128,6 +130,8 @@ export class Scales {
   private flung: Place = { x: 0, y: 0 };
   private brushedAt: number | null = null;
   private movedAt = 0;
+  /** How long a mouse has moved over the scales while the keys were on a link in the words, in ms */
+  private passing = 0;
   private spinWay = 1;
 
   /** The scales draw themselves, then the weights are built */
@@ -267,9 +271,7 @@ export class Scales {
   /** A tap, a click or Enter on a driver: he takes the next side unless he's up already, and the words are about him. */
   weigh(i: number) {
     if (!this.season) return;
-    // A pick cuts the opening short, as any hand does
-    this.opening = null;
-    this.leaveTime();
+    if (!this.opening) this.leaveTime();
     this.chosen = i;
     const up = this.on.indexOf(i);
     const side = up < 0 ? this.next : up ? 1 : 0;
@@ -828,6 +830,7 @@ export class Scales {
     on("pointerleave", (e) => {
       if (e.pointerType === "touch" || this.held || this.pulled) return;
       this.touched = this.brushedAt = this.press = null;
+      this.passing = 0;
       if (this.running && this.byKeys === null) this.leaveTime();
       this.wake();
     });
@@ -907,8 +910,11 @@ export class Scales {
       return this.wake();
     }
     if (this.press) return;
-    // A mouse going by doesn't take his name from under the keys
-    if (this.keyed !== null && onHisName(document.activeElement)) return;
+    // A mouse going by takes nothing from under the keys, his name or a pair that's offered; one that goes on moving is a hand
+    const on = document.activeElement;
+    const keys = (this.keyed !== null && onHisName(on)) || on?.matches("[data-offer]:focus-visible");
+    this.passing = keys ? this.passing + Math.min(ms, 50) : 0;
+    if (keys && this.passing < PASSES_MS) return;
     const spot = this.spot(at);
     if (spot.on === "rail") this.brush(at, ms);
     else this.brushedAt = null;

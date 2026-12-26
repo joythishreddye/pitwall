@@ -567,6 +567,35 @@ test("a mouse left on one driver doesn't come before the keys on another", async
   await expect(words(page).getByRole("link", { name: "Norris and Hamilton" })).toBeFocused();
 });
 
+test("a pair that's offered stays under the keys as a mouse goes by, and a double press is one", async ({ page }) => {
+  await whole(page);
+  const offer = words(page).getByRole("link", { name: "Norris and Hamilton" });
+  // A key first, so the focus shows as the keys' own
+  await dial(page).focus();
+  await page.keyboard.press("Tab");
+  await offer.focus();
+  const { x, y } = await middleOf(driver(page, LECLERC));
+  await page.mouse.move(x, y);
+  await twoFrames(page);
+  await expect(offer).toBeFocused();
+  const britain = await arc(page, 9);
+  await page.mouse.move(britain.x, britain.y);
+  await twoFrames(page);
+  await expect(offer).toBeFocused();
+  // One that goes on moving is a hand, and has its say while it's there
+  for (let k = 0; k < 14; k++) {
+    await page.mouse.move(x + (k % 2), y);
+    await page.waitForTimeout(55);
+  }
+  await expect(words(page)).toContainText("Charles Leclerc");
+  await page.mouse.move(2, 2);
+  await offer.dblclick();
+  await expect(headline(page)).toHaveText(/^(Norris beat Hamilton|Hamilton beat Norris) by /);
+  await expect(page).toHaveURL(/drivers=norris,hamilton$/);
+  await page.goBack();
+  await expect(headline(page)).toHaveText("Antonelli beat Verstappen by 101.");
+});
+
 test("two more pairs are offered, and the browser's back undoes each", async ({ page }) => {
   await whole(page);
   await expect(words(page)).toContainText("A close one");
@@ -939,14 +968,6 @@ test.describe("with motion", () => {
     });
     expect(least).toBeGreaterThanOrEqual(then);
     await expect(points(page, 0)).toHaveText("442");
-  });
-
-  test("a pick cuts the building short too: both totals are the season's", async ({ page }) => {
-    await whole(page);
-    await expect(stage(page)).toHaveAttribute("data-moving");
-    await driver(page, HAMILTON).click();
-    await expect(points(page, 0)).toHaveText("283", { timeout: 2_000 });
-    await expect(points(page, 1)).toHaveText("341", { timeout: 500 });
   });
 
   test("the weights are built once a season, race by race, and come to rest", async ({ page }) => {

@@ -101,6 +101,9 @@ function Offers({ weighing }: { weighing: Weighing }) {
         href={address}
         prefetch={false}
         scroll={false}
+        data-offer=""
+        // By the second press of a double one it's another pair's
+        onClick={(e) => e.detail > 1 && e.preventDefault()}
         onNavigate={(e) => {
           e.preventDefault();
           window.history.pushState(null, "", address);

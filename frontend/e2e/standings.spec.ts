@@ -195,6 +195,23 @@ test("a season pressed twice is one step for the browser's back", async ({ page 
   await expect(headline(page)).toHaveText("Antonelli won by 101 points.");
 });
 
+test("the open season pressed again begins afresh: nobody picked, and back at its end", async ({ page }) => {
+  await whole(page, "/standings?season=2026&driver=piastri");
+  await expect(corner(page)).toContainText("Oscar Piastri");
+  await scale(page).focus();
+  await page.keyboard.press("Home");
+  await expect(scale(page)).toHaveAttribute("aria-valuenow", "1");
+  const steps = await page.evaluate(() => history.length);
+  await page.getByRole("link", { name: "2026", exact: true }).click();
+  await expect(page).toHaveURL(/\/standings\?season=2026$/);
+  await expect(scale(page)).toHaveAttribute("aria-valuenow", "23");
+  await expect.poll(() => marked(page)).toBe(23);
+  await expect(headline(page)).toHaveText("Antonelli won by 101 points.");
+  await expect(corner(page)).toContainText("Andrea Kimi Antonelli");
+  await expect(names(page).locator("[aria-current]")).toHaveCount(0);
+  expect(await page.evaluate(() => history.length)).toBe(steps);
+});
+
 test("a season is one click away, and the browser's back brings the last one", async ({ page }) => {
   await whole(page);
   const years = page.getByRole("navigation", { name: "Seasons" });
@@ -304,6 +321,14 @@ test("a mouse going by doesn't put another driver's page behind the name the key
   while (!(await his.evaluate((el) => el === document.activeElement))) await page.keyboard.press("Tab");
   await over(page, "russell");
   await expect(his).toBeFocused();
+  await page.mouse.move(2, 2);
+  await expect(his).toBeFocused();
+  // One that goes on from driver to driver is a hand, and has its say while it's there
+  for (let k = 0; k < 9; k++) {
+    await over(page, k % 2 ? "russell" : "piastri");
+    await page.waitForTimeout(100);
+  }
+  await expect(corner(page)).toContainText("Oscar Piastri");
   await page.mouse.move(2, 2);
   await expect(his).toBeFocused();
   // Once the focus has left it, he's gone too, and the mouse has its say again
@@ -751,6 +776,19 @@ test("the way into Compare names the driver shown and who he's up against, and o
   await name(page, "piastri").click();
   await expect(way).toHaveAccessibleName("Compare Piastri with Antonelli");
   if (width(page) < 1280) await expect(corner(page)).toContainText("Compare Piastri with Antonelli");
+  // Under the keys it goes to the pair it said, whoever a mouse goes over
+  await over(page, "hamilton");
+  await expect(way).toHaveAccessibleName("Compare Hamilton with Antonelli");
+  await scale(page).focus();
+  while (!(await way.evaluate((el) => el === document.activeElement))) await page.keyboard.press(width(page) < 1280 ? "Tab" : "Shift+Tab");
+  const said = width(page) < 1280 ? "Compare Hamilton with Antonelli" : "Compare Piastri with Antonelli";
+  await expect(way).toHaveAccessibleName(said);
+  await over(page, "russell");
+  await expect(way).toHaveAccessibleName(said);
+  await page.mouse.move(2, 2);
+  await expect(way).toHaveAccessibleName(said);
+  await scale(page).focus();
+  await expect(way).toHaveAccessibleName("Compare Piastri with Antonelli");
   await way.click();
   await expect(page).toHaveURL(/\/compare\?season=2026&drivers=antonelli,piastri$/);
   await expect(headline(page)).toHaveText(/^Antonelli beat Piastri by \d+\.$/);

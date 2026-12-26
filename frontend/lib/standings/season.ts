@@ -100,11 +100,8 @@ export const fullName = ({ first, last }: Driver) => `${first} ${last}`.trim();
 export const teamName = ({ teams }: Season, ref: string) =>
   teams.find((t) => t.ref === ref)?.name ?? ref.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
-/** What a weekend gave, from the points before and after it. A team that was sold starts again from none (Force India, 2018). */
-function gainOf(after: (number | null)[], k: number): number {
-  const [before, now] = [k ? (after[k - 1] ?? 0) : 0, after[k] ?? 0];
-  return now < before ? now : now - before;
-}
+/** What a weekend gave, from the points before and after it. */
+const gainOf = (after: (number | null)[], k: number) => (after[k] ?? 0) - (k ? (after[k - 1] ?? 0) : 0);
 
 /**
  * Whether he had a part in the weekend, by how its Grand Prix ended for him. One who was entered and didn't start had none,
@@ -182,7 +179,11 @@ export function seasonOf(table: SeasonTable, calendar: RaceCalendarItem[], now: 
       wins: t.wins,
       weekends: table.rounds.map((_, k) => {
         const winner = winners[k];
-        return { points: t.after[k] === null ? null : gainOf(t.after, k), won: winner !== null && teamAt(winner, k) === t.ref };
+        const gain = gainOf(t.after, k);
+        // One with fewer points than before was sold and starts from none (Force India, 2018), or lost some to the stewards:
+        // the weekend gave it what its drivers took
+        const took = gain < 0 ? table.drivers.reduce((sum, d) => sum + (teamAt(d, k) === t.ref ? gainOf(d.after, k) : 0), 0) : gain;
+        return { points: t.after[k] === null ? null : took, won: winner !== null && teamAt(winner, k) === t.ref };
       }),
     }),
   );

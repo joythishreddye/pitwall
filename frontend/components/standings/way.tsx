@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { compareAddress } from "@/lib/compare/address";
 import { cn } from "@/lib/utils";
-import type { Hand } from "./star";
+import { staysHis, type Hand } from "./star";
 
 /**
  * The way to the Compare page, naming the two it opens on: the driver shown and the season's first, or its second for the
@@ -23,7 +23,7 @@ const Arrow = ({ strokeWidth, className }: { strokeWidth: number; className: str
 export function WayToCompare({ hand, className }: { hand: Hand; className: string }) {
   const way = wayOf(hand);
   return way ? (
-    <Link href={way.address} prefetch={false} className={cn("group", className, "max-[1280px]:hidden")}>
+    <Link href={way.address} prefetch={false} {...staysHis(hand)} className={cn("group", className, "max-[1280px]:hidden")}>
       <span className="group-hover:underline group-hover:underline-offset-4">{way.words}</span>
       <Arrow strokeWidth={1.9} className="size-[18px]" />
     </Link>
@@ -37,6 +37,7 @@ export function WayUnderDriver({ hand }: { hand: Hand }) {
     <Link
       href={way.address}
       prefetch={false}
+      {...staysHis(hand)}
       className="group mt-[5px] inline-flex min-h-11 items-center gap-2.5 font-display text-[18px] leading-none font-semibold tracking-[.004em] whitespace-nowrap hover:text-pw-red-text min-[1001px]:-mt-2 min-[1001px]:-mb-[13px] min-[1001px]:gap-2 min-[1001px]:text-[15px] min-[1280px]:hidden max-[760px]:text-[17px]"
     >
       <span className="underline decoration-[1.5px] underline-offset-[5px]">{way.words}</span>

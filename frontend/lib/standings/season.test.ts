@@ -178,6 +178,15 @@ describe("seasonOf", () => {
     expect(weekends.slice(0, 12).reduce((sum, w) => sum + (w.points ?? 0), 0)).toBe(59);
     expect(weekends[12].points).toBe(18);
   });
+
+  it("gives a team that lost points to the stewards what its drivers took that weekend", () => {
+    const table = tableOf("2025");
+    const before = whole(2025).teams[0].weekends[5].points;
+    const teams = table.teams.map((t, i) => (i ? t : { ...t, after: t.after.map((p, k) => (k < 5 || p === null ? p : p - 60)) }));
+    const fined = seasonOf({ ...table, teams }, calendarOf("2025"), AFTER)?.teams[0];
+    expect(before).toBeGreaterThan(0);
+    expect(fined?.weekends[5].points).toBe(before);
+  });
 });
 
 describe("the words", () => {
