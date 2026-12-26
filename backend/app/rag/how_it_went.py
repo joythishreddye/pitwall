@@ -68,8 +68,10 @@ class AskedRace:
     latest: bool
     # The question names a driver
     driver: bool
-    # Every circuit it names, or its race's name stands for
+    # Every circuit linked to it, and those its own words name: the classifier files
+    # "the Spanish Grand Prix" under Barcelona, which the question never says
     circuits: frozenset[str] = frozenset()
+    said: frozenset[str] = frozenset()
 
 
 def asked_race(linked: dict) -> AskedRace | None:
@@ -87,6 +89,7 @@ def asked_race(linked: dict) -> AskedRace | None:
         latest=latest,
         driver=bool(linked["entities"]["drivers"]),
         circuits=frozenset(linked["entities"]["circuits"]),
+        said=frozenset(linked["circuits_said"]),
     )
 
 
@@ -97,6 +100,12 @@ def _plain(text: str) -> str:
     return re.sub(r"\bgp\b", "grand prix", text)
 
 
+def _title(name: str) -> str:
+    """A race's name without its "Grand Prix" and what follows; "" for any other."""
+    title, words, _rest = _plain(name).partition(" grand prix")
+    return title if words else ""
+
+
 def _named(question: str) -> dict[str, dict[int, int]]:
     """Every race name in the question, with its round in each season that had one: the
     seasons in the data, since the asked one can be any number a model gave. "Bahrain
@@ -105,8 +114,8 @@ def _named(question: str) -> dict[str, dict[int, int]]:
     found: dict[str, dict[int, int]] = {}
     for season in seasons_with_laps():
         for rnd, name in race_names(season).items():
-            title, words, _rest = _plain(name).partition(" grand prix")
-            if words and re.search(
+            title = _title(name)
+            if title and re.search(
                 rf"\b{re.escape(title)} (?:(?:and|or) (?:\w+ ){{1,4}})?grand prix\b",
                 question,
             ):
@@ -146,14 +155,25 @@ def _which(question: str, race: AskedRace) -> tuple[int, int] | None:
             season = newest
     if season in rounds:
         # Its name stands for one circuit, and it may have been run at another ("the
-        # 2026 Bahrain Grand Prix at Sepang"). A circuit with a race of its own that
-        # season is another race's, as Barcelona is beside 2026's Spanish one in Madrid
+        # 2026 Bahrain Grand Prix at Sepang"). The first is another race's only when the
+        # question says it and it had a race that season, as "the 2026 Spanish Grand
+        # Prix in Madrid, and Barcelona's" does
+        calendar = _calendar(season)
         ran_at = [_calendar(year).get(rnd) for year, rnd in rounds.items()]
         usual = max(ran_at, key=ran_at.count)
-        own = {_calendar(season).get(rounds[season])}
-        if usual not in _calendar(season).values():
+        own = {calendar.get(rounds[season])}
+        others = [
+            _title(race_names(season).get(r, ""))
+            for r in calendar
+            if calendar[r] == usual
+        ]
+        if not others or not (
+            usual in race.said or any(f" {o} " in f" {question} " for o in others)
+        ):
             own.add(usual)
-        if len(race.circuits) > 1 and not race.circuits <= own:
+        if not race.said <= own or (
+            len(race.circuits) > 1 and not race.circuits <= own
+        ):
             return None
         return season, rounds[season]
     here = [rnd for rnd, ref in _calendar(season).items() if ref == race.circuit]

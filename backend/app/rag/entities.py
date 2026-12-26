@@ -508,7 +508,8 @@ class EntityLinker:
         ``latest_race`` says the season
         is the circuit's latest race, chosen because the question named the
         race without a year. ``season_page`` is the season whose own page
-        needs a slot, or None.
+        needs a slot, or None. ``circuits_said`` are the ones the question's own
+        words name, without those only the classifier gave.
         """
         raw_filter = intent.get("metadata_filter")
         raw_filter = raw_filter if isinstance(raw_filter, dict) else {}
@@ -662,6 +663,7 @@ class EntityLinker:
             if (since or not question_years) and "season" in metadata_filter
             else None,
             "latest_race": latest_race,
+            "circuits_said": found_circuits,
             # A "last year" that isn't the filter's still names its season's page
             "season_page": None
             if years_on and not page_years

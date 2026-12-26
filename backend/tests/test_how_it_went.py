@@ -27,6 +27,7 @@ def _linked(wanted: dict, **given) -> dict:
         "latest_race": False,
         "circuit_records": None,
         "entities": {"drivers": [], "circuits": []},
+        "circuits_said": [],
     }
     return {"metadata_filter": wanted, **said, **given}
 
@@ -245,6 +246,19 @@ def test_a_circuit_with_a_race_of_its_own_is_another_race() -> None:
             "How did the 2026 Spanish GP in Madrid compare with Barcelona?",
         ):
             assert _told(question, race) is None
+        # The classifier's old circuit for the name isn't one the question says
+        question = "How did Antonelli win the 2026 Spanish GP in Madrid?"
+        race = replace(race, said=frozenset({"madring"}))
+        assert _told(question, race) == (2026, 14)
+        # Said another way than its race's name
+        question = "How did Antonelli win the 2026 Spanish GP and lose at Catalunya?"
+        assert _told(question, replace(race, said=both)) is None
+
+
+def test_a_circuit_the_question_says_is_never_overruled_by_a_name() -> None:
+    race = replace(_asked(2025, "monza"), said=frozenset({"monza"}))
+    question = "How did Verstappen win at Monza and lose the Dutch GP in 2025?"
+    assert _told(question, race) is None
 
 
 def test_a_season_no_one_has_seen_is_no_race_and_costs_nothing() -> None:
