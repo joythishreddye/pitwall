@@ -56,7 +56,11 @@ function Compare({ year, drivers }: { year: number; drivers: string | null }) {
   const weighing = useMemo((): Weighing | null => {
     if (!season || !racers) return null;
     const on: Two = [left, right];
-    const known = seen?.year === year && Math.max(...seen.view.on) < racers.length;
+    // A season read again may have fewer drivers or races than what was last seen of it
+    const known =
+      seen?.year === year &&
+      Math.max(...seen.view.on, seen.view.who ?? 0, seen.view.first ?? 0) < racers.length &&
+      Math.max(seen.view.weighed, seen.view.race ?? 0) <= season.tables.length;
     return {
       season,
       racers,

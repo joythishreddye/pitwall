@@ -444,6 +444,12 @@ test.describe("with a finger", () => {
     await expect(dial(page)).toHaveAttribute("aria-valuenow", "9");
     await expect(points(page, 0)).toHaveText("147");
     await expect(words(page)).toContainText("Round 9 of 23 · Britain · Jul 5");
+    // A keyboard goes on from there
+    await dial(page).focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(dial(page)).toHaveAttribute("aria-valuenow", "10");
+    await page.touchscreen.tap(race.x, race.y);
+    await expect(dial(page)).toHaveAttribute("aria-valuenow", "9");
     // The next tap on a driver has the whole season back
     await driver(page, 0).tap();
     await expect(dial(page)).toHaveAttribute("aria-valuenow", "23");

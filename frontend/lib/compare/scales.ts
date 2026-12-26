@@ -296,9 +296,9 @@ export class Scales {
     this.wake();
   }
 
-  /** The race the keys are on. */
+  /** The race the keys go on from: theirs, else the one a hand has the season on, else the last. */
   get atRace(): number {
-    return this.byKeys ?? this.season?.run ?? 0;
+    return this.byKeys ?? (this.running || this.pinned ? Math.round(this.sent) : (this.season?.run ?? 0));
   }
 
   /** The keys left the dial. */
@@ -857,6 +857,12 @@ export class Scales {
     if (e.pointerType === "touch") {
       this.press = { ...at, spot, time: null };
       this.strum = false;
+      // The season is the finger's now, where the keys had it: their going doesn't take it to the end
+      if (this.byKeys !== null) {
+        this.byKeys = null;
+        this.running = false;
+        this.pinned = true;
+      }
       if (spot.on !== "dial") {
         if (this.pinned || this.running) this.leaveTime();
         this.touched = spot.on === "rail" || spot.on === "hung" ? spot.i : null;
