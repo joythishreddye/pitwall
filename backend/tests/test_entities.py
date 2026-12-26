@@ -970,7 +970,10 @@ def test_what_one_race_did_is_still_the_latest() -> None:
         "What do you make of his win at the Monaco GP?",
         "What does Norris's win at the Monaco GP mean for the championship?",
         "What does the McLaren win at the Monaco GP mean?",
+        "How does the McLaren win at the Monaco GP change the title race?",
+        "Does the McLaren win at the Monaco GP mean Norris is champion?",
         "Does Norris's Monaco GP win matter for the title?",
+        "Does Norris's dominant Monaco Grand Prix win matter for the title?",
     ):
         out = linker.link(_intent(), question)
         assert out["latest_race"] is True, question
@@ -1450,5 +1453,19 @@ def test_a_title_year_beside_since_still_gets_its_page() -> None:
         _intent(), "Who won the title last year, McLaren's first since 2008?"
     )
     assert last["season_page"] == 2025
+    stopped = linker.link(
+        _intent(),
+        "I've followed F1 since 2018 and stopped in 2021. Who won the title last year?",
+    )
+    assert stopped["season_page"] == 2025
+    for question, season in (
+        ("Did Red Bull finish without a title last year, a first since 2020?", 2025),
+        (
+            "Was the title won before the last race this season, a first since 2023?",
+            2026,
+        ),
+        ("Who has won the title since 2018, up to last year?", 2025),
+    ):
+        assert linker.link(_intent(), question)["season_page"] == season, question
     every = linker.link(_intent(), "Who has won the title since 2018?")
     assert every["season_page"] is None

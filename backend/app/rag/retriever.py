@@ -62,6 +62,11 @@ _PROFILE_KEY = "circuit_profile"
 _RECORDS_KEY = "circuit_records"
 # The coverage key for a season's own page (knowledge/seasons/)
 _SEASON_KEY = "season_page"
+# The coverage key for the race the filter names, so it's never crowded out
+_FILTER_KEY = "filter"
+# How many chunks a key gets when there's room; every other gets one. A season's page
+# has who won in one piece and how, or who led when, in the others
+_PIECES = {_SEASON_KEY: 2}
 
 
 def _race_filter(race: RaceRef) -> dict:
@@ -439,7 +444,8 @@ class Retriever:
                 top_k=5,
                 metadata_filter=metadata_filter,
             )
-            # The race page's race first, then the season page, as below
+            # The race page's race first, then the season page, then the circuit's
+            # page of every running, as below
             pages: dict[tuple[str, str], list[RetrievedChunk]] = {}
             if race is not None:
                 pages[(_RACE_KEY, _race_ref(race))] = await self._fulltext_page(
@@ -450,6 +456,12 @@ class Retriever:
                     query,
                     {"category": "season", "season": season_page},
                     f"{season_page} season",
+                )
+            if isinstance(records, str) and records:
+                pages[(_RECORDS_KEY, records)] = await self._fulltext_page(
+                    query,
+                    {"category": "circuit_records", "circuit_ref": records},
+                    f"{records} records",
                 )
             if pages:
                 chunks = self._ensure_entity_coverage(chunks, pages, top_k=5)
@@ -531,6 +543,11 @@ class Retriever:
             entity_hits = {(_RACE_KEY, _race_ref(race)): race_hits, **entity_hits}
         for chunks in entity_hits.values():
             add(chunks)
+        if metadata_filter.get("circuit_ref") and metadata_filter.get("season"):
+            # The slots above and the entities' can come to five: the race the
+            # question is about keeps one of its own chunks
+            ref = f"{metadata_filter['circuit_ref']} {metadata_filter['season']}"
+            entity_hits = {(_FILTER_KEY, ref): primary, **entity_hits}
 
         # Stage 3: Rerank
         if self.rerank_enabled:
@@ -599,6 +616,8 @@ class Retriever:
         meta = chunk.metadata
         if key == _PROFILE_KEY:
             return meta.get("category") == "circuits" and meta.get("circuit_ref") == ref
+        if key == _FILTER_KEY:
+            return f"{meta.get('circuit_ref')} {meta.get('season')}" == ref
         if key == _RECORDS_KEY:
             return (
                 meta.get("category") == "circuit_records"
@@ -638,21 +657,17 @@ class Retriever:
         about one race can make room for a second race.
         """
         result = list(ranked[:top_k])
-        for key, ref in entity_hits:
-            if any(self._covers(c, key, ref) for c in result):
-                continue
-            best = next(
-                (c for c in entity_hits[(key, ref)] if self._covers(c, key, ref)), None
-            )
-            if best is None:
-                continue
-            if len(result) >= top_k:
-                victim = self._eviction_victim(result, entity_hits)
-                if victim is None:
-                    continue
-                result.pop(victim)
-            result.append(best)
-            logger.info("Injected entity chunk for '%s'", ref)
+        for (key, ref), hits in entity_hits.items():
+            has = [c for c in result if self._covers(c, key, ref)]
+            more = [c for c in hits if self._covers(c, key, ref) and c not in has]
+            for best in more[: max(0, _PIECES.get(key, 1) - len(has))]:
+                if len(result) >= top_k:
+                    victim = self._eviction_victim(result, entity_hits)
+                    if victim is None:
+                        break
+                    result.pop(victim)
+                result.append(best)
+                logger.info("Injected entity chunk for '%s'", ref)
         return result
 
     def _eviction_victim(

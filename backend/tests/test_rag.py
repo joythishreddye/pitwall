@@ -1281,10 +1281,50 @@ class TestRetrieverResilience:
         assert sources[:3] == ["races/2026-r03-suzuka.md"] * 3
         assert set(sources[3:]) == {"records/suzuka.md", "circuits/suzuka.md"}
 
+        # Without embeddings too
+        embed = retriever.embedder.embed_query
+        embed.side_effect = EmbeddingUnavailable("402")
+        chunks = await retriever.retrieve("Is pole a must at the Suzuka GP?")
+        assert retriever.last_mode == "fulltext"
+        assert "records/suzuka.md" in [c.source for c in chunks]
+        embed.side_effect = None
+
         # A year the question states is no guess
         kb.filters.clear()
         chunks = await retriever.retrieve("Who won the 2026 Suzuka GP?")
         assert "records/suzuka.md" not in [c.source for c in chunks]
+
+    @pytest.mark.asyncio()
+    async def test_the_race_asked_about_is_never_crowded_out(
+        self, retriever: Retriever
+    ) -> None:
+        # The circuit's two pages, two drivers and their team make five
+        named = [
+            _row("records/suzuka.md", 0.4, category="circuit_records"),
+            _row("drivers/leclerc.md", 0.3, driver_ref="leclerc"),
+            _row("drivers/hamilton.md", 0.3, driver_ref="hamilton"),
+            _row("teams/ferrari.md", 0.3, constructor_ref="ferrari"),
+        ]
+        named[0]["metadata"]["circuit_ref"] = "suzuka"
+        kb = self._suzuka(retriever, {"circuit_ref": "suzuka"})
+        kb.rows.extend(named)
+        retriever.linker = EntityLinker.from_rows(
+            [r["metadata"] for r in kb.rows],
+            [
+                {"ref": "leclerc", "forename": "Charles", "surname": "Leclerc"},
+                {"ref": "hamilton", "forename": "Lewis", "surname": "Hamilton"},
+            ],
+            [{"ref": "ferrari", "name": "Ferrari"}],
+            SUZUKA_CIRCUITS,
+        )
+
+        chunks = await retriever.retrieve(
+            "How did Leclerc and Hamilton do for Ferrari at the Suzuka GP?"
+        )
+
+        sources = [c.source for c in chunks]
+        assert len(sources) == 5
+        assert "races/2026-r03-suzuka.md" in sources
 
     @pytest.mark.asyncio()
     async def test_a_classifier_season_gets_no_profile_slot(
@@ -1644,10 +1684,11 @@ class TestSeasonsAndYears:
 
         chunks = await retriever.retrieve("How did Antonelli win the 2026 title?")
 
+        # Two pieces of it: who won is in one, how and who led when in the others
         assert {"category": "season", "season": 2026} in kb.filters
         assert [c.source for c in chunks] == [
-            *["drivers/antonelli.md"] * 4,
-            "seasons/2026-season.md",
+            *["drivers/antonelli.md"] * 3,
+            *["seasons/2026-season.md"] * 2,
         ]
 
     @pytest.mark.asyncio()
@@ -1664,8 +1705,8 @@ class TestSeasonsAndYears:
         assert retriever.last_mode == "fulltext"
         assert {"category": "season", "season": 2026} in kb.filters
         assert [c.source for c in chunks] == [
-            *["drivers/antonelli.md"] * 4,
-            "seasons/2026-season.md",
+            *["drivers/antonelli.md"] * 3,
+            *["seasons/2026-season.md"] * 2,
         ]
 
     @pytest.mark.asyncio()

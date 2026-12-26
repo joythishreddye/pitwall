@@ -279,18 +279,21 @@ def _drivers_story(ctx: _Ctx) -> str:
 
 
 def _teams_story(ctx: _Ctx) -> str:
+    """How the teams' title was won, or stands. A ### section, as the final tables
+    are: the page is cut at each ##, and one piece has to answer who won, who came
+    third and which team won, since a question about a title is given one."""
     if not ctx.teams_ok or len(ctx.team_final) < 2:
         return ""
     season = ctx.data.season
     first, second = ctx.team_final[0], ctx.team_final[1]
     margin = first.points - second.points
     if ctx.complete:
-        md = f"## How {first.name} won the {season} teams' title\n\n"
+        md = f"### How {first.name} won the {season} teams' title\n\n"
         md += f"{first.name} won the {season} teams' championship with "
         md += f"{_pts(first.points)}, {margin:g} more than {second.name}, "
         md += f"second with {second.points:g}."
     else:
-        md = f"## The {season} teams' title after round {ctx.latest}\n\n"
+        md = f"### The {season} teams' title after round {ctx.latest}\n\n"
         md += f"After round {ctx.latest}, {first.name} lead the {season} teams' "
         md += f"championship with {_pts(first.points)}, {margin:g} ahead of "
         md += f"{second.name}."
@@ -348,7 +351,7 @@ def _winners(ctx: _Ctx) -> str:
 def _tables(ctx: _Ctx) -> str:
     season = ctx.data.season
     heading = "Final" if ctx.complete else f"After round {ctx.latest}:"
-    md = f"## {heading} {season} standings\n\n"
+    md = f"### {heading} {season} standings\n\n"
     md += "Drivers: "
     md += ", ".join(
         f"{i}. {e.name} {e.points:g}" for i, e in enumerate(ctx.final[:10], 1)
@@ -360,7 +363,7 @@ def _tables(ctx: _Ctx) -> str:
             f"{i}. {e.name} {e.points:g}" for i, e in enumerate(ctx.team_final, 1)
         )
         md += ".\n"
-    return md
+    return md + "\n"
 
 
 def _has_its_grand_prix(data: SeasonData, rnd: int) -> bool:
@@ -436,9 +439,9 @@ def season_page(data: SeasonData) -> str | None:
     return (
         _frontmatter(ctx)
         + _header(ctx)
-        + _drivers_story(ctx)
+        + _tables(ctx)
         + _teams_story(ctx)
+        + _drivers_story(ctx)
         + _leaders(ctx)
         + _winners(ctx)
-        + _tables(ctx)
     )

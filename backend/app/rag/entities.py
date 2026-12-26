@@ -255,12 +255,11 @@ _TO = re.compile(rf"\s+(?:season\s+)?to\s+(?:the\s+)?{_A_YEAR}\b", re.IGNORECASE
 # A range that runs up to now, or to last year, in normalized text.
 # Or one with that year left out of it
 _UP_TO_NOW = re.compile(
-    r"\b(?:(?:until|till?|to|through|and|even)(?: the)?(?: end of)?(?: the)?"
-    r"|(?:up to|before|including|apart from|aside from|except(?: for)?|excluding"
-    r"|besides|other than|not counting|not including|ignoring|leaving out|without"
-    r"|but not)"
-    r"(?: (?!(?:who|what|which|when|where|how|why|did|do|does|won|win)\b)\w+){0,3})"
-    r" (?:last|previous|this|current) (?:year|season)\b"
+    r"\b(?:until|till?|to|up to|through|before|and|even|including|apart from"
+    r"|aside from|except(?: for)?|excluding|besides|other than|not counting"
+    r"|not including|ignoring|leaving out|without|but not)"
+    r"(?: the)?(?: (?:start|end|races?|winners?|results?)(?: (?:of|from|in|at))?)?"
+    r"(?: the)? (?:last|previous|this|current) (?:year|season)\b"
     r"|\b(?:last|previous|this|current) (?:year|season) (?:included|excluded|aside)\b"
 )
 # Years relative to today, in normalized text ("last year's" reads "last year s")
@@ -310,9 +309,10 @@ _HISTORY = re.compile(
 # costs little: the circuit's page of every running has a slot beside the latest race
 _HABIT = re.compile(
     r"^(?!.* did )(?!.* s win\b)"
-    r"(?!.* s (?:(?!(?:to|help) )\w+ ){1,3}win\b(?! (?:the|a|an|it|this|that)\b))"
+    r"(?!.* s (?:(?!(?:to|help) )\w+ ){1,5}win\b(?! (?:the|a|an|it|this|that)\b))"
     r"(?!.*(?<! decide)(?<! for) (?:the|his|her|their|this|that|my) win\b)"
-    r"(?!.* what (?:does|do) .* win\b.* (?:mean|say|tell|show|prove|change)\b)"
+    r"(?!.* win\b(?! (?:the|a|an|it)\b).* (?:mean|say|tell|show|prove|change|matter"
+    r"|help|affect|decide|make|put|give)\b)"
     r".*\b(?:does|do)"
     r"(?! (?:to|(?:you|we) (?!(?:\w+ )?(?:need|have|win)\b)\w+)\b)(?: \w+){1,6}"
     r" (?:win|matter|help|count|decide)\b"
@@ -560,6 +560,7 @@ class EntityLinker:
             season = None
         since, stated_years, since_last = _years_in(question)
         relative_years = self._relative_years(question_text)
+        page_years = relative_years
         if since and _UP_TO_NOW.search(question_text):
             relative_years = set()
         if since_last and len(relative_years) == 1:
@@ -568,9 +569,10 @@ class EntityLinker:
         if since:
             # Beside "since 2018", another year is the one asked about only when the
             # classifier picked it too: wordings for the end of a range never run out.
-            # "Last year" alone stays: the classifier can't know which year that is
+            # "Last year" stays, since the classifier can't know which year that is,
+            # but not when it's compared with such a year
             picked = _classifier_season(raw_filter, raw_entities, but=since)
-            if stated_years - {picked}:
+            if _beside_last_year(question) & stated_years - {picked}:
                 relative_years = set()
             stated_years &= {picked}
         question_years = stated_years | relative_years
@@ -659,9 +661,12 @@ class EntityLinker:
             if (since or not question_years) and "season" in metadata_filter
             else None,
             "latest_race": latest_race,
+            # A "last year" that isn't the filter's still names its season's page
             "season_page": None
-            if years_on
-            else self._season_page(question_text, question_years, page_season),
+            if years_on and not page_years
+            else self._season_page(
+                question_text, question_years or page_years, page_season
+            ),
             "entities": {
                 "drivers": drivers,
                 "teams": teams,
@@ -725,6 +730,16 @@ def _years_in(question: str) -> tuple[set[int], set[int], bool]:
         rest = _RANGE_REST.sub(" ", rest)
     others = {int(y) for y in _YEAR.findall(rest)}
     return since, others, bool(_SINCE_LAST.search(text))
+
+
+def _beside_last_year(question: str) -> set[int]:
+    """The years in the same sentence as a "last year" or "this season"."""
+    return {
+        int(year)
+        for sentence in re.split(r"[.!?;]\s", question)
+        if _RELATIVE_YEAR.search(f" {_norm(sentence)} ")
+        for year in _YEAR.findall(sentence)
+    }
 
 
 def _classifier_season(

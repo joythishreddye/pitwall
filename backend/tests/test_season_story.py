@@ -23,9 +23,11 @@ from app.ingestion.season_story import (
     led_from,
     season_page,
 )
+from app.rag.chunker import chunk_markdown
 from app.schedule import RoundSchedule, load_schedule
 from tests.fake_supabase import FakeSupabase
 
+PAGE = "2026-season.md"
 DATA = Path(__file__).resolve().parent / "data" / "season_2026.json"
 
 
@@ -121,6 +123,27 @@ def test_the_frontmatter_files_it_as_the_seasons_page(page_2026: str) -> None:
     head = page_2026.split("---\n")[1]
     assert "category: season\nseason: 2026\n" in head
     assert "  - antonelli\n  - max_verstappen\n  - russell\n" in head
+
+
+def test_its_first_piece_answers_who_won_who_came_third_and_which_team(
+    page_2026: str, tmp_path: Path
+) -> None:
+    # A title question is given one piece of the page. With the teams' title in a
+    # piece of its own, "Who won the title in 2021?" was answered with Mercedes and
+    # "Who came third in 2023?" not at all (asked Dec 25, 2026)
+    folder = tmp_path / "seasons"
+    folder.mkdir()
+    (folder / "2026-season.md").write_text(page_2026, encoding="utf-8")
+    first, second, *rest = (c["content"] for c in chunk_markdown(folder / PAGE))
+    for said in (
+        "**Drivers' champion:** Andrea Kimi Antonelli (Mercedes), 442 points",
+        "**Teams' champion:** Mercedes, 736 points",
+        "3. George Russell 294",
+        "The teams' title was decided at round 20",
+    ):
+        assert said in first
+    assert second.startswith("## How Antonelli won the 2026 drivers' title")
+    assert not any("teams' title" in piece for piece in (second, *rest))
 
 
 def test_a_season_still_running_says_who_leads_and_what_is_left() -> None:
