@@ -255,7 +255,7 @@ const DriverRow = memo(function DriverRow({ driver, team, most, races, chosen }:
           </span>
         </Link>
       </td>
-      <td className={cn(CELL, "text-left text-[15px] text-map-soft min-[1340px]:hidden max-[1351px]:text-[14px] max-[1001px]:text-[15px] max-[760px]:hidden")}>{team}</td>
+      <td className={cn(CELL, "text-left text-[15px] text-map-soft min-[1340px]:hidden max-[1351px]:text-[14px] max-[1001px]:text-[15px] max-[760px]:hidden")}>{shortTeam(team)}</td>
       <Weekends weekends={driver.weekends} races={races} className={WEEKEND} />
       <td className={CELL}>{driver.wins}</td>
       <td className={cn(CELL, TOTAL)}>{formatPoints(driver.points)}</td>

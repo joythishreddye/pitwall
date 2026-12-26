@@ -1,5 +1,9 @@
 """A season's championship after every round, for every driver and team."""
 
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
 from app.api.routes import standings
@@ -138,11 +142,13 @@ def test_every_driver_has_points_a_place_and_a_result_for_every_round() -> None:
         # Mexico 2019: he raced 48 laps before the team called him in
         ("W", "Withdrew", 48, "R"),
         ("F", "Did not qualify", None, "W"),
-        (None, None, None, None),
+        # a result with no place in it isn't the same as no result
+        (None, None, 56, "U"),
+        ("", "Finished", 56, "U"),
     ],
 )
-def test_how_a_race_ended_is_a_place_or_one_of_four_letters(
-    text: str | None, status: str | None, laps: int | None, ended: str | None
+def test_how_a_race_ended_is_a_place_or_one_of_five_letters(
+    text: str | None, status: str | None, laps: int | None, ended: str
 ) -> None:
     results = [
         {**r, "position_text": text, "status": status, "laps": laps}
@@ -233,6 +239,31 @@ def test_a_season_is_read_once_in_ten_minutes(monkeypatch: pytest.MonkeyPatch) -
     now += 2
     get_season_table(2026, db)
     assert len(db.queries) == 2 * reads
+
+
+def test_visitors_who_ask_at_once_share_one_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    build = standings._build_season_table
+    began = threading.Barrier(5)
+    builds: list[int] = []
+
+    def slow(db: FakeSupabase, year: int) -> standings.SeasonTable:
+        builds.append(year)
+        time.sleep(0.05)
+        return build(db, year)
+
+    def ask(_: int) -> standings.SeasonTable:
+        began.wait()
+        return get_season_table(2026, db)
+
+    monkeypatch.setattr(standings, "_build_season_table", slow)
+    db = _db()
+    with ThreadPoolExecutor(5) as visitors:
+        tables = list(visitors.map(ask, range(5)))
+
+    assert builds == [2026]
+    assert all(table == tables[0] for table in tables)
 
 
 def test_a_season_with_nothing_to_show_is_asked_for_again() -> None:

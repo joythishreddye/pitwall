@@ -6,6 +6,8 @@
  */
 export const SPOKE = 24;
 const FASTEST = 420;
+/** The most they turn between two frames, however slowly the screen draws them */
+const A_FRAME = SPOKE * 0.45;
 const BEHIND = 72;
 
 export class Wheels {
@@ -29,7 +31,7 @@ export class Wheels {
   step(seconds: number) {
     const dt = Math.min(0.05, Math.max(0.001, seconds));
     const left = this.want - this.at;
-    const most = FASTEST * dt;
+    const most = Math.min(A_FRAME, FASTEST * dt);
     this.at += Math.min(most, Math.max(-most, left * (1 - Math.exp(-dt * 13))));
     if (Math.abs(this.want - this.at) < 0.05) this.at = this.want;
   }

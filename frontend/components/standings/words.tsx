@@ -6,7 +6,7 @@ import { useRoom, type Room } from "@/lib/hooks/use-room";
 import { displayFont, widthOf } from "@/lib/races/measure";
 import { ordinal } from "@/lib/race/story";
 import { layoutOf } from "@/lib/standings/air";
-import { count, factOf, fullName, teamName } from "@/lib/standings/season";
+import { count, factOf, fullName, shortTeam, teamName } from "@/lib/standings/season";
 import { Helmet } from "./drawings";
 import type { Hand } from "./star";
 
@@ -71,9 +71,9 @@ export function DriverCorner({ hand }: { hand: Hand }) {
           <span className="group-hover:underline group-hover:decoration-2 group-hover:underline-offset-4">{fullName(driver)}</span>
         </Link>
         <p className="mt-1.5 text-[clamp(14px,.87vw,17px)] leading-tight font-semibold whitespace-nowrap max-[1351px]:text-[13px] max-[1001px]:mt-1 max-[1001px]:text-[15px] max-[760px]:text-[13px] max-[360px]:text-[12px]">
-          {teamName(season, team)} · {count(points, "point")} · {count(wins, "win")}
+          {shortTeam(teamName(season, team))} · {count(points, "point")} · {count(wins, "win")}
         </p>
-        <p className="mt-[5px] min-h-[1.3em] overflow-hidden text-[clamp(13px,.83vw,16px)] leading-[1.3] font-medium text-ellipsis whitespace-nowrap text-map-soft min-[1700px]:whitespace-normal max-[1351px]:text-[13px] max-[1001px]:mt-1 max-[1001px]:text-[14px] max-[1001px]:whitespace-normal max-[760px]:mt-[3px] max-[760px]:min-h-[2.6em] max-[760px]:text-[13px] max-[360px]:text-[12px]">
+        <p className="mt-[5px] min-h-[2.6em] text-[clamp(13px,.83vw,16px)] leading-[1.3] font-medium text-balance text-map-soft max-[1351px]:text-[13px] max-[1001px]:mt-1 max-[1001px]:min-h-[1.3em] max-[1001px]:text-[14px] max-[760px]:mt-[3px] max-[760px]:min-h-[2.6em] max-[760px]:text-[13px] max-[360px]:text-[12px]">
           {factOf(season, driver.ref, race)}
         </p>
       </div>

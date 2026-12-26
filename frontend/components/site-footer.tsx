@@ -11,12 +11,12 @@ const CREDITS = [
 
 /**
  * Disclaimer and data credits, required by the sources' licenses (Barlow 13px, muted). The
- * homepage says them in one line along the map's foot, the races and a race's page in one under their lists.
+ * homepage says them in one line along the map's foot, the races, a race's page and the standings in one under their lists.
  */
 export function SiteFooter() {
   const pathname = usePathname();
   if (pathname === "/") return <HomeCredit />;
-  return /^\/races(\/[^/]+)?$/.test(pathname) ? <RaceCredit /> : <SiteCredits />;
+  return /^\/(races(\/[^/]+)?|standings)$/.test(pathname) ? <RaceCredit /> : <SiteCredits />;
 }
 
 /**
@@ -44,7 +44,7 @@ function HomeCredit() {
   );
 }
 
-/** The races and a race's page: where the laps, the results and the track outlines come from, with their licences. */
+/** The races, a race's page and the standings: where the laps, the results and the track outlines come from, with their licences. */
 function RaceCredit() {
   return (
     <footer

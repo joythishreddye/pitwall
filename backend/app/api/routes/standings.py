@@ -1,6 +1,7 @@
 """Standings router — driver and constructor championship standings."""
 
 import logging
+import threading
 import time
 from collections import defaultdict
 from itertools import takewhile
@@ -704,6 +705,9 @@ def get_constructor_progression(
 # about 1,300 rows of a database with a monthly read limit
 _SEASON_TABLE_SECONDS = 600.0
 _season_tables: dict[int, tuple[float, SeasonTable]] = {}
+# Whoever asks for a season while it's being read waits for that read. A few locks
+# shared by every year, so an odd year asked for leaves nothing behind
+_season_table_locks = tuple(threading.Lock() for _ in range(16))
 
 
 @router.get("/{year}/table", response_model=SeasonTable)
@@ -720,19 +724,21 @@ def get_season_table(year: int, db: DB) -> SeasonTable:
         year: The F1 season year (e.g. 2024).
         db:   Injected Supabase client.
     """
-    kept = _season_tables.get(year)
-    if kept and time.monotonic() - kept[0] < _SEASON_TABLE_SECONDS:
-        return kept[1]
-    table = _build_season_table(db, year)
-    if table.rounds:
-        _season_tables[year] = (time.monotonic(), table)
-    return table
+    with _season_table_locks[year % len(_season_table_locks)]:
+        kept = _season_tables.get(year)
+        if kept and time.monotonic() - kept[0] < _SEASON_TABLE_SECONDS:
+            return kept[1]
+        table = _build_season_table(db, year)
+        if table.rounds:
+            _season_tables[year] = (time.monotonic(), table)
+        return table
 
 
-def _ended(row: dict) -> str | None:
+def _ended(row: dict) -> str:
     """How a Grand Prix ended for a driver: his place ("1"), or a letter for none.
 
-    R retired, D disqualified, N not classified, W didn't start. Jolpica's own
+    R retired, D disqualified, N not classified, W didn't start, U not known: he has
+    a result with no place in it, which isn't the same as no result. Jolpica's own
     text is close to it, but some of its disqualified drivers have a place (Spa
     2024's first car home reads "20"), and its W (withdrew) covers a car that
     stopped late in a race as well as one that never started.
@@ -742,7 +748,7 @@ def _ended(row: dict) -> str | None:
         return "D"
     if text in ("W", "F"):
         return "R" if row.get("laps") else "W"
-    return text
+    return text or "U"
 
 
 def _build_season_table(db: Client, year: int) -> SeasonTable:
@@ -782,7 +788,7 @@ def _build_season_table(db: Client, year: int) -> SeasonTable:
     last = rounds[-1]
 
     # How each Grand Prix ended for each driver, and who he drove for
-    ended: dict[int, dict[int, str | None]] = defaultdict(dict)
+    ended: dict[int, dict[int, str]] = defaultdict(dict)
     drove: dict[int, list[TeamFrom]] = defaultdict(list)
     for row in _by_round(results, round_of):
         did, rnd = row["driver_id"], round_of[row["race_id"]]

@@ -11,11 +11,14 @@ const calendarOf = (name: string) => RaceCalendarSchema.parse(read(`seasons-${na
 function whole(year: number): Season {
   const season =
     year === 2026
-      ? seasonOf(SeasonTableSchema.parse(read("standings-2026-table-final")), RaceCalendarSchema.parse(read("seasons-2026-races-final")))
-      : seasonOf(tableOf(String(year)), calendarOf(String(year)));
+      ? seasonOf(SeasonTableSchema.parse(read("standings-2026-table-final")), RaceCalendarSchema.parse(read("seasons-2026-races-final")), AFTER)
+      : seasonOf(tableOf(String(year)), calendarOf(String(year)), AFTER);
   if (!season) throw new Error(`no ${year}`);
   return season;
 }
+const AFTER = Date.parse("2026-12-26T12:00:00Z");
+/** Between Las Vegas and Qatar */
+const PART_WAY = Date.parse("2026-11-25T18:00:00Z");
 const YEARS = [2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026];
 /** The race in a city, counted from 0 */
 const at = (season: Season, city: string) => season.races.findIndex((r) => r.city === city);
@@ -42,7 +45,8 @@ describe("seasonOf", () => {
   it.each(YEARS)("adds the weekends of %i up to each driver's and each team's points, and the boxes to their wins", (year) => {
     const { drivers, teams, tables } = whole(year);
     for (const it of [...drivers, ...teams]) {
-      expect(it.weekends.reduce((sum, w) => sum + (w.points ?? 0), 0)).toBeCloseTo(it.points, 6);
+      const from = year === 2018 && it.ref === "force_india" ? 12 : 0;
+      expect(it.weekends.slice(from).reduce((sum, w) => sum + (w.points ?? 0), 0)).toBeCloseTo(it.points, 6);
       expect(it.weekends.filter((w) => w.won)).toHaveLength(it.wins);
     }
     for (const s of tables[tables.length - 1].order) expect(s.wins).toBe(s.driver.wins);
@@ -64,7 +68,7 @@ describe("seasonOf", () => {
   });
 
   it("runs as far as the standings do, and says how many races are left", () => {
-    const season = seasonOf(tableOf("2026"), calendarOf("2026"));
+    const season = seasonOf(tableOf("2026"), calendarOf("2026"), PART_WAY);
     expect(season?.over).toBe(false);
     expect([season?.races.length, season?.tables.length]).toEqual([23, 21]);
     const last = season?.tables.at(-1);
@@ -75,7 +79,30 @@ describe("seasonOf", () => {
 
   it("is nothing without standings", () => {
     const empty: SeasonTable = { season: 2027, rounds: [], drivers: [], teams: [] };
-    expect(seasonOf(empty, calendarOf("2026"))).toBeNull();
+    expect(seasonOf(empty, calendarOf("2026"), AFTER)).toBeNull();
+  });
+
+  it("is nothing when the calendar doesn't have every race of the standings", () => {
+    const calendar = calendarOf("2026");
+    expect(seasonOf(tableOf("2026"), [], AFTER)).toBeNull();
+    expect(seasonOf(tableOf("2026"), calendar.filter((r) => r.round !== 9), AFTER)).toBeNull();
+    // One still to come can be missing
+    expect(seasonOf(tableOf("2026"), calendar.filter((r) => r.round !== 23), PART_WAY)?.tables[20].line).toMatch(/ 1 race to go\.$/);
+  });
+
+  it("tells a race that has been run from one that hasn't, before its result is in", () => {
+    const line = (now: string) => seasonOf(tableOf("2026"), calendarOf("2026"), Date.parse(now))?.tables[20].line;
+    expect(line("2026-11-29T20:00:00Z")).toMatch(/ 1 result to come, 1 race to go\.$/);
+    expect(line("2026-12-08T00:00:00Z")).toMatch(/ 2 results to come\.$/);
+  });
+
+  it("starts a team that was sold again from none", () => {
+    // Force India's 59 points stayed behind at Spa, where its new owners' team began
+    const team = whole(2018).teams.find((t) => t.ref === "force_india");
+    expect([team?.place, team?.points]).toEqual([7, 52]);
+    const { weekends = [] } = team ?? {};
+    expect(weekends.slice(0, 12).reduce((sum, w) => sum + (w.points ?? 0), 0)).toBe(59);
+    expect(weekends[12].points).toBe(18);
   });
 });
 
@@ -136,6 +163,14 @@ describe("factOf", () => {
     expect(fact(2019, "Norris", "Mexico City")).toBe("Retired in Mexico City.");
     // Spa 2024: first across the line, then out of the result
     expect(fact(2024, "Russell", "Spa")).toMatch(/^Disqualified in Spa/);
+  });
+
+  it("says only that he raced when his result has no place in it", () => {
+    const table = tableOf("2026");
+    const drivers = table.drivers.map((d) => (d.ref === "norris" ? { ...d, results: d.results.with(3, "U") } : d));
+    const season = seasonOf({ ...table, drivers }, calendarOf("2026"), PART_WAY);
+    if (!season) throw new Error("no season");
+    expect(factOf(season, "norris", 3)).toMatch(/^Raced in Miami/);
   });
 });
 

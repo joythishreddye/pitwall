@@ -37,6 +37,7 @@ for (const { name, address } of [
 }
 
 test("standings, part-run", async ({ page }, info) => {
+  await page.clock.setFixedTime(new Date("2026-11-25T18:00:00Z"));
   const problems = watch(page);
   const start = Date.now();
   await page.goto("/standings", { waitUntil: "commit" });
@@ -106,6 +107,7 @@ test("standings, the lists", async ({ page }, info) => {
 });
 
 test("standings, nothing to show", async ({ page }, info) => {
+  await page.clock.setFixedTime(new Date("2026-01-20T18:00:00Z"));
   const shot = shots(page, info, "none");
   await page.route("**/api/v1/standings/2026/table", () => {});
   await page.goto("/standings");

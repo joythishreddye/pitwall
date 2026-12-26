@@ -13,7 +13,7 @@ In F1, the pit wall is where race engineers read the data and make the calls. Pi
 <img src="docs/pictures/on-a-phone.png" width="100%" alt="Three screens on a phone. The homepage, with the lens on the Italian Grand Prix and the engineer's answer under it. The final 2026 standings: Antonelli 442 points, Verstappen 341, Russell 294. The Italian Grand Prix's own page: Antonelli's race drawn on a chequered flag, from 19th at the start to first at the finish.">
 
 - **Ask the engineer.** It reads the race data first, then answers.
-- **Follow the title.** Both championships since 2018, charted round by round.
+- **Follow the title.** Both championships since 2018, race by race: pull the season back to any race.
 - **Open any race.** Its story drawn on the flag, lap by lap, for all 196 since 2018. Move across it, or ask about it.
 
 <img src="docs/pictures/race-page.png" width="100%" alt="The Italian Grand Prix 2026's page. A turquoise line crosses a chequered flag from 19th at the start to first at the finish, with the first lead on lap 18, sixth after the stop on lap 29, and past Russell on lap 50. Under it: Antonelli wins from 19th.">
@@ -45,7 +45,7 @@ Without linking, the small model's guesses miss the right page nine times. A rer
 
 Next.js 16, React 19, TypeScript, Tailwind and GSAP on Vercel. Python, FastAPI and Pydantic on Render. Postgres with pgvector on Supabase. Open models through Groq and Hugging Face.
 
-- **Tests:** 2,704 for the backend and 1,326 for the frontend on every pull request, plus 261 in a real browser before the look changes.
+- **Tests:** 2,706 for the backend and 1,330 for the frontend on every pull request, plus 261 in a real browser before the look changes.
 - **Outages:** with the small model down, linking alone still hits all 74. With no embeddings, full-text search hits 91%.
 - **Spending:** paid calls, answers and the data it serves each have a cap. Refused requests still use a little, so a check twice a day emails me if they spike.
 - **For everyone:** the keyboard and screen readers reach every track, and with reduced motion nothing glides.

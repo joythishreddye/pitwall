@@ -68,7 +68,9 @@ export function Star({ hand }: { hand: Hand | null }) {
   }, []);
   const races = season?.races.length ?? 0;
   const run = season?.tables.length ?? 0;
-  useEffect(() => rewind.current?.show(Math.max(1, races), run), [season, races, run]);
+  // A season comes back on the race it was left on, and one with new results stays where the hand has it
+  const onSeason = useEffectEvent(() => rewind.current?.show(Math.max(1, races), run, hand?.race ?? 0));
+  useEffect(() => onSeason(), [season]);
   const around = air?.around;
   useEffect(() => {
     if (around) rewind.current?.size(around);

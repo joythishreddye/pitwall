@@ -65,12 +65,12 @@ export class Rewind {
     this.listen();
   }
 
-  /** The season on the scale: its races, and how many have been run. It starts on the last of those. */
-  show(races: number, run: number) {
+  /** The season on the scale: its races, how many have been run, and the one it stands on, counted from 0. */
+  show(races: number, run: number, at: number) {
     this.races = races;
     this.run = run;
     this.pull = null;
-    this.race = this.at = Math.max(0, run - 1);
+    this.race = this.at = Math.min(Math.max(0, run - 1), at);
     this.paint();
   }
 

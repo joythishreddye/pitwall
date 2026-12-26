@@ -1,5 +1,6 @@
 /** A season's championship as the Standings page tells it: the order, the points and the words after every race. */
 import { formatPoints, isClassified, raceDay } from "@/lib/format";
+import { raceStart } from "@/lib/hooks/use-countdown";
 import { ordinal } from "@/lib/race/story";
 import { shortDay } from "@/lib/races/season";
 import type { RaceCalendarItem } from "@/lib/schemas/races";
@@ -90,19 +91,32 @@ export const fullName = ({ first, last }: Driver) => `${first} ${last}`.trim();
 export const teamName = ({ teams }: Season, ref: string) =>
   teams.find((t) => t.ref === ref)?.name ?? ref.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
-/** What a driver's weekend gave him, from his points before and after it. */
+/** What a weekend gave, from the points before and after it. A team that was sold starts again from none (Force India, 2018). */
 function gainOf(after: (number | null)[], k: number): number {
-  return (after[k] ?? 0) - (k ? (after[k - 1] ?? 0) : 0);
+  const [before, now] = [k ? (after[k - 1] ?? 0) : 0, after[k] ?? 0];
+  return now < before ? now : now - before;
 }
 
 /** Whether he raced: a driver who was entered and didn't start had no part in the race. */
 const raced = (ended: string | null) => ended !== null && ended !== "W";
 
-/** The season, or null when there are no standings to tell it from. */
-export function seasonOf(table: SeasonTable, calendar: RaceCalendarItem[]): Season | null {
+export const hasStarted = ({ date, time }: RaceCalendarItem, now: number) => date !== null && raceStart(date, time) <= now;
+
+/** What's still to come after the last standings: a race that has started by `now` is a result. */
+function leftOf(races: RaceCalendarItem[], now: number): string {
+  const waiting = races.filter((r) => hasStarted(r, now)).length;
+  const ahead = races.length - waiting;
+  return `${[waiting && `${count(waiting, "result")} to come`, ahead && `${count(ahead, "race")} to go`].filter(Boolean).join(", ")}.`;
+}
+
+/**
+ * The season on the reader's clock, or null when it can't be told: there are no standings, or the calendar is missing
+ * one of their races.
+ */
+export function seasonOf(table: SeasonTable, calendar: RaceCalendarItem[], now: number): Season | null {
   const at = new Map(table.rounds.map((round, k) => [round, k]));
   const last = table.rounds.at(-1);
-  if (last === undefined || !table.drivers.length) return null;
+  if (last === undefined || !table.drivers.length || !table.rounds.every((round) => calendar.some((r) => r.round === round))) return null;
   // A race in the middle of the season with no result was never run
   const listed = [...calendar].sort((a, b) => a.round - b.round).filter((r) => at.has(r.round) || r.round > last);
   const winners = table.rounds.map((_, k) => table.drivers.find((d) => d.results[k] === "1") ?? null);
@@ -174,12 +188,12 @@ export function seasonOf(table: SeasonTable, calendar: RaceCalendarItem[]): Seas
     const final = k === orders.length - 1;
     const [lead, second] = order;
     const gap = lead.points - (second?.points ?? 0);
-    const now = final && !over;
+    const current = final && !over;
     const headline: [string, string] = gap
-      ? [`${lead.driver.last} ${final && over ? "won" : now ? "leads" : "led"}`, `by ${count(gap, "point")}.`]
-      : ["The leaders", `${now ? "are" : "were"} level on points.`];
+      ? [`${lead.driver.last} ${final && over ? "won" : current ? "leads" : "led"}`, `by ${count(gap, "point")}.`]
+      : ["The leaders", `${current ? "are" : "were"} level on points.`];
     let line = final && over ? seasonLine(orders, run) : raceLine(orders, run, k);
-    if (now) line = `${line} ${count(races.length - orders.length, "race")} to go.`;
+    if (current) line = `${line} ${leftOf(listed.slice(orders.length), now)}`;
     return { order, headline, line };
   });
   return { year: table.season, races, drivers, teams, tables, over };
@@ -220,7 +234,8 @@ function raceLine(orders: Standing[][], races: Race[], k: number): string {
   return `After ${city}, ${first.driver.last} had ${count(first.points, "point")}.`;
 }
 
-const ENDED: Record<string, string> = { R: "Retired", D: "Disqualified", N: "Not classified" };
+/** U is a result with no place in it: he raced, and that's all that's known */
+const ENDED: Record<string, string> = { R: "Retired", D: "Disqualified", N: "Not classified", U: "Raced" };
 
 /** One true thing about a driver: his season's best once it's over, else what the race under the hand gave him. */
 export function factOf({ tables, races, over }: Season, ref: string, k: number): string {

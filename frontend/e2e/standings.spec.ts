@@ -38,6 +38,9 @@ const width = (page: Page) => page.viewportSize()?.width ?? 0;
 const api = (file: string) => path.join(test.info().project.testDir, "fixtures/api", file);
 const saved = async (file: string) => JSON.parse(await readFile(api(file), "utf8")) as SeasonTable;
 const MONACO = 5;
+/** Between Las Vegas and Qatar, and before the season */
+const PART_WAY = new Date("2026-11-25T18:00:00Z");
+const WINTER = new Date("2026-01-20T18:00:00Z");
 
 /** 2026 with all its races run */
 async function whole(page: Page, address = "/standings") {
@@ -129,6 +132,23 @@ for (const season of [2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]) {
     expect(await sideways(page)).toBeLessThanOrEqual(0);
   });
 }
+
+/** The race the marker stands on, counted from 1; its words come from elsewhere. */
+const marked = (page: Page) => page.locator('[data-s="needle"]').evaluate((el) => Math.round((parseFloat((el as HTMLElement).style.transform.slice("translateX(".length)) / 100) * 22) + 1);
+
+test("a season left on an earlier race comes back on it, marker and words alike", async ({ page }) => {
+  await whole(page);
+  await scale(page).focus();
+  for (let i = 0; i < 17; i++) await page.keyboard.press("ArrowLeft");
+  await expect(scale(page)).toHaveAttribute("aria-valuenow", String(MONACO + 1));
+  expect(await marked(page)).toBe(MONACO + 1);
+  await page.getByRole("link", { name: "2021", exact: true }).click();
+  await expect(headline(page)).toHaveText("Verstappen won by 8 points.");
+  await page.goBack();
+  await expect(page.getByText("Antonelli won in Monte Carlo and took 25 points from the weekend.")).toBeVisible();
+  await expect(scale(page)).toHaveAttribute("aria-valuenow", String(MONACO + 1));
+  expect(await marked(page)).toBe(MONACO + 1);
+});
 
 test("a season is one click away, and the browser's back brings the last one", async ({ page }) => {
   await whole(page);
@@ -269,6 +289,7 @@ test.describe("with a finger", () => {
 });
 
 test("part-way through a season: who leads, the races to go, and none of them reached", async ({ page }) => {
+  await page.clock.setFixedTime(PART_WAY);
   await page.goto("/standings");
   await expect(headline(page)).toHaveText("Antonelli leads by 98 points.");
   await expect(page.getByText("Verstappen won in Las Vegas and took 25 points from the weekend. 2 races to go.")).toBeVisible();
@@ -279,6 +300,10 @@ test("part-way through a season: who leads, the races to go, and none of them re
   await page.mouse.click(x, y);
   await expect(scale(page)).toHaveAttribute("aria-valuenow", "21");
   await expect(corner(page)).toContainText(/^1st/);
+  // Qatar has been run and its result isn't in
+  await page.clock.setFixedTime(new Date("2026-11-30T00:00:00Z"));
+  await page.reload();
+  await expect(page.getByText(/ 1 result to come, 1 race to go\.$/)).toBeVisible();
 });
 
 test("standings that don't load say so, and load on another try", async ({ page }) => {
@@ -299,12 +324,28 @@ test("standings that don't load say so, and load on another try", async ({ page 
   await expect(headline(page)).toHaveText("Antonelli leads by 98 points.");
 });
 
+test("standings whose races aren't in the calendar didn't load, and come with it", async ({ page }) => {
+  let whole = false;
+  await page.route("**/api/v1/seasons/2026/races", (route) => (whole ? route.continue() : route.fulfill({ json: [] })));
+  await page.goto("/standings");
+  await expect(headline(page)).toHaveText("Couldn’t load the standings.");
+  whole = true;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(headline(page)).toHaveText("Antonelli leads by 98 points.");
+});
+
 test("a season not begun, and one nobody has, say so and lead to one that's there", async ({ page }) => {
+  await page.clock.setFixedTime(WINTER);
   const none = (season: number) => ({ season, rounds: [], drivers: [], teams: [] });
   await page.route("**/api/v1/standings/2026/table", (route) => route.fulfill({ json: none(2026) }));
   await page.goto("/standings");
   await expect(headline(page)).toHaveText("No points yet in 2026.");
   await expect(page.getByText("The first race is in Melbourne, Mar 8.")).toBeVisible();
+  // The day after it, with no standings stored yet
+  await page.clock.setFixedTime(new Date("2026-03-09T00:00:00Z"));
+  await page.reload();
+  await expect(headline(page)).toHaveText("No standings yet for 2026.");
+  await expect(page.getByText("The season has begun, but its standings aren’t in yet.")).toBeVisible();
   await page.getByRole("link", { name: "See the 2025 season" }).click();
   await expect(headline(page)).toHaveText(/^\S+ won by \d+ points\.$/);
 
@@ -423,6 +464,9 @@ test("every control is at least 44 by 44 px, no text is under 13 px (12 on a pho
     // The headline is inside the page, and the driver's corner clear of it
     const h = await boxOf(headline(page));
     expect(h.x + h.width, `${size} px`).toBeLessThanOrEqual(size);
+    // The corner has room for all its words, a long sentence too
+    await name(page, "russell").click();
+    expect(await corner(page).evaluate((el) => el.scrollHeight - el.clientHeight), `${size} px`).toBeLessThanOrEqual(1);
     if (size > 1000) expect(h.x + (await headline(page).evaluate((el) => el.scrollWidth)), `${size} px`).toBeLessThanOrEqual((await boxOf(corner(page))).x + 1);
   }
 });

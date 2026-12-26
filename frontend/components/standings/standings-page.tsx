@@ -12,8 +12,8 @@ import { useRaceCalendar } from "@/lib/hooks/use-races";
 import { useSeasonTable } from "@/lib/hooks/use-season-table";
 import { shortDay } from "@/lib/races/season";
 import { ordinal } from "@/lib/race/story";
-import { seasonIn, standingsAddress } from "@/lib/standings/address";
-import { count, seasonOf } from "@/lib/standings/season";
+import { FIRST_SEASON, seasonIn, standingsAddress } from "@/lib/standings/address";
+import { count, hasStarted, seasonOf } from "@/lib/standings/season";
 import type { RaceCalendarItem } from "@/lib/schemas/races";
 import { Fold } from "./fold";
 import { FullStandings } from "./list";
@@ -51,7 +51,9 @@ interface Held {
 function Standings({ year, picked }: { year: number; picked: string | null }) {
   const table = useSeasonTable(year);
   const calendar = useRaceCalendar(year);
-  const season = useMemo(() => (table.data && calendar.data ? seasonOf(table.data, calendar.data) : null), [table.data, calendar.data]);
+  // Which races are over is read on the reader's clock, as it was when they came
+  const asOf = calendar.dataUpdatedAt;
+  const season = useMemo(() => (table.data && calendar.data ? seasonOf(table.data, calendar.data, asOf) : null), [table.data, calendar.data, asOf]);
 
   const [held, setHeld] = useState<Held>({ year, race: null, over: null });
   // A hand on another season isn't on this one
@@ -95,10 +97,12 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
     };
   }, [season, now, picked, hold]);
 
-  const failed = table.error ?? (calendar.error instanceof ApiError && calendar.error.status === 404 ? null : calendar.error);
+  const nobodys = calendar.error instanceof ApiError && calendar.error.status === 404;
+  // Standings whose races aren't in the calendar are standings that didn't load, never a season without any
+  const failed = table.error ?? (nobodys ? null : calendar.error) ?? (table.data?.rounds.length && (calendar.data || nobodys));
   const retry = () => {
     if (!table.data) void table.refetch();
-    if (!calendar.data) void calendar.refetch();
+    if (!calendar.data || table.data) void calendar.refetch();
   };
   const shown = hand?.shown;
   return (
@@ -118,7 +122,7 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
             <TryAgain busy={table.isFetching || calendar.isFetching} onClick={retry} />
           </Story>
         ) : table.data && (calendar.data || calendar.error) ? (
-          <Nothing year={year} races={calendar.data ?? []} />
+          <Nothing year={year} races={calendar.data ?? []} now={asOf} />
         ) : (
           <>
             <Story headline={["", ""]}>
@@ -141,13 +145,16 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
   );
 }
 
-/** A season with no standings: it hasn't begun, or there's no such season here. */
-function Nothing({ year, races }: { year: number; races: RaceCalendarItem[] }) {
+/** A season with no standings: it hasn't begun, they aren't in yet, or there's no such season here. */
+function Nothing({ year, races, now }: { year: number; races: RaceCalendarItem[]; now: number }) {
   const first = races.reduce<RaceCalendarItem | null>((a, b) => (a && a.round < b.round ? a : b), null);
-  const last = first ? year - 1 : CURRENT_SEASON;
+  const last = first && year > FIRST_SEASON ? year - 1 : CURRENT_SEASON;
+  const begun = first !== null && hasStarted(first, now);
   return (
-    <Story headline={first ? ["No points yet", `in ${year}.`] : ["No standings", `for ${year}.`]} more>
-      {first ? (
+    <Story headline={first && !begun ? ["No points yet", `in ${year}.`] : [begun ? "No standings yet" : "No standings", `for ${year}.`]} more>
+      {begun ? (
+        <p>The season has begun, but its standings aren’t in yet.</p>
+      ) : first ? (
         <p>
           The first race is in {first.circuit.location ?? first.circuit.country ?? first.circuit.name}, {shortDay(raceDay(first))}.
         </p>

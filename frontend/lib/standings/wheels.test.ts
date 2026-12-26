@@ -32,7 +32,9 @@ describe("Wheels", () => {
   });
 
   it("don't seem to roll back on a slow screen either", () => {
-    for (const turn of rolled(Array.from({ length: 40 }, () => 200), 40)) expect(turn).toBeLessThan(SPOKE / 2);
+    for (const fps of [40, 30, 20, 8]) {
+      for (const turn of rolled(Array.from({ length: 40 }, () => 200), fps)) expect(turn).toBeLessThan(SPOKE / 2);
+    }
   });
 
   it("roll back when the hand turns round, with nothing left over from before", () => {
