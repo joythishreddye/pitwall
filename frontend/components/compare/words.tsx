@@ -59,7 +59,7 @@ export function HandWords({ weighing }: { weighing: Weighing }) {
     return (
       <Lines words={driverWords(season, racers, racer)} colour={getTeamHexColor(racer.driver.team)}>
         {(name) => (
-          <Link href={`/drivers/${racer.driver.ref}`} prefetch={false} className={`${ROOM} hover:underline hover:decoration-[1.5px] hover:underline-offset-4`}>
+          <Link href={`/drivers/${racer.driver.ref}`} prefetch={false} className={`${ROOM} hover:underline hover:decoration-[3px] hover:underline-offset-[5px]`}>
             {name}
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="ml-2.5 inline-block align-[2px]">
               <path d="M3 15 15 3M5 3h10v10" />
@@ -116,7 +116,7 @@ function Offers({ weighing }: { weighing: Weighing }) {
       {close ? (
         <>
           <p className={OVER}>A close one</p>
-          <p className={BIG}>{link(close, `${ROOM} hover:underline hover:decoration-[1.5px] hover:underline-offset-4`)}</p>
+          <p className={BIG}>{link(close, `${ROOM} hover:underline hover:decoration-[3px] hover:underline-offset-[5px]`)}</p>
           <p className={LINE}>{gap ? `${count(gap, "point")} apart ${races}` : `Level ${races}`}</p>
         </>
       ) : null}
