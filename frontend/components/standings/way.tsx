@@ -37,7 +37,7 @@ export function WayUnderDriver({ hand }: { hand: Hand }) {
     <Link
       href={way.address}
       prefetch={false}
-      className="group mt-[5px] inline-flex min-h-11 items-center gap-2.5 font-display text-[18px] leading-none font-semibold tracking-[.004em] whitespace-nowrap hover:text-pw-red min-[1001px]:-mt-2 min-[1001px]:-mb-[13px] min-[1001px]:gap-2 min-[1001px]:text-[15px] min-[1280px]:hidden max-[760px]:text-[17px]"
+      className="group mt-[5px] inline-flex min-h-11 items-center gap-2.5 font-display text-[18px] leading-none font-semibold tracking-[.004em] whitespace-nowrap hover:text-pw-red-text min-[1001px]:-mt-2 min-[1001px]:-mb-[13px] min-[1001px]:gap-2 min-[1001px]:text-[15px] min-[1280px]:hidden max-[760px]:text-[17px]"
     >
       <span className="underline decoration-[1.5px] underline-offset-[5px]">{way.words}</span>
       <Arrow strokeWidth={2.2} className="size-4 flex-none text-pw-red transition-transform duration-150 ease-[ease] motion-safe:group-hover:translate-x-[3px] motion-safe:group-hover:-translate-y-[3px]" />
