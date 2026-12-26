@@ -74,7 +74,7 @@ pnpm dev                          # http://localhost:3000
 The database's migrations are in `supabase/migrations/`. To fill it, from `backend/`:
 
 ```bash
-python scripts/seed_database.py --skip-fastf1 --standings-every-round   # results, qualifying and the standings after every race since 2018
+python scripts/seed_database.py --skip-fastf1 --standings-every-round   # results, qualifying and the standings after every race since 2018: about two hours, at the source's hourly limit
 pip install sentence-transformers==4.1.0                                # embeds the documents on your machine
 python scripts/ingest_knowledge.py                                      # writes and embeds the knowledge base
 ```
