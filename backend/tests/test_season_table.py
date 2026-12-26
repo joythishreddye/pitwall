@@ -2,6 +2,7 @@
 
 import threading
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -21,6 +22,9 @@ def _nothing_kept(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(standings, "_season_tables", {})
 
 
+PAID = {"1": 25, "2": 18, "3": 15}
+
+
 def _result(rid: int, race_id: int, driver: int, team: int, ended: str) -> dict:
     return {
         "id": rid,
@@ -28,6 +32,7 @@ def _result(rid: int, race_id: int, driver: int, team: int, ended: str) -> dict:
         "driver_id": driver,
         "constructor_id": team,
         "position_text": ended,
+        "points": PAID.get(ended, 0),
         "constructors": {"ref": REFS[team]},
     }
 
@@ -47,8 +52,9 @@ def _standing(
     }
 
 
-# Round 2 is a sprint weekend: Hamilton wins the sprint, is second in the Grand Prix
-# and changes teams after it. It's Doohan's first weekend, and he doesn't start.
+# Round 2 is a sprint weekend, and its sprint pays 3, 2 and 1: Hamilton wins it, is
+# second in the Grand Prix and changes teams after it. It's Doohan's first weekend: he's
+# third in the sprint and doesn't start the Grand Prix.
 RESULTS = [
     _result(1, 11, ANT, MERCEDES, "1"),
     _result(2, 11, HAM, MERCEDES, "R"),
@@ -62,19 +68,21 @@ RESULTS = [
 TABLES = [
     _standing("driver", 1, ANT, 1, 25, 1),
     _standing("driver", 1, HAM, 2, 0),
-    _standing("driver", 2, ANT, 1, 57, 2),
-    _standing("driver", 2, HAM, 2, 26),
-    _standing("driver", 2, DOO, 3, 0),
-    _standing("driver", 3, ANT, 1, 75, 2),
-    _standing("driver", 3, HAM, 2, 51, 1),
-    _standing("driver", 3, DOO, 3, 0),
+    _standing("driver", 2, ANT, 1, 52, 2),
+    _standing("driver", 2, HAM, 2, 21),
+    _standing("driver", 2, DOO, 3, 1),
+    _standing("driver", 3, ANT, 1, 70, 2),
+    _standing("driver", 3, HAM, 2, 46, 1),
+    _standing("driver", 3, DOO, 3, 1),
     _standing("constructor", 1, MERCEDES, 1, 25, 1),
-    _standing("constructor", 2, MERCEDES, 1, 83, 2),
-    _standing("constructor", 2, ALPINE, 2, 0),
-    _standing("constructor", 3, MERCEDES, 1, 101, 2),
+    _standing("constructor", 2, MERCEDES, 1, 73, 2),
+    _standing("constructor", 2, ALPINE, 2, 1),
+    _standing("constructor", 3, MERCEDES, 1, 91, 2),
     _standing("constructor", 3, FERRARI, 2, 25, 1),
-    _standing("constructor", 3, ALPINE, 3, 0),
+    _standing("constructor", 3, ALPINE, 3, 1),
 ]
+# After round 2's sprint, before its Grand Prix
+SPRINT_ONLY = {ANT: 27, HAM: 3, DOO: 1, MERCEDES: 30, ALPINE: 1}
 
 
 def _db(tables: list[dict] = TABLES, results: list[dict] = RESULTS) -> FakeSupabase:
@@ -118,14 +126,14 @@ def test_every_driver_has_points_a_place_and_a_result_for_every_round() -> None:
         "Kimi",
         "Antonelli",
     )
-    assert (ham.position, ham.points, ham.wins) == (2, 51, 1)
+    assert (ham.position, ham.points, ham.wins) == (2, 46, 1)
     # the sprint's points are in, though the Grand Prix alone gave him 18
-    assert ham.after == [0, 26, 51]
+    assert ham.after == [0, 21, 46]
     assert ham.places == [2, 2, 2]
     assert ham.results == ["R", "2", "1"]
     # not in the table yet, not entered, and entered without starting are three things
     assert doo.code is None
-    assert doo.after == [None, 0, 0]
+    assert doo.after == [None, 1, 1]
     assert doo.places == [None, 3, 3]
     assert doo.results == [None, "W", None]
 
@@ -176,42 +184,54 @@ def test_every_team_has_its_points_after_every_round() -> None:
     teams = get_season_table(2026, _db()).teams
 
     assert [(t.ref, t.position, t.points, t.wins) for t in teams] == [
-        ("mercedes", 1, 101, 2),
+        ("mercedes", 1, 91, 2),
         ("ferrari", 2, 25, 1),
-        ("alpine", 3, 0, 0),
+        ("alpine", 3, 1, 0),
     ]
     assert teams[1].after == [None, None, 25]
+
+
+def test_a_place_is_the_official_one_when_somebody_before_it_is_missing() -> None:
+    """The refresh leaves out whoever isn't in the database, and keeps the places."""
+    tables = [
+        {**r, "position": 4} if r["position"] == 3 and r["round"] == 3 else r
+        for r in TABLES
+    ]
+
+    table = get_season_table(2026, _db(tables))
+
+    assert [d.position for d in table.drivers] == [1, 2, 4]
+    assert table.drivers[2].places == [None, 3, 4]
+    assert [t.position for t in table.teams] == [1, 2, 4]
 
 
 def _without(kind: str, rnd: int) -> list[dict]:
     return [r for r in TABLES if (r["type"], r["round"]) != (kind, rnd)]
 
 
-def _a_win_short(kind: str) -> list[dict]:
-    """Round 3 stored after its sprint, before its Grand Prix."""
+def _from_before(kind: str, rnd: int) -> list[dict]:
+    """A round's standings as they were after the round before."""
+    was = {
+        r["entity_id"]: r for r in TABLES if (r["type"], r["round"]) == (kind, rnd - 1)
+    }
     return [
-        {**r, "wins": 0} if (r["type"], r["round"], r["wins"]) == (kind, 3, 1) else r
+        {**was.get(r["entity_id"], {**r, "points": 0, "wins": 0}), "round": rnd}
+        if (r["type"], r["round"]) == (kind, rnd)
+        else r
         for r in TABLES
     ]
 
 
-@pytest.mark.parametrize(
-    "tables",
-    [
-        _without("driver", 3),
-        _without("constructor", 3),
-        _a_win_short("driver"),
-        _a_win_short("constructor"),
-    ],
-)
+@pytest.mark.parametrize("kind", ["driver", "constructor"])
+@pytest.mark.parametrize("stale", [_without, _from_before])
 def test_the_table_stops_at_the_last_round_both_championships_have_whole(
-    tables: list[dict],
+    kind: str, stale: Callable[[str, int], list[dict]]
 ) -> None:
-    table = get_season_table(2026, _db(tables))
+    table = get_season_table(2026, _db(stale(kind, 3)))
 
     assert table.rounds == [1, 2]
     ham = table.drivers[1]
-    assert (ham.points, ham.wins, ham.results) == (26, 0, ["R", "2"])
+    assert (ham.points, ham.wins, ham.results) == (21, 0, ["R", "2"])
     assert [t.ref for t in ham.teams] == ["mercedes"]
     assert [t.ref for t in table.teams] == ["mercedes", "alpine"]
 
@@ -240,49 +260,141 @@ def test_the_table_stops_before_a_race_whose_winner_went_missing() -> None:
     assert get_season_table(2026, _db(TABLES, results)).rounds == [1]
 
 
-def test_the_table_stops_before_a_race_whose_winner_changed_since() -> None:
-    """Round 3's winner was taken out, and its standings still have the win on him."""
-    ended = {HAM: "D", ANT: "1"}
-    results = [
-        {**r, "position_text": ended[r["driver_id"]]} if r["race_id"] == 13 else r
+def _ended_again(race_id: int, ended: dict[int, str]) -> list[dict]:
+    """A race's results changed after its standings were stored."""
+    return [
+        {
+            **r,
+            "position_text": ended[r["driver_id"]],
+            "points": PAID.get(ended[r["driver_id"]], 0),
+        }
+        if r["race_id"] == race_id
+        else r
         for r in RESULTS
     ]
 
-    assert get_season_table(2026, _db(results=results)).rounds == [1, 2]
+
+@pytest.mark.parametrize(
+    "ended",
+    [
+        {HAM: "D", ANT: "1"},
+        # the same winner, and nobody moved up
+        {HAM: "1", ANT: "D"},
+    ],
+)
+def test_the_table_stops_before_a_race_whose_result_changed_since(
+    ended: dict[int, str],
+) -> None:
+    assert get_season_table(2026, _db(results=_ended_again(13, ended))).rounds == [1, 2]
 
 
-def _never_run(points: dict[int, float]) -> FakeSupabase:
-    """Round 2's Grand Prix was never run, and its standings hold these points."""
-    # Round 3's winner is Hamilton, and nobody won round 2
-    wins = {(2, ANT): 1, (2, MERCEDES): 1, (3, ANT): 1, (3, MERCEDES): 1}
+def test_the_table_stops_when_only_the_drivers_have_a_changed_result() -> None:
+    """The refresh was cut off between the two kinds of standings."""
     tables = [
-        {
-            **r,
-            "wins": wins.get((r["round"], r["entity_id"]), r["wins"]),
-            "points": points[r["entity_id"]] if r["round"] == 2 else r["points"],
-        }
+        {**r, "points": 52}
+        if (r["type"], r["round"], r["entity_id"]) == ("driver", 3, ANT)
+        else r
         for r in TABLES
-        if r["round"] != 2 or r["entity_id"] in points
     ]
-    return _db(tables, [r for r in RESULTS if r["race_id"] != 12])
+    results = _ended_again(13, {HAM: "1", ANT: "D"})
+
+    assert get_season_table(2026, _db(tables, results)).rounds == [1, 2]
 
 
-@pytest.mark.parametrize("points", [{}, {ANT: 25, HAM: 0, MERCEDES: 25}])
+def _less_points(teams: dict[int, float]) -> list[dict]:
+    """The teams' standings from round 2 on, with these points taken off."""
+    return [
+        {**r, "points": r["points"] - teams.get(r["entity_id"], 0)}
+        if r["type"] == "constructor" and r["round"] > 1
+        else r
+        for r in TABLES
+    ]
+
+
+@pytest.mark.parametrize(
+    ("less", "rounds"),
+    [
+        ({MERCEDES: 15}, [1, 2, 3]),
+        ({MERCEDES: 15, ALPINE: 1}, [1]),
+        ({MERCEDES: -3}, [1]),
+    ],
+)
+def test_points_taken_off_one_team_stand(
+    less: dict[int, float], rounds: list[int]
+) -> None:
+    """Two teams short, or one with more than its drivers took, is an old table."""
+    table = get_season_table(2026, _db(_less_points(less)))
+
+    assert table.rounds == rounds
+
+
+def _never_run(points: dict[int, float], later: int = 0) -> FakeSupabase:
+    """Round 2's Grand Prix has no results, and its standings hold these points.
+
+    Doohan raced round 1 here. Round 3 is a race of its own on top of round 2, with
+    ``later`` more points for Antonelli.
+    """
+    start = {ANT: 25, HAM: 0, DOO: 0, MERCEDES: 25, ALPINE: 0}
+    took = {ANT: 18 + later, MERCEDES: 18 + later, HAM: 25, FERRARI: 25}
+    drivers, teams = (ANT, HAM, DOO), (MERCEDES, FERRARI, ALPINE)
+    end = {
+        who: (points or start).get(who, 0) + took.get(who, 0) for who in drivers + teams
+    }
+    tables = [
+        _standing(
+            kind,
+            rnd,
+            who,
+            place,
+            after[who],
+            int(who in (ANT, MERCEDES) or (rnd == 3 and who in (HAM, FERRARI))),
+        )
+        for rnd, after in ((1, start), (2, points), (3, end))
+        for kind, everybody in (("driver", drivers), ("constructor", teams))
+        for place, who in enumerate((w for w in everybody if w in after), start=1)
+    ]
+    results = [r for r in RESULTS if r["race_id"] != 12]
+    return _db(tables, [*results, _result(8, 11, DOO, ALPINE, "R")])
+
+
+@pytest.mark.parametrize(
+    "points", [{}, {ANT: 25, HAM: 0, DOO: 0, MERCEDES: 25, ALPINE: 0}]
+)
 def test_a_race_that_was_never_run_has_no_round(points: dict[int, float]) -> None:
     """Whether it has no standings, or the ones from the race before."""
     table = get_season_table(2026, _never_run(points))
 
     assert table.rounds == [1, 3]
-    assert [d.after for d in table.drivers] == [[25, 75], [0, 51], [None, 0]]
+    assert [d.after for d in table.drivers] == [[25, 43], [0, 25], [0, 0]]
 
 
 def test_a_sprint_whose_grand_prix_was_never_run_keeps_its_points() -> None:
-    table = get_season_table(2026, _never_run({ANT: 32, HAM: 8, MERCEDES: 40}))
+    table = get_season_table(2026, _never_run(SPRINT_ONLY))
 
     assert (table.rounds, table.sprints) == ([1, 2, 3], [2])
     ant, ham, _ = table.drivers
-    assert (ant.after, ant.results) == ([25, 32, 75], ["1", None, "2"])
-    assert (ham.after, ham.results) == ([0, 8, 51], ["R", None, "1"])
+    assert (ant.after, ant.results) == ([25, 27, 45], ["1", None, "2"])
+    assert (ham.after, ham.results) == ([0, 3, 28], ["R", None, "1"])
+
+
+def test_a_sprint_whose_grand_prix_has_lost_its_results_is_not_told() -> None:
+    """Round 3's standings have the points of the race that's missing."""
+    assert get_season_table(2026, _never_run(SPRINT_ONLY, later=25)).rounds == [1]
+
+
+@pytest.mark.parametrize(("this_year", "rounds"), [(2026, [1]), (2027, [1, 2])])
+def test_a_last_grand_prix_never_run_is_told_once_the_year_is_over(
+    monkeypatch: pytest.MonkeyPatch, this_year: int, rounds: list[int]
+) -> None:
+    """Until then, its sprint's standings are a weekend still under way."""
+    monkeypatch.setattr(standings, "_this_year", lambda: this_year)
+    db = _never_run(SPRINT_ONLY)
+    db.tables["standings"] = [r for r in db.tables["standings"] if r["round"] < 3]
+    db.tables["race_results"] = [
+        r for r in db.tables["race_results"] if r["race_id"] == 11
+    ]
+
+    assert get_season_table(2026, db).rounds == rounds
 
 
 def test_a_database_that_fails_is_an_error_and_not_an_empty_season(

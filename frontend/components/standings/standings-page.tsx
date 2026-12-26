@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { TryAgain } from "@/components/race/try-again";
@@ -40,11 +40,11 @@ export function StandingsWaiting() {
 /** Under 1001px the driver shown and the names come below the car: their room is kept, so it stays put when they arrive. */
 const Kept = () => <div aria-hidden="true" className="hidden max-[1001px]:order-5 max-[1001px]:block max-[1001px]:h-[291px] max-[760px]:h-[335px]" />;
 
-/** Where the hand is: the race it went to, and whoever it's on for now. */
-interface Held {
+/** Whoever the hand is on for now, in its season. */
+interface Over {
   year: number;
-  race: number | null;
-  over: { ref: string; by: "pointer" | "keys" } | null;
+  ref: string;
+  by: "pointer" | "keys";
 }
 
 /** One season, then the next in the same place: the links stay, so a keyboard keeps its focus on the one it pressed. */
@@ -55,20 +55,15 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
   const asOf = calendar.dataUpdatedAt;
   const season = useMemo(() => (table.data && calendar.data ? seasonOf(table.data, calendar.data, asOf) : null), [table.data, calendar.data, asOf]);
 
-  const [held, setHeld] = useState<Held>({ year, race: null, over: null });
+  // The race each season was left on: one gone back to comes back on it
+  const [left, setLeft] = useState<Readonly<Record<number, number>>>({});
+  const [on, setOver] = useState<Over | null>(null);
   // A hand on another season isn't on this one
-  const now = useMemo(() => (held.year === year ? held : { year, race: null, over: null }), [held, year]);
-  const hold = useCallback(
-    (change: (held: Held) => Partial<Held>) => setHeld((h) => {
-      const from = h.year === year ? h : { year, race: null, over: null };
-      return { ...from, ...change(from) };
-    }),
-    [year],
-  );
+  const over = on?.year === year ? on : null;
 
   const hand = useMemo((): Hand | null => {
     if (!season) return null;
-    const race = Math.min(now.race ?? Infinity, season.tables.length - 1);
+    const race = Math.min(left[season.year] ?? Infinity, season.tables.length - 1);
     const { order } = season.tables[race];
     const find = (ref: string | null | undefined) => (ref ? order.find((s) => s.driver.ref === ref) : undefined);
     const chosen = find(picked)?.driver.ref ?? null;
@@ -76,26 +71,26 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
     return {
       season,
       race,
-      shown: find(now.over?.ref) ?? find(chosen) ?? order[0],
+      shown: find(over?.ref) ?? find(chosen) ?? order[0],
       chosen,
       look: (ref, by) =>
-        hold(({ over }) => {
-          if (ref) return over?.ref === ref && over.by === by ? {} : { over: { ref, by } };
+        setOver((o) => {
+          if (ref) return o?.year === season.year && o.ref === ref && o.by === by ? o : { year: season.year, ref, by };
           // A pointer that leaves doesn't take away what the keys are on
-          return over?.by === by ? { over: null } : {};
+          return o?.by === by ? null : o;
         }),
       choose: (ref) => {
         pick(ref);
-        hold(() => ({ over: { ref, by: "keys" } }));
+        setOver({ year: season.year, ref, by: "keys" });
       },
-      toRace: (to) => hold(() => ({ race: to })),
+      toRace: (to) => setLeft((l) => ({ ...l, [season.year]: to })),
       letGo: () => {
         if (chosen) pick(null);
-        hold(() => ({ over: null }));
+        setOver(null);
       },
       address: (ref) => standingsAddress(season.year, ref),
     };
-  }, [season, now, picked, hold]);
+  }, [season, left, over, picked]);
 
   // The calendar says a season isn't there by a 404, and that holds while it's asked again
   const missing = calendar.error instanceof ApiError && calendar.error.status === 404;
@@ -144,7 +139,7 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
       </Fold>
       {hand ? <FullStandings season={hand.season} chosen={hand.chosen} /> : null}
       <p role="status" className="sr-only">
-        {shown && now.over?.by === "keys" && now.race !== null
+        {shown && over?.by === "keys" && left[year] !== undefined
           ? `After ${hand.season.races[hand.race].city}, ${shown.driver.last}: ${shown.place === null ? "yet to race" : `${ordinal(shown.place)}, ${count(shown.points, "point")}`}.`
           : ""}
       </p>
