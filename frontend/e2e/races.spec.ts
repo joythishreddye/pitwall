@@ -168,9 +168,13 @@ test("a mouse on the line tells the race and the lap under it, in the leaders' c
 });
 
 test("a race under the mouse keeps its leaders' colours when the window changes, and is let go when new results come", async ({ page, context }) => {
-  let races = await saved("seasons-2026-races-final.json");
-  await whole(page);
+  // The last race is run, and its result isn't in
+  const final = await saved("seasons-2026-races-final.json");
+  let races = final.map((race, i) => (i === 22 ? { ...race, winner: null } : race));
+  await page.clock.setFixedTime(new Date("2026-12-06T16:00:00Z"));
   await page.route("**/api/v1/seasons/2026/races", (route) => route.fulfill({ json: races }));
+  await page.goto("/races");
+  await expect(headline(page)).toHaveText("23 races run, 1 result to come.");
   await onLine(page, MONZA).focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowLeft");
@@ -184,9 +188,9 @@ test("a race under the mouse keeps its leaders' colours when the window changes,
   await expect.poll(() => coloured(page)).toBeGreaterThan(before / 2);
   await expect(page.locator('[data-s="car"]')).toBeVisible();
 
-  // The connection comes back a day later, and a result has changed
-  races = races.map((race, i) => (i === MONZA ? { ...race, winner: races[0].winner } : race));
-  await page.clock.setFixedTime(new Date(AFTER.getTime() + 24 * 60 * 60 * 1000));
+  // The connection comes back an hour later, with the last result
+  races = final;
+  await page.clock.setFixedTime(new Date("2026-12-06T17:00:00Z"));
   await context.setOffline(true);
   await context.setOffline(false);
   await expect(headline(page)).toHaveText("23 races. 87 lead changes.");
