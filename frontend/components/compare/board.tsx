@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffectEvent, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { compareAddress, type Pair } from "@/lib/compare/address";
 import { NAME_PX, roomOf, SECTOR, type Room } from "@/lib/compare/room";
-import { inWords, Scales, type View, type Weights } from "@/lib/compare/scales";
+import { onHisName, Scales, type View, type Weights } from "@/lib/compare/scales";
 import { pairWords, tipOf, type Racer, type Two } from "@/lib/compare/words";
 import { getTeamHexColor } from "@/lib/constants/teams";
 import { formatPoints } from "@/lib/format";
@@ -125,6 +125,10 @@ function Controls({ weighing, room, scales }: { weighing: Weighing; room: Room; 
   const run = season.tables.length;
   const now = pairWords(season, a, b, view.race ?? run);
   const half = room.dial.last * Math.sin(SECTOR);
+  // The rail is one stop for Tab, and the arrow keys go through it: it's where the focus is, else whoever the words are about
+  const [focused, setFocused] = useState<string | null>(null);
+  const here = racers.findIndex(({ driver }) => driver.ref === focused);
+  const stop = here < 0 ? (view.who ?? view.on[0]) : here;
 
   const onDial = (e: React.KeyboardEvent) => {
     const at = scales.current?.atRace ?? run;
@@ -186,7 +190,9 @@ function Controls({ weighing, room, scales }: { weighing: Weighing; room: Room; 
         aria-label="Every driver, in championship order. Arrow keys move, Enter hangs a driver on the balance."
         onKeyDown={onRail}
         onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget) && !inWords(e.relatedTarget)) scales.current?.touch(null);
+          if (e.currentTarget.contains(e.relatedTarget)) return;
+          setFocused(null);
+          if (!onHisName(e.relatedTarget)) scales.current?.touch(null);
         }}
       >
         {racers.map(({ driver }, i) => {
@@ -198,11 +204,11 @@ function Controls({ weighing, room, scales }: { weighing: Weighing; room: Room; 
                 href={compareAddress(season.year, pairOf(next))}
                 data-i={i}
                 draggable={false}
-                // One stop for Tab; the arrow keys go through them
-                tabIndex={i === (view.who ?? view.on[0]) ? 0 : -1}
+                tabIndex={i === stop ? 0 : -1}
                 aria-current={up ? "true" : undefined}
                 aria-label={`${fullName(driver)}, ${ordinal(driver.place)}, ${count(driver.points, "point")}`}
                 onFocus={(e) => {
+                  setFocused(driver.ref);
                   if (e.currentTarget.matches(":focus-visible")) scales.current?.touch(i);
                 }}
                 onClick={(e) => {

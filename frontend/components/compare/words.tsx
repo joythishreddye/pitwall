@@ -59,7 +59,7 @@ export function HandWords({ weighing }: { weighing: Weighing }) {
     return (
       <Lines words={driverWords(season, racers, racer)} colour={getTeamHexColor(racer.driver.team)}>
         {(name) => (
-          <Link href={`/drivers/${racer.driver.ref}`} prefetch={false} className={`${ROOM} hover:underline hover:decoration-[3px] hover:underline-offset-[5px]`}>
+          <Link href={`/drivers/${racer.driver.ref}`} prefetch={false} data-his-name="" className={`${ROOM} hover:underline hover:decoration-[3px] hover:underline-offset-[5px]`}>
             {name}
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="ml-2.5 inline-block align-[2px]">
               <path d="M3 15 15 3M5 3h10v10" />
@@ -76,7 +76,7 @@ export function HandWords({ weighing }: { weighing: Weighing }) {
 function Lines({ words, colour, running = false, children }: { words: Words; colour?: string; running?: boolean; children?: (big: string) => React.ReactNode }) {
   return (
     // The dial says itself as it runs, so these don't say it again
-    <div data-hand-words="" aria-live={running ? "off" : "polite"} className={BOX}>
+    <div aria-live={running ? "off" : "polite"} className={BOX}>
       <p className={OVER}>
         {colour ? <span aria-hidden="true" style={{ background: colour }} className="mr-[7px] inline-block size-[11px] rounded-full border-[1.5px] border-map-ink align-[-1px]" /> : null}
         {words.over}
@@ -112,7 +112,7 @@ function Offers({ weighing }: { weighing: Weighing }) {
     );
   };
   return (
-    <div data-hand-words="" aria-live="polite" className={BOX}>
+    <div aria-live="polite" className={BOX}>
       {close ? (
         <>
           <p className={OVER}>A close one</p>

@@ -1,7 +1,7 @@
 /** What the scales say in words: two drivers against each other after any race, and one true thing about anybody. */
 import { formatPoints, isClassified } from "@/lib/format";
 import { ordinal } from "@/lib/race/story";
-import { count, fullName, leftOf, shortTeam, teamName, tookPart, type Driver, type Race, type Season } from "@/lib/standings/season";
+import { count, fullName, leftOf, shortTeam, teamName, times, tookPart, type Driver, type Race, type Season } from "@/lib/standings/season";
 
 /** One driver's season as the scales weigh it, race by race */
 export interface Racer {
@@ -12,6 +12,8 @@ export interface Racer {
   gains: number[];
   /** How each race ended for him: a place, a letter, or null when he wasn't in it */
   ended: (string | null)[];
+  /** The team he had last driven for by each race */
+  teams: string[];
   /** Whether he had a part in the weekend: its race, or the sprint before a race he didn't start */
   there: boolean[];
 }
@@ -25,6 +27,7 @@ export function racersOf({ drivers, races, tables }: Season): Racer[] {
       after: rows.map((s) => s?.points ?? 0),
       gains: rows.map((s) => s?.gain ?? 0),
       ended: rows.map((s) => (s && s.ended !== "W" ? s.ended : null)),
+      teams: rows.map((s) => s?.team ?? ""),
       there: rows.map((s, k) => s !== undefined && tookPart(s.ended, races[k].sprint)),
     };
   });
@@ -45,7 +48,6 @@ export function aheadFrom(a: Racer, b: Racer): number {
   return from;
 }
 
-const times = (n: number) => (n === 2 ? "twice" : `${n} times`);
 const last = (r: Racer) => r.driver.last;
 
 /** Who's ahead of the two after `k` races, and by how much. */
@@ -61,15 +63,23 @@ export function verdictOf({ races, tables, over }: Season, a: Racer, b: Racer): 
   const { up, down, by, points } = standing(a, b, run);
   const left = over ? "" : ` ${leftOf(races.slice(run))}`;
   if (!by) {
-    const each = points ? `with ${count(points, "point")} each.` : "without a point.";
+    const [first, second] = [a.driver, b.driver].sort((x, y) => x.place - y.place);
+    // What puts one above the other on the same points
+    const each = points
+      ? `with ${count(points, "point")} each. Better finishes put ${first.last} ahead, ${ordinal(first.place)} to ${ordinal(second.place)}.`
+      : "without a point.";
     return { headline: `${last(a)} and ${last(b)} ${over ? "finished" : "are"} level.`, line: `They ${over ? "finished" : "are"} level, ${each}${left}` };
   }
   const from = aheadFrom(up, down);
   const behind = up.after.filter((v, i) => v < down.after[i]).length;
+  const since = `the ${races[from - 1].name}, race ${from}.`;
   const line =
     from === 1
       ? `${last(up)} ${over || run === 1 ? "was" : "has been"} ahead of ${last(down)} after ${run === 1 ? "the first" : "every"} race.`
-      : `${last(up)} ${over ? "was ahead for good after" : "has been ahead since"} the ${races[from - 1].name}, race ${from}.`;
+      : behind
+        ? `${last(up)} ${over ? "was ahead for good after" : "has been ahead since"} ${since}`
+        : // They had only been level till then
+          `${last(up)} ${over ? "was" : "has"} never ${over ? "" : "been "}behind ${last(down)}, and ${over ? "ahead for good after" : "has been ahead since"} ${since}`;
   return {
     headline: `${last(up)} ${over ? "beat" : "leads"} ${last(down)} by ${formatPoints(by)}.`,
     line: `${line}${behind ? ` ${last(down)} had been ahead after ${count(behind, "race")}.` : ""}${left}`,
@@ -148,7 +158,8 @@ export function truthOf({ races, over }: Season, racers: Racer[], racer: Racer):
   }
   const wins = ended.flatMap((e, i) => (e === "1" ? [races[i]] : []));
   const won = wins.at(-1);
-  if (won && wins.length === 1) return `His one win came ${at(won)}, on ${won.day}.`;
+  // The line over it says "1 win"
+  if (won && wins.length === 1) return `The win came ${at(won)}, on ${won.day}.`;
   if (won) return `His last win ${over ? "of the year " : ""}was the ${won.name}, on ${won.day}.`;
   return finish || `Raced in ${raced} of the ${run}.`;
 }
@@ -167,8 +178,11 @@ export function offersOf(racers: Racer[], on: Two): { close: Two | null; mates: 
     if (up.has(two[0]) && up.has(two[1])) continue;
     if (!close || gap(two) < gap(close)) close = two;
   }
-  // The one ahead of the two and his team-mate, else the first two of one team who aren't both up there already
-  const mateOf = (k: number) => racers.findIndex((r, j) => j !== k && r.driver.team === racers[k].driver.team && !(up.has(j) && up.has(k)));
+  // The one ahead of the two and his team-mate, else the first two of one team who aren't both up there already. A stand-in
+  // had the other one's car, not a car beside his
+  const together = (x: Racer, y: Racer) => x.teams.some((team, i) => team === y.teams[i] && x.there[i] && y.there[i]);
+  const mateOf = (k: number) =>
+    racers.findIndex((r, j) => j !== k && r.driver.team === racers[k].driver.team && together(r, racers[k]) && !(up.has(j) && up.has(k)));
   const from = [Math.min(...on), ...racers.keys()].find((k) => mateOf(k) >= 0);
   return { close, mates: from === undefined ? null : [from, mateOf(from)] };
 }

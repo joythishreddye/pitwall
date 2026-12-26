@@ -146,6 +146,12 @@ describe("the verdict", () => {
     );
   });
 
+  it("doesn't call it a change of the lead when they were only level before", () => {
+    expect(told(whole(2023), "Alonso", "Sainz")).toBe(
+      "Alonso beat Sainz by 6. Alonso was never behind Sainz, and ahead for good after the Abu Dhabi Grand Prix, race 22.",
+    );
+  });
+
   it("is about the one in front, whichever side he hangs on", () => {
     const season = whole(2026);
     expect(told(season, "Verstappen", "Antonelli")).toBe(told(season, "Antonelli", "Verstappen"));
@@ -154,13 +160,13 @@ describe("the verdict", () => {
   it("says who leads while there are races to go", () => {
     const season = partRun();
     expect(told(season, "Antonelli", "Verstappen")).toBe("Antonelli leads Verstappen by 98. Antonelli has been ahead of Verstappen after every race. 2 races to go.");
-    expect(told(season, "Norris", "Hamilton")).toBe("Hamilton leads Norris by 3. Hamilton has been ahead since the Canadian Grand Prix, race 5. 2 races to go.");
+    expect(told(season, "Norris", "Hamilton")).toBe("Hamilton leads Norris by 3. Hamilton has never been behind Norris, and has been ahead since the Canadian Grand Prix, race 5. 2 races to go.");
   });
 
   it("says so when they're level, with or without points", () => {
-    expect(told(partRun(), "Russell", "Norris")).toBe("Russell and Norris are level. They are level, with 264 points each. 2 races to go.");
-    expect(told(whole(2026), "Ocon", "Alonso")).toBe("Ocon and Alonso finished level. They finished level, with 7 points each.");
-    expect(told(whole(2026), "Hirakawa", "Tsunoda")).toBe("Hirakawa and Tsunoda finished level. They finished level, with 1 point each.");
+    expect(told(partRun(), "Russell", "Norris")).toBe("Russell and Norris are level. They are level, with 264 points each. Better finishes put Russell ahead, 4th to 5th. 2 races to go.");
+    expect(told(whole(2026), "Ocon", "Alonso")).toBe("Ocon and Alonso finished level. They finished level, with 7 points each. Better finishes put Ocon ahead, 17th to 18th.");
+    expect(told(whole(2026), "Hirakawa", "Tsunoda")).toBe("Hirakawa and Tsunoda finished level. They finished level, with 1 point each. Better finishes put Tsunoda ahead, 20th to 21st.");
     expect(told(whole(2026), "Stroll", "Bottas")).toBe("Stroll and Bottas finished level. They finished level, without a point.");
   });
 });
@@ -228,7 +234,7 @@ describe("one driver", () => {
       "5th · Ferrari",
       "Lewis Hamilton",
       "283 points, 1 win, 159 behind Antonelli.",
-      "His one win came at the Barcelona Grand Prix, on Jun 14.",
+      "The win came at the Barcelona Grand Prix, on Jun 14.",
     ]);
     expect(told(season, "Russell").at(-1)).toBe("Clear in front after 2 of the 23 races, and 3rd at the end.");
     // Nobody is anywhere "at the end" while there are races to go
@@ -285,6 +291,25 @@ describe("what's offered beside them", () => {
     expect(names(season, [3, 4])).toEqual([["Lindblad", "Colapinto"], ["Norris", "Piastri"]]);
     expect(names(season, [4, 3])).toEqual(names(season, [3, 4]));
     expect(names(partRun(), [0, 1])).toEqual([["Russell", "Norris"], ["Antonelli", "Russell"]]);
+  });
+
+  it("is a pair who shared a team at some race, not two who were in its car at different times", () => {
+    // Each of them had the other's car, while he was out or in another team's
+    const never: Record<number, string[]> = {
+      2020: ["Aitken, Russell", "Fittipaldi, Grosjean"],
+      2021: ["Kubica, Räikkönen"],
+      2022: ["Hülkenberg, Vettel", "Albon, de Vries"],
+      2026: ["Lawson, Tsunoda"],
+    };
+    for (const [year, pairs] of Object.entries(never)) {
+      const season = whole(Number(year));
+      const all = season.racers.flatMap((_, x) => season.racers.flatMap((_, y) => (x === y ? [] : [names(season, [x, y])[1]?.sort((a, b) => a.localeCompare(b)).join(", ")])));
+      expect(all.length).toBeGreaterThan(300);
+      for (const pair of pairs) expect(all).not.toContain(pair);
+    }
+    // They did race side by side in 2023
+    const { racers } = whole(2023);
+    expect(racers.some((_, x) => racers.some((_, y) => x !== y && names(whole(2023), [x, y])[1]?.sort().join(", ") === "Lawson, Tsunoda"))).toBe(true);
   });
 
   it("is nothing when there's nobody else", () => {

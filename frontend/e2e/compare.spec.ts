@@ -512,14 +512,42 @@ test("with nobody picked, the keys can go from a driver on the rail to his name 
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("Tab");
   await expect(name).toBeFocused();
-  // A mouse going by over nobody doesn't take his name from under the keys
-  const bare = await bareOf(page);
-  await page.mouse.move(bare.x, bare.y);
-  await page.mouse.move(bare.x + 8, bare.y);
-  await twoFrames(page);
-  await expect(name).toBeFocused();
+  // A mouse going by, over nobody, another driver and the dial, then off the scales, doesn't take his name from under the keys
+  for (const { x, y } of [await bareOf(page), await middleOf(driver(page, HAMILTON)), await arc(page, 9), { x: 2, y: 2 }]) {
+    await page.mouse.move(x, y);
+    await twoFrames(page);
+    await expect(name).toBeFocused();
+  }
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/drivers\/antonelli$/);
+});
+
+test("a mouse left on one driver doesn't come before the keys on another", async ({ page }) => {
+  await whole(page);
+  await driver(page, HAMILTON).click();
+  await expect(words(page)).toContainText("Lewis Hamilton");
+  await page.keyboard.press("ArrowRight");
+  await expect(words(page)).toContainText("Charles Leclerc");
+  await page.keyboard.press("Tab");
+  const name = words(page).getByRole("link", { name: "Charles Leclerc" });
+  await expect(name).toBeFocused();
+  await page.mouse.move(2, 2);
+  await twoFrames(page);
+  await expect(name).toBeFocused();
+  // While the keys are on the rail the words are about whoever the mouse is on, and theirs again once it's off him
+  await page.keyboard.press("Shift+Tab");
+  await expect(driver(page, LECLERC)).toBeFocused();
+  const [him, bare] = [await middleOf(driver(page, VERSTAPPEN)), await bareOf(page)];
+  await page.mouse.move(him.x, him.y);
+  await expect(words(page)).toContainText("Max Verstappen");
+  await page.mouse.move(bare.x, bare.y);
+  await expect(words(page)).toContainText("Charles Leclerc");
+  // Tab leaves the rail from where the focus is, whoever the words are about
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Tab");
+  await twoFrames(page);
+  await expect(words(page).getByRole("link", { name: "Norris and Hamilton" })).toBeFocused();
 });
 
 test("two more pairs are offered, and the browser's back undoes each", async ({ page }) => {
@@ -677,7 +705,7 @@ test("part-way through a season: who leads, the races to go, and none of them on
   await page.clock.setFixedTime(PART_WAY);
   await page.goto("/compare?season=2026&drivers=norris,hamilton");
   await expect(headline(page)).toHaveText("Hamilton leads Norris by 3.");
-  await expect(page.getByText("Hamilton has been ahead since the Canadian Grand Prix, race 5. 2 races to go.")).toBeVisible();
+  await expect(page.getByText("Hamilton has never been behind Norris, and has been ahead since the Canadian Grand Prix, race 5. 2 races to go.")).toBeVisible();
   await expect(dial(page)).toHaveAttribute("aria-valuemax", "21");
   await expect(dial(page)).toHaveAttribute("aria-valuetext", /^Round 21 of 23 · Las Vegas /);
   // Past the last race that's been run there's nowhere to go
@@ -690,7 +718,7 @@ test("part-way through a season: who leads, the races to go, and none of them on
   await expect(words(page)).toContainText("Level after 21 races.");
   await words(page).getByRole("link", { name: "Russell and Norris" }).click();
   await expect(headline(page)).toHaveText("Russell and Norris are level.");
-  await expect(page.getByText("They are level, with 264 points each. 2 races to go.")).toBeVisible();
+  await expect(page.getByText("They are level, with 264 points each. Better finishes put Russell ahead, 4th to 5th. 2 races to go.")).toBeVisible();
 });
 
 test("it says it's loading, but not at once, and the scales and the words stay where they are when the season comes", async ({ page }) => {

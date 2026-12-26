@@ -82,8 +82,8 @@ interface Press extends Place {
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const other = (side: 0 | 1): 0 | 1 => (side ? 0 : 1);
-/** Whether it's in the words about what the hand is on (components/compare/words.tsx) */
-export const inWords = (it: EventTarget | null) => it instanceof Element && it.closest("[data-hand-words]") !== null;
+/** Whether it's the link on a driver's name in the words (components/compare/words.tsx) */
+export const onHisName = (it: EventTarget | null) => it instanceof Element && it.closest("[data-his-name]") !== null;
 
 export class Scales {
   private canvas: HTMLCanvasElement;
@@ -116,9 +116,9 @@ export class Scales {
   private swing: number[] = [];
   private swinging: number[] = [];
 
+  /** The driver under the mouse or the finger, and the one the keys are on: on the rail, then on his name in the words */
   private touched: number | null = null;
-  /** The keys put it on him, not a pointer */
-  private keyed = false;
+  private keyed: number | null = null;
   private chosen: number | null = null;
   private held: Body | null = null;
   private pulled: { side: 0 | 1; arm: number; from: number } | null = null;
@@ -177,6 +177,7 @@ export class Scales {
     for (const it of this.bodies) it.i = now[it.i];
     this.picked = this.picked.map((i) => now[i]);
     this.touched = moved(this.touched);
+    this.keyed = moved(this.keyed);
     this.chosen = moved(this.chosen);
     const spot = this.press?.spot;
     if (spot && (spot.on === "rail" || spot.on === "hung")) spot.i = now[spot.i];
@@ -213,7 +214,7 @@ export class Scales {
     this.next = 0;
     this.named = this.strum = this.running = this.pinned = false;
     this.picked = [];
-    this.touched = this.chosen = this.held = this.pulled = this.press = this.byKeys = null;
+    this.touched = this.keyed = this.chosen = this.held = this.pulled = this.press = this.byKeys = null;
     this.lag = this.tilt = this.tipping = 0;
     this.swing = season?.loads.map(() => 0) ?? [];
     this.swinging = [...this.swing];
@@ -289,12 +290,14 @@ export class Scales {
 
   /** The keys are on a driver, or on nobody; coming from another they brush his weight. */
   touch(i: number | null, way = 0) {
-    // A race a finger left the season on gives way to him
-    if (i !== null && this.pinned) this.leaveTime();
-    this.touched = i;
-    this.keyed = i !== null;
+    if (i !== null) {
+      // A race the season was left on gives way to him, and so does whoever a mouse is resting on
+      if (this.running || this.pinned) this.leaveTime();
+      this.touched = null;
+    }
+    this.keyed = i;
     if (i !== null && way && !this.still.matches) this.swinging[i] -= way * 1.3;
-    // Before the next key, which may come before the next frame: Tab goes on from the driver the page has it on
+    // Before the next key, which may come before the next frame: Tab goes to the name that's in the words by then
     this.tell();
     this.wake();
   }
@@ -619,7 +622,7 @@ export class Scales {
   /** Whose words show: the one in the hand or under it, else the one picked last. Never while the season runs. */
   private get who(): number | null {
     if (this.running || this.pinned) return null;
-    return this.held?.i ?? this.touched ?? this.chosen;
+    return this.held?.i ?? this.touched ?? this.keyed ?? this.chosen;
   }
 
   private tell() {
@@ -803,9 +806,14 @@ export class Scales {
         // One finger at a time: a second one is no part of what the first is doing
         if (e.isPrimary) act(e);
       }, { signal });
-    // His name in the words is the next stop after the rail, so they stay his until the focus has left them too
+    // His name in the words is the next stop after the rail, so they stay his until the focus has left it too
+    document.addEventListener("focusin", (e) => {
+      if (!onHisName(e.target) || !(e.target as Element).matches(":focus-visible")) return;
+      this.keyed = this.who;
+      this.touched = null;
+    }, { signal });
     document.addEventListener("focusout", (e) => {
-      if (this.keyed && inWords(e.target) && !inWords(e.relatedTarget) && document.hasFocus()) this.touch(null);
+      if (onHisName(e.target) && document.hasFocus()) this.touch(null);
     }, { signal });
     on("pointerenter", () => this.place());
     on("pointermove", (e) => {
@@ -861,11 +869,12 @@ export class Scales {
       (e) => {
         if (e.key !== "Escape") return;
         // The words go back to nobody, and his name with the focus on it would go with them: it's on the rail again
-        if (this.who !== null && inWords(document.activeElement)) {
+        if (this.who !== null && onHisName(document.activeElement)) {
           this.stage.querySelector<HTMLElement>(`[data-i="${this.who}"]`)?.focus({ preventScroll: true });
         }
-        this.chosen = this.touched = null;
+        this.chosen = this.touched = this.keyed = null;
         this.leaveTime();
+        this.tell();
         this.wake();
       },
       { signal },
@@ -896,6 +905,8 @@ export class Scales {
       return this.wake();
     }
     if (this.press) return;
+    // A mouse going by doesn't take his name from under the keys
+    if (this.keyed !== null && onHisName(document.activeElement)) return;
     const spot = this.spot(at);
     if (spot.on === "rail") this.brush(at, ms);
     else this.brushedAt = null;
@@ -906,13 +917,7 @@ export class Scales {
       this.cursor("ns-resize");
     } else {
       if ((this.running || this.pinned) && this.byKeys === null) this.leaveTime();
-      if (spot.on === "rail" || spot.on === "hung") {
-        this.touched = spot.i;
-        this.keyed = false;
-      } else if (!inWords(document.activeElement)) {
-        // While the keys are on his name in the words, a mouse going by doesn't take it from under them
-        this.touched = null;
-      }
+      this.touched = spot.on === "rail" || spot.on === "hung" ? spot.i : null;
       this.cursor(spot.on ? "grab" : "");
     }
     this.wake();
@@ -926,7 +931,8 @@ export class Scales {
     const at = this.whereIs(e);
     const spot = this.spot(at);
     if (e.pointerType === "touch") {
-      this.strum = this.keyed = false;
+      this.strum = false;
+      this.keyed = null;
       // The season is the finger's now, where the keys had it: their going doesn't take it to the end
       if (this.byKeys !== null) {
         this.byKeys = null;
@@ -939,6 +945,9 @@ export class Scales {
       return this.wake();
     }
     if (e.target instanceof Element && e.target.closest("[data-side]")) return;
+    // A press takes over from the keys, wherever they are
+    this.keyed = null;
+    this.touched = spot.on === "rail" || spot.on === "hung" ? spot.i : null;
     if (spot.on === "rail" || spot.on === "hung" || spot.on === "beam") this.press = { ...at, spot, time: null };
     else if (spot.on === null) {
       this.chosen = null;
