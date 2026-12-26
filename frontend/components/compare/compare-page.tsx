@@ -128,6 +128,10 @@ function Compare({ year, drivers }: { year: number; drivers: string | null }) {
         </>
       )}
       {weighing ? <HandWords weighing={weighing} /> : null}
+      {/* A pick made with the keys leaves them where they were, so the verdict on the new two says itself */}
+      <p role="status" className="sr-only">
+        {verdict ? `${year}: ${verdict.headline}` : championship.state === "failed" ? "Couldn’t load the season." : championship.state === "none" ? championship.headline.join(" ") : ""}
+      </p>
     </Frame>
   );
 }

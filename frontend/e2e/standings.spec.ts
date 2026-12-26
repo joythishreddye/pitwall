@@ -32,6 +32,8 @@ const headline = (page: Page) => page.getByRole("heading", { level: 1 });
 const names = (page: Page) => page.getByRole("group", { name: "Drivers in championship order" }).getByRole("link");
 const name = (page: Page, ref: string) => page.locator(`a[data-driver="${ref}"]`);
 const corner = (page: Page) => page.getByRole("region", { name: "The driver shown" });
+/** What a screen reader is told without going there */
+const said = (page: Page, words: string) => page.getByRole("status").filter({ hasText: words });
 const scale = (page: Page) => page.getByRole("slider", { name: "Race weekend" });
 const car = (page: Page) => page.locator('[data-s="art"]');
 const width = (page: Page) => page.viewportSize()?.width ?? 0;
@@ -194,6 +196,8 @@ test("a season is one click away, and the browser's back brings the last one", a
   await expect(headline(page)).toHaveText("Verstappen won by 8 points.");
   await expect(page.getByText("Verstappen and Hamilton went into Abu Dhabi level on points.")).toBeVisible();
   await expect(years.getByRole("link", { name: "2021" })).toBeFocused();
+  // The focus stays on the year, so what came says itself
+  await expect(said(page, "2021: Verstappen won by 8 points.")).toBeAttached();
   await expect(years.getByRole("link", { name: "2021" })).toHaveAttribute("aria-current", "page");
   await page.goBack();
   await expect(headline(page)).toHaveText("Antonelli won by 101 points.");
@@ -446,6 +450,7 @@ test("standings that don't load say so, and load on another try", async ({ page 
   await page.route("**/api/v1/standings/2026/table", (route) => (down ? route.fulfill({ status: 503, json: { detail: "busy" } }) : route.continue()));
   await page.goto("/standings");
   await expect(headline(page)).toHaveText("Couldn’t load the standings.");
+  await expect(said(page, "Couldn’t load the standings.")).toBeAttached();
   await expect(scale(page)).toHaveCount(0);
   await expect(page.locator("#list")).toHaveCount(0);
   // The other seasons are still a press away
@@ -514,6 +519,7 @@ test("a season not begun, and one nobody has, say so and lead to one that's ther
   await page.route("**/api/v1/standings/2018/table", (route) => route.fulfill({ json: none(2018) }));
   await page.goto("/standings?season=2018");
   await expect(headline(page)).toHaveText("No standings for 2018.");
+  await expect(said(page, "No standings for 2018.")).toBeAttached();
   await expect(page.getByText("Its races have been run, but its standings aren’t here.")).toBeVisible();
 
   failedOnPurpose = /\/api\/v1\/seasons\/2031\/races/;

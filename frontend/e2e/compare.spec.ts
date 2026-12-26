@@ -406,6 +406,7 @@ test("the keys go through the drivers, and Enter or Space puts one on the scales
   await page.keyboard.press("Enter");
   await expect(headline(page)).toHaveText("Verstappen beat Hamilton by 58.");
   await expect(driver(page, HAMILTON)).toBeFocused();
+  await expect(page.getByRole("status").filter({ hasText: "2026: Verstappen beat Hamilton by 58." })).toBeAttached();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Space");
   await expect(headline(page)).toHaveText("Hamilton beat Leclerc by 21.");
@@ -585,6 +586,7 @@ test("a season that doesn't load says so, and loads on another try", async ({ pa
   await page.route("**/api/v1/standings/2026/table", (route) => (down ? route.fulfill({ status: 503, json: { detail: "busy" } }) : route.continue()));
   await page.goto("/compare?season=2026&drivers=norris,leclerc");
   await expect(headline(page)).toHaveText("Couldn’t load the season.");
+  await expect(page.getByRole("status").filter({ hasText: "Couldn’t load the season." })).toBeAttached();
   await expect(page.getByText("The championship data isn’t answering right now.")).toBeVisible();
   await expect(dial(page)).toHaveCount(0);
   // The other seasons are still a press away, with the same two

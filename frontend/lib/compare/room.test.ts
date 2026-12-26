@@ -45,12 +45,12 @@ describe("roomOf", () => {
     each(({ hooks, pad, width, height, rail, rows, per, pitch, rowHeight }, { drivers }, at) => {
       expect(hooks, at).toHaveLength(drivers);
       expect(rows * per, at).toBeGreaterThanOrEqual(drivers);
-      for (const { x, y } of hooks) {
-        expect(x - pitch / 2, at).toBeGreaterThanOrEqual(pad - 0.01);
-        expect(x + pitch / 2, at).toBeLessThanOrEqual(width - pad + 0.01);
-        expect(y, at).toBeGreaterThanOrEqual(rail);
-        expect(y + rowHeight, at).toBeLessThanOrEqual(height);
-      }
+      const across = hooks.map(({ x }) => x);
+      const down = hooks.map(({ y }) => y);
+      expect(Math.min(...across) - pitch / 2, at).toBeGreaterThanOrEqual(pad - 0.01);
+      expect(Math.max(...across) + pitch / 2, at).toBeLessThanOrEqual(width - pad + 0.01);
+      expect(Math.min(...down), at).toBeGreaterThanOrEqual(rail);
+      expect(Math.max(...down) + rowHeight, at).toBeLessThanOrEqual(height);
       // Nobody hangs where somebody else does
       expect(new Set(hooks.map(({ x, y }) => `${x} ${y}`)).size, at).toBe(drivers);
     });

@@ -120,6 +120,10 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
         )}
       </Fold>
       {hand ? <FullStandings season={hand.season} chosen={hand.chosen} /> : null}
+      {/* The season that came, or that didn't: the headline goes with the hand, and this stays */}
+      <p role="status" className="sr-only">
+        {season ? `${year}: ${season.tables[season.tables.length - 1].headline.join(" ")}` : championship.state === "failed" ? "Couldn’t load the standings." : championship.state === "none" ? championship.headline.join(" ") : ""}
+      </p>
       <p role="status" className="sr-only">
         {shown && over?.by === "keys" && left[year] !== undefined
           ? `After ${hand.season.races[hand.race].city}, ${shown.driver.last}: ${shown.place === null ? "yet to race" : `${ordinal(shown.place)}, ${count(shown.points, "point")}`}.`

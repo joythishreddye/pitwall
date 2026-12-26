@@ -1,13 +1,15 @@
 /** The wheels under the hand: they turn as far as the car would have rolled, and the eye never sees them turn back. */
 
 /**
- * The spokes are this far apart, in degrees. A wheel that turns half of that between two frames looks still, and past
- * it, it looks as if it rolls backward: so its speed has a limit, and it never falls far behind the hand.
+ * The spokes are this far apart, in degrees, and the slots of one shade round the rim are closer. A wheel that turns half
+ * of that between two frames looks still, and past it, it looks as if it rolls backward: so its speed has a limit, and it
+ * never falls far behind the hand.
  */
 export const SPOKE = 24;
+export const SLOT = 15;
 const FASTEST = 420;
 /** The most they turn between two frames, however slowly the screen draws them */
-const A_FRAME = SPOKE * 0.45;
+const A_FRAME = SLOT * 0.47;
 const BEHIND = 72;
 
 export class Wheels {
