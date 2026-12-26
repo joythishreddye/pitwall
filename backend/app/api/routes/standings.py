@@ -4,6 +4,7 @@ import logging
 import threading
 import time
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -768,9 +769,16 @@ def _ended(row: dict) -> str:
     return "R" if text == "W" else text or "U"
 
 
-# What a sprint pays its first eight, and its first three in 2021. One that wasn't run
-# pays nothing
-_SPRINT_POINTS = ([], [1, 2, 3], [1, 2, 3, 4, 5, 6, 7, 8])
+# What a sprint pays, from its winner down: three drivers in 2021, eight since. A season
+# that pays otherwise has to be added here first, or its table stops at its first sprint
+_SPRINT_2021 = [3, 2, 1]
+_SPRINT = [8, 7, 6, 5, 4, 3, 2, 1]
+
+
+def _a_sprint(paid: Iterable[float]) -> bool:
+    """Whether these are a whole sprint's points, or none: fewer cars may finish it."""
+    ranked = sorted(filter(None, paid), reverse=True)
+    return ranked in (_SPRINT[: len(ranked)], _SPRINT_2021)
 
 
 def _this_year() -> int:
@@ -807,7 +815,6 @@ def _settled_rounds(
     """
     settled: list[int] = []
     sprint_only: list[int] = []
-    team_of: dict[int, int] = {}
     teams_seen: set[int] = set()
     drivers_had: dict[int, float] = {}
     teams_had: dict[int, float] = {}
@@ -816,22 +823,21 @@ def _settled_rounds(
         if rnd > last and not over:
             break
         entered = raced.get(rnd, {})
-        team_of |= {did: cid for did, (cid, _) in entered.items() if cid is not None}
-        teams_seen |= set(team_of.values())
+        teams_seen |= {cid for cid, _ in entered.values() if cid is not None}
         drivers = {did: points for did, (points, _) in by_driver.get(rnd, {}).items()}
         teams = {cid: points for cid, (points, _) in by_team.get(rnd, {}).items()}
         took = {did: now - drivers_had.get(did, 0) for did, now in drivers.items()}
         sprint = [paid - entered.get(did, (None, 0))[1] for did, paid in took.items()]
+        # None for somebody who has no result here: a sprint was all he raced, and it
+        # may have been for another team than his last one
         due: Counter[int | None] = Counter()
         for did, paid in took.items():
-            due[team_of.get(did)] += paid
+            due[entered.get(did, (None, 0))[0]] += paid
         short = [due[cid] - (now - teams_had.get(cid, 0)) for cid, now in teams.items()]
         adds_up = (
             entered.keys() | drivers_had.keys() <= drivers.keys()
             and teams_seen <= teams.keys()
-            and sorted(filter(None, sprint)) in _SPRINT_POINTS
-            # More than its drivers took is right only for somebody whose team the
-            # results don't say, since a sprint was all he raced
+            and _a_sprint(sprint)
             and -sum(by for by in short if by < 0) == due[None]
             and sum(by > 0 for by in short) <= 1
         )
