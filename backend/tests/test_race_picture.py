@@ -329,8 +329,11 @@ def _about(monkeypatch: pytest.MonkeyPatch, season: int | None) -> None:
         self.last_race = asked
         return []
 
-    asked = season and AskedRace(season=season, here=(3,), latest=False, driver=True)
+    asked = season and AskedRace(
+        season=season, circuit="test", latest=False, driver=True
+    )
     monkeypatch.setattr(chat_route.Retriever, "retrieve", retrieve)
+    monkeypatch.setattr(how_it_went, "_here", lambda _race: [3])
     monkeypatch.setattr(
         how_it_went,
         "load_race_laps",

@@ -10,11 +10,11 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Protocol
 
+from app.rag.race_calendar import season_rounds
 from app.replay.digest import RaceLaps, load_race_laps, race_names
+from app.schedule import PAST_SCHEDULES
 
 # How a race went, not only who won it
 _HOW = re.compile(
@@ -26,44 +26,49 @@ _HOW = re.compile(
     r"|from (?:last|the back|\d+(?:st|nd|rd|th)|\w+th|pole))\b"
 )
 _A_RACE = re.compile(r"\b(?:grand prix|race)\b")
-# The laps are the Grand Prix's, never a sprint's or qualifying's
-_NOT_THE_RACE = re.compile(r"\b(?:sprint|qualif\w+|practice)\b")
-
-
-class _Chunk(Protocol):
-    metadata: dict
+# The laps are the Grand Prix's, never a sprint's or qualifying's. A pole is taken in
+# qualifying, but "won from pole" and "won after taking pole" are the race
+_NOT_THE_RACE = re.compile(
+    r"\b(?:sprint|quali|qualif\w+|practice|q[123]|fp[123]"
+    r"|(?<!after )(?<!despite )"
+    r"(?:tak(?:e|en|ing)|took|get|got|getting|win|won|winning|claim\w*|grab\w*"
+    r"|secur\w*|earn\w*|snatch\w*|set|miss\w*|lose|losing|lost)"
+    r" (?:(?!from |on |off |starting )\w+ ){0,2}pole(?! sitter)"
+    r"|pole (?:position )?(?:lap|time))\b"
+)
+_YEAR = re.compile(r"\b(?:19|20)\d\d\b")
+# A race that has been run. "What tyres work best at the Monaco Grand Prix?" is about
+# every one of them
+_IT_WAS = re.compile(
+    r"\b(?:did|didn|was|wasn|were|had|happened|won|led|lost|gained|finished|got|beat"
+    r"|came|went|passed|overtook|stopped|pitted|ran|started|made|used|took|fell"
+    r"|dropped|climbed|decided)\b"
+)
 
 
 @dataclass(frozen=True)
 class AskedRace:
-    """What the search knew of the race a question is about."""
+    """The race a question is about, as the linker read it."""
 
     season: int
-    # That season's races found at the question's circuit
-    here: tuple[int, ...]
+    circuit: str
     # The question names no year, and the season is the linker's: its latest race
     latest: bool
     # The question names a driver
     driver: bool
 
 
-def asked_race(
-    chunks: Sequence[_Chunk], wanted: dict, *, latest: bool, driver: bool
-) -> AskedRace | None:
-    """What was found for a question whose filter (``wanted``) is a circuit and a
-    season, which is a race's. None for any other question."""
+def asked_race(linked: dict) -> AskedRace | None:
+    """The race a question the linker has read is about: its filter is a circuit and a
+    season. None for any other question, and for a season that's only the classifier's
+    guess ("How did Verstappen win at Monza?", which he has done three times)."""
+    wanted = linked["metadata_filter"]
     season, circuit = wanted.get("season"), wanted.get("circuit_ref")
-    if not isinstance(season, int) or not circuit:
+    latest = linked["latest_race"]
+    if not season or not circuit or (linked["circuit_records"] and not latest):
         return None
-    here = {
-        chunk.metadata.get("round")
-        for chunk in chunks
-        if chunk.metadata.get("category") == "race"
-        and chunk.metadata.get("season") == season
-        and chunk.metadata.get("circuit_ref") == circuit
-    }
-    rounds = tuple(sorted(r for r in here if isinstance(r, int)))
-    return AskedRace(season=season, here=rounds, latest=latest, driver=driver)
+    driver = bool(linked["entities"]["drivers"])
+    return AskedRace(season=season, circuit=circuit, latest=latest, driver=driver)
 
 
 def _plain(text: str) -> str:
@@ -85,12 +90,23 @@ def _named(question: str, season: int) -> set[int]:
     return found
 
 
+def _here(race: AskedRace) -> list[int]:
+    """The season's rounds at the question's circuit, from its calendar."""
+    rounds = season_rounds(race.season) or season_rounds(race.season, PAST_SCHEDULES)
+    return [r.round for r in rounds if r.circuit_ref == race.circuit]
+
+
 def _which(question: str, race: AskedRace) -> tuple[int, int] | None:
     """The race as (season, round), by its name first: a circuit alone can mislead.
     2026's Spanish Grand Prix was in Madrid and Barcelona had a race of its own;
     2026's Bahrain Grand Prix was at Sepang; Silverstone had two races in 2020."""
     if not (race.driver or _A_RACE.search(question)):
         # About the track: "Why is Suzuka hard on tyres for the 2026 cars?"
+        return None
+    if len(set(_YEAR.findall(question))) > 1:
+        # One year's race beside another's
+        return None
+    if race.latest and not _IT_WAS.search(question):
         return None
     season = race.season
     named = _named(question, season)
@@ -102,7 +118,8 @@ def _which(question: str, race: AskedRace) -> tuple[int, int] | None:
                 break
     if named:
         return (season, named.pop()) if len(named) == 1 else None
-    return (race.season, race.here[0]) if len(race.here) == 1 else None
+    here = _here(race)
+    return (race.season, here[0]) if len(here) == 1 else None
 
 
 def laps_for(question: str, race: AskedRace | None) -> RaceLaps | None:

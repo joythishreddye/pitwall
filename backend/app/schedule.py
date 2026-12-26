@@ -18,6 +18,10 @@ from typing import Any
 from app.race_starts import race_date, race_time
 
 DATA_DIR = Path(__file__).resolve().parent / "data" / "schedule"
+# The calendars of the seasons that ended before the site opened. The files next to
+# them are the seasons run here: other parts of the app count a season with a file there
+# by its rounds as they come in (app/api/routes/drivers.py)
+PAST_SCHEDULES = DATA_DIR / "past"
 SOURCE = "Jolpica F1 API (api.jolpi.ca), CC BY-NC-SA 4.0"
 
 # Jolpica's key for each session before the race, and the name stored here

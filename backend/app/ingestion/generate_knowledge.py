@@ -22,7 +22,7 @@ from app.race_days import local_date
 from app.race_status import DISQUALIFIED as _DISQUALIFIED
 from app.race_status import did_not_start as _did_not_start
 from app.race_status import is_dnf as _is_dnf
-from app.schedule import DATA_DIR, RoundSchedule, load_schedule
+from app.schedule import PAST_SCHEDULES, RoundSchedule, load_schedule
 
 logger = logging.getLogger(__name__)
 
@@ -922,12 +922,6 @@ def _season_data(
         teams=by_kind["constructor"],
         finishes=finishes,
     )
-
-
-# The calendars of the seasons that ended before the site opened, for their pages only.
-# The files next to them are the seasons run here: other parts of the app count a
-# season with a file there by its rounds as they come in (app/api/routes/drivers.py)
-PAST_SCHEDULES = DATA_DIR / "past"
 
 
 def _page_schedule(season: int) -> list[RoundSchedule]:

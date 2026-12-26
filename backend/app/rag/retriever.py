@@ -135,7 +135,7 @@ class Retriever:
         # How the last retrieve() found its context: "vector+rerank", "vector",
         # "fulltext" or "none". Sent to clients and recorded by evals.
         self.last_mode = "none"
-        # What the last question's search knew of the race it was about, if about one
+        # The race the last question was about, if the linker read it as about one
         self.last_race: AskedRace | None = None
         self.reranked = False
 
@@ -429,6 +429,7 @@ class Retriever:
         if self.linker is not None:
             # Repair refs and drop filters the eval showed to hurt
             intent_result = self.linker.link(intent_result, query)
+            self.last_race = asked_race(intent_result)
         # Without a linker these come straight from the model: check shapes
         metadata_filter = intent_result.get("metadata_filter")
         if not isinstance(metadata_filter, dict):
@@ -480,12 +481,6 @@ class Retriever:
             if pages:
                 chunks = self._ensure_entity_coverage(chunks, pages, top_k=5)
             self.last_mode = "fulltext" if chunks else "none"
-            self.last_race = asked_race(
-                chunks,
-                metadata_filter,
-                latest=latest_race,
-                driver=bool(entities.get("drivers")),
-            )
             return chunks
 
         candidates: list[RetrievedChunk] = []
@@ -579,12 +574,6 @@ class Retriever:
         if entity_hits:
             reranked = self._ensure_entity_coverage(reranked, entity_hits, top_k=5)
 
-        self.last_race = asked_race(
-            reranked,
-            metadata_filter,
-            latest=latest_race,
-            driver=bool(entities.get("drivers")),
-        )
         if reranked:
             self.last_mode = "vector+rerank" if self.reranked else "vector"
         return reranked

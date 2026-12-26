@@ -1385,17 +1385,14 @@ class TestRetrieverResilience:
     async def test_it_says_which_one_race_a_question_was_about(
         self, retriever: Retriever, embeddings: bool
     ) -> None:
-        kb = self._suzuka(retriever, {"circuit_ref": "suzuka"})
-        for row in kb.rows:
-            if row["metadata"].get("season") == 2026:
-                row["metadata"]["round"] = 3
+        self._suzuka(retriever, {"circuit_ref": "suzuka"})
         if not embeddings:
             retriever.embedder.embed_query.side_effect = EmbeddingUnavailable("down")
 
         await retriever.retrieve("How did Antonelli win the 2026 Suzuka GP?")
         race = retriever.last_race
         assert race is not None
-        assert (race.season, race.here, race.latest) == (2026, (3,), False)
+        assert (race.season, race.circuit, race.latest) == (2026, "suzuka", False)
 
         # The race before mustn't stay for a question about none
         await retriever.retrieve("How often does pole win the Suzuka GP?")

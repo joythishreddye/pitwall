@@ -4,25 +4,13 @@ the shipped lap facts: the seasons' real race names are what can mislead."""
 import pytest
 
 from app.rag.how_it_went import AskedRace, asked_race, laps_for
-from app.rag.retriever import RetrievedChunk
+from app.rag.race_calendar import season_rounds
+from app.replay.digest import DATA_DIR
+from app.schedule import PAST_SCHEDULES
 
 
-def _race(season: int, rnd: int, circuit: str, category: str = "race"):
-    return RetrievedChunk(
-        content="## Podium",
-        metadata={
-            "category": category,
-            "season": season,
-            "round": rnd,
-            "circuit_ref": circuit,
-        },
-        similarity=0.8,
-        source=f"races/{season}-r{rnd:02d}-{circuit}.md",
-    )
-
-
-def _asked(season: int, *here: int, latest: bool = False, driver: bool = True):
-    return AskedRace(season=season, here=here, latest=latest, driver=driver)
+def _asked(season: int, circuit: str, latest: bool = False, driver: bool = True):
+    return AskedRace(season=season, circuit=circuit, latest=latest, driver=driver)
 
 
 def _told(question: str, race: AskedRace | None) -> tuple[int, int] | None:
@@ -30,67 +18,122 @@ def _told(question: str, race: AskedRace | None) -> tuple[int, int] | None:
     return (laps.season, laps.round) if laps else None
 
 
+def _linked(wanted: dict, **given) -> dict:
+    """What the linker says of a question, as far as it's read here."""
+    said = {"latest_race": False, "circuit_records": None, "entities": {"drivers": []}}
+    return {"metadata_filter": wanted, **said, **given}
+
+
 def test_a_circuit_and_a_season_are_a_race() -> None:
-    chunks = [
-        _race(2024, 16, "monza"),
-        _race(2025, 16, "monza"),
-        _race(2025, 16, "monza"),
-        _race(2025, 4, "bahrain"),
-        _race(2025, 9, "monza", category="circuits"),
-    ]
     monza = {"circuit_ref": "monza", "season": 2025}
-    assert asked_race(chunks, monza, latest=True, driver=False) == AskedRace(
-        season=2025, here=(16,), latest=True, driver=False
-    )
-    for wanted in ({}, {"circuit_ref": "monza"}, {"season": 2025}, {"season": "2025"}):
-        assert asked_race(chunks, wanted, latest=False, driver=True) is None
+    assert asked_race(_linked(monza)) == _asked(2025, "monza", driver=False)
+    drove = _linked(monza, entities={"drivers": ["norris"]})
+    assert asked_race(drove) == _asked(2025, "monza")
+    for wanted in ({}, {"circuit_ref": "monza"}, {"driver_ref": "norris"}):
+        assert asked_race(_linked(wanted)) is None
+
+
+def test_a_season_the_classifier_guessed_is_no_race() -> None:
+    # "How did Verstappen win at Monza?": he won there in 2022, 2023 and 2025
+    monza = {"circuit_ref": "monza", "season": 2023}
+    assert asked_race(_linked(monza, circuit_records="monza")) is None
+    # The linker's own latest race is no guess, though its circuit's page comes too
+    latest = _linked(monza, circuit_records="monza", latest_race=True)
+    assert asked_race(latest) == _asked(2023, "monza", latest=True, driver=False)
+
+
+def test_every_race_with_laps_is_on_its_seasons_calendar() -> None:
+    files = sorted(DATA_DIR.glob("*/*.json"))
+    assert len(files) == 196
+    for file in files:
+        season = int(file.parent.name)
+        rounds = season_rounds(season) or season_rounds(season, PAST_SCHEDULES)
+        assert int(file.stem) in {r.round for r in rounds}, file
 
 
 @pytest.mark.parametrize(
     ("question", "race", "told"),
     [
-        ("How did Verstappen win the 2025 Italian GP?", _asked(2025, 16), (2025, 16)),
+        (
+            "How did Verstappen win the 2025 Italian GP?",
+            _asked(2025, "monza"),
+            (2025, 16),
+        ),
         # No race by that name: the season's one at the circuit
-        ("How did Verstappen win at Monza in 2025?", _asked(2025, 16), (2025, 16)),
-        ("How did Verstappen win the 2025 Monza GP?", _asked(2025, 16), (2025, 16)),
+        ("How did Verstappen win at Monza in 2025?", _asked(2025, "monza"), (2025, 16)),
+        (
+            "How did Verstappen win the 2025 Monza GP?",
+            _asked(2025, "monza"),
+            (2025, 16),
+        ),
         # Barcelona had a race of its own in 2026; the Spanish one was in Madrid
         (
             "How did Antonelli win the 2026 Spanish Grand Prix?",
-            _asked(2026, 7),
+            _asked(2026, "catalunya"),
             (2026, 14),
         ),
-        ("How was the 2026 Barcelona GP won?", _asked(2026, 7), (2026, 7)),
+        ("How was the 2026 Barcelona GP won?", _asked(2026, "catalunya"), (2026, 7)),
         # Run at Sepang, so the question's circuit has no race that season
-        ("How did Verstappen win the 2026 Bahrain GP?", _asked(2026), (2026, 16)),
+        (
+            "How did Verstappen win the 2026 Bahrain GP?",
+            _asked(2026, "bahrain"),
+            (2026, 16),
+        ),
         # Without a year it's the latest of that name, wherever it was run
         (
             "How did Verstappen win the Bahrain Grand Prix?",
-            _asked(2025, 4, latest=True),
+            _asked(2025, "bahrain", latest=True),
             (2026, 16),
         ),
         # An old name for a race still run mustn't bring back the last one called so
         (
             "How did Verstappen win the Mexican Grand Prix?",
-            _asked(2026, 19, latest=True),
+            _asked(2026, "rodriguez", latest=True),
             (2026, 19),
         ),
         # Two races at one circuit, told apart by name or not at all
-        ("How did Hamilton win the 2020 British GP?", _asked(2020, 4, 5), (2020, 4)),
+        (
+            "How did Hamilton win the 2020 British GP?",
+            _asked(2020, "silverstone"),
+            (2020, 4),
+        ),
         (
             "How did Verstappen win the 70th Anniversary GP in 2020?",
-            _asked(2020, 4),
+            _asked(2020, "silverstone"),
             (2020, 5),
         ),
-        ("How did Verstappen win at Silverstone in 2020?", _asked(2020, 4, 5), None),
-        # Two races in one question
         (
-            "Why did Norris win the 2025 Monaco Grand Prix and not the Spanish GP?",
-            _asked(2025, 8),
+            "How did Verstappen win at Silverstone in 2020?",
+            _asked(2020, "silverstone"),
             None,
         ),
-        ("How did Perez win the 2020 Sakhir Grand Prix?", _asked(2020, 15), (2020, 16)),
-        ("How did Hamilton win the 2024 Mars Grand Prix?", _asked(2024), None),
-        ("How did Moss win the 1955 British Grand Prix?", _asked(1955, 6), None),
+        (
+            "How did Leclerc win in Spielberg in 2020?",
+            _asked(2020, "red_bull_ring"),
+            None,
+        ),
+        # Two races in one question
+        (
+            "Why was the 2025 Monaco Grand Prix slower than the 2024 one?",
+            _asked(2025, "monaco"),
+            None,
+        ),
+        (
+            "Why did Norris win the 2025 Monaco Grand Prix and not the Spanish GP?",
+            _asked(2025, "monaco"),
+            None,
+        ),
+        (
+            "How did Perez win the 2020 Sakhir Grand Prix?",
+            _asked(2020, "bahrain"),
+            (2020, 16),
+        ),
+        ("How did Hamilton win the 2024 Mars Grand Prix?", _asked(2024, "mars"), None),
+        (
+            "How did Moss win the 1955 British Grand Prix?",
+            _asked(1955, "aintree"),
+            None,
+        ),
     ],
 )
 def test_a_race_goes_by_its_name_first(
@@ -104,8 +147,21 @@ def test_a_question_about_the_track_is_about_no_race() -> None:
         "Why is overtaking so easy at Monza in 2025?",
         "Why is Monza hard on tyres for the 2025 cars?",
     ):
-        assert _told(question, _asked(2025, 16, driver=False)) is None
-    assert _told("Why was the 2025 Monza race so quick?", _asked(2025, 16)) is not None
+        assert _told(question, _asked(2025, "monza", driver=False)) is None
+    assert (
+        _told("Why was the 2025 Monza race so quick?", _asked(2025, "monza"))
+        is not None
+    )
+
+
+def test_the_latest_race_is_only_for_a_question_about_one_thats_been_run() -> None:
+    monaco = _asked(2026, "monaco", latest=True)
+    for question in (
+        "What tyres work best at the Monaco Grand Prix?",
+        "How can Norris win the Monaco Grand Prix from tenth?",
+    ):
+        assert _told(question, monaco) is None, question
+    assert _told("What tyres did Norris use at the Monaco GP?", monaco) == (2026, 6)
 
 
 HOW = [
@@ -117,6 +173,11 @@ HOW = [
     "Why did Norris stop so late at the Italian GP?",
     "Who led the most laps at the Italian GP?",
     "What happened at the 2025 Italian Grand Prix?",
+    # A pole that's only where the race began
+    "How did Verstappen win the 2025 Italian GP from pole?",
+    "How did Verstappen win the 2025 Italian GP after taking pole?",
+    "How did Norris get past the pole sitter at the 2025 Italian GP?",
+    "How did Norris lose the lead from pole at the 2025 Italian GP?",
 ]
 NOT_HOW = [
     "Who won the 2025 Italian Grand Prix?",
@@ -127,12 +188,19 @@ NOT_HOW = [
     "How did Norris win the sprint before the 2025 Italian GP?",
     "How did Verstappen qualify for the 2025 Italian GP?",
     "What happened in qualifying for the 2025 Italian Grand Prix?",
+    "What happened in quali for the 2025 Italian Grand Prix?",
+    "What happened in Q3 at the 2025 Italian GP?",
+    "What happened in FP2 at the 2025 Italian GP?",
+    "How did Verstappen take pole at the 2025 Italian GP?",
+    "How did Verstappen get his first pole at the 2025 Italian GP?",
+    "How was pole position won, and how did Norris lose pole at the 2025 Italian GP?",
+    "How quick was the pole lap at the 2025 Italian GP?",
 ]
 
 
 def test_laps_come_only_with_a_question_about_how_it_went() -> None:
     for question in HOW:
-        assert _told(question, _asked(2025, 16)) == (2025, 16), question
+        assert _told(question, _asked(2025, "monza")) == (2025, 16), question
         assert _told(question, None) is None
     for question in NOT_HOW:
-        assert _told(question, _asked(2025, 16)) is None, question
+        assert _told(question, _asked(2025, "monza")) is None, question

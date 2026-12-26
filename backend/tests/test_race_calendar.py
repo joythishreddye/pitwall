@@ -572,6 +572,10 @@ def test_last_year_is_said_as_a_year(question: str) -> None:
         "Who won the 2025 championship?",
         "Who won last season?",
         "What was the last year Ferrari won the title?",
+        # Someone's final year
+        "When was Hamilton's last year at Mercedes?",
+        "When was Hamilton\u2019s last year at Mercedes?",
+        "Who was his last year's team-mate?",
     ],
 )
 def test_no_line_for_a_question_without_last_year(question: str) -> None:

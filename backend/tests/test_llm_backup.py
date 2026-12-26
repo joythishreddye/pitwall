@@ -98,6 +98,21 @@ async def test_a_backup_that_breaks_off_says_so() -> None:
     assert failed.value is broke
 
 
+async def test_a_first_model_that_ends_without_a_word_hands_over() -> None:
+    llm = WithBackup(_Fake("a", []), _Fake("b", ["Ant"]))
+    assert await _heard(llm) == ["Ant"]
+    assert await llm.generate(ASK) == "Ant"
+
+
+@pytest.mark.parametrize("says", [[], [LLMError("down", status_code=503)]])
+async def test_two_silent_models_are_silence_as_one_is(says: list, caplog) -> None:
+    # The chat has its own words for an answer that never came
+    llm = WithBackup(_Fake("a", []), _Fake("b", says))
+    assert await _heard(llm) == []
+    assert await llm.generate(ASK) == ""
+    assert caplog.text.count("The backup b failed too") == 2
+
+
 class _Drops(_Fake):
     """Groq's stream when the connection goes: the SDK leaves httpx's own error."""
 

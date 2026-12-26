@@ -207,8 +207,13 @@ def calendar_note(
 
 
 # "last year's", and typed without its apostrophe, "last years". "The last year Ferrari
-# won" is another year
-_LAST_YEAR = re.compile(r"(?<!\bthe )\blast\s+years?\b", re.IGNORECASE)
+# won" is another year, and so may be "Hamilton's last year at Mercedes" ("who's last
+# year's champion" isn't one of those)
+_LAST_YEAR = re.compile(
+    r"(?P<whose>\b(?:the|his|her|their|(?!(?:who|what|when|where|how|that|it)\b)\w+['\u2019]s)"
+    r"\s+)?\blast\s+years?\b",
+    re.IGNORECASE,
+)
 
 
 def last_year_note(question: str, today: date) -> str | None:
@@ -218,7 +223,7 @@ def last_year_note(question: str, today: date) -> str | None:
     championship?" from the standings beside it, this year's. The line says what the
     calendar says and nothing of what the reader means.
     """
-    if not _LAST_YEAR.search(question):
+    if all(said["whose"] for said in _LAST_YEAR.finditer(question)):
         return None
     return (
         f'Today is {_day(today)}, so "last year" is {today.year - 1}, not {today.year}.'
