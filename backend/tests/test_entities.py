@@ -352,8 +352,13 @@ def test_malformed_classifier_output_is_tolerated() -> None:
 
 def test_a_list_of_seasons_from_the_classifier_is_ignored() -> None:
     guess = _intent({"circuit_ref": "catalunya", "season": [2023, 2024]})
-    out = _linker().link(guess, "Who has won at Barcelona?")
-    assert out["metadata_filter"] == {"circuit_ref": "catalunya"}
+    for question in (
+        "Who has won at Barcelona?",
+        "Who has won at Barcelona since 2018?",
+        "Was the 2024 race at Barcelona the closest there since 2018?",
+    ):
+        out = _linker().link(guess, question)
+        assert out["metadata_filter"] == {"circuit_ref": "catalunya"}, question
 
 
 def test_shared_aliases_are_dropped_as_ambiguous() -> None:
@@ -530,6 +535,26 @@ def test_beside_since_any_other_pick_searches_every_year(
     assert linked["metadata_filter"] == whole
 
 
+def test_last_year_beside_since_is_still_the_year_asked_about() -> None:
+    # The classifier doesn't know the date, so it's never asked to agree
+    linker = _linker()
+    linker.today = lambda: date(2026, 11, 20)
+    guess = _intent({"circuit_ref": "catalunya"})
+    for question in (
+        "I've been a fan since 2018. Who won at Barcelona last year?",
+        "Who won at Barcelona last year, the closest race there since 2018?",
+    ):
+        linked = linker.link(guess, question)
+        assert linked["metadata_filter"]["season"] == 2025, question
+    for question in (
+        "Who has won at Barcelona since 2018, apart from last year?",
+        "Who has won at Barcelona since 2018, not counting this season?",
+        "Who won at Barcelona from 2018, or since 2020 up to last year?",
+    ):
+        linked = linker.link(guess, question)
+        assert linked["metadata_filter"] == {"circuit_ref": "catalunya"}, question
+
+
 def test_since_that_means_because_keeps_its_year() -> None:
     linker = _linker()
     linker.today = lambda: date(2026, 11, 20)
@@ -540,6 +565,10 @@ def test_since_that_means_because_keeps_its_year() -> None:
         ("I was away. Since there was no TV in 2023, who won at Barcelona?", 2023),
         ("Since I missed last year's race at Barcelona, who won it?", 2025),
         ("Since I was away in 2021, who won at Barcelona?", 2021),
+        ("Since I'm new tell me about the 2024 Barcelona race", 2024),
+        ("Since you're good at this, who won at Barcelona in 2024?", 2024),
+        ("I am lost since I am new to the 2024 Barcelona race", 2024),
+        ("Since it all began tell me who won at Barcelona in 2024", 2024),
     ):
         linked = linker.link(_intent({"circuit_ref": "catalunya"}), question)
         assert linked["metadata_filter"]["season"] == season, question
@@ -908,6 +937,9 @@ def test_how_a_race_usually_goes_is_every_running_of_it() -> None:
         "Is overtaking at the Monaco Grand Prix hard?",
         "What does it take to win the Monaco Grand Prix?",
         "Do the leaders tend to stop once at the Monaco GP?",
+        "How do you win the Monaco Grand Prix?",
+        "Do we need rain to win the Monaco GP?",
+        "Does the driver on pole win the Monaco GP?",
     ):
         # A season the classifier gave is a guess: the question has no year in it
         for guess in ({}, {"season": 2024}):
@@ -925,6 +957,12 @@ def test_what_one_race_did_is_still_the_latest() -> None:
         "Why did Leclerc not win the Monaco Grand Prix?",
         "What did Norris do to win the Monaco Grand Prix?",
         "Do you think Norris deserved to win the Monaco Grand Prix?",
+        "How do you explain Norris's win at the Monaco Grand Prix?",
+        "How do you rate the McLaren win at the Monaco GP?",
+        "What do you make of his win at the Monaco GP?",
+        "What does Norris's win at the Monaco GP mean for the championship?",
+        "What does the McLaren win at the Monaco GP mean?",
+        "Does Norris's Monaco GP win matter for the title?",
     ):
         out = linker.link(_intent(), question)
         assert out["latest_race"] is True, question
@@ -1367,3 +1405,22 @@ def test_questions_without_title_words_name_no_seasons_page() -> None:
 
 def test_no_seasons_page_in_the_knowledge_base_names_none() -> None:
     assert _linker().link(_intent(), "Who won the title?")["season_page"] is None
+
+
+def test_a_title_year_beside_since_still_gets_its_page() -> None:
+    # The classifier puts a title's year in its list of seasons, not in the filter
+    linker = _year_linker()
+    linker.season_pages = {2021, 2025, 2026}
+    picked = _intent()
+    picked["entities"]["seasons"] = [2021]
+    for question in (
+        "Who won the title in 2021, Red Bull's first since 2013?",
+        "Was the 2021 championship the closest since 2016?",
+    ):
+        assert linker.link(picked, question)["season_page"] == 2021, question
+    last = linker.link(
+        _intent(), "Who won the title last year, McLaren's first since 2008?"
+    )
+    assert last["season_page"] == 2025
+    every = linker.link(_intent(), "Who has won the title since 2018?")
+    assert every["season_page"] is None

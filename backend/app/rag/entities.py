@@ -218,7 +218,8 @@ _YEAR = re.compile(rf"\b({_A_YEAR})\b")
 # When it isn't clear, it's every year: that search still finds one race, and a search
 # of one year never finds the others
 _WORD = (
-    rf"(?!{_A_YEAR}\b|(?:who|what|which|when|where|how|why|did|do|does|and|but)\b)"
+    rf"(?!{_A_YEAR}\b|(?:who|what|which|when|where|how|why|did|do|does|and|but|tell"
+    r"|explain|describe|compare)\b)"
     r"[^\s.,;:?!]+\s+"
 )
 _SINCE = re.compile(
@@ -229,12 +230,13 @@ _SINCE_LAST = re.compile(
     rf"\bsince\s+(?:{_WORD}){{0,8}}?(?:last|previous)\s+(?:year|season)\b",
     re.IGNORECASE,
 )
-# "Since I missed the 2021 race, who won it?": because, and its year is the one asked
-# about
+# "Since I missed the 2021 race, who won it?", "since I'm new": because, and its year is
+# the one asked about
 _BECAUSE = re.compile(
-    r"\bsince(?=\s+(?:i|we|you|it|there)\s+(?:just\s+)?(?:miss(?:ed)?|skipped|slept"
+    r"\bsince(?=\s+(?:(?:i|we|you|it|there)\s+(?:just\s+)?(?:miss(?:ed)?|skipped|slept"
     r"|forgot|never|cannot|(?:did|do|could|ca|was|were|have|had)n['\u2019]?t"
-    r"|(?:was|were|is)\s+(?:not|no|away|busy|asleep))\b)",
+    r"|(?:was|were|is)\s+(?:not|no|away|busy|asleep))"
+    r"|i['\u2019]?m|i\s+am|(?:you|we|they)['\u2019]re|(?:you|we|they)\s+are)\b)",
     re.IGNORECASE,
 )
 # Where a range stops, or the years left out of it, anywhere beside its "since": "up to
@@ -250,9 +252,12 @@ _RANGE_REST = re.compile(
 )
 # "Since 2018 to 2022": a bare "to" is one only right after its "since"
 _TO = re.compile(rf"\s+(?:season\s+)?to\s+(?:the\s+)?{_A_YEAR}\b", re.IGNORECASE)
-# A range that runs up to now, or to last year, in normalized text
+# A range that runs up to now, or to last year, in normalized text.
+# Or one with that year left out of it
 _UP_TO_NOW = re.compile(
-    r"\b(?:until|till?|to|through|including|and|even) (?:the end of )?"
+    r"\b(?:until|till?|to|through|including|and|even|apart from|aside from"
+    r"|except(?: for)?|excluding|besides|other than|not counting|ignoring|leaving out"
+    r"|without|but not) (?:the end of )?"
     r"(?:last|previous|this|current) (?:year|season)\b"
 )
 # Years relative to today, in normalized text ("last year's" reads "last year s")
@@ -297,10 +302,13 @@ _HISTORY = re.compile(
     r"|\bfirst(?: \w+){0,3} (?:grand prix|gp)\b"
 )
 # How a race usually goes, asked with "do" or "does": "does pole win", "what does it
-# take to win". Not "what did he do to win", which is one race's
+# take to win". Not "what did he do to win", nor a win already had ("how do you rate his
+# win", "what does the Ferrari win mean"), which are one race's
 _HABIT = re.compile(
-    r"^(?!.* did ).*\b(?:does|do)"
-    r"(?! (?:to|you (?:think|know|believe|reckon)|we know)\b)(?: \w+){1,5}"
+    r"^(?!.* did )(?!.* s (?:(?!to )\w+ ){0,4}win\b)"
+    r"(?!.* (?:the|his|her|their|this|that|my) win\b)"
+    r"(?!.* win\b.* (?:mean|say|tell|show|prove|change)\b).*\b(?:does|do)"
+    r"(?! (?:to|(?:you|we) (?!(?:need|have|win)\b)\w+)\b)(?: \w+){1,5}"
     r" (?:win|matter|help|count|decide)\b"
 )
 
@@ -538,6 +546,8 @@ class EntityLinker:
         )
 
         season = raw_filter.get("season")
+        if not isinstance(season, int) or isinstance(season, bool):
+            season = None
         since, stated_years, since_last = _years_in(question)
         relative_years = self._relative_years(question_text)
         if since and _UP_TO_NOW.search(question_text):
@@ -545,11 +555,12 @@ class EntityLinker:
         if since_last and len(relative_years) == 1:
             since |= relative_years
             relative_years = set()
-        question_years = stated_years | relative_years
         if since:
             # Beside "since 2018", another year is the one asked about only when the
-            # classifier picked it too: wordings for the end of a range never run out
-            question_years &= {season}
+            # classifier picked it too: wordings for the end of a range never run out.
+            # "Last year" stays: the classifier can't know which year that is
+            stated_years &= {_classifier_season(raw_filter, raw_entities)}
+        question_years = stated_years | relative_years
         years_on = bool(since) and not question_years
         if isinstance(season, int) and season in since - question_years:
             season = None
