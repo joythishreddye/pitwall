@@ -55,9 +55,9 @@ for (const url of NOWHERE) {
   });
 }
 
-/** Opens the Races page, then breaks the drivers page, by breaking the sorting of drivers, until mended. */
-async function racesWithDriversBroken(page: Page) {
-  await page.goto("/races");
+/** On the Races page, breaks the drivers page, by breaking the sorting of drivers, until mended. */
+async function racesWithDriversBroken(page: Page, open = true) {
+  if (open) await page.goto("/races");
   await expect(headline(page)).toBeVisible();
   await page.waitForLoadState("networkidle");
   await page.evaluate(() => {
@@ -83,6 +83,8 @@ test("a page that breaks says so, and Try again brings it back", async ({ page }
   await openDrivers(page);
   await expect(headline(page)).toHaveText("This page broke down.");
   await expect(page).toHaveURL(/\/drivers$/);
+  // Never the page that broke: a link to it would do nothing
+  await expect(others(page)).toHaveText(["Homepage", "Races", "Standings", "Academy"]);
   await fits(page);
   await page.evaluate(() => (window as unknown as { mend: () => void }).mend());
   await page.getByRole("button", { name: "Try again" }).click();
@@ -99,6 +101,16 @@ test("a page that breaks with the connection gone still says so", async ({ page 
   await expect(headline(page)).toHaveText("This page broke down.");
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await fits(page);
+  // Back with the connection: the next page that breaks has its flag
+  await expect(page.locator("#flag")).toHaveCount(0);
+  await page.unroute("**/_next/static/**");
+  await page.evaluate(() => (window as unknown as { mend: () => void }).mend());
+  await others(page).filter({ hasText: "Races" }).click();
+  await expect(headline(page)).not.toHaveText("This page broke down.");
+  await racesWithDriversBroken(page, false);
+  await openDrivers(page);
+  await expect(headline(page)).toHaveText("This page broke down.");
+  await expect(page.locator("#flag")).toBeVisible();
   const elsewhere = errors.filter((text) => !/broken on purpose|ERR_INTERNET_DISCONNECTED|chunk/i.test(text));
   expect(elsewhere).toEqual([]);
 });
