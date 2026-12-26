@@ -229,10 +229,24 @@ describe("factOf", () => {
     expect(fact(2026, "Camara")).toBe("Best finish was 15th in Abu Dhabi.");
   });
 
+  it("counts a best he had more than once, rather than naming one of its races", () => {
+    expect(fact(2018, "Bottas")).toBe("Best finish was 2nd, 7 times.");
+    expect(fact(2018, "Vettel")).toBe("Best weekend was 25 points, 5 times.");
+  });
+
+  it("says which race it was where a year went to one city twice", () => {
+    // He missed the 2nd one in Sakhir
+    expect(fact(2020, "Hamilton")).toBe("Won 5 in a row, from Nürburg to Sakhir’s 1st race.");
+    const { races, tables } = whole(2020);
+    const again = races.findLastIndex((r) => r.city === "Sakhir");
+    expect(tables[again].line).toContain(" in Sakhir’s 2nd race ");
+    expect(races.filter((r) => r.where !== r.city)).toHaveLength(6);
+  });
+
   it("tells one race's, and never a place he didn't finish in", () => {
     expect(fact(2026, "Piastri", "Melbourne")).toBe("Didn’t start in Melbourne.");
     expect(fact(2026, "Piastri", "Monte Carlo")).toBe("4th in Monte Carlo, with 12 points from the weekend.");
-    expect(fact(2026, "Camara", "Melbourne")).toMatch(/^First raced in /);
+    expect(fact(2026, "Camara", "Melbourne")).toMatch(/^First raced this season in /);
     expect(fact(2024, "Stroll", "São Paulo")).toBe("Didn’t start the Grand Prix in São Paulo.");
     expect(fact(2023, "Sainz", "Lusail")).toBe("Didn’t start the Grand Prix in Lusail. Took 3 points from the weekend.");
     // Mexico 2019: called in on lap 48, so he retired

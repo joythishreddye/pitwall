@@ -126,7 +126,7 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
       </p>
       <p role="status" className="sr-only">
         {shown && over?.by === "keys" && left[year] !== undefined
-          ? `After ${hand.season.races[hand.race].city}, ${shown.driver.last}: ${shown.place === null ? "yet to race" : `${ordinal(shown.place)}, ${count(shown.points, "point")}`}.`
+          ? `After ${hand.season.races[hand.race].where}, ${shown.driver.last}: ${shown.place === null ? "yet to race" : `${ordinal(shown.place)}, ${count(shown.points, "point")}`}.`
           : ""}
       </p>
     </div>
