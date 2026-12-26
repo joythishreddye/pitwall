@@ -370,11 +370,11 @@ test("a hand on the car keeps it when new results come in", async ({ page }) => 
   await page.mouse.move(from, down);
   await page.mouse.down();
   await page.mouse.move(from - wide * 0.1, down, { steps: 5 });
-  await expect(scale(page)).not.toHaveAttribute("aria-valuenow", "21");
-  const race = await scale(page).getAttribute("aria-valuenow");
+  // Half of the car's width is the whole season, so a tenth of it is four races and a bit back from the 21st
+  await expect(scale(page)).toHaveAttribute("aria-valuenow", "17");
   answer();
   await expect(scale(page)).toHaveAttribute("aria-valuemax", "23");
-  await expect(scale(page)).toHaveAttribute("aria-valuenow", String(race));
+  await expect(scale(page)).toHaveAttribute("aria-valuenow", "17");
   await page.mouse.move(from - wide * 0.6, down, { steps: 10 });
   await expect(scale(page)).toHaveAttribute("aria-valuenow", "1");
   await page.mouse.up();
