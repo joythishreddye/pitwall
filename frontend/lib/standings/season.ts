@@ -177,8 +177,8 @@ export function seasonOf(table: SeasonTable, calendar: RaceCalendarItem[], now: 
       weekends: table.rounds.map((_, k) => {
         const winner = winners[k];
         const gain = gainOf(t.after, k);
-        // One with fewer points than before was sold and starts from none (Force India, 2018), or lost some to the stewards:
-        // the weekend gave it what its drivers took
+        // One with fewer points than before was sold and starts from none (Force India, 2018), or lost more to the stewards than
+        // it took: the weekend gave it what its drivers took. A smaller loss comes off its weekend (Racing Point, 2020)
         const took = gain < 0 ? table.drivers.reduce((sum, d) => sum + (teamAt(d, k) === t.ref ? gainOf(d.after, k) : 0), 0) : gain;
         return { points: t.after[k] === null ? null : took, won: winner !== null && teamAt(winner, k) === t.ref };
       }),

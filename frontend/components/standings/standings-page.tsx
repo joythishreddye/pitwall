@@ -44,12 +44,12 @@ interface On {
   year: number;
   pointer: string | null;
   keys: string | null;
-  /** Since when a mouse has gone from driver to driver while the keys were on a link about one */
-  passing: number | null;
+  /** Since when a mouse has gone from driver to driver while the keys were on a link about one, and when it last did */
+  passing: { since: number; last: number } | null;
 }
 
 const NOBODY = { pointer: null, keys: null, passing: null };
-/** A mouse that has gone from driver to driver for this long isn't only going by */
+/** A mouse that has gone from driver to driver for this long isn't only going by; one that rests this long starts over */
 const PASSES_MS = 600;
 
 /** One season, then the next in the same place: the links stay, so a keyboard keeps its focus on the one it pressed. */
@@ -94,8 +94,9 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
         setOn((o) => {
           // The keys are on a link about him: a mouse going by doesn't put somebody else's there, and one that goes on from
           // driver to driver is a hand
-          const passing = keysOn ? (o.passing ?? at) : null;
-          if (keysOn && at - (passing ?? at) < PASSES_MS) return o.passing === passing ? o : { ...o, passing };
+          const goesOn = o.passing && (o.pointer || at - o.passing.last < PASSES_MS);
+          const passing = keysOn ? { since: goesOn && o.passing ? o.passing.since : at, last: at } : null;
+          if (passing && at - passing.since < PASSES_MS) return { ...o, passing };
           // The last to move has its say: the keys take over from a mouse that rests, and a mouse that leaves gives them back theirs
           const pointer = by === "pointer" ? ref : ref ? null : o.pointer;
           const now = by === "keys" ? ref : o.keys;

@@ -60,6 +60,8 @@ function Years({ years, season, onAgain }: { years: number[]; season: number | n
           href={standingsAddress(year)}
           prefetch={false}
           scroll={false}
+          // By the second press of a double one it's the open season's, which would lose the race it was left on
+          onClick={(e) => e.detail > 1 && e.preventDefault()}
           onNavigate={(e) => {
             e.preventDefault();
             // The address is a moment ahead of the page: a second press in that moment isn't another step for Back
