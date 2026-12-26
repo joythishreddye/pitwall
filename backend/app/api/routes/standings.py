@@ -788,11 +788,14 @@ def _build_season_table(db: Client, year: int) -> SeasonTable:
         return empty
     drivers_by_round: dict[int, set[int]] = defaultdict(set)
     teams_by_round: dict[int, set[int]] = defaultdict(set)
+    with_winner: set[int] = set()
     for row in results:
         rnd = round_of[row["race_id"]]
         drivers_by_round[rnd].add(row["driver_id"])
         if row.get("constructor_id") is not None:
             teams_by_round[rnd].add(row["constructor_id"])
+        if _ended(row) == "1":
+            with_winner.add(rnd)
 
     driver_rows = _season_standings(db, year, "driver")
     team_rows = _season_standings(db, year, "constructor")
@@ -800,13 +803,13 @@ def _build_season_table(db: Client, year: int) -> SeasonTable:
     by_team, team_wins = _by_round_and_wins(team_rows)
     teams_whole = set(_whole_rounds(by_team, team_wins, teams_by_round))
     drivers_whole = _whole_rounds(by_driver, driver_wins, drivers_by_round)
-    # The season is told only up to a race whose results went missing: from there on the
-    # standings hold more wins than races with results. One cancelled after its sprint
-    # has standings and no results too, but no win.
+    # The season is told only up to a race whose results went missing, all of them or
+    # its winner's: from there on the standings hold more wins than there are winners.
+    # One cancelled after its sprint has standings and no results too, but no win.
     short = (
         rnd
         for rnd in by_driver
-        if driver_wins[rnd] > sum(r <= rnd for r in drivers_by_round)
+        if driver_wins[rnd] > sum(r <= rnd for r in with_winner)
     )
     end = min(short, default=inf)
     rounds = list(takewhile(lambda r: r in teams_whole and r < end, drivers_whole))
