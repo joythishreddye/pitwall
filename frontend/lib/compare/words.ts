@@ -1,7 +1,7 @@
 /** What the scales say in words: two drivers against each other after any race, and one true thing about anybody. */
 import { formatPoints, isClassified } from "@/lib/format";
 import { ordinal } from "@/lib/race/story";
-import { count, fullName, shortTeam, teamName, tookPart, type Driver, type Race, type Season } from "@/lib/standings/season";
+import { count, fullName, leftOf, shortTeam, teamName, tookPart, type Driver, type Race, type Season } from "@/lib/standings/season";
 
 /** One driver's season as the scales weigh it, race by race */
 export interface Racer {
@@ -59,7 +59,7 @@ function standing(a: Racer, b: Racer, k: number) {
 export function verdictOf({ races, tables, over }: Season, a: Racer, b: Racer): { headline: string; line: string } {
   const run = tables.length;
   const { up, down, by, points } = standing(a, b, run);
-  const left = over ? "" : ` ${count(races.length - run, "race")} to go.`;
+  const left = over ? "" : ` ${leftOf(races.slice(run))}`;
   if (!by) {
     const each = points ? `with ${count(points, "point")} each.` : "without a point.";
     return { headline: `${last(a)} and ${last(b)} ${over ? "finished" : "are"} level.`, line: `They ${over ? "finished" : "are"} level, ${each}${left}` };
@@ -68,7 +68,7 @@ export function verdictOf({ races, tables, over }: Season, a: Racer, b: Racer): 
   const behind = up.after.filter((v, i) => v < down.after[i]).length;
   const line =
     from === 1
-      ? `${last(up)} ${over ? "was" : "has been"} ahead of ${last(down)} after every race.`
+      ? `${last(up)} ${over || run === 1 ? "was" : "has been"} ahead of ${last(down)} after ${run === 1 ? "the first" : "every"} race.`
       : `${last(up)} ${over ? "was ahead for good after" : "has been ahead since"} the ${races[from - 1].name}, race ${from}.`;
   return {
     headline: `${last(up)} ${over ? "beat" : "leads"} ${last(down)} by ${formatPoints(by)}.`,
@@ -116,9 +116,9 @@ export function truthOf({ races, over }: Season, racers: Racer[], racer: Racer):
   const place = ordinal(driver.place);
   // How often he was in front with nobody level
   const clear = after.filter((v, i) => others.every((o) => v > o.after[i])).length;
-  const share = clear === run ? `every one of the ${run}` : `${clear} of the ${run}`;
-  if (clear && driver.place === 1) return `Clear in front after ${share} races.`;
-  if (clear) return `Clear in front after ${share} races, and ${place} ${end}.`;
+  const share = run === 1 ? "the first race" : `${clear === run ? "every one" : clear} of the ${run} races`;
+  if (clear && driver.place === 1) return `Clear in front after ${share}.`;
+  if (clear) return `Clear in front after ${share}, and ${place} ${end}.`;
 
   const raced = ended.filter((e) => e !== null).length;
   const places = ended.map((e) => (isClassified(e) ? Number(e) : Infinity));
@@ -130,8 +130,9 @@ export function truthOf({ races, over }: Season, racers: Racer[], racer: Racer):
     : best === Infinity
       ? "Never finished a race."
       : `Best finish: ${ordinal(best)}, ${bests === 1 ? at(races[places.indexOf(best)]) : times(bests)}.`;
+  if (!raced) return over ? "Never started a race." : "Hasn’t started a race yet.";
   if (raced < run * 0.6) return `Raced in ${raced} of the ${run}. ${finish}`.trim();
-  if (!driver.points) return `Raced ${raced === run ? `all ${run}` : `${raced} of the ${run}`} without a point. ${finish}`.trim();
+  if (!driver.points) return `Raced ${run === 1 ? "once" : raced === run ? `all ${run}` : `${raced} of the ${run}`} without a point. ${finish}`.trim();
   if (raced === run && driver.points >= 30) {
     // The race after which he stood furthest from where he ended
     let far = { by: 0, race: -1, place: 0 };

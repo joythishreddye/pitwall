@@ -40,6 +40,18 @@ const changed = (ref: string, to: (d: SeasonTable["drivers"][number]) => Partial
   return weighed({ ...table, drivers: table.drivers.map((d) => (d.ref === ref ? { ...d, ...to(d) } : d)) }, "2026-races-final", AFTER);
 };
 
+/** 2026 after its first race, with this many of the next ones run and no result in yet */
+const oneRace = (due = 0) => {
+  const { drivers, teams, ...table } = tableOf("2026-table-final");
+  const first = drivers
+    .filter((d) => d.places[0] !== null)
+    .sort((a, b) => Number(a.places[0]) - Number(b.places[0]))
+    .map((d, i) => ({ ...d, after: d.after.slice(0, 1), places: d.places.slice(0, 1), results: d.results.slice(0, 1), points: d.after[0] ?? 0, position: i + 1, wins: Number(d.results[0] === "1") }));
+  const now = Date.parse(`${calendarOf("2026-races-final").filter((r) => r.round <= 1 + due).at(-1)?.date}T23:00:00Z`);
+  const some = teams.map((t) => ({ ...t, after: t.after.slice(0, 1), points: t.after[0] ?? 0 }));
+  return weighed({ ...table, rounds: table.rounds.slice(0, 1), drivers: first, teams: some }, "2026-races-final", now);
+};
+
 const lines = ({ over, big, under, last }: Words) => [over, big, under, last];
 
 /** Every pair the scales can be asked for next: each driver against the one behind him, both ways round, and the first against the last. */
@@ -147,6 +159,25 @@ describe("the verdict", () => {
     expect(told(whole(2026), "Ocon", "Alonso")).toBe("Ocon and Alonso finished level. They finished level, with 7 points each.");
     expect(told(whole(2026), "Hirakawa", "Tsunoda")).toBe("Hirakawa and Tsunoda finished level. They finished level, with 1 point each.");
     expect(told(whole(2026), "Stroll", "Bottas")).toBe("Stroll and Bottas finished level. They finished level, without a point.");
+  });
+});
+
+describe("a season after its first race", () => {
+  it("speaks of one race, not of every one of the 1", () => {
+    const { season, racers } = oneRace();
+    const [first, second] = racers;
+    expect(verdictOf(season, first, second).line).toMatch(/^\S+ was ahead of \S+ after the first race\. 22 races to go\.$/);
+    expect(truthOf(season, racers, first)).toBe("Clear in front after the first race.");
+    for (const racer of racers) {
+      for (const words of [truthOf(season, racers, racer), verdictOf(season, first, racer === first ? second : racer).line]) expect(words).not.toMatch(/\b1 races|all 1\b|of the 1\b|every/);
+    }
+    const without = racers.find((r) => !r.driver.points && r.ended[0] !== null);
+    expect(without && truthOf(season, racers, without)).toMatch(/^Raced once without a point\./);
+  });
+
+  it("says a race that's been run is a result to come, as the standings do", () => {
+    const { season, racers } = oneRace(1);
+    expect(verdictOf(season, racers[0], racers[1]).line).toMatch(/ 1 result to come, 21 races to go\.$/);
   });
 });
 

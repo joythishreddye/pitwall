@@ -55,7 +55,7 @@ export function Bar({ season, pair }: { season: number | null; pair: Pair | null
                 year === season ? "text-white" : "text-map-soft hover:text-map-ink",
               )}
             >
-              <span className={cn("relative -mx-2 px-[11px] py-1.5 max-[761px]:mx-0 max-[761px]:px-[5px]", year === season && "slant bg-map-ink [--slant:6px]")}>
+              <span className={cn("relative -mx-2 px-[11px] py-1.5 max-[761px]:mx-0 max-[761px]:px-[5px] max-[381px]:px-[3px]", year === season && "slant bg-map-ink [--slant:6px]")}>
                 {year}
               </span>
             </Link>

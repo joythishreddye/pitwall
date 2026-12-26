@@ -242,25 +242,27 @@ export class Scales {
   hang([left, right]: Two) {
     if (this.on[0] === left && this.on[1] === right) return;
     this.chosen = null;
-    this.named = false;
     if (this.on[0] === right || this.on[1] === left) this.hangOn(this.on[0], 1);
     if (this.on[0] !== left) this.hangOn(left, 0);
     if (this.on[1] !== right) this.hangOn(right, 1);
+    // Whoever was half picked was for the pair before
+    this.picked = [];
+    this.next = 0;
+    this.named = false;
     if (this.still.matches) this.settle();
     this.tell();
     this.wake();
   }
 
-  /** A tap, a click or Enter on a driver: he takes the next side, and the words are about him. */
+  /** A tap, a click or Enter on a driver: he takes the next side unless he's up already, and the words are about him. */
   weigh(i: number) {
     if (!this.season) return;
     if (!this.opening) this.leaveTime();
     this.chosen = i;
-    if (!this.on.includes(i)) {
-      const side = this.next;
-      this.hangOn(i, side);
-      this.pickedOne(i, side);
-    }
+    const up = this.on.indexOf(i);
+    const side = up < 0 ? this.next : up ? 1 : 0;
+    if (up < 0) this.hangOn(i, side);
+    this.pickedOne(i, side);
     if (this.still.matches) this.settle();
     this.tell();
     this.wake();
@@ -270,6 +272,7 @@ export class Scales {
   pickSide(i: number) {
     this.next = this.on[0] === i ? 0 : 1;
     this.named = true;
+    this.picked = [];
     this.chosen = i;
     this.tell();
     this.wake();
@@ -353,6 +356,8 @@ export class Scales {
     const before = this.on[side];
     if (was >= 0) {
       this.on.reverse();
+      // The next driver still takes the place of the same one of the two
+      this.next = other(this.next);
       const swapped = this.bodyOf(before);
       if (swapped) this.settleOn(swapped, other(side));
     } else {

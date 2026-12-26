@@ -191,6 +191,44 @@ test("two picks on the rail put two on the scales, and the address goes with the
   await expect(headline(page)).toHaveText("Hamilton beat Leclerc by 21.");
 });
 
+/** The step that names who the next one is put against, or none of them */
+const against = (page: Page, who: string | null) =>
+  who
+    ? expect(page.getByText(width(page) > 1180 ? `to put against ${who}.` : `Tap one more, to put against ${who}`).filter({ visible: true })).toBeVisible()
+    : expect(page.getByText(/Pick two drivers|Tap two drivers/).filter({ visible: true })).toBeVisible();
+
+test("a driver who's on the scales already is a pick too: the next one is put against him", async ({ page }) => {
+  await whole(page);
+  await driver(page, 0).click();
+  await against(page, "Antonelli");
+  await driver(page, HAMILTON).click();
+  await expect(headline(page)).toHaveText("Antonelli beat Hamilton by 159.");
+  await expect(page).toHaveURL(/drivers=antonelli,hamilton$/);
+  await against(page, null);
+  // The other of the two keeps his place as well
+  await driver(page, HAMILTON).click();
+  await driver(page, LECLERC).click();
+  await expect(page).toHaveURL(/drivers=leclerc,hamilton$/);
+});
+
+test("half a pick goes with the pair it was made on", async ({ page }) => {
+  await whole(page);
+  await words(page).getByRole("link", { name: "Norris and Hamilton" }).click();
+  await expect(page).toHaveURL(/drivers=norris,hamilton$/);
+  await driver(page, LECLERC).click();
+  await against(page, "Leclerc");
+  await page.goBack();
+  await expect(headline(page)).toHaveText("Antonelli beat Verstappen by 101.");
+  await against(page, null);
+  await driver(page, HAMILTON).click();
+  await expect(page).toHaveURL(/drivers=hamilton,max_verstappen$/);
+  // A press on his own side is for somebody to take it
+  await side(page, 0).click();
+  await against(page, null);
+  await driver(page, LECLERC).click();
+  await expect(page).toHaveURL(/drivers=leclerc,max_verstappen$/);
+});
+
 test("a side that's pressed is the one the next driver takes", async ({ page }) => {
   await whole(page);
   await side(page, 1).click();
@@ -701,6 +739,8 @@ test.describe("with motion", () => {
     await expect(side(page, 1)).toContainText("Antonelli");
     await expect(headline(page)).toHaveText("Antonelli beat Hamilton by 159.");
     await expect(page).toHaveURL(/drivers=hamilton,antonelli$/);
+    // He was picked, and he still is on his other side
+    await against(page, "Hamilton");
     await page.mouse.move(2, 2);
     await atRest(page);
 
@@ -714,5 +754,7 @@ test.describe("with motion", () => {
     await atRest(page);
     await expect(page).toHaveURL(/drivers=hamilton,antonelli$/);
     await expect(headline(page)).toHaveText("Antonelli beat Hamilton by 159.");
+    await driver(page, LECLERC).click();
+    await expect(page).toHaveURL(/drivers=hamilton,leclerc$/);
   });
 });

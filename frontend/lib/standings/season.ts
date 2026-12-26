@@ -111,10 +111,10 @@ export const tookPart = (ended: string | null, sprint: boolean) => ended !== nul
 
 export const hasStarted = ({ date, time }: RaceCalendarItem, now: number) => date !== null && raceStart(date, time) <= now;
 
-/** What's still to come after the last standings: a race that has started by `now` is a result. */
-function leftOf(races: RaceCalendarItem[], now: number): string {
-  const waiting = races.filter((r) => hasStarted(r, now)).length;
-  const ahead = races.length - waiting;
+/** What's still to come after the last standings: a race that's been run without a result here is a result. */
+export function leftOf(races: Pick<Race, "state">[]): string {
+  const waiting = races.filter((r) => r.state === "due").length;
+  const ahead = races.filter((r) => r.state === "ahead").length;
   return `${[waiting && `${count(waiting, "result")} to come`, ahead && `${count(ahead, "race")} to go`].filter(Boolean).join(", ")}.`;
 }
 
@@ -205,7 +205,7 @@ export function seasonOf(table: SeasonTable, calendar: RaceCalendarItem[], now: 
       ? [`${lead.driver.last} ${final && over ? "won" : current ? "leads" : "led"}`, `by ${count(gap, "point")}.`]
       : ["The leaders", `${current ? "are" : "were"} level on points.`];
     let line = final && over ? seasonLine(orders, run) : raceLine(orders, run, k);
-    if (current) line = `${line} ${leftOf(listed.slice(orders.length), now)}`;
+    if (current) line = `${line} ${leftOf(races.slice(orders.length))}`;
     return { order, headline, line };
   });
   return { year: table.season, races, drivers, teams, tables, over };
