@@ -10,7 +10,7 @@ const SHELL_PAGE = "/drivers";
 const NOW = new Date("2026-11-25T18:00:00Z");
 // Where the full bar fits (site-header.tsx): below this the phone bar takes its place
 const FULL_BAR = 1100;
-// The width from which the homepage shows its four links (home-header.tsx); below it a Menu takes their place
+// The width from which the homepage shows its five links (home-header.tsx); below it a Menu takes their place
 const HOME_LINKS = 760;
 
 // Nothing reaches the network beyond this machine, not even once: a request to any other host is aborted

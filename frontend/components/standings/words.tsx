@@ -9,6 +9,7 @@ import { layoutOf } from "@/lib/standings/air";
 import { count, factOf, fullName, shortTeam, teamName } from "@/lib/standings/season";
 import { Helmet } from "./drawings";
 import { staysHis, type Hand } from "./star";
+import { WayUnderDriver } from "./way";
 
 /** The headline fills its line: a phone has it on two, both the size the longer one takes. */
 function headlineSize([a, b]: [string, string], { width, height, window }: Room, share: number): number {
@@ -58,7 +59,7 @@ export function DriverCorner({ hand }: { hand: Hand }) {
   return (
     <section
       aria-label="The driver shown"
-      className="col-start-2 row-start-3 flex min-w-0 items-center gap-[clamp(10px,1vw,20px)] self-stretch pb-1.5 max-[1351px]:gap-2 max-[1001px]:order-5 max-[1001px]:col-start-1 max-[1001px]:row-start-auto max-[1001px]:min-h-[98px] max-[1001px]:justify-center max-[1001px]:gap-4 max-[1001px]:pt-1 max-[1001px]:pb-[18px] max-[760px]:min-h-[86px] max-[760px]:justify-start max-[760px]:gap-3"
+      className="col-start-2 row-start-3 flex min-w-0 items-center gap-[clamp(10px,1vw,20px)] self-stretch pb-1.5 max-[1351px]:gap-2 max-[1001px]:order-5 max-[1001px]:col-start-1 max-[1001px]:row-start-auto max-[1001px]:min-h-[98px] max-[1001px]:justify-center max-[1001px]:gap-4 max-[1001px]:pt-1 max-[1001px]:pb-[18px] max-[760px]:min-h-[86px] max-[760px]:pt-[22px] max-[760px]:justify-start max-[760px]:gap-3"
     >
       <Helmet className="h-auto w-[clamp(65px,5.1vw,99px)] flex-none overflow-visible max-[1351px]:w-[60px] max-[1001px]:w-20 max-[760px]:w-[65px] max-[360px]:w-[50px]" />
       <div className="min-w-0 flex-1 max-[1001px]:min-w-[270px] max-[1001px]:flex-initial max-[760px]:min-w-0 max-[760px]:flex-1">
@@ -77,6 +78,7 @@ export function DriverCorner({ hand }: { hand: Hand }) {
         <p className="mt-[5px] min-h-[2.6em] text-[clamp(13px,.83vw,16px)] leading-[1.3] font-medium text-balance text-map-soft max-[1351px]:text-[13px] max-[1001px]:mt-1 max-[1001px]:min-h-[1.3em] max-[1001px]:text-[14px] max-[760px]:mt-[3px] max-[760px]:min-h-[2.6em] max-[760px]:text-[13px] max-[360px]:text-[12px]">
           {factOf(season, driver.ref, race)}
         </p>
+        <WayUnderDriver hand={hand} />
       </div>
     </section>
   );

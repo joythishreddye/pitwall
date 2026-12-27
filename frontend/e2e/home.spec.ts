@@ -1678,7 +1678,7 @@ test("on a phone a long answer leaves the lens's label in view above the box, do
 
 // ── The page round the map ──
 
-test("the top bar has four links on a laptop, and a phone's Menu has all six pages, over the page", async ({ page }) => {
+test("the top bar has five links on a laptop, and a phone's Menu has all seven pages, over the page", async ({ page }) => {
   await open(page, OFF_SEASON);
   const links = (name: string) =>
     page
@@ -1690,7 +1690,7 @@ test("the top bar has four links on a laptop, and a phone's Menu has all six pag
   await expect(banner.getByRole("link", { name: "PitWall home" })).toHaveAttribute("href", "/");
   if (!phone(page)) {
     await expect(menu).toBeHidden();
-    expect(await links("Main")).toEqual(["Standings /standings", "Races /races", "Drivers /drivers", "Academy /academy"]);
+    expect(await links("Main")).toEqual(["Standings /standings", "Races /races", "Drivers /drivers", "Compare /compare", "Academy /academy"]);
     return;
   }
   await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
@@ -1700,6 +1700,7 @@ test("the top bar has four links on a laptop, and a phone's Menu has all six pag
     "Standings /standings",
     "Races /races",
     "Drivers /drivers",
+    "Compare /compare",
     "Predictions /predictions",
     "Live /live",
     "Academy /academy",

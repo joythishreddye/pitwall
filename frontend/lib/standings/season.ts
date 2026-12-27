@@ -2,7 +2,7 @@
 import { formatPoints, isClassified, raceDay } from "@/lib/format";
 import { raceStart } from "@/lib/hooks/use-countdown";
 import { ordinal } from "@/lib/race/story";
-import { shortDay } from "@/lib/races/season";
+import { labelOf, shortDay } from "@/lib/races/season";
 import type { RaceCalendarItem } from "@/lib/schemas/races";
 import type { SeasonTable } from "@/lib/schemas/season-table";
 
@@ -14,14 +14,16 @@ export interface Race {
   city: string;
   /** The city as a sentence has it: "Sakhir’s 2nd race" in a year that went there twice */
   where: string;
+  /** "Monaco", the shortest name that tells it from the season's others */
+  label: string;
   circuit: string;
   /** Whether its weekend had a sprint too */
   sprint: boolean;
   /** "May 24", its day at the circuit */
   day: string;
-  /** Whether the standings have it, it has been run and they don't, or it's still to come */
-  state: "in" | "due" | "ahead";
-  /** Who won it, once the standings have it */
+  /** Whether the standings have it, its winner is known and they don't, it has been run and nothing's known, or it's still to come */
+  state: "in" | "won" | "due" | "ahead";
+  /** Who won it, once that's known */
   winner: string | null;
 }
 
@@ -110,11 +112,11 @@ export const tookPart = (ended: string | null, sprint: boolean) => ended !== nul
 
 export const hasStarted = ({ date, time }: RaceCalendarItem, now: number) => date !== null && raceStart(date, time) <= now;
 
-/** What's still to come after the last standings: a race that has started by `now` is a result. */
-function leftOf(races: RaceCalendarItem[], now: number): string {
-  const waiting = races.filter((r) => hasStarted(r, now)).length;
-  const ahead = races.length - waiting;
-  return `${[waiting && `${count(waiting, "result")} to come`, ahead && `${count(ahead, "race")} to go`].filter(Boolean).join(", ")}.`;
+/** What's still to come after the last standings: a race that's been run waits for its result, then for its points to be counted. */
+export function leftOf(races: Pick<Race, "state">[]): string {
+  const [won, waiting, ahead] = (["won", "due", "ahead"] as const).map((state) => races.filter((r) => r.state === state).length);
+  const left = [won && `${count(won, "race")} to count`, waiting && `${count(waiting, "result")} to come`, ahead && `${count(ahead, "race")} to go`];
+  return `${left.filter(Boolean).join(", ")}.`;
 }
 
 /**
@@ -138,11 +140,12 @@ export function seasonOf(table: SeasonTable, calendar: RaceCalendarItem[], now: 
       name: race.name,
       city,
       where: visits.length > 1 ? `${city}’s ${ordinal(visits.indexOf(i) + 1)} race` : city,
+      label: labelOf(race, calendar),
       circuit: race.circuit.name,
       sprint: table.sprints.includes(race.round),
       day: shortDay(raceDay(race)),
-      state: k !== undefined ? "in" : hasStarted(race, now) ? "due" : "ahead",
-      winner: k === undefined ? null : (winners[k]?.surname ?? null),
+      state: k !== undefined ? "in" : race.winner ? "won" : hasStarted(race, now) ? "due" : "ahead",
+      winner: (k === undefined ? race.winner : winners[k])?.surname ?? null,
     };
   });
 
@@ -214,7 +217,7 @@ export function seasonOf(table: SeasonTable, calendar: RaceCalendarItem[], now: 
       ? [`${lead.driver.last} ${final && over ? "won" : current ? "leads" : "led"}`, `by ${count(gap, "point")}.`]
       : ["The leaders", `${current ? "are" : "were"} level on points.`];
     let line = final && over ? seasonLine(orders, run) : raceLine(orders, run, k);
-    if (current) line = `${line} ${leftOf(listed.slice(orders.length), now)}`;
+    if (current) line = `${line} ${leftOf(races.slice(orders.length))}`;
     return { order, headline, line };
   });
   return { year: table.season, races, drivers, teams, tables, over };

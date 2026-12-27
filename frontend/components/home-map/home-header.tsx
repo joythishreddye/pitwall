@@ -4,22 +4,23 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { Menu, Radio, X } from "lucide-react";
 
-// Four plain links on a laptop, so the map leads the page; the phone's menu holds every page
+// Five plain links on a laptop, so the map leads the page; the phone's menu holds every page
 const LINKS = [
   { href: "/standings", label: "Standings" },
   { href: "/races", label: "Races" },
   { href: "/drivers", label: "Drivers" },
+  { href: "/compare", label: "Compare" },
   { href: "/academy", label: "Academy" },
 ] as const;
 const MENU = [
-  ...LINKS.slice(0, 3),
+  ...LINKS.slice(0, 4),
   { href: "/predictions", label: "Predictions" },
   { href: "/live", label: "Live" },
-  LINKS[3],
+  LINKS[4],
 ] as const;
 
 /**
- * The light pages' top bar: the wordmark and four links, laid straight on the page with no bar
+ * The light pages' top bar: the wordmark and five links, laid straight on the page with no bar
  * of its own. Every other page keeps the shell's (site-header.tsx). Each link and the wordmark reach 44px by padding
  * their row doesn't show.
  */

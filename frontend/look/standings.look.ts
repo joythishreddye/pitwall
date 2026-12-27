@@ -1,10 +1,11 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test, type Page, type TestInfo } from "@playwright/test";
 import { blockOutside, OUT, runOf, shoot, shotsDir, watch } from "./kit";
 
-// The Standings page: two whole seasons drawing themselves in, one part-run and one not begun, a hand on the season and on
-// the names, both full lists, and every state with no season to show. A change to the page adds what it changes here.
+// The Standings page: two whole seasons drawing themselves in, one part-run, one waiting for a race's points and one not
+// begun, a hand on the season and on the names, both full lists, and every state with no season to show. A change to the
+// page adds what it changes here.
 const API = (info: TestInfo) => path.join(info.project.testDir, "..", "e2e", "fixtures", "api");
 
 test.beforeEach(async ({ context, baseURL }) => {
@@ -44,6 +45,17 @@ test("standings, part-run", async ({ page }, info) => {
   await shoot(page, info, "standings-part-run", start, problems);
 });
 
+// Qatar's winner is known and the points it paid aren't yet, for the longest line a race week has
+test("standings, a race won and its points to come", async ({ page }, info) => {
+  await page.clock.setFixedTime(new Date("2026-11-30T12:00:00Z"));
+  const races = JSON.parse(readFileSync(path.join(API(info), "seasons-2026-races-final.json"), "utf8")) as { round: number }[];
+  await page.route("**/api/v1/seasons/2026/races", (route) => route.fulfill({ json: races.map((r) => (r.round === 23 ? { ...r, winner: null } : r)) }));
+  const problems = watch(page);
+  const start = Date.now();
+  await page.goto("/standings", { waitUntil: "commit" });
+  await shoot(page, info, "standings-points-to-come", start, problems);
+});
+
 // A laptop's browser window can be this low: the rows take less
 test("standings, in a low window", async ({ page }, info) => {
   test.skip(info.project.name !== "w1440");
@@ -56,6 +68,19 @@ test("standings, in a low window", async ({ page }, info) => {
   await page.goto("/standings?season=2021");
   await page.waitForTimeout(3200);
   await shot("2-2021");
+});
+
+// Under 1280px the way into Compare has no room beside the seasons: it's in the driver's corner
+test("standings, in a narrow window", async ({ page }, info) => {
+  test.skip(info.project.name !== "w1440");
+  const shot = shots(page, info, "narrow");
+  await whole(page, info);
+  for (const [width, height] of [[1200, 800], [1024, 768]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/standings?driver=piastri");
+    await page.waitForTimeout(3200);
+    await shot(`${width}`);
+  }
 });
 
 /** The middle of a race's notch on the scale. */

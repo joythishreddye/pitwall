@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 const TITLES: [string, string][] = [
   ["/", "PitWall — AI Race Engineer"],
   ["/standings", "Standings · PitWall"],
+  ["/compare", "Compare · PitWall"],
   ["/races", "Races · PitWall"],
   ["/races/193", "Brazilian Grand Prix 2026 · PitWall"],
   // An id no race can have, and one the API doesn't know, keep the section's

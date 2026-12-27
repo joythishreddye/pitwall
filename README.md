@@ -14,6 +14,7 @@ In F1, the pit wall is where race engineers read the data and make the calls. Pi
 
 - **Ask the engineer.** It reads the race data first, then answers.
 - **Follow the title.** Both championships since 2018, with every weekend's points. Pull the drivers' season back to any race.
+- **Weigh two drivers.** Any two of a season on a balance, one disc a race: see who was ahead, and since when.
 - **Open any race.** Its story drawn on the flag, lap by lap, for all 196 since 2018. Move across it, or ask about it.
 
 <img src="docs/pictures/race-page.png" width="100%" alt="The Italian Grand Prix 2026's page. A turquoise line crosses a chequered flag from 19th at the start to first at the finish, with the first lead on lap 18, sixth after the stop on lap 29, and past Russell on lap 50. Under it: Antonelli wins from 19th.">
@@ -45,7 +46,7 @@ Without linking, the small model's guesses miss the right page nine times. A rer
 
 Next.js 16, React 19, TypeScript, Tailwind and GSAP on Vercel. Python, FastAPI and Pydantic on Render. Postgres with pgvector on Supabase. Open models through Groq and Hugging Face.
 
-- **Tests:** 2,745 for the backend and 1,343 for the frontend on every pull request, plus 286 in a real browser before the look changes.
+- **Tests:** 2,745 for the backend and 1,421 for the frontend on every pull request, plus 327 in a real browser before the look changes.
 - **Outages:** with the small model down, linking alone still hits all 74. With no embeddings, full-text search hits 91%.
 - **Spending:** paid calls, answers and the data it serves each have a cap. Refused requests still use a little, so a check twice a day emails me if they spike.
 - **For everyone:** the keyboard and screen readers reach every track, and with reduced motion nothing glides.

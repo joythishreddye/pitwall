@@ -11,12 +11,13 @@ const CREDITS = [
 
 /**
  * Disclaimer and data credits, required by the sources' licenses (Barlow 13px, muted). The
- * homepage says them in one line along the map's foot, the races, a race's page and the standings in one under their lists.
+ * homepage says them in one line along the map's foot; the races, a race's page, the standings and Compare in one at their end.
  */
 export function SiteFooter() {
   const pathname = usePathname();
   if (pathname === "/") return <HomeCredit />;
-  return /^\/(races(\/[^/]+)?|standings)$/.test(pathname) ? <RaceCredit /> : <SiteCredits />;
+  if (pathname === "/compare") return <RaceCredit outline={false} />;
+  return /^\/(races(\/[^/]+)?|standings)$/.test(pathname) ? <RaceCredit outline /> : <SiteCredits />;
 }
 
 /**
@@ -44,15 +45,17 @@ function HomeCredit() {
   );
 }
 
-/** The races, a race's page and the standings: where the laps, the results and the track outlines come from, with their licences. */
-function RaceCredit() {
+/** Where the laps and the results come from, with their licences, and the track outlines on the pages that draw one. */
+function RaceCredit({ outline }: { outline: boolean }) {
   return (
     <footer
       data-shell=""
       className="px-[clamp(16px,3vw,44px)] pt-[18px] pb-[19px] font-body text-[13px] leading-[1.45] text-map-soft max-[760px]:px-4 max-[760px]:pt-[21px] max-[760px]:pb-6 max-[760px]:text-[12px]"
     >
-      Unofficial fan project, not affiliated with Formula 1. Data: OpenF1 and Jolpica F1 (CC BY-NC-SA 4.0). Track
-      outline: julesr0y/f1-circuits-svg (CC BY 4.0).{" "}
+      {/* Each in one piece: a line put together from two sets its letters a hair apart from one */}
+      {outline
+        ? "Unofficial fan project, not affiliated with Formula 1. Data: OpenF1 and Jolpica F1 (CC BY-NC-SA 4.0). Track outline: julesr0y/f1-circuits-svg (CC BY 4.0)."
+        : "Unofficial fan project, not affiliated with Formula 1. Data: OpenF1 and Jolpica F1 (CC BY-NC-SA 4.0)."}{" "}
       <a
         href="https://github.com/joythishreddye/pitwall/blob/main/DATA_LICENSE.md"
         target="_blank"

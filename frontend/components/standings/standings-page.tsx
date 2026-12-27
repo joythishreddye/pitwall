@@ -4,16 +4,9 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { TryAgain } from "@/components/race/try-again";
-import { ApiError } from "@/lib/api-client";
-import { CURRENT_SEASON } from "@/lib/constants/season";
 import { getTeamHexColor } from "@/lib/constants/teams";
-import { raceDay } from "@/lib/format";
-import { useRaceCalendar } from "@/lib/hooks/use-races";
-import { useSeasonTable } from "@/lib/hooks/use-season-table";
-import { shortDay } from "@/lib/races/season";
-import { FIRST_SEASON, seasonIn, standingsAddress } from "@/lib/standings/address";
-import { hasStarted, seasonOf } from "@/lib/standings/season";
-import type { RaceCalendarItem } from "@/lib/schemas/races";
+import { useChampionship } from "@/lib/hooks/use-championship";
+import { seasonIn, standingsAddress } from "@/lib/standings/address";
 import { Fold } from "./fold";
 import { FullStandings } from "./list";
 import { Star, type Hand } from "./star";
@@ -28,7 +21,7 @@ export function StandingsPage() {
 /** The page before the address is read: everything in its place, and no season in it yet. */
 export function StandingsWaiting() {
   return (
-    <Fold season={null} full={false}>
+    <Fold season={null} hand={null}>
       <Star hand={null} />
       <Story headline={["", ""]}>{null}</Story>
       <Kept />
@@ -37,7 +30,7 @@ export function StandingsWaiting() {
 }
 
 /** Under 1001px the driver shown and the names come below the car: their room is kept, so it stays put when they arrive. */
-const Kept = () => <div aria-hidden="true" className="hidden max-[1001px]:order-5 max-[1001px]:block max-[1001px]:h-[291px] max-[760px]:h-[335px]" />;
+const Kept = () => <div aria-hidden="true" className="hidden max-[1001px]:order-5 max-[1001px]:block max-[1001px]:h-[340px] max-[760px]:h-[402px]" />;
 
 /** Whoever a mouse and the keys are on for now, each on its own, in the season they're in. */
 interface On {
@@ -54,11 +47,8 @@ const PASSES_MS = 600;
 
 /** One season, then the next in the same place: the links stay, so a keyboard keeps its focus on the one it pressed. */
 function Standings({ year, picked }: { year: number; picked: string | null }) {
-  const table = useSeasonTable(year);
-  const calendar = useRaceCalendar(year);
-  // Which races are over is read on the reader's clock, as it was when they came
-  const asOf = calendar.dataUpdatedAt;
-  const season = useMemo(() => (table.data && calendar.data ? seasonOf(table.data, calendar.data, asOf) : null), [table.data, calendar.data, asOf]);
+  const championship = useChampionship(year);
+  const season = championship.state === "here" ? championship.season : null;
 
   // The race each season was left on: one gone back to comes back on it
   const [left, setLeft] = useState<Readonly<Record<number, number>>>({});
@@ -116,20 +106,6 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
     };
   }, [season, left, on, asked, picked]);
 
-  // The calendar says a season isn't there by a 404, and that holds while it's asked again
-  const missing = calendar.error instanceof ApiError && calendar.error.status === 404;
-  const [nobody, setNobody] = useState<number | null>(null);
-  if (missing && nobody !== year) setNobody(year);
-  const nobodys = missing || (nobody === year && !calendar.data && !calendar.error);
-  // One asked again after it failed has failed until it answers, so its Try again stays where it is
-  const down = (q: typeof table | typeof calendar) => q.error !== null || (q.data === undefined && q.errorUpdateCount > 0);
-  // Standings whose races aren't in the calendar are standings that didn't load, never a season without any
-  const failed = down(table) || (down(calendar) && !nobodys) || Boolean(table.data?.rounds.length && (calendar.data || nobodys));
-  const retry = () => {
-    // One that failed may still have an old answer
-    if (table.error || !table.data) void table.refetch();
-    if (calendar.error || !calendar.data || table.data?.rounds.length) void calendar.refetch();
-  };
   // The open season pressed again: nobody picked, and back at its end
   const [afresh, setAfresh] = useState(0);
   const again = () => {
@@ -140,7 +116,7 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
   const shown = hand?.shown;
   return (
     <div className="[--edge:clamp(16px,3vw,44px)] max-[760px]:[--edge:16px]" style={shown ? ({ "--paint": getTeamHexColor(shown.team) } as React.CSSProperties) : undefined}>
-      <Fold season={year} full={Boolean(hand)} onAgain={again}>
+      <Fold season={year} hand={hand} onAgain={again}>
         <Star hand={hand} afresh={afresh} />
         {hand ? (
           <>
@@ -149,13 +125,18 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
             </Story>
             <DriverCorner hand={hand} />
           </>
-        ) : failed ? (
+        ) : championship.state === "failed" ? (
           <Story headline={["Couldn’t load", "the standings."]} more>
             <p>The championship data isn’t answering right now.</p>
-            <TryAgain busy={table.isFetching || calendar.isFetching} onClick={retry} />
+            <TryAgain busy={championship.busy} onClick={championship.retry} />
           </Story>
-        ) : table.data && (calendar.data || calendar.error || nobodys) ? (
-          <Nothing year={year} races={calendar.data ?? []} now={asOf} />
+        ) : championship.state === "none" ? (
+          <Story headline={championship.headline} more>
+            {championship.line ? <p>{championship.line}</p> : null}
+            <Link href={standingsAddress(championship.instead)} className="inline-flex min-h-11 items-center font-semibold text-map-ink underline decoration-map-line underline-offset-4 hover:decoration-map-ink">
+              See the {championship.instead} season
+            </Link>
+          </Story>
         ) : (
           <>
             <Story headline={["", ""]}>
@@ -169,28 +150,10 @@ function Standings({ year, picked }: { year: number; picked: string | null }) {
         )}
       </Fold>
       {hand ? <FullStandings season={hand.season} chosen={hand.chosen} /> : null}
+      {/* The season that came, or that didn't: the headline goes with the hand, and this stays */}
+      <p role="status" className="sr-only">
+        {season ? `${year}: ${season.tables[season.tables.length - 1].headline.join(" ")}` : championship.state === "failed" ? "Couldn’t load the standings." : championship.state === "none" ? championship.headline.join(" ") : ""}
+      </p>
     </div>
-  );
-}
-
-/** A season with no standings: it hasn't begun, they aren't in yet, or there's no such season here. */
-function Nothing({ year, races, now }: { year: number; races: RaceCalendarItem[]; now: number }) {
-  const first = races.reduce<RaceCalendarItem | null>((a, b) => (a && a.round < b.round ? a : b), null);
-  const last = first && year > FIRST_SEASON ? year - 1 : CURRENT_SEASON;
-  const begun = first !== null && hasStarted(first, now);
-  const run = begun && races.every((race) => hasStarted(race, now));
-  return (
-    <Story headline={first && !begun ? ["No points yet", `in ${year}.`] : [begun && !run ? "No standings yet" : "No standings", `for ${year}.`]} more>
-      {begun ? (
-        <p>{run ? "Its races have been run, but its standings aren’t here." : "The season has begun, but its standings aren’t in yet."}</p>
-      ) : first ? (
-        <p>
-          The first race is in {first.circuit.location ?? first.circuit.country ?? first.circuit.name}, {shortDay(raceDay(first))}.
-        </p>
-      ) : null}
-      <Link href={standingsAddress(last)} className="inline-flex min-h-11 items-center font-semibold text-map-ink underline decoration-map-line underline-offset-4 hover:decoration-map-ink">
-        See the {last} season
-      </Link>
-    </Story>
   );
 }

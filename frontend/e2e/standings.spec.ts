@@ -32,6 +32,8 @@ const headline = (page: Page) => page.getByRole("heading", { level: 1 });
 const names = (page: Page) => page.getByRole("group", { name: "Drivers in championship order" }).getByRole("link");
 const name = (page: Page, ref: string) => page.locator(`a[data-driver="${ref}"]`);
 const corner = (page: Page) => page.getByRole("region", { name: "The driver shown" });
+/** What a screen reader is told without going there */
+const said = (page: Page, words: string) => page.getByRole("status").filter({ hasText: words });
 const scale = (page: Page) => page.getByRole("slider", { name: "Race weekend" });
 const car = (page: Page) => page.locator('[data-s="art"]');
 const width = (page: Page) => page.viewportSize()?.width ?? 0;
@@ -88,7 +90,7 @@ test("a season opens on how it was won, its champion on the car", async ({ page 
   await expect(car(page).locator("[data-glint]")).toBeVisible();
   await expect(scale(page)).toHaveAttribute("aria-valuetext", /^Race 23 of 23, Abu Dhabi Grand Prix, Dec 6\. Andrea Kimi Antonelli took \d+ points that weekend\.$/);
   // His name goes to his own page
-  await corner(page).getByRole("link").click();
+  await corner(page).getByRole("link", { name: "Andrea Kimi Antonelli" }).click();
   await expect(page).toHaveURL(/\/drivers\/antonelli$/);
 });
 
@@ -229,6 +231,8 @@ test("a season is one click away, and the browser's back brings the last one", a
   await expect(headline(page)).toHaveText("Verstappen won by 8 points.");
   await expect(page.getByText("Verstappen and Hamilton went into Abu Dhabi level on points.")).toBeVisible();
   await expect(years.getByRole("link", { name: "2021" })).toBeFocused();
+  // The focus stays on the year, so what came says itself
+  await expect(said(page, "2021: Verstappen won by 8 points.")).toBeAttached();
   await expect(years.getByRole("link", { name: "2021" })).toHaveAttribute("aria-current", "page");
   await page.goBack();
   await expect(headline(page)).toHaveText("Antonelli won by 101 points.");
@@ -516,6 +520,12 @@ test("part-way through a season: who leads, the races to go, and none of them re
   };
   await told(21, "Its result is to come.");
   await told(22, "Still to come.");
+  // Then it is, a while before the points it paid
+  const races = JSON.parse(await readFile(api("seasons-2026-races-final.json"), "utf8")) as { round: number; winner: { surname: string } | null }[];
+  await page.route("**/api/v1/seasons/2026/races", (route) => route.fulfill({ json: races.map((r) => (r.round === 23 ? { ...r, winner: null } : r)) }));
+  await page.reload();
+  await expect(page.getByText(/ 1 race to count, 1 race to go\.$/)).toBeVisible();
+  await told(21, `${races[21].winner?.surname} won. The points are to come.`);
 });
 
 /** Goes to 2026 after its 21st race, and gives back what brings the last two in. */
@@ -595,6 +605,7 @@ test("standings that don't load say so, and load on another try", async ({ page 
   await page.route("**/api/v1/standings/2026/table", (route) => (down ? route.fulfill({ status: 503, json: { detail: "busy" } }) : route.continue()));
   await page.goto("/standings");
   await expect(headline(page)).toHaveText("Couldn’t load the standings.");
+  await expect(said(page, "Couldn’t load the standings.")).toBeAttached();
   await expect(scale(page)).toHaveCount(0);
   await expect(page.locator("#list")).toHaveCount(0);
   // The other seasons are still a press away
@@ -663,6 +674,7 @@ test("a season not begun, and one nobody has, say so and lead to one that's ther
   await page.route("**/api/v1/standings/2018/table", (route) => route.fulfill({ json: none(2018) }));
   await page.goto("/standings?season=2018");
   await expect(headline(page)).toHaveText("No standings for 2018.");
+  await expect(said(page, "No standings for 2018.")).toBeAttached();
   await expect(page.getByText("Its races have been run, but its standings aren’t here.")).toBeVisible();
 
   failedOnPurpose = /\/api\/v1\/seasons\/2031\/races/;
@@ -774,6 +786,59 @@ test("the full list says what each weekend gave where there's room, and whose ra
   await page.setViewportSize({ width: 1200, height: 800 });
   await expect(page.locator("#teams")).toBeVisible();
   await expect(weekend("drivers", 1, MONACO)).toBeHidden();
+});
+
+test("the way into Compare names the driver shown and who he's up against, and opens on them", async ({ page }) => {
+  await whole(page);
+  const way = page.locator('main a[href^="/compare"]').filter({ visible: true });
+  // The season's first against its second
+  await expect(way).toHaveAttribute("href", "/compare?season=2026&drivers=max_verstappen,antonelli");
+  await name(page, "piastri").click();
+  await expect(way).toHaveAccessibleName("Compare Piastri with Antonelli");
+  if (width(page) < 1280) await expect(corner(page)).toContainText("Compare Piastri with Antonelli");
+  // Under the keys it goes to the pair it said, whoever a mouse goes over
+  await over(page, "hamilton");
+  await expect(way).toHaveAccessibleName("Compare Hamilton with Antonelli");
+  await scale(page).focus();
+  while (!(await way.evaluate((el) => el === document.activeElement))) await page.keyboard.press(width(page) < 1280 ? "Tab" : "Shift+Tab");
+  const said = width(page) < 1280 ? "Compare Hamilton with Antonelli" : "Compare Piastri with Antonelli";
+  await expect(way).toHaveAccessibleName(said);
+  await over(page, "russell");
+  await expect(way).toHaveAccessibleName(said);
+  await page.mouse.move(2, 2);
+  await expect(way).toHaveAccessibleName(said);
+  await scale(page).focus();
+  await expect(way).toHaveAccessibleName("Compare Piastri with Antonelli");
+  await way.click();
+  await expect(page).toHaveURL(/\/compare\?season=2026&drivers=antonelli,piastri$/);
+  await expect(headline(page)).toHaveText(/^Antonelli beat Piastri by \d+\.$/);
+  await expect(page).toHaveTitle("Antonelli and Piastri, 2026 · PitWall");
+  await page.goBack();
+  await expect(page).toHaveURL(/driver=piastri$/);
+});
+
+test("the longest two names and ten seasons keep out of each other's way", async ({ page }) => {
+  await page.route("**/api/v1/seasons", (route) => route.fulfill({ json: [{ year: 2027, race_count: 24 }, { year: 2026, race_count: 23 }] }));
+  await whole(page, "/standings?season=2023&driver=hulkenberg");
+  const last = page.getByRole("link", { name: "2027", exact: true });
+  const way = page.locator('main a[href^="/compare"]').filter({ visible: true });
+  for (const size of width(page) >= 1440 ? [1001, 1200, 1279, 1280, 1440] : width(page) >= 768 ? [760, 1000] : [360, 390]) {
+    await page.setViewportSize({ width: size, height: 900 });
+    await expect(way).toHaveAccessibleName("Compare Hülkenberg with Verstappen");
+    await expect.poll(() => sideways(page), { message: `${size} px` }).toBeLessThanOrEqual(0);
+    const [year, words] = [await boxOf(last), await boxOf(way)];
+    expect(words.x + words.width, `${size} px`).toBeLessThanOrEqual(size);
+    if (size >= 1280) expect(words.x - year.x - year.width, `${size} px`).toBeGreaterThanOrEqual(8);
+    if (size <= 1000 || size >= 1280) continue;
+    // Beside the headline the driver's corner is only so tall, and lower still in a low window
+    for (const height of [900, 700]) {
+      await page.setViewportSize({ width: size, height });
+      const [box, name, link] = [await boxOf(corner(page)), await boxOf(corner(page).locator('a[href^="/drivers/"] span').last()), await boxOf(way.locator("span"))];
+      expect(name.y, `${size} by ${height} px`).toBeGreaterThanOrEqual(box.y);
+      expect(link.y + link.height, `${size} by ${height} px`).toBeLessThanOrEqual(box.y + box.height);
+      expect(link.x + link.width, `${size} by ${height} px`).toBeLessThanOrEqual(box.x + box.width);
+    }
+  }
 });
 
 test("every control is at least 44 by 44 px, no text is under 13 px (12 on a phone), and nothing runs off the screen", async ({ page }) => {
