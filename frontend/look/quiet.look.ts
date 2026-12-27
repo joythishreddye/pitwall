@@ -72,9 +72,9 @@ test("quiet, a page that broke while the connection stalls", async ({ page }, in
 });
 
 test("quiet, a page whose code is on its way", async ({ page }, info) => {
-  await holdCode(page, "standings-pts-heading");
+  await holdCode(page, "Failed to load drivers");
   await page.goto("/races");
-  await openFromBar(page, /^standings$/i);
+  await openFromBar(page, /^drivers$/i);
   await page.waitForTimeout(1500);
   await shots(page, info, "coming")("dark-1.5s");
 });

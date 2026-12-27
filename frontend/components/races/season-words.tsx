@@ -1,41 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState, type RefObject } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
 import { CircuitMark } from "@/components/race/circuit-mark";
 import { circuitPaths, getCircuitMeta } from "@/lib/constants/circuits";
 import { getTeamHexColor } from "@/lib/constants/teams";
+import type { Room } from "@/lib/hooks/use-room";
 import { takeOff } from "@/lib/race/glide";
 import { bodyFont, displayFont, linesOf, widthOf } from "@/lib/races/measure";
 import type { Hand } from "@/lib/races/drawing";
 import type { SeasonRace } from "@/lib/races/season";
 import { Out } from "./arrows";
 import { Passing } from "./car";
-
-/** The room the words have, and the window's width; null until the page is up in the browser. */
-export interface Room {
-  width: number;
-  height: number;
-  window: number;
-}
-
-/** Reads the words' room, again when it changes size and when a font arrives (words are measured to fit it). */
-export function useRoom(box: RefObject<HTMLElement | null>): Room | null {
-  const [room, setRoom] = useState<Room | null>(null);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const read = () => setRoom({ width: el.clientWidth, height: el.clientHeight, window: window.innerWidth });
-    const watch = new ResizeObserver(read);
-    watch.observe(el);
-    document.fonts.addEventListener("loadingdone", read);
-    return () => {
-      watch.disconnect();
-      document.fonts.removeEventListener("loadingdone", read);
-    };
-  }, [box]);
-  return room;
-}
 
 /** A headline's width at 100px, in its own weight and letter spacing (-.035em). */
 const wide = (text: string) => Math.max(1, widthOf(text, `800 100px ${displayFont()}`) - 3.5 * text.length);

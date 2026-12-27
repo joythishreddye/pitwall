@@ -145,7 +145,7 @@ test("a page that breaks while the connection stalls is light at once, and says 
 
 // A page's own code, held back: it's told by words only that page has in it
 for (const { from, name, has, on, colour } of [
-  { from: "/races", name: /^standings$/i, has: "standings-pts-heading", on: "a dark", colour: DARK },
+  { from: "/races", name: /^drivers$/i, has: "Failed to load drivers", on: "a dark", colour: DARK },
   { from: "/standings", name: /^races$/i, has: "Couldn't load the races.", on: "a light", colour: LIGHT },
 ])
   test(`${on} page on its way says so on its own ground`, async ({ page }) => {

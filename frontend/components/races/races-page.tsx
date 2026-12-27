@@ -8,6 +8,7 @@ import { ApiError } from "@/lib/api-client";
 import { CURRENT_SEASON } from "@/lib/constants/season";
 import { useCountdown } from "@/lib/hooks/use-countdown";
 import { useRaceCalendar, useSeasons } from "@/lib/hooks/use-races";
+import { useRoom, type Room } from "@/lib/hooks/use-room";
 import { useSeasonLines } from "@/lib/hooks/use-season-lines";
 import { SEASONS_WITH_LAPS } from "@/lib/race/files";
 import { clock, told } from "@/lib/race/day";
@@ -19,7 +20,7 @@ import { Down } from "./arrows";
 import { JUMP, JUMP_ICON } from "./jump";
 import { Line } from "./season-line";
 import { SeasonList } from "./season-list";
-import { RaceWords, RestWords, useRoom, type Room } from "./season-words";
+import { RaceWords, RestWords } from "./season-words";
 import { SeasonYears } from "./season-years";
 
 /** The Races page: a season as the line of its leaders, then its races in a list. */

@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* A laptop's low window, where the Standings page takes shorter rows */
+@custom-variant low (@media (min-width: 1001px) and (max-height: 829px) and (pointer: fine));
+
 /* ── The new look: the shell and the pages. Not inline, so the utilities read the variables and
       the homepage can turn the shell light (the block after Base) ── */
 @theme {

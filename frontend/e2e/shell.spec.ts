@@ -2,10 +2,10 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // The site's shell: the top bar with the wordmark, 7 items and ASK THE ENGINEER, a phone bar
 // with a Menu below 1100px, and the footer. Every page has it but the homepage, whose own light top bar and one-line
-// credit are checked in the second half of this file; the shell's own checks run on the standings page.
+// credit are checked in the second half of this file; the shell's own checks run on the drivers page.
 const SHELL = "header, footer";
 // A page that wears the shell
-const SHELL_PAGE = "/standings";
+const SHELL_PAGE = "/drivers";
 // A fixed clock, so anything the page computes from today's date is the same on every run.
 const NOW = new Date("2026-11-25T18:00:00Z");
 // Where the full bar fits (site-header.tsx): below this the phone bar takes its place
@@ -57,6 +57,19 @@ const brightest = (page: Page, png: Buffer) =>
     for (let i = 0; i < data.length; i += 4) most = Math.max(most, Math.min(data[i], data[i + 1], data[i + 2]));
     return most;
   }, `data:image/png;base64,${png.toString("base64")}`);
+
+/**
+ * The bar's approved pictures were taken on the standings page, which is light now and has another bar. The mark on the
+ * page's own name moves there from Drivers, and the pictures hold: nothing else in the bar depends on the page.
+ */
+const markStandings = (page: Page) =>
+  page.getByRole("banner").evaluate((bar) => {
+    for (const nav of bar.querySelectorAll("nav")) {
+      const [drivers, standings] = ["/drivers", "/standings"].map((href) => nav.querySelector(`a[href="${href}"]`));
+      if (!drivers || !standings) throw new Error("the bar has lost an item");
+      [drivers.className, standings.className] = [standings.className, drivers.className];
+    }
+  });
 
 /** Reach a control by the keyboard: a focus set by a script alone needn't show the ring. */
 async function tabTo(page: Page, el: Locator) {
@@ -169,7 +182,7 @@ test.describe("the shell", () => {
         "LIVE",
         "ACADEMY",
       ]);
-      await expect(main.getByRole("link", { name: "STANDINGS" })).toHaveAttribute("aria-current", "page");
+      await expect(main.getByRole("link", { name: "DRIVERS" })).toHaveAttribute("aria-current", "page");
       // The full bar's items and ASK fit on one row, with nothing pushed past the 1440 column's gutter
       const ask = page.getByRole("banner").getByRole("link", { name: "ASK THE ENGINEER" });
       const box = await ask.boundingBox();
@@ -194,11 +207,12 @@ test.describe("the shell", () => {
     await expect(close).toHaveAttribute("aria-expanded", "true");
     const items = page.getByRole("navigation", { name: "Menu" }).getByRole("link");
     await expect(items).toHaveCount(7);
-    await expect(items.nth(1)).toHaveText("STANDINGS");
-    await expect(items.nth(1)).toHaveAttribute("aria-current", "page");
+    await expect(items.nth(3)).toHaveText("DRIVERS");
+    await expect(items.nth(3)).toHaveAttribute("aria-current", "page");
     for (const box of await items.evaluateAll((links) => links.map((l) => l.getBoundingClientRect().height))) {
       expect(box).toBeGreaterThanOrEqual(44);
     }
+    await markStandings(page);
     await expect(page.getByRole("banner")).toHaveScreenshot("menu-open.png");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("navigation", { name: "Menu" })).toHaveCount(0);
@@ -335,9 +349,10 @@ test.describe("the shell", () => {
   });
 
   // Baselines of the top bar at each width. The page content isn't
-  // in them, so the standings page can change without touching these.
+  // in them, so the drivers page can change without touching these.
   test("the top bar matches its approved screenshots", async ({ page }) => {
     await openPage(page, SHELL_PAGE);
+    await markStandings(page);
     await expect(page.getByRole("banner")).toHaveScreenshot("topbar.png");
   });
 });

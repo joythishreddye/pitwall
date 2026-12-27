@@ -1,2 +1,2 @@
-export { DriversTable } from "./drivers-table";
-export { ConstructorsTable } from "./constructors-table";
+export { Drawings } from "./drawings";
+export { StandingsPage, StandingsWaiting } from "./standings-page";

@@ -1714,13 +1714,13 @@ test("the homepage is light with a dark ask box, and other pages stay dark", asy
   await expect(page.locator("body")).toHaveCSS("background-color", CHALK);
   await expect(page.getByRole("banner").getByRole("link", { name: "PitWall home" })).toHaveCSS("color", INK);
   await expect(ask(page)).toHaveCSS("background-color", INK);
-  await page.goto("/standings");
+  await page.goto("/drivers");
   await expect(page.getByRole("banner")).toHaveCSS("background-color", "rgb(10, 11, 15)");
 });
 
 test("a phone's browser bar takes the light page's colour on the homepage, and the dark one elsewhere", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#E6E8E8");
-  await page.goto("/standings");
+  await page.goto("/drivers");
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#0A0B0F");
 });
