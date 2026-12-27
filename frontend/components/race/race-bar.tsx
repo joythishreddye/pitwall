@@ -2,12 +2,12 @@ import { ArrowDown } from "lucide-react";
 import { formatDay } from "@/lib/race/day";
 import type { CircuitPath } from "@/lib/constants/circuits";
 import { raceDay } from "@/lib/format";
-import type { RaceDetail } from "@/lib/schemas/races";
+import type { RaceInBrief } from "@/lib/schemas/races";
 import { cn } from "@/lib/utils";
 import { CircuitMark } from "./circuit-mark";
 
 /** Which race it is: its circuit's outline, its name, where and when, and the way down to the full result. */
-export function RaceBar({ race, circuit, result }: { race: RaceDetail; circuit: CircuitPath | null; result: boolean }) {
+export function RaceBar({ race, circuit, result }: { race: RaceInBrief; circuit: CircuitPath | null; result: boolean }) {
   const where = race.circuit.location ?? race.circuit.name;
   return (
     <div className="flex min-w-0 items-center justify-between gap-[18px] max-[760px]:gap-2">
@@ -15,6 +15,7 @@ export function RaceBar({ race, circuit, result }: { race: RaceDetail; circuit: 
         {circuit ? (
           <CircuitMark
             circuit={circuit}
+            lands={race.id}
             className="h-12 w-[77px] flex-none overflow-visible max-[760px]:h-[35px] max-[760px]:w-[55px] max-[370px]:h-8 max-[370px]:w-[43px]"
           />
         ) : null}

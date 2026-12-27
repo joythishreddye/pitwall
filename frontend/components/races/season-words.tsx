@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CircuitMark } from "@/components/race/circuit-mark";
 import { circuitPaths, getCircuitMeta } from "@/lib/constants/circuits";
 import { getTeamHexColor } from "@/lib/constants/teams";
+import { takeOff } from "@/lib/race/glide";
 import { bodyFont, displayFont, linesOf, widthOf } from "@/lib/races/measure";
 import type { Hand } from "@/lib/races/drawing";
 import type { SeasonRace } from "@/lib/races/season";
@@ -130,6 +131,8 @@ export function RaceWords({ of: it, hand, room, note }: {
         prefetch={false}
         // The race's name on the line is the same link, and the one Tab goes to
         tabIndex={-1}
+        data-opens={race.id}
+        onClick={(e) => takeOff(race.id, e.currentTarget.querySelector<SVGSVGElement>("[data-track]"), e)}
         aria-label={`Open the ${race.season} ${race.name}`}
         className="group flex min-h-[60px] min-w-0 items-center justify-end gap-[clamp(14px,1.15vw,25px)] max-[900px]:justify-start max-[760px]:min-h-11 max-[760px]:w-full max-[760px]:gap-2.5 max-[760px]:self-center max-[450px]:gap-2"
       >

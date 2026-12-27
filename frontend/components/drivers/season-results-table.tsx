@@ -91,6 +91,8 @@ export function SeasonResultsTable({ results, season }: SeasonResultsTableProps)
           <Link
             key={r.race_id}
             href={`/races/${r.race_id}`}
+            // Two dozen of them at once, and each would fetch the race page's code (its loading screen draws the flag)
+            prefetch={false}
             className={cn(
               "result-row",
               COLUMNS,

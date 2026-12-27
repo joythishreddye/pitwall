@@ -427,9 +427,9 @@ test("a hand on its way over the line never has the page laid out to find it", a
   const reads = await page.evaluateHandle(() => {
     const count = { n: 0 };
     const read = Element.prototype.getBoundingClientRect;
-    // Only the page's own parts: the scroll library reads the body once as it starts, which can come after this
+    // Not the body: the scroll library reads it once as it starts, which can come after this
     Element.prototype.getBoundingClientRect = function () {
-      if (this.closest("main")) count.n++;
+      if (this !== document.body) count.n++;
       return read.call(this);
     };
     return count;

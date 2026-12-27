@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import { Menu, Mic, Radio, X } from "lucide-react";
 import { HomeHeader } from "@/components/home-map/home-header";
 import { SlantFace } from "@/components/ui/slant-face";
+import { usePageBroke } from "@/lib/hooks/use-broken-page";
+import { isLight } from "@/lib/light";
 import { cn } from "@/lib/utils";
 
 // The top bar: the wordmark, 7 items and the red ASK THE ENGINEER button, which replaces the
@@ -75,12 +77,11 @@ function AskButton({ short }: { short?: boolean }) {
   );
 }
 
-/** The light pages: the homepage, the races and a race's own page (/races/<id>). */
-const isLight = (pathname: string) => pathname === "/" || /^\/races(\/[^/]+)?$/.test(pathname);
-
 export function SiteHeader() {
   const pathname = usePathname();
-  return isLight(pathname) ? <HomeHeader pathname={pathname} /> : <SiteBar pathname={pathname} />;
+  // A page that broke is light wherever it was
+  const broke = usePageBroke();
+  return isLight(pathname) || broke ? <HomeHeader pathname={pathname} /> : <SiteBar pathname={pathname} />;
 }
 
 function SiteBar({ pathname }: { pathname: string }) {

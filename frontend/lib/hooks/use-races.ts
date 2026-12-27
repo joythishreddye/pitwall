@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import { isRaceId } from "@/lib/race-id";
 import {
@@ -7,6 +8,7 @@ import {
   SeasonsResponseSchema,
   type RaceCalendarItem,
   type RaceDetail,
+  type RaceInBrief,
   type Season,
 } from "@/lib/schemas/races";
 
@@ -30,6 +32,16 @@ export function useRaceCalendar(year: number, enabled = true) {
     },
     enabled,
   });
+}
+
+/** A race's name, place and day from a season's list a page before this one loaded, or null when none did. */
+export function useRaceInBrief(raceId: number): RaceInBrief | null {
+  const client = useQueryClient();
+  const [brief] = useState(() => {
+    const lists = client.getQueriesData<RaceCalendarItem[]>({ queryKey: ["races"] });
+    return lists.flatMap(([, races]) => races ?? []).find((race) => race.id === raceId) ?? null;
+  });
+  return brief;
 }
 
 /** `fetch: false` only reads what another caller has fetched (the topbar names the race the page loaded). */

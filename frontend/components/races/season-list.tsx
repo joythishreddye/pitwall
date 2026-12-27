@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CircuitMark } from "@/components/race/circuit-mark";
 import { circuitPaths, getCircuitMeta } from "@/lib/constants/circuits";
 import { getTeamHexColor } from "@/lib/constants/teams";
+import { takeOff } from "@/lib/race/glide";
 import { startOf, winnerName, type Lines, type SeasonRace } from "@/lib/races/season";
 import { cn } from "@/lib/utils";
 import { Out, Up } from "./arrows";
@@ -78,6 +79,7 @@ function RaceRow({ of: { race, state, line, day, place }, lines }: { of: SeasonR
       href={`/races/${race.id}`}
       // Two dozen of them at once: a race's page is fetched when it's asked for
       prefetch={false}
+      onClick={(e) => takeOff(race.id, e.currentTarget.querySelector<SVGSVGElement>("[data-track]"), e)}
       aria-label={label}
       className={cn(
         COLUMNS,
