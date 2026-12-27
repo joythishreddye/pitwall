@@ -1,6 +1,8 @@
 """GET /api/v1/briefing on its nine examples, through the app."""
 
-from collections.abc import Iterator
+import threading
+import time
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
@@ -11,7 +13,7 @@ from app.api.routes import briefing
 from app.briefing.clock import View
 from app.briefing.lines import RaceInfo
 from app.briefing.page import TitleFightPicture, briefing_page, circuit_day
-from app.briefing.snapshot import assemble, load_rows
+from app.briefing.snapshot import Rows, assemble, load_rows
 from app.main import app
 from tests.briefing_data import (
     BY_SLUG,
@@ -296,9 +298,442 @@ async def test_the_rows_are_read_once_a_minute_and_the_view_every_request(
     assert first.json()["view"] == "after_race"
     assert later.json()["view"] == "race_week"
 
+    # Past the minute it's still served at once, and read again behind the answer
     clock[0] += 2
+    behind: list[Callable[[], None]] = []
+    monkeypatch.setattr(briefing.rows_cache, "_run", behind.append)
     await _get(monkeypatch, db, example.now)
+    assert len(db.queries) == reads
+    behind.pop()()
     assert len(db.queries) == 2 * reads
+    await _get(monkeypatch, db, example.now)
+    assert not behind
+
+    # Past the day nobody gets it: the request waits for new rows
+    monkeypatch.setattr(briefing.rows_cache, "_run", lambda work: work())
+    clock[0] += briefing.KEEP_SECONDS
+    await _get(monkeypatch, db, example.now)
+    assert len(db.queries) == 3 * reads
+
+
+async def test_old_rows_are_never_the_answer_while_a_result_is_due(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = [1000.0]
+    monkeypatch.setattr(briefing.rows_cache, "clock", lambda: clock[0])
+    due = BY_SLUG["results-soon-las-vegas"]
+    waiting = FakeSupabase(example_tables(due))
+    first = await _get(monkeypatch, waiting, due.now)
+    assert first.json()["phase"] == "results_soon"
+
+    # It comes in, and the next visitor has it
+    done = BY_SLUG["after-race-las-vegas"]
+    waiting.tables = example_tables(done)
+    clock[0] += 3600
+    reads = len(waiting.queries)
+    second = await _get(monkeypatch, waiting, due.now)
+    assert second.json()["view"] == "after_race"
+    assert len(waiting.queries) == 2 * reads
+
+
+async def test_an_old_title_fight_never_sits_under_corrected_points(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = [1000.0]
+    for cache in (briefing.rows_cache, briefing.title_fight_cache):
+        monkeypatch.setattr(cache, "clock", lambda: clock[0])
+    # The rows are read again behind the answer
+    monkeypatch.setattr(briefing.rows_cache, "_run", lambda work: work())
+    example = BY_SLUG["off-season-2026"]
+    db = FakeSupabase(example_tables(example))
+    first = (await _get(monkeypatch, db, example.now)).json()["picture"]["drivers"]
+    assert first
+
+    # The leader loses a point after the season: the same round, a new total
+    last = max(r["round"] for r in db.tables["standings"] if r["season"] == 2026)
+    db.tables["standings"] = [
+        {**r, "points": r["points"] - 1}
+        if (r["season"], r["round"], r["type"], r["position"])
+        == (2026, last, "driver", 1)
+        else r
+        for r in db.tables["standings"]
+    ]
+    clock[0] += 3600
+    await _get(monkeypatch, db, example.now)  # the old answer; new rows come behind it
+    again = (await _get(monkeypatch, db, example.now)).json()["picture"]["drivers"]
+    assert again[0]["points"][-1] == first[0]["points"][-1] - 1
+
+
+async def test_a_title_fight_read_a_moment_ago_never_sits_under_other_points(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The fight is kept by its season and everyone's points, so new rows never wait
+    out its minute. Only the rows' clock moves: it stays fresh."""
+    clock = [1000.0]
+    monkeypatch.setattr(briefing.rows_cache, "clock", lambda: clock[0])
+    monkeypatch.setattr(briefing.rows_cache, "_run", lambda work: work())
+    example = BY_SLUG["off-season-2026"]
+    late = Example("late-abu-dhabi", datetime(2026, 12, 9, 13, tzinfo=UTC), 22)
+    db = FakeSupabase(example_tables(late))
+    first = (await _get(monkeypatch, db, late.now)).json()["picture"]["drivers"]
+    assert {len(d["points"]) for d in first} == {22}
+
+    # Abu Dhabi's result comes in late: a round more
+    db.tables = example_tables(example)
+    clock[0] += 61
+    await _get(monkeypatch, db, late.now)  # the old answer; new rows come behind it
+    second = (await _get(monkeypatch, db, late.now)).json()["picture"]["drivers"]
+    assert {len(d["points"]) for d in second} == {23}
+
+    # And then a correction in the same round
+    db.tables["standings"] = [
+        {**r, "points": r["points"] - 1}
+        if (r["season"], r["round"], r["type"], r["position"])
+        == (2026, 23, "driver", 1)
+        else r
+        for r in db.tables["standings"]
+    ]
+    clock[0] += 61
+    await _get(monkeypatch, db, late.now)
+    third = (await _get(monkeypatch, db, late.now)).json()["picture"]["drivers"]
+    assert third[0]["points"][-1] == second[0]["points"][-1] - 1
+
+
+async def test_an_old_title_fight_that_doesnt_add_up_is_read_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = [1000.0]
+    monkeypatch.setattr(briefing.title_fight_cache, "clock", lambda: clock[0])
+    monkeypatch.setattr(briefing.title_fight_cache, "_run", lambda work: work())
+    example = BY_SLUG["off-season-2026"]
+    db = FakeSupabase(example_tables(example))
+    right = briefing.title_fight(db, 2026)
+    first = right[0]
+    wrong = [
+        first.model_copy(update={"points": [*first.points[:-1], 1.0]}),
+        *right[1:],
+    ]
+    read = [wrong]
+    monkeypatch.setattr(briefing, "title_fight", lambda _db, _season: read[0])
+
+    async def ends() -> list[float]:
+        page = (await _get(monkeypatch, db, example.now)).json()
+        return [d["points"][-1] for d in page["picture"]["drivers"]]
+
+    assert await ends() == []  # read while the points were half in
+    read[0] = right
+    assert await ends() == []  # for its minute
+    clock[0] += 61
+    totals = [d.points[-1] for d in right]
+    assert await ends() == totals
+
+    # And one read behind a good old one that doesn't add up, or has nobody in it,
+    # leaves it where it is
+    for half in (wrong, []):
+        read[0] = half
+        clock[0] += 61
+        assert [await ends() for _ in range(2)] == [totals, totals]
+
+
+def _no_grid_place(tables: dict[str, list[dict]]) -> None:
+    """The winner's row is there before his place on the grid is."""
+    for result in tables["race_results"]:
+        if result["race_id"] == 194 and result["position"] == 1:
+            result["grid"] = None
+
+
+def _no_results(tables: dict[str, list[dict]]) -> None:
+    tables["race_results"] = []
+
+
+def _no_races(tables: dict[str, list[dict]]) -> None:
+    tables["races"] = []
+
+
+@pytest.mark.parametrize("half", [_no_grid_place, _no_results, _no_races])
+async def test_half_of_a_refresh_never_takes_a_good_answers_place(
+    monkeypatch: pytest.MonkeyPatch, half: Callable[[dict[str, list[dict]]], None]
+) -> None:
+    clock = [1000.0]
+    monkeypatch.setattr(briefing.rows_cache, "clock", lambda: clock[0])
+    monkeypatch.setattr(briefing.rows_cache, "_run", lambda work: work())
+    example = BY_SLUG["after-race-las-vegas"]
+    db = FakeSupabase(example_tables(example))
+    whole = await _get(monkeypatch, db, example.now)
+    assert whole.status_code == 200
+
+    half(db.tables)
+    clock[0] += 61
+    for _ in range(2):
+        assert (await _get(monkeypatch, db, example.now)).json() == whole.json()
+
+
+async def test_old_rows_that_break_the_page_in_any_way_are_read_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = [1000.0]
+    monkeypatch.setattr(briefing.rows_cache, "clock", lambda: clock[0])
+    example = BY_SLUG["after-race-las-vegas"]
+    db = FakeSupabase(example_tables(example))
+    # A race without its round: a KeyError, not the ValueError of half a refresh
+    briefing.rows_cache.get("rows", lambda: Rows(races=({"season": 2026},)))
+    with pytest.raises(KeyError):
+        await _get(monkeypatch, db, example.now)
+
+    clock[0] += 61
+    assert (await _get(monkeypatch, db, example.now)).status_code == 200
+
+
+async def test_old_rows_that_cant_make_a_page_are_read_again_before_a_503(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = [1000.0]
+    monkeypatch.setattr(briefing.rows_cache, "clock", lambda: clock[0])
+    example = BY_SLUG["after-race-las-vegas"]
+    half = example_tables(example)
+    for result in half["race_results"]:
+        if result["race_id"] == 194 and result["position"] == 1:
+            result["grid"] = None
+    assert (await _get(monkeypatch, FakeSupabase(half), example.now)).status_code == 503
+
+    clock[0] += 3600
+    whole = FakeSupabase(example_tables(example))
+    assert (await _get(monkeypatch, whole, example.now)).status_code == 200
+
+
+class _Clocked:
+    """A cache on a clock and a queue the test runs itself."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.behind: list[Callable[[], None]] = []
+        self.cache: briefing.Cache[str, int] = briefing.Cache(
+            60, clock=lambda: self.now, keep=600
+        )
+        self.cache.get("a", lambda: 1)
+        self.now = 61
+        self.cache._run = self.behind.append
+
+
+def test_an_old_value_is_read_again_once_however_many_ask() -> None:
+    old = _Clocked()
+    assert [old.cache.get("a", lambda: 2) for _ in range(3)] == [1, 1, 1]
+    assert len(old.behind) == 1
+    old.behind.pop()()
+    assert old.cache.get("a", lambda: 3) == 2
+
+
+def test_an_old_value_stays_when_reading_it_again_fails(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def down() -> int:
+        raise RuntimeError("the database is down")
+
+    old = _Clocked()
+    assert old.cache.get("a", down) == 1
+    old.behind.pop()()
+    assert "couldn't be read" in caplog.text
+    # And the next request tries again
+    assert old.cache.get("a", lambda: 2) == 1
+    old.behind.pop()()
+    assert old.cache.get("a", lambda: 3) == 2
+
+
+def test_whoever_looked_before_it_was_read_again_doesnt_read_it_once_more() -> None:
+    old = _Clocked()
+
+    def meanwhile(value: int) -> bool:
+        """Another visitor comes and goes while this one weighs the old value."""
+        if not old.behind:
+            old.cache.get("a", lambda: 2)
+            old.behind[0]()
+        return value == 1
+
+    assert old.cache.get("a", lambda: 3, will_do=meanwhile) == 2
+    assert len(old.behind) == 1
+
+
+class _Waiting:
+    """A cache with nothing in it, and visitors who wait for its first reading."""
+
+    def __init__(self, visitors: int, end: Callable[[], int]) -> None:
+        self.cache: briefing.Cache[str, int] = briefing.Cache(60, keep=600)
+        self.go = threading.Event()
+        self.reads = 0
+        self.got: list[int | str] = []
+        self._end = end
+        self._visitors = [
+            threading.Thread(target=self._ask, args=[self.load])
+            for _ in range(visitors)
+        ]
+        for visitor in self._visitors:
+            visitor.start()
+
+    def load(self) -> int:
+        self.reads += 1
+        assert self.go.wait(5)
+        return self._end()
+
+    def _ask(self, load: Callable[[], int]) -> None:
+        try:
+            self.got.append(self.cache.get("a", load))
+        except Exception as exc:
+            self.got.append(type(exc).__name__)
+
+    def all_wait(self) -> None:
+        """Until every visitor is waiting for the one reading."""
+        for _ in range(500):
+            reading = self.cache._readings.get("a")
+            if reading and len(reading._condition._waiters) == len(self._visitors):
+                return
+            time.sleep(0.01)
+        raise AssertionError("they aren't all waiting")
+
+    def all_have_theirs(self) -> list[int | str]:
+        for visitor in self._visitors:
+            visitor.join(5)
+        return self.got
+
+
+def test_those_who_have_to_wait_share_one_reading() -> None:
+    waiting = _Waiting(4, lambda: 7)
+    waiting.go.set()
+    assert (waiting.all_have_theirs(), waiting.reads) == ([7, 7, 7, 7], 1)
+
+
+def test_they_share_its_failure_too_and_the_next_one_reads_again() -> None:
+    def down() -> int:
+        raise ConnectionError("the database is down")
+
+    waiting = _Waiting(4, down)
+    waiting.all_wait()
+    waiting.go.set()
+    assert waiting.all_have_theirs() == ["ConnectionError"] * 4
+    assert waiting.reads == 1
+    assert waiting.cache.get("a", lambda: 2) == 2
+
+
+@pytest.mark.parametrize("visitors", [1, 4])
+def test_nobody_waits_long_for_a_slow_reading_and_nobody_starts_one_beside_it(
+    monkeypatch: pytest.MonkeyPatch, visitors: int
+) -> None:
+    monkeypatch.setattr(briefing, "WAIT_SECONDS", 0.1)
+    waiting = _Waiting(visitors, lambda: 1)
+    assert waiting.all_have_theirs() == ["Unavailable"] * visitors
+    with pytest.raises(briefing.Unavailable):
+        waiting.cache.get("a", waiting.load)
+    assert waiting.reads == 1
+    # It goes on, and what it brings is the answer
+    waiting.go.set()
+    monkeypatch.setattr(briefing, "WAIT_SECONDS", 5)
+    assert waiting.cache.get("a", lambda: 2) == 1
+
+
+def test_a_value_that_was_slow_to_come_is_weighed_like_any_other() -> None:
+    """A reading that took over a minute ends while a visitor weighs the value before
+    it: what it brought is old too, and this visitor needs a new one."""
+    old = _Clocked()
+
+    def slow() -> int:
+        old.now += 90
+        return 2
+
+    old.cache.get("a", slow)
+    old.cache._run = lambda work: work()
+
+    def will_do(value: int) -> bool:
+        if value == 1:
+            old.behind.pop()()
+        return False
+
+    assert old.cache.get("a", lambda: 3, will_do=will_do) == 3
+
+
+def _never(work: Callable[[], None]) -> None:
+    """A reading that hangs."""
+
+
+def _full(work: Callable[[], None]) -> None:
+    raise RuntimeError("can't start new thread")
+
+
+@pytest.mark.parametrize("run", [_never, _full])
+async def test_data_that_cant_be_had_in_time_is_a_503(
+    monkeypatch: pytest.MonkeyPatch, run: Callable[[Callable[[], None]], None]
+) -> None:
+    monkeypatch.setattr(briefing, "WAIT_SECONDS", 0)
+    monkeypatch.setattr(briefing.rows_cache, "_run", run)
+    example = BY_SLUG["after-race-las-vegas"]
+    db = FakeSupabase(example_tables(example))
+    assert (await _get(monkeypatch, db, example.now)).status_code == 503
+
+
+def test_a_reading_that_isnt_sound_leaves_the_old_value_and_is_tried_again() -> None:
+    old = _Clocked()
+    for unsound in (-1, -2):
+        assert old.cache.get("a", lambda n=unsound: n, sound=lambda n: n > 0) == 1
+        old.behind.pop()()
+    assert old.cache.get("a", lambda: 2, sound=lambda n: n > 0) == 1
+    old.behind.pop()()
+    assert old.cache.get("a", lambda: 3) == 2
+
+
+def test_a_read_begun_before_a_clear_doesnt_bring_its_value_back() -> None:
+    old = _Clocked()
+    old.cache.get("a", lambda: 2)
+    old.cache.clear()
+    old.behind.pop()()
+    old.cache._run = lambda work: work()
+    assert old.cache.get("a", lambda: 3) == 3
+
+
+def test_an_old_value_is_still_the_answer_when_no_thread_can_start(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    old = _Clocked()
+    works, old.cache._run = old.cache._run, _full
+    assert old.cache.get("a", lambda: 2) == 1
+    assert "no thread" in caplog.text
+    # Without an old one there's none to give, and nobody is held up over it
+    with pytest.raises(briefing.Unavailable):
+        old.cache.get("b", lambda: 5)
+    old.cache._run = works
+    assert old.cache.get("a", lambda: 2) == 1
+    old.behind.pop()()
+    assert old.cache.get("a", lambda: 3) == 2
+
+
+def test_reading_again_happens_on_a_thread_of_its_own() -> None:
+    clock = [0.0]
+    cache: briefing.Cache[str, str] = briefing.Cache(
+        60, clock=lambda: clock[0], keep=600
+    )
+    cache.get("a", lambda: "old")
+    clock[0] = 61
+    go, done = threading.Event(), threading.Event()
+    where: list[str] = []
+
+    def load() -> str:
+        assert go.wait(5)
+        where.append(threading.current_thread().name)
+        done.set()
+        return "new"
+
+    # The answer is there while its next one is still being read
+    assert cache.get("a", load) == "old"
+    go.set()
+    assert done.wait(5)
+    assert where == ["briefing-reload"]
+
+
+def test_a_first_read_that_fails_is_the_callers_to_handle() -> None:
+    def down() -> int:
+        raise ValueError("no rows")
+
+    cache: briefing.Cache[str, int] = briefing.Cache(60, keep=600)
+    with pytest.raises(ValueError, match="no rows"):
+        cache.get("a", down)
+    assert cache.get("a", lambda: 1) == 1
 
 
 async def test_a_podium_without_its_grid_slots_is_a_503_not_a_wrong_page(

@@ -151,7 +151,7 @@ def iso(instant: datetime) -> str:
     return instant.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
-def _ends_on_standings(
+def ends_on_standings(
     fight: Sequence[TitleFightDriver], points_by_ref: Mapping[str, float]
 ) -> bool:
     """Whether each driver's last point is his championship total. Summed
@@ -289,7 +289,7 @@ def briefing_page(
         # its positions off this list; a driver off them goes last
         place = {d.ref: i for i, d in enumerate(snap.standings) if d.ref}
         fight.sort(key=lambda d: place.get(d.driver_ref, len(place)))
-        if not _ends_on_standings(fight, moment.points_by_ref):
+        if not ends_on_standings(fight, moment.points_by_ref):
             # A chart that contradicts the lines is worse than none
             logger.warning(
                 "The %s title fight doesn't end on the standings totals; the "
