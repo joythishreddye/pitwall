@@ -2,6 +2,7 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
+from postgrest.utils import SyncClient
 from supabase import Client, create_client
 
 from app.config import settings
@@ -35,13 +36,35 @@ def fetch_all(build: Callable[[], Any], page_size: int = PAGE_SIZE) -> list[dict
         start += page_size
 
 
+def _on_connections_of_their_own(client: Client) -> Client:
+    """Have the client send each request on a connection no other thread is using.
+
+    Left alone, the library sends them all on one HTTP/2 connection. Routes read the
+    database from several threads at once, and a thread reading that connection while
+    another writes to it can be told it's closed when it isn't. Every request under
+    way then fails with "Server disconnected", and pages say they couldn't load.
+    """
+    shared = client.postgrest.session
+    client.postgrest.session = SyncClient(
+        base_url=shared.base_url,
+        headers=shared.headers,
+        timeout=shared.timeout,
+        follow_redirects=True,
+        http2=False,
+    )
+    shared.close()
+    return client
+
+
 def get_supabase() -> Client:
     """Return a singleton Supabase client, creating it on first call."""
     global _client
     if _client is None:
-        _client = create_client(
-            settings.supabase_url,
-            settings.supabase_service_role_key,
+        _client = _on_connections_of_their_own(
+            create_client(
+                settings.supabase_url,
+                settings.supabase_service_role_key,
+            )
         )
     return _client
 
