@@ -1009,10 +1009,16 @@ test("the years and the way to the full standings are clear of the top bar and t
 test.describe("with motion", () => {
   test.use({ reducedMotion: "no-preference" });
 
-  /** Nothing on the scales moves. They start a frame or two after what set them off. */
+  /**
+   * Nothing on the scales moves, within 15 seconds of the page's own time. They start a frame or two after what set them
+   * off. The beam takes seconds to come to rest, so its frames are run one after another instead of waited for: the test
+   * puts the page on Playwright's clock before it opens it.
+   */
   async function atRest(page: Page) {
-    await page.waitForTimeout(200);
-    await expect(stage(page)).not.toHaveAttribute("data-moving", { timeout: 15_000 });
+    await page.clock.runFor(200);
+    const moving = async () => (await stage(page).getAttribute("data-moving")) !== null;
+    for (let ms = 0; ms < 15_000 && (await moving()); ms += 250) await page.clock.runFor(250);
+    expect(await moving()).toBe(false);
   }
 
   test("a hand on the dial cuts the building short, and the season runs on from there", async ({ page }) => {
@@ -1033,6 +1039,7 @@ test.describe("with motion", () => {
   });
 
   test("the weights are built once a season, race by race, and come to rest", async ({ page }) => {
+    await page.clock.install();
     await whole(page);
     // The words don't wait for it
     await expect(headline(page)).toHaveText("Antonelli beat Verstappen by 101.");
@@ -1058,6 +1065,7 @@ test.describe("with motion", () => {
   });
 
   test("a weight pulled off the rail hangs where it's let go, and the two change ends by hand", async ({ page }) => {
+    await page.clock.install();
     await whole(page);
     await atRest(page);
     /** Takes hold in one place and lets go in another, with the hand still. */
@@ -1109,6 +1117,7 @@ test.describe("with motion", () => {
   });
 
   test("a quick hand that stops before it lets go throws nothing: he hangs on the side he's over", async ({ page }) => {
+    await page.clock.install();
     await whole(page);
     await atRest(page);
     const { box, room } = await laidOut(page);

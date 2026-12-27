@@ -898,10 +898,13 @@ test.describe("with motion", () => {
   });
 
   test("the wheels never look as if they roll back while the season runs on", async ({ page }) => {
+    // On the page's clock, a frame every 16 ms however busy the machine is
+    await page.clock.install();
     await whole(page);
+    await page.clock.pauseAt(new Date(Date.now() + 60_000));
     await scale(page).focus();
     await page.keyboard.press("Home");
-    await page.waitForTimeout(700);
+    await page.clock.runFor(700);
     // Every frame's turn as a hand pulls the scale from the first race to the last
     await page.evaluate(() => {
       const el = document.querySelector('[data-s="front"]') as SVGGraphicsElement;
@@ -925,12 +928,12 @@ test.describe("with motion", () => {
     // They turn under the hand, not once it stops: a move in every frame
     for (let k = 1; k <= 40; k++) {
       await page.mouse.move(from.x + ((to.x - from.x) * k) / 40, to.y);
-      await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
+      await page.clock.runFor(16);
     }
     expect(sum(await read())).toBeGreaterThan(90);
     await page.mouse.up();
     await expect(scale(page)).toHaveAttribute("aria-valuenow", "23");
-    await page.waitForTimeout(700);
+    await page.clock.runFor(700);
     const turns = await read();
     expect(Math.min(...turns)).toBeGreaterThanOrEqual(-0.01);
     expect(sum(turns)).toBeGreaterThan(120);
