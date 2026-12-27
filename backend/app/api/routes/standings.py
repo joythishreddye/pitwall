@@ -1,7 +1,11 @@
 """Standings router — driver and constructor championship standings."""
 
 import logging
-from collections import defaultdict
+import threading
+import time
+from collections import Counter, defaultdict
+from collections.abc import Iterable
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -9,6 +13,8 @@ from pydantic import BaseModel
 from supabase import Client
 
 from app.db.supabase import fetch_all, get_supabase
+from app.race_status import DISQUALIFIED, did_not_start
+from app.schedule import PAST_SCHEDULES, load_schedule
 
 logger = logging.getLogger(__name__)
 
@@ -77,6 +83,48 @@ class ConstructorPointsProgression(BaseModel):
     name: str
     rounds: list[int]
     points: list[float]
+
+
+class TeamFrom(BaseModel):
+    ref: str
+    from_round: int
+
+
+class SeasonTableDriver(BaseModel):
+    """One driver's season. The lists run beside ``SeasonTable.rounds``."""
+
+    ref: str
+    code: str | None = None
+    forename: str
+    surname: str
+    position: int
+    points: float
+    wins: int
+    # Who he drove for, each team from the first round he raced for it
+    teams: list[TeamFrom]
+    # Points and place after each round, sprints included; null before he's in the table
+    after: list[float | None]
+    places: list[int | None]
+    # How each Grand Prix ended for him (_ended); null when he wasn't entered
+    results: list[str | None]
+
+
+class SeasonTableTeam(BaseModel):
+    ref: str
+    name: str
+    position: int
+    points: float
+    wins: int
+    after: list[float | None]
+
+
+class SeasonTable(BaseModel):
+    season: int
+    rounds: list[int]
+    # The rounds with a sprint: a driver can race it and not start the Grand Prix
+    sprints: list[int] = []
+    drivers: list[SeasonTableDriver]
+    teams: list[SeasonTableTeam]
 
 
 # ---------------------------------------------------------------------------
@@ -332,13 +380,23 @@ def _standings_by_round(
 ) -> tuple[dict[int, dict[int, tuple[float, int | None]]], dict[int, int]]:
     """The season's standings rows of one kind ("driver" or "constructor") as
     {round: {entity_id: (points, position)}}, and each round's wins added up."""
-    rows = fetch_all(
+    return _by_round_and_wins(_season_standings(db, season, kind))
+
+
+def _season_standings(db: Client, season: int, kind: str) -> list[dict]:
+    """Every row of a season's standings of one kind, after every round."""
+    return fetch_all(
         lambda: db.table("standings")
         .select("id, entity_id, round, points, position, wins")
         .eq("type", kind)
         .eq("season", season)
         .order("id")
     )
+
+
+def _by_round_and_wins(
+    rows: list[dict],
+) -> tuple[dict[int, dict[int, tuple[float, int | None]]], dict[int, int]]:
     by_round: dict[int, dict[int, tuple[float, int | None]]] = defaultdict(dict)
     wins: dict[int, int] = defaultdict(int)
     for row in rows:
@@ -634,3 +692,257 @@ def get_constructor_progression(
             )
         )
     return result
+
+
+# A season's table changes only after a race weekend's refresh, and one visit reads
+# about 1,300 rows of a database with a monthly read limit
+_SEASON_TABLE_SECONDS = 600.0
+# One with nothing to show costs the same reads, and may have something soon
+_EMPTY_TABLE_SECONDS = 60.0
+# Each with the time it's kept until, and only for years Formula 1 can have, so asking
+# for one number after another can't fill the memory
+_season_tables: dict[int, tuple[float, SeasonTable]] = {}
+_YEARS = range(1950, 2101)
+# Whoever asks for a season while it's being read waits for that read. A few locks
+# shared by every year, so an odd year asked for leaves nothing behind
+_season_table_locks = tuple(threading.Lock() for _ in range(16))
+# As long as the site waits for an answer. One that hangs would have everybody after it
+# try in turn, each on a thread of the server's
+_WAIT_SECONDS = 10.0
+
+
+def _kept_table(year: int) -> SeasonTable | None:
+    kept = _season_tables.get(year)
+    return kept[1] if kept and time.monotonic() < kept[0] else None
+
+
+@router.get("/{year}/table", response_model=SeasonTable)
+def get_season_table(year: int, db: DB) -> SeasonTable:
+    """Return a season's championship after every round, for every driver and team.
+
+    Points and places are the official standings', sprints included. The table runs
+    to the last round where both championships' standings are its results' own, so a
+    round stored part-way (a sprint without its Grand Prix, one kind without the
+    other, a new winner without his points) waits for a refresh that reads every round.
+    A season with nothing to show has no rounds, and isn't an error.
+
+    Args:
+        year: The F1 season year (e.g. 2024).
+        db:   Injected Supabase client.
+
+    Raises:
+        HTTPException: 503 when somebody else's read of the season has hung.
+    """
+    if year not in _YEARS:
+        return SeasonTable(season=year, rounds=[], drivers=[], teams=[])
+    if kept := _kept_table(year):
+        return kept
+    lock = _season_table_locks[year % len(_season_table_locks)]
+    if not lock.acquire(timeout=_WAIT_SECONDS):
+        raise HTTPException(status_code=503, detail="The database isn't answering")
+    try:
+        # Whoever had the lock before may have read it
+        if kept := _kept_table(year):
+            return kept
+        table = _build_season_table(db, year)
+        keep = _SEASON_TABLE_SECONDS if table.rounds else _EMPTY_TABLE_SECONDS
+        _season_tables[year] = (time.monotonic() + keep, table)
+        return table
+    finally:
+        lock.release()
+
+
+def _ended(row: dict) -> str:
+    """How a Grand Prix ended for a driver: his place ("1"), or a letter for none.
+
+    R retired, D disqualified, N not classified, W didn't start, U not known: he has
+    a result with no place in it, which isn't the same as no result. Jolpica's own
+    text is close to it, but some of its disqualified drivers have a place (Spa
+    2024's first car home reads "20"), and its W (withdrew) covers a car that
+    stopped late in a race as well as one that never started.
+    """
+    text = row.get("position_text")
+    if row.get("status") in DISQUALIFIED or text == "E":
+        return "D"
+    if did_not_start(row):
+        return "W"
+    return "R" if text == "W" else text or "U"
+
+
+# What a sprint pays, from its winner down: three drivers in 2021, eight since. A season
+# that pays otherwise has to be added here first, or its table stops at its first sprint
+_SPRINT_2021 = [3, 2, 1]
+_SPRINT = [8, 7, 6, 5, 4, 3, 2, 1]
+
+
+def _a_sprint(paid: Iterable[float]) -> bool:
+    """Whether these are a whole sprint's points, or none: fewer cars may finish it."""
+    ranked = sorted(filter(None, paid), reverse=True)
+    return ranked in (_SPRINT[: len(ranked)], _SPRINT_2021)
+
+
+def _this_year() -> int:
+    return datetime.now(UTC).year
+
+
+def _settled_rounds(
+    by_driver: dict[int, dict[int, tuple[float, int | None]]],
+    by_team: dict[int, dict[int, tuple[float, int | None]]],
+    raced: dict[int, dict[int, tuple[int | None, float]]],
+    over: bool,
+) -> list[int]:
+    """The season's rounds, up to the first whose standings don't add up.
+
+    What a weekend added to the drivers' standings is its Grand Prix's points, by the
+    results, and a whole sprint's or none. What it added to the teams' is what their
+    drivers took, less what the stewards took off one of them (Racing Point's 15 in
+    2020). So standings stored before their Grand Prix, a race whose results went
+    missing and a result changed since, whoever it moved, all stop the table until
+    that round's standings are read again (seed_database.py --standings-every-round;
+    without it, only the latest round's are). A refresh writes a race's results in one
+    request, and each kind of standings after a round in another (jolpica_ingest.py):
+    one of them can be missing or old here, and never half there.
+
+    A Grand Prix that was never run has no results. Its round is told only when its
+    sprint paid points, and only once a later race adds up on top of it, or the season
+    is over: until then its Grand Prix may be still to come.
+
+    Args:
+        by_driver: {round: {driver_id: (points, position)}} from the standings.
+        by_team: the same for the teams.
+        raced: {round: {driver_id: (constructor_id, points)}} from the results.
+        over: whether nothing more can come.
+    """
+    settled: list[int] = []
+    sprint_only: list[int] = []
+    teams_seen: set[int] = set()
+    drivers_had: dict[int, float] = {}
+    teams_had: dict[int, float] = {}
+    last = max(raced, default=0)
+    for rnd in sorted(by_driver.keys() | by_team.keys() | raced.keys()):
+        if rnd > last and not over:
+            break
+        entered = raced.get(rnd, {})
+        teams_seen |= {cid for cid, _ in entered.values() if cid is not None}
+        drivers = {did: points for did, (points, _) in by_driver.get(rnd, {}).items()}
+        teams = {cid: points for cid, (points, _) in by_team.get(rnd, {}).items()}
+        took = {did: now - drivers_had.get(did, 0) for did, now in drivers.items()}
+        sprint = [paid - entered.get(did, (None, 0))[1] for did, paid in took.items()]
+        # None for somebody who has no result here: a sprint was all he raced, and it
+        # may have been for another team than his last one
+        due: Counter[int | None] = Counter()
+        for did, paid in took.items():
+            due[entered.get(did, (None, 0))[0]] += paid
+        short = [due[cid] - (now - teams_had.get(cid, 0)) for cid, now in teams.items()]
+        adds_up = (
+            entered.keys() | drivers_had.keys() <= drivers.keys()
+            and teams_seen <= teams.keys()
+            and _a_sprint(sprint)
+            and -sum(by for by in short if by < 0) == due[None]
+            and sum(by > 0 for by in short) <= 1
+        )
+        if not adds_up:
+            logger.warning("Standings after round %d don't add up yet", rnd)
+            return settled
+        if entered:
+            settled += [*sprint_only, rnd]
+            sprint_only = []
+        elif any(took.values()):
+            sprint_only.append(rnd)
+        drivers_had, teams_had = drivers, teams
+    return settled + sprint_only if over else settled
+
+
+def _build_season_table(db: Client, year: int) -> SeasonTable:
+    empty = SeasonTable(season=year, rounds=[], drivers=[], teams=[])
+    races = (db.table("races").select("id, round").eq("season", year).execute()).data
+    round_of: dict[int, int] = {r["id"]: r["round"] for r in races or []}
+    if not round_of:
+        return empty
+    results = fetch_all(
+        lambda: db.table("race_results")
+        .select(
+            "id, driver_id, constructor_id, race_id, position_text, points, status, "
+            "laps, constructors(ref)"
+        )
+        .in_("race_id", list(round_of))
+        .order("id")
+    )
+    if not results:
+        return empty
+    raced: dict[int, dict[int, tuple[int | None, float]]] = defaultdict(dict)
+    for row in results:
+        paid = float(row.get("points") or 0)
+        raced[round_of[row["race_id"]]][row["driver_id"]] = row["constructor_id"], paid
+
+    driver_rows = _season_standings(db, year, "driver")
+    team_rows = _season_standings(db, year, "constructor")
+    by_driver, _ = _by_round_and_wins(driver_rows)
+    by_team, _ = _by_round_and_wins(team_rows)
+    rounds = _settled_rounds(by_driver, by_team, raced, over=year < _this_year())
+    if not rounds:
+        return empty
+    last = rounds[-1]
+
+    # How each Grand Prix ended for each driver, and who he drove for
+    ended: dict[int, dict[int, str]] = defaultdict(dict)
+    drove: dict[int, list[TeamFrom]] = defaultdict(list)
+    for row in _by_round(results, round_of):
+        did, rnd = row["driver_id"], round_of[row["race_id"]]
+        if rnd > last:
+            continue
+        ended[did][rnd] = _ended(row)
+        ref = (row.get("constructors") or {}).get("ref")
+        if ref and (not drove[did] or drove[did][-1].ref != ref):
+            drove[did].append(TeamFrom(ref=ref, from_round=rnd))
+
+    def finals(rows: list[dict]) -> list[dict]:
+        """The rows after the last round, in the order of the table."""
+        return sorted(
+            (r for r in rows if r["round"] == last), key=lambda r: r["position"]
+        )
+
+    def named(table: str, columns: str, rows: list[dict]) -> dict[int, dict]:
+        ids = [r["entity_id"] for r in rows]
+        found = db.table(table).select(columns).in_("id", ids).execute().data
+        return {row["id"]: row for row in found or []}
+
+    final_drivers, final_teams = finals(driver_rows), finals(team_rows)
+    drivers = named("drivers", "id, ref, code, forename, surname", final_drivers)
+    teams = named("constructors", "id, ref, name", final_teams)
+    nobody = (None, None)
+    schedule = load_schedule(year) or load_schedule(year, PAST_SCHEDULES)
+    return SeasonTable(
+        season=year,
+        rounds=rounds,
+        sprints=[r.round for r in schedule if r.sprint and r.round in rounds],
+        drivers=[
+            SeasonTableDriver(
+                ref=drivers[did]["ref"],
+                code=drivers[did].get("code"),
+                forename=drivers[did]["forename"],
+                surname=drivers[did]["surname"],
+                position=row["position"],
+                points=float(row["points"] or 0),
+                wins=row.get("wins") or 0,
+                teams=drove[did],
+                after=[by_driver[rnd].get(did, nobody)[0] for rnd in rounds],
+                places=[by_driver[rnd].get(did, nobody)[1] for rnd in rounds],
+                results=[ended[did].get(rnd) for rnd in rounds],
+            )
+            for row in final_drivers
+            if (did := row["entity_id"]) in drivers
+        ],
+        teams=[
+            SeasonTableTeam(
+                ref=teams[cid]["ref"],
+                name=teams[cid]["name"],
+                position=row["position"],
+                points=float(row["points"] or 0),
+                wins=row.get("wins") or 0,
+                after=[by_team[rnd].get(cid, nobody)[0] for rnd in rounds],
+            )
+            for row in final_teams
+            if (cid := row["entity_id"]) in teams
+        ],
+    )
