@@ -10,7 +10,11 @@ const baseURL = process.env.VERIFY_BASE_URL ?? `http://127.0.0.1:${PORT}`;
 export default defineConfig({
   testDir: "./e2e",
   testMatch: "*.spec.ts",
-  fullyParallel: false,
+  // Every test opens its own page and nothing it asks for is kept between tests (the fixture API only reads files), so
+  // any test may run beside any other. Three at a time take a third of the time; a fourth gains little on 8 GB.
+  // With --workers=1 the order is the same as without this.
+  fullyParallel: true,
+  workers: 3,
   retries: 0,
   expect: {
     toHaveScreenshot: {
@@ -22,7 +26,8 @@ export default defineConfig({
   },
   use: {
     baseURL,
-    video: "on",
+    // Recorded for every test, kept only for one that failed: a passing run's 985 videos are about 190 MB.
+    video: "retain-on-failure",
     // GSAP entrances check prefers-reduced-motion, so screenshots catch the settled page.
     reducedMotion: "reduce",
     // Chrome repaints only the part of a tile that changed, and at the join a soft edge can keep a trace of what was
