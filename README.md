@@ -10,7 +10,7 @@ In F1, the pit wall is where race engineers read the data and make the calls. Pi
 
 ## What you can do
 
-<img src="docs/pictures/on-a-phone.png" width="100%" alt="Three screens on a phone. The homepage, with the lens on the Italian Grand Prix and the engineer's answer under it. The final 2026 standings: Antonelli 442 points, Verstappen 341, Russell 294. The Italian Grand Prix's own page: Antonelli's race drawn on a chequered flag, from 19th at the start to first at the finish.">
+<img src="docs/pictures/on-a-phone.png" width="100%" alt="Three screens on a phone. The homepage, with the lens on the Italian Grand Prix and the engineer's answer under it. The 2026 season's end: Antonelli won by 101 points, his car in the wind tunnel with one line of air for each driver. The Italian Grand Prix's own page: Antonelli's race drawn on a chequered flag, from 19th at the start to first at the finish.">
 
 - **Ask the engineer.** It reads the race data first, then answers.
 - **Follow the title.** Both championships since 2018, with every weekend's points. Pull the drivers' season back to any race.
@@ -18,6 +18,8 @@ In F1, the pit wall is where race engineers read the data and make the calls. Pi
 - **Open any race.** Its story drawn on the flag, lap by lap, for all 196 since 2018. Move across it, or ask about it.
 
 <img src="docs/pictures/race-page.png" width="100%" alt="The Italian Grand Prix 2026's page. A turquoise line crosses a chequered flag from 19th at the start to first at the finish, with the first lead on lap 18, sixth after the stop on lap 29, and past Russell on lap 50. Under it: Antonelli wins from 19th.">
+
+<img src="docs/pictures/compare.png" width="100%" alt="The Compare page for 2021. Verstappen's and Hamilton's seasons hang from a balance as two stacks of discs, one a race, as wide as the points it paid and black for a win. It tips to Verstappen, 395.5 points to 387.5, and the dial marks Abu Dhabi, race 22, as the one that tipped it for good. Under it: Verstappen beat Hamilton by 8.">
 
 ## How an answer gets made
 
